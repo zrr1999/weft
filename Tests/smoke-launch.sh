@@ -26,6 +26,17 @@ fail() {
   exit 1
 }
 
+cmp -s resources/brand/weft-weave.jpg "$APP/Contents/Resources/brand/weft-weave.jpg" || fail "missing welcome artwork"
+# The downloaded engine ships branded resources of its own. Check what the signed app will show in a notification.
+framework="$APP/Contents/Frameworks/Cra Framework.framework"
+if [ -d "$framework" ]; then
+  cmp -s resources/brand/weft-product-32.png "$framework/Resources/product_logo_32.png" || fail "engine product icon differs"
+  for helper in "$framework"/Helpers/*"Alerts).app"; do
+    icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$helper/Contents/Info.plist") || fail "missing Alerts icon"
+    cmp -s "$APP/Contents/Resources/AppIcon.icns" "$helper/Contents/Resources/$icon" || fail "$helper has a different app icon"
+  done
+fi
+
 # Seeds an off-centre frame on the secondary display when present, or quits like
 # ⌘Q: an Apple event to this pid only, never to the installed Cra.
 cat > "$TEST_DIR/quit.swift" <<'EOF'

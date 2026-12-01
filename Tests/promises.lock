@@ -1712,8 +1712,8 @@
 #739   Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::aLaunchWithSegmentsLeavesTheApplicationIconAlone  25e46ecec582
 #739   Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::segmentsIsGivenToTheDockWhileItsCacheMayBeStale  9ac039c2814c
 #739   Packages/CraCore/Tests/CraCoreTests/AppIconBundleTests.swift::segmentsIsLeftToTheDockSoItFollowsTheIconStyle  d6d0d50c159d
+#739   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::bothAdaptiveIconsKeepTheirSystemHighlights  fc52aae92fc3
 #739   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theBundledIconHasALightADarkAndATintedLook  73b359c41e16
-#739   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theIconKeepsGiladsMacOS27Features  8b2eccb42cac
 #739   Packages/CraCore/Tests/CraCoreTests/AppIconGridTests.swift::theBundledIconSitsOnApplesGrid  46b9e330c383
 #739   Tests/Scenarios/app-icon-segments-dock.scenario  25c9642c4b70
 #740   Packages/CraCore/Tests/CraCoreTests/CloseSuccessorTests.swift::closeTabInAFavoritesMenuLetsItsPageGo  37f7421f67ad
@@ -2075,11 +2075,11 @@
 #928   Tests/Scenarios/bookmarks-file-import.scenario  b3096122c882
 #928   Tests/StoreTests.swift::bookmarksFileImport  e647abcb2717
 #928   Tests/StoreTests.swift::bookmarksFileIsAlwaysOfferedAndTakesAFile  4eb530973746
-#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::segmentsIsSolidWithTheLogosOverlaps  fc9442196a6e
-#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theBorderRoundTheCIsDrawnByMacOS  80dc0f903180
-#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theBorderStandsOutOnSandAndGrey  dfd808d44070
-#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theCIsTheOldSizeInASolidWhiteBorder  c24bc12f4fa5
-#935   Packages/CraCore/Tests/CraCoreTests/AppIconGridTests.swift::theOriginalTileIsGiladsOnTheGrid  9d0995a125bd
+#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::bothValleysAreVisibleAtMenuSize  7a7c9be71faf
+#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theAdaptiveIconsUseTheFilledPathsOfTheMark  aa93a1e24c13
+#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theRibbonKeepsItsMarginInBothAdaptiveIcons  aa75c84f6c96
+#935   Packages/CraCore/Tests/CraCoreTests/AppIconCatalogTests.swift::theThreeInksStaySolidAndSupportTinting  ccd825415b24
+#935   Packages/CraCore/Tests/CraCoreTests/AppIconGridTests.swift::theOriginalTileSitsOnTheDockGrid  0722bf30be28
 #935   Packages/CraCore/Tests/CraCoreTests/AppIconGridTests.swift::theTilesAreTheIconsAsMacOSDrawsThem  9fbeec1864dc
 #938   Packages/CraCore/Tests/CraCoreTests/ExtensionCopyRemovalsTests.swift::emptyEntryAfterLoadingMeansRemoval  05bc174a88cc
 #938   Tests/ExtensionStoreMigrationTests.swift::removedCopyWithEmptyEntry  cbc54150c851

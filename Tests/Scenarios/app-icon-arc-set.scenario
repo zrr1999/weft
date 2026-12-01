@@ -1,7 +1,5 @@
-# Arc's icon set, redrawn around Cra's C by Provok (mat-up/cra-icons): each of the nine is in the Icon tab's
-# list and its picture ships in the app, so the Dock is given it ("given=<id>" needs the bundled PNG; an id the
-# list doesn't know is ignored). The pick never goes on Cra.app itself (#724). appIcon= picks without remembering,
-# so the run never writes the defaults the installed Cra reads.
+# Every alternate still reaches the Dock under its saved ID. The scenario selects
+# each weft palette without writing the installed user’s preference.
 home
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://debug?appIcon=original

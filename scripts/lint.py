@@ -24,7 +24,7 @@ gains a finding fails, one that loses one is reported so the baseline can come d
       An importer (enum …Importer) without a checked-in profile under Tests/Fixtures/<Name>:
       parsers are tested against files in the source browser's format, not dictionaries.
   app-icon-without-png
-      An AppIconManager preset without resources/app-icons/<id>.png (scripts/make-app-icons.swift
+      An AppIconManager preset without resources/app-icons/<id>.png (scripts/make-app-icons.py
       writes them): the picker would show an empty tile and the Dock would keep the old icon.
   app-icon-size
       A resources/app-icons PNG that isn't 512×512 px. The generator once followed the display's

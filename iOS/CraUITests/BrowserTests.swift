@@ -2974,10 +2974,7 @@ final class AppIconDockTests: BrowserTestCase {
         XCTAssertTrue(last.exists && sheet.contains(last.frame), "the last icon never scrolled into the picker \(sheet)")
     }
 
-    /// Arc's icon set with Cra's C (Provok's, in the Mac's Settings ▸ Icon since 23 Nov 2026) is on the iPhone too,
-    /// asked for on X by Chanan Krivisky: the App Icon picker shows all of it after Cra's own four, and picking one
-    /// changes the app's icon. The picker marks what iOS reports, so after a relaunch Candy is still the one marked.
-    /// The grid is lazy, so it scrolls to an icon before looking for it.
+    /// Picking an alternate palette survives relaunch. The lazy grid scrolls each icon into view first.
     func testArcIconSetChangesTheAppIcon() {
         launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraShortcut", "change-icon"])
         XCTAssertTrue(app.navigationBars["App Icon"].waitForExistence(timeout: 5))

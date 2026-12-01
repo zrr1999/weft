@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="128" height="128">
+  <img src="brand/weft-icon.svg" alt="weft logo" width="128" height="128">
 </p>
 
 <h1 align="center">weft</h1>
@@ -13,7 +13,7 @@ weft began with Victor Kildahl’s Cra browser. See the
 and the [contributors to the initial import](CONTRIBUTORS.md).
 
 <p align="center">
-  <img src="docs/screenshots/cra.jpg" alt="Cra with favorites, a space with pinned tabs and folders, and a split view in the sidebar" width="760">
+  <img src="docs/screenshots/weft-welcome.jpg" alt="weft’s Mac welcome screen with its woven W and paper ribbon artwork" width="760">
 </p>
 
 Arc ends on 22 December 2026. weft keeps the parts of it worth keeping: spaces, pinned tabs
@@ -131,11 +131,7 @@ sponsoring it pays for the Chromium updates, the Apple signing and the time it t
 keep a browser going. It unlocks nothing in the app, and every feature stays free for
 everyone.
 
-<p align="center">
-  <a href="https://github.com/sponsors/VictorKildahl"><img alt="Sponsor on GitHub" src="docs/assets/sponsor.png" width="272" height="60"></a>
-</p>
-
-<p align="center"><a href="https://crabrowser.app/support">Where the money goes</a></p>
+[Sponsor upstream Cra](https://github.com/sponsors/VictorKildahl) · [How Cra uses sponsorships](https://crabrowser.app/support)
 
 ### iPhone
 
@@ -162,7 +158,7 @@ layout, scripting hooks and test instances.
 ## Licence
 
 The source is available under the [MIT License](LICENSE). Third-party notices accompany
-the [app assets](resources/licenses), [Arc-style icons](brand/arc-icons/LICENSE),
+the [app assets](resources/licenses), [original icon artwork](brand/arc-icons/LICENSE),
 [Chromium patches](engine/chromium/patches/ungoogled/LICENSE) and
 [blocklists](resources/blocklist/NOTICE.txt). Arc is a trademark of The Browser Company.
 weft and Cra are maintained independently of The Browser Company.

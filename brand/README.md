@@ -1,28 +1,16 @@
-# Cra brand marks
+# weft artwork
 
-Chosen 2026-10-24 from the layered explorations. The mark is built from translucent
-ribbons that multiply where they overlap, wrapped in a white sticker edge.
+The W folds two ribbons into a double V. A narrow gap under the flax tip remains visible in the monochrome menu bar mark.
 
-| File | Use |
-|---|---|
-| `cra-segments.svg` | **Primary mark.** A C cut into four coloured segments. Transparent background: nav, documents, hero. |
-| `cra-segments-mono.svg` | Single colour, inherits `currentColor`: footer, sidebar, favicons on busy backgrounds. |
-| `cra-segments-icon.svg` | App icon: the mark on the sand tile with a soft shadow. Source for `website/src/app/icon.svg` and the macOS `.icns`. |
+The editable drawing is [weft-mark.svg](../resources/brand/weft-mark.svg). The macOS app displays it directly. The iPhone launch screen, onboarding and widgets use vector copies. The three named paths also supply the layers of the adaptive app icon. The thirteen picker IDs are shared with existing user settings.
 
-## Colours
+To regenerate the icons on macOS with Xcode and librsvg installed, run `scripts/make-app-icons.py`. It exports the README icon, the monochrome mark, the Icon Composer sources, the Dock previews, the legacy ICNS and the iPhone catalogs. Application builds use the checked-in assets. [View the macOS icon picker](../docs/screenshots/weft-icons.png).
 
-| Layer | Hex | Where it lands in Segments |
-|---|---|---|
-| 1 | `#3f6df5` blue | top right, the opening of the C |
-| 2 | `#4fbe7e` green | bottom left |
-| 3 | `#f0574f` coral | top left |
-| 4 | `#f6c34a` yellow | bottom right |
-| Tile | `#f2e3c4` to `#e8d3aa` | the sand gradient behind the icon |
+The welcome screen and installer share the [woven paper artwork](../resources/brand/weft-weave.jpg). Run `swift scripts/make-dmg-background.swift` to render it with the installation instruction and arrow at Finder’s window size.
 
-Ribbons are drawn at 92% opacity with `mix-blend-mode: multiply`, so overlaps go darker.
-On dark backgrounds use normal blending (the site's `LogoMark` does this when `onDark` is set).
+<details>
+<summary>ImageGen brief for the paper artwork</summary>
 
-## Regenerating
+Use case: logo-brand supporting editorial photograph. Create one wide landscape artwork, 2:1 composition, for the installer of weft, an independent native browser. A quiet deep petroleum-teal studio field (#15363a). Only along the lowest fifth of the frame and trailing in from the bottom right, several broad strips of pale flax and sea-glass mint paper ribbon cross over and under one another at an oblique angle in a restrained architectural twill. Tight macro product photograph, subtle paper grain, soft directional light, a few natural folded edges and short cast shadows. Keep the top three quarters and the center of the canvas clean, nearly uniform dark teal, so interface elements placed there later will be legible. Editorial and tactile, graphic scale, no letters, logos, labels, arrows, devices, mockups, icons, or border.
 
-The geometry lives in `website/src/components/site/brand-marks.ts`, written by the same
-script that produced these files. Change the colours there and in this file together.
+</details>

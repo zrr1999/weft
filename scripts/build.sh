@@ -82,9 +82,7 @@ if [ "$EXE" = CraEngine ]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dk.kildahl.cra.engine" -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
 fi
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
-# Cra's icon is Gilad's Icon Composer icon (resources/AppIcon.icon, PR #690). macOS 26 and later draw it in the Dark,
-# Clear and Tinted icon styles only from the bundle's catalog (Assets.car, named by CFBundleIconName, GitHub #739); the
-# .icns actool renders from it is the icon on macOS 14 and 15, the Alerts helper's and the DMG's.
+# The catalog gives macOS its adaptive icon appearances (#739). The .icns also serves older systems and the installer.
 ICON_OUT="build/app-icon"
 rm -rf "$ICON_OUT"
 scripts/compile-app-icon.sh "$ICON_OUT" > /dev/null
@@ -107,13 +105,17 @@ cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins
 if [ "$ENGINE" = chromium ]; then
   FW_NAME="Cra Framework"
   ditto "$CRA_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
-  # Chrome's helpers name Chromium's icon in an asset catalog, which macOS prefers to their app.icns (Cra's, from
-  # engine/chromium/apply.sh): without the catalog they show Cra's icon in notifications and their prompt.
-  for helper in "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/"*/Helpers/*.app; do
+  FRAMEWORK="$APP/Contents/Frameworks/$FW_NAME.framework"
+  cp resources/brand/weft-product-32.png "$FRAMEWORK/Resources/product_logo_32.png"
+  # The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
+  for helper in "$FRAMEWORK"/Helpers/*.app; do
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
     case "$helper" in
-      *"Alerts).app") /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist" ;;
+      *"Alerts).app")
+        cp "$ICON_OUT/AppIcon.icns" "$helper/Contents/Resources/app.icns"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist"
+        ;;
     esac
   done
 else

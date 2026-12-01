@@ -9,6 +9,8 @@ import SwiftUI
 struct ImportArtPanel: View {
     let model: ImportFlowModel
     let colors: ImportColors
+    private static let weave = Bundle.main.url(forResource: "weft-weave", withExtension: "jpg", subdirectory: "brand")
+        .flatMap(NSImage.init(contentsOf:))
 
     var body: some View {
         // Dia paints the default browser step warm (RebrandDefaultBrowserScreenshot).
@@ -39,8 +41,12 @@ struct ImportArtPanel: View {
             case .progress:
                 BadgeRing(model: model, colors: colors, accent: accent(model.previewTheme))
             case .cover, .privacy:
-                // Cover and privacy show only the painted backdrop.
-                EmptyView()
+                if let weave = Self.weave {
+                    Image(nsImage: weave).resizable().scaledToFill()
+                        .frame(width: 477, height: 544, alignment: .bottomTrailing)
+                        .scaleEffect(1.7, anchor: .bottomTrailing)
+                        .accessibilityHidden(true)
+                }
             case .personalization:
                 // A live preview of a Cra window in the picked theme colour and layout.
                 WindowMock(theme: theme, colors: colors, origin: CGPoint(x: 90, y: 80), sidebarWidth: 210,

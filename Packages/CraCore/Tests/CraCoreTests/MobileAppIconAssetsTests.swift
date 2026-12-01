@@ -5,8 +5,7 @@ import Testing
 struct MobileAppIconAssetsTests {
     /// Every icon the iPhone offers is in its asset catalog, as an icon set iOS can switch to and the picture the
     /// pickers show: 1024 px and without an alpha channel, which App Store Connect refuses. Without its set,
-    /// `setAlternateIconName` fails and the home screen keeps the old icon (scripts/make-arc-icons.swift --ios and
-    /// scripts/make-app-icons.swift --ios write them).
+    /// `setAlternateIconName` fails and the home screen keeps the old icon.
     @Test func everyIconHasItsSetAndPicture() throws {
         let catalog = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -49,6 +48,22 @@ struct MobileAppIconAssetsTests {
         #expect(platforms?["squares"] as? String == "shared", "the icon is drawn for the iPhone's square icons too")
         let flat = root.appendingPathComponent("iOS/Cra/Resources/Assets.xcassets/AppIcon.appiconset")
         #expect(!FileManager.default.fileExists(atPath: flat.path), "a flat AppIcon.appiconset shadows the adaptive icon")
+    }
+
+    @Test func theLaunchAndWidgetMarksMatchTheMacArtwork() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let mark = try Data(contentsOf: root.appendingPathComponent("resources/brand/weft-mark.svg"))
+        for path in ["iOS/Cra/Resources/Assets.xcassets/LaunchMark.imageset",
+                     "iOS/CraWidgets/Assets.xcassets/WidgetMark.imageset"] {
+            let folder = root.appendingPathComponent(path)
+            let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("Contents.json"))) as? [String: Any]
+            let entries = try #require(catalog?["images"] as? [[String: String]])
+            let file = try #require(entries.first?["filename"])
+            #expect(entries.count == 1 && (catalog?["properties"] as? [String: Bool])?["preserves-vector-representation"] == true)
+            #expect(try Data(contentsOf: folder.appendingPathComponent(file)) == mark)
+        }
     }
 
     private static func isFolder(_ url: URL) -> Bool {

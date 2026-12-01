@@ -29,7 +29,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     lazy var favorites = FavoritesStore(directory: LaunchOptions.dataDirectory)
 
     let backdrop = BackdropView()
-    /// The empty home screen: Cra's logo, which spins when flicked, with dots a finger stirs under it
+    /// The empty home screen: the weft mark, which spins when flicked, with dots a finger stirs under it
     /// (`MobileEmptyHome`) and "Tap to search" over the pill.
     let logo = FidgetLogoView(image: UIImage(named: "LaunchMark"))
     let dotField = DotFieldView()

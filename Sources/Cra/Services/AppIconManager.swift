@@ -3,7 +3,7 @@ import Security
 import Observation
 import UniformTypeIdentifiers
 
-/// The app icon picked in Settings ▸ General: the bundled Segments icon, one of the
+/// The app icon picked in Settings ▸ General: the bundled weft icon, one of the
 /// alternates in resources/app-icons, or an image of the user's own. Arc does the same
 /// (AppIconClient + a Dock tile plug-in): the running app swaps
 /// `NSApp.applicationIconImage`, and CraDockTile keeps the choice in the Dock after Cra
@@ -21,12 +21,9 @@ final class AppIconManager {
 
     static let defaultID = "segments"
     static let customID = "custom"
-    /// Segments, then Arc's own icon set in Arc's order (its AppIcon cases: original, candy, hologram, neon,
-    /// flutedGlass, schoolbook, colorful, and the canary and Early Birds channel icons), redrawn around Cra's C
-    /// by Provok (github.com/mat-up/cra-icons, MIT; sources in brand/arc-icons), then Cra's earlier alternates.
-    /// Original is Gilad's, with the white border round the C like Segments (resources/AppIcon-Original.icon, PR #935).
+    /// Preset IDs are also stored by the Dock tile plug-in.
     static let presets = [
-        Option(id: defaultID, name: "Segments"),
+        Option(id: defaultID, name: "weft"),
         Option(id: "original", name: "Original"),
         Option(id: "candy", name: "Candy"),
         Option(id: "hologram", name: "Hologram"),

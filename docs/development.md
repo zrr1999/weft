@@ -437,10 +437,7 @@ raw `NSVisualEffectView.Material` value, `alpha` scales the gradient opacity.
 
 ## Brand assets
 
-Logo sources are in `brand/` (see `brand/README.md`). `resources/brand/*.png` are WebKit
-renders of them (so the multiply blends survive) used by `BrandMark`, and
-`resources/AppIcon.icns` is built from `brand/cra-segments-icon.svg` (render at 1024 px,
-`iconutil`). The marketing site lives in a separate private repository.
+The Mac and iPhone use the same editable W. See the [artwork sources and export commands](../brand/README.md) for the app icon, alternate palettes, menu bar mark, widgets and installer.
 
 ## Releasing
 
