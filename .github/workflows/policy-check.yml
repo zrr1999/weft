@@ -1,0 +1,56 @@
+name: Policy - Check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: policy-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-message:
+    name: PR message
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            .github/pull_request_template.md
+            zendev.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Use the policy from the base branch when it already exists
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_policy=$(git ls-tree --name-only "$BASE_SHA" -- zendev.toml)
+          if [[ -n "$base_policy" ]]; then
+            git restore --source="$BASE_SHA" -- zendev.toml .github/pull_request_template.md
+          fi
+
+      - name: Read the current PR title and body
+        id: pr
+        uses: octokit/request-action@b91aabaa861c777dcdb14e2387e30eddf04619ae # v3.0.0
+        with:
+          route: GET /repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Check PR title
+        uses: zendev-lab/zendev/actions/validate-title@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        with:
+          text: ${{ fromJSON(steps.pr.outputs.data).title }}
+
+      - name: Check PR body
+        if: ${{ fromJSON(steps.pr.outputs.data).user.type != 'Bot' }}
+        uses: zendev-lab/zendev/actions/validate-body@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        with:
+          body: ${{ fromJSON(steps.pr.outputs.data).body }}

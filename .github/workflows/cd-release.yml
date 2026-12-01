@@ -1,0 +1,203 @@
+name: CD - Release
+
+# Publish by pushing a new v-prefixed version tag.
+# Signing and notarization run when the secrets below exist; otherwise the
+# job publishes an ad-hoc build with install steps from release-notes-unsigned.md.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   MACOS_CERTIFICATE_P12        base64 of the Developer ID Application .p12
+#   MACOS_CERTIFICATE_PASSWORD   password of that .p12
+#   MACOS_SIGN_IDENTITY          e.g. "Developer ID Application: Example Name (TEAMID)"
+#   APPLE_ID                     Apple ID used for notarization
+#   APPLE_TEAM_ID                10-character team id
+#   APPLE_APP_PASSWORD           app-specific password for that Apple ID
+#   APPLE_API_KEY_P8             optional, preferred: an App Store Connect API key (.p8 text) with the
+#   APPLE_API_KEY_ID             Developer role, its key id and the issuer id. notarize.sh uses it in
+#   APPLE_API_ISSUER             place of the Apple ID, which breaks with a revoked app password.
+#   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account cra -x),
+#                                required: installed copies only accept updates it signed
+#   MACOS_PROVISIONING_PROFILE   optional, base64 of the Developer ID provisioning profile
+#                                for dk.kildahl.cra: turns on passkeys (docs/release.md)
+#   CRA_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
+#                                turns on Safe Browsing (docs/release.md)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build (without the v)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, sign and notarize for Apple silicon
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      CRA_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+      # The secrets context is not allowed in step `if`s, so resolve it once here.
+      HAS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.cert.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Normalise version
+        id: version
+        run: |
+          version="${CRA_VERSION#v}"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){2}([+-][0-9A-Za-z.+-]+)?$ ]] || { echo "Invalid release version" >&2; exit 1; }
+          echo "CRA_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Import signing certificate
+        id: cert
+        if: ${{ env.HAS_CERT == 'true' }}
+        env:
+          P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+        run: |
+          if [ -n "$PROFILE_BASE64" ]; then
+            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Cra.provisionprofile"
+            echo "CRA_PROVISIONING_PROFILE=$RUNNER_TEMP/Cra.provisionprofile" >> "$GITHUB_ENV"
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          keychain_key="$(openssl rand -hex 32)"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$keychain_key" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$keychain_key" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_key" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # Notarization by App Store Connect API key (a Developer-role team key) when its secrets are set:
+      # it doesn't break when an app-specific password is revoked or the Apple ID is locked, which
+      # stopped 0.1.47's rerun with HTTP 401. Without them notarize.sh uses the Apple ID below.
+      - name: Notary API key
+        env:
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -n "$API_KEY_P8" ] && [ -n "$API_KEY_ID" ] && [ -n "$API_ISSUER" ]; then
+            printf '%s\n' "$API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+            chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+            { echo "NOTARY_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"; echo "NOTARY_API_KEY_ID=$API_KEY_ID"; echo "NOTARY_API_ISSUER=$API_ISSUER"; } >> "$GITHUB_ENV"
+            echo "Notarizing with API key $API_KEY_ID"
+          else
+            echo "No API key secrets: notarizing with the Apple ID"
+          fi
+
+      # A rerun of a job that stopped while Apple was still checking (its wait ran out, or the job was
+      # cancelled) gets the signed app, DMG and submission id the failed attempt kept, so release.sh
+      # waits for that submission instead of building and submitting again.
+      - name: Pick up a pending notarization
+        id: pending
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pending-${{ env.CRA_VERSION }}-arm64
+          path: build/pending
+
+      - name: Build, sign, notarize, package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRA_RESUME: ${{ steps.pending.outcome == 'success' && 'build/pending' || '' }}
+          CRA_SIGN_IDENTITY: ${{ steps.cert.outputs.signed == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          CRA_GOOGLE_API_KEY: ${{ secrets.CRA_GOOGLE_API_KEY }}
+          # The repository variable CRA_ALLOW_OLD_ENGINE=1 ships the pinned engine past release.sh's check
+          # (docs/release.md). Delete the variable after the release.
+          CRA_ALLOW_OLD_ENGINE: ${{ vars.CRA_ALLOW_OLD_ENGINE }}
+        run: scripts/release.sh
+
+      - name: Keep a pending notarization
+        if: ${{ failure() || cancelled() }}
+        run: scripts/keep-pending.sh build/keep
+
+      - name: Upload the pending notarization
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pending-${{ env.CRA_VERSION }}-arm64
+          path: build/keep
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weft-${{ env.CRA_VERSION }}-arm64
+          path: |
+            build/dist/weft.dmg
+            build/dist/weft.zip
+            build/dist/appcast.xml
+            build/dist/appcast-stable.xml
+            build/dist/SHA256SUMS.txt
+            build/dist/web-features-arm64.txt
+            build/dist/snapshots-arm64.txt
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      CRA_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: weft-${{ env.CRA_VERSION }}-arm64
+          path: dist
+
+      - name: Verify the distribution
+        working-directory: dist
+        run: |
+          for file in weft.dmg weft.zip appcast.xml appcast-stable.xml; do test -s "$file"; done
+          sha256sum --check --strict SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.build.outputs.signed == 'true' }}
+        run: |
+          NOTES="$RUNNER_TEMP/notes.md"
+          echo "weft ${CRA_VERSION} for macOS 14 and later, on Apple silicon." > "$NOTES"
+          echo >> "$NOTES"
+          # Unsigned builds stay regular releases: releases/latest (the website and
+          # scripts/install.sh) skips pre-releases.
+          if [ "$SIGNED" = "true" ]; then
+            echo "Download \`weft.dmg\` below, open it and drag weft to Applications." >> "$NOTES"
+          else
+            cat .github/release-notes-unsigned.md >> "$NOTES"
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "weft ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag

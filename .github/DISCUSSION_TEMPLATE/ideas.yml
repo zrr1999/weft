@@ -1,0 +1,20 @@
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do in weft?
+      description: Describe the task and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: A sketch or a recording can help explain the interaction.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Upvote an existing idea if it covers your use case. Unpinned ideas with fewer
+        than five votes after 60 days are closed unless a maintainer marks them planned.

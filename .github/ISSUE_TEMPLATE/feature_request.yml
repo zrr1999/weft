@@ -1,0 +1,25 @@
+name: Feature request
+description: Request a change to weft on Mac or iPhone.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app
+      options:
+        - Mac
+        - iPhone
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do?
+      description: Describe what you are trying to do and where the current browser gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: arc
+    attributes:
+      label: Expected behavior
+      description: If Arc or Arc Search handles this well, describe the interaction or attach a recording.

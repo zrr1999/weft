@@ -1,0 +1,47 @@
+name: Policy - Issue Labels
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  label:
+    name: Apply the platform from the issue form
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Sync platform label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          # Read the current issue so an earlier edit cannot restore an outdated label.
+          issue=$(gh issue view "$NUMBER" --json body,labels)
+          app=$(jq -r '.body' <<< "$issue" | tr -d '\r' | awk '/^### Which app$/ {found=1; next} found && NF {print; exit}')
+          case "$app" in
+            Mac) label=mac; other=iphone ;;
+            iPhone) label=iphone; other=mac ;;
+            *) exit 0 ;;
+          esac
+          edit=()
+          if ! jq -e --arg l "$label" 'any(.labels[]; .name == $l)' <<< "$issue" > /dev/null; then
+            # Two new issues may introduce the same platform label concurrently.
+            endpoint="repos/$GH_REPO/labels/$label"
+            gh api --silent "$endpoint" 2>/dev/null ||
+              gh label create "$label" --color 1d76db --description "$app app" ||
+              gh api --silent "$endpoint"
+            edit+=(--add-label "$label")
+          fi
+          if jq -e --arg l "$other" 'any(.labels[]; .name == $l)' <<< "$issue" > /dev/null; then
+            edit+=(--remove-label "$other")
+          fi
+          if (( ${#edit[@]} )); then gh issue edit "$NUMBER" "${edit[@]}"; fi

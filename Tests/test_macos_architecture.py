@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Check the supported build target and installer before they touch a real installation."""
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class MacArchitectureTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.command("uname", 'case "$1" in -s) echo Darwin ;; -m) echo "$MACHINE" ;; esac')
+        self.command("sysctl", 'test "$*" = "-n hw.optional.arm64" && echo "$ARM_HARDWARE"')
+        self.command("sw_vers", "echo 14.0")
+        self.command("curl", 'printf "%s\\n" "$@" > "$REQUEST"; exit 22')
+        self.env = {
+            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "MACHINE": "arm64",
+            "ARM_HARDWARE": "1",
+            "REQUEST": str(self.root / "request"),
+            "CRA_INSTALL_DIR": str(self.root / "Applications"),
+            "HOME": str(self.root),
+        }
+
+    def command(self, name, body):
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body + "\n")
+        path.chmod(0o755)
+
+    def script(self, name, **variables):
+        return subprocess.run([str(ROOT / "scripts" / name)], env=self.env | variables,
+                              capture_output=True, text=True)
+
+    def test_build_requires_a_native_arm64_host_and_target(self):
+        self.assertEqual(self.script("require-arm64.sh").returncode, 0)
+        for overrides in ({"MACHINE": "x86_64"}, {"CRA_ARCH": "x86_64"}, {"CRA_ARCHS": "arm64 x86_64"},
+                          {"ENGINE_CPU": "x64"}, {"CEF_TARGET_ARCH": "x64"}, {"CEF_ARCH": "macosx64"}):
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(self.script("require-arm64.sh", **overrides).returncode, 0)
+
+    def test_intel_install_stops_before_a_download_or_directory_change(self):
+        result = self.script("install.sh", MACHINE="x86_64", ARM_HARDWARE="0")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Apple silicon", result.stderr)
+        self.assertFalse(Path(self.env["REQUEST"]).exists())
+        self.assertFalse(Path(self.env["CRA_INSTALL_DIR"]).exists())
+
+    def test_installer_keeps_the_installed_app_when_the_archive_has_the_wrong_architecture(self):
+        self.command("curl", "exit 0")
+        self.command("ditto", 'mkdir -p "$4/weft.app"')
+        self.command("lipo", 'echo "$BUNDLE_ARCHS"')
+        installed = Path(self.env["CRA_INSTALL_DIR"]) / "weft.app"
+        installed.mkdir(parents=True)
+        marker = installed / "existing-copy"
+        marker.touch()
+        for archs in ("x86_64", "x86_64 arm64"):
+            with self.subTest(archs=archs):
+                result = self.script("install.sh", BUNDLE_ARCHS=archs)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("arm64 weft build", result.stderr)
+                self.assertTrue(marker.exists())
+
+    def test_native_and_translated_shells_request_the_same_arm64_archive(self):
+        for machine in ("arm64", "x86_64"):
+            with self.subTest(machine=machine):
+                request = Path(self.env["REQUEST"])
+                request.unlink(missing_ok=True)
+                result = self.script("install.sh", MACHINE=machine)
+                self.assertIn("download failed", result.stderr)
+                self.assertEqual(request.read_text().splitlines()[-1],
+                                 "https://github.com/zrr1999/weft/releases/latest/download/weft.zip")
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires the macOS Mach-O tools")
+    def test_native_app_rejects_intel_code_in_embedded_helpers(self):
+        app = self.root / "weft.app"
+        contents = app / "Contents"
+        main = contents / "MacOS/weft"
+        main.parent.mkdir(parents=True)
+        (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": main.name}))
+        helper = contents / "Frameworks/Update Helper.app/Contents/MacOS/Helper"
+        helper.parent.mkdir(parents=True)
+        intel = self.root / "intel"
+        for arch, output in (("arm64", main), ("x86_64", intel)):
+            subprocess.run(["xcrun", "clang", "-arch", arch, "-x", "c", "-", "-o", output],
+                           input=b"int main(void) { return 0; }", check=True)
+        checker = [ROOT / "scripts/check-app-arch.sh", app]
+        shutil.copy2(main, helper)
+        subprocess.run(checker, check=True)
+        shutil.copy2(intel, helper)
+        for kind in ("Intel", "universal"):
+            with self.subTest(kind=kind):
+                if kind == "universal":
+                    subprocess.run(["lipo", "-create", main, intel, "-output", helper], check=True)
+                result = subprocess.run(checker, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(str(helper), result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

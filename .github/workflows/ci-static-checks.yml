@@ -1,0 +1,36 @@
+name: CI - Static Checks
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check GitHub workflows
+        run: |
+          python3 -m venv "$RUNNER_TEMP/workflow-lint"
+          "$RUNNER_TEMP/workflow-lint/bin/pip" install --only-binary=:all: jactionlint==2.4.0
+          "$RUNNER_TEMP/workflow-lint/bin/jactionlint" --no-online .github/workflows/*.yml
+      - name: Check source rules, harness registration and shipped regression tests
+        run: |
+          python3 -I scripts/lint.py
+          python3 Tests/test_harnesses.py
+          python3 -I scripts/promises.py
+          python3 Tests/test_promises.py

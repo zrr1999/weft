@@ -1,0 +1,124 @@
+import Foundation
+
+/// Arc's Library ▸ Media (HomeButton/Pages/Media, Arc 1.172.1): the images and videos in a few
+/// of the Mac's folders, newest first, in a two-column grid, searched by file name. Arc reads the
+/// folders itself (no Spotlight) and shows nothing until "Show Media" is pressed, since reading
+/// Desktop and Documents asks macOS for access. The right-click menu on the Library button picks
+/// the folders ("Show media": Documents, Desktop, Screenshots, Arc Captures, Downloads; Cra saves
+/// captures where you choose, so it has no captures folder).
+public enum MediaLibrary {
+    public enum Folder: String, Codable, CaseIterable, Sendable {
+        case documents, desktop, screenshots, downloads
+
+        public var title: String {
+            switch self {
+            case .documents: "Documents"
+            case .desktop: "Desktop"
+            case .screenshots: "Screenshots"
+            case .downloads: "Downloads"
+            }
+        }
+    }
+
+    public struct File: Equatable, Sendable {
+        public var path: String
+        public var date: Date
+        public init(path: String, date: Date) {
+            self.path = path
+            self.date = date
+        }
+        public var name: String { (path as NSString).lastPathComponent }
+    }
+
+    /// What counts as media: pictures and videos Quick Look can draw.
+    static let extensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "tif", "bmp", "avif",
+                                          "mov", "mp4", "m4v"]
+
+    public static func isMedia(_ path: String) -> Bool {
+        extensions.contains((path as NSString).pathExtension.lowercased()) && !(path as NSString).lastPathComponent.hasPrefix(".")
+    }
+
+    /// The grid's files: media only, each path once (Screenshots is often the Desktop), newest
+    /// first, those whose name holds the query, at most `limit`.
+    public static func shown(_ files: [File], query: String, hidden: Set<String> = [], limit: Int = 500) -> [File] {
+        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        var seen = Set<String>()
+        return files
+            .filter { isMedia($0.path) && !hidden.contains($0.path) && seen.insert($0.path).inserted }
+            .filter { needle.isEmpty || $0.name.lowercased().contains(needle) }
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.path < $1.path }
+            .prefix(limit).map { $0 }
+    }
+
+    /// Arc's menu on a picked picture or video (its tile's right-click and the preview's ⋯), 8 Nov 2026:
+    /// Copy Image, —, Send via iMessage, AirDrop, —, Show in Finder, —, Hide from Arc.
+    public enum Action: CaseIterable, Sendable {
+        case copy, sendMessage, airDrop, showInFinder, hide
+
+        public func title(isVideo: Bool) -> String {
+            switch self {
+            case .copy: return isVideo ? "Copy Video" : "Copy Image"
+            case .sendMessage: return "Send via iMessage"
+            case .airDrop: return "AirDrop"
+            case .showInFinder: return "Show in Finder"
+            case .hide: return "Hide from weft"
+            }
+        }
+
+        /// A line goes before these.
+        public var startsGroup: Bool { self == .sendMessage || self == .showInFinder || self == .hide }
+    }
+
+    public static func isVideo(_ path: String) -> Bool { ["mov", "mp4", "m4v"].contains((path as NSString).pathExtension.lowercased()) }
+
+    /// What a scan keeps while it reads the folders one file at a time: the newest `limit` media files whose name
+    /// holds the query, each path once, the hidden left out. The query and the hidden apply to every file read, not
+    /// to the newest 500 after: a search in a Downloads folder of thousands of pictures found only what was among its
+    /// newest 500 (30 Nov 2026). Only a file `wants` takes is worth reading the date of, and nothing grows with the
+    /// folder: a path met twice (Screenshots is often the Desktop) has one date, so it meets itself among the kept.
+    public struct Newest: Sendable {
+        private let needle: String
+        private let hidden: Set<String>
+        private let limit: Int
+        /// Newest first, as `shown` orders them.
+        public private(set) var files: [File] = []
+
+        public init(query: String, hidden: Set<String> = [], limit: Int = 500) {
+            needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+            self.hidden = hidden
+            self.limit = limit
+        }
+
+        /// Whether the file at `path` can be one of them: media, not hidden, its name holding the query.
+        public func wants(_ path: String) -> Bool {
+            isMedia(path) && !hidden.contains(path) && (needle.isEmpty || (path as NSString).lastPathComponent.lowercased().contains(needle))
+        }
+
+        /// A file `wants` took, with its date.
+        public mutating func add(_ file: File) {
+            guard limit > 0 else { return }
+            if files.count == limit, let last = files.last, !Self.newer(file, last) { return }
+            var lo = 0, hi = files.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if Self.newer(files[mid], file) { lo = mid + 1 } else { hi = mid }
+            }
+            if lo < files.count, files[lo].path == file.path { return }
+            files.insert(file, at: lo)
+            if files.count > limit { files.removeLast() }
+        }
+
+        static func newer(_ a: File, _ b: File) -> Bool { a.date != b.date ? a.date > b.date : a.path < b.path }
+    }
+
+    /// The Media page with no tile: "Nothing here yet!" with a hint while the folders hold nothing, "No matches" while a
+    /// search finds nothing. The scan applies the search itself (Newest), so an empty scan alone doesn't say which.
+    public static func emptyState(scanned: [File], query: String) -> (title: String, explains: Bool) {
+        scanned.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty ? ("Nothing here yet!", true) : ("No matches", false)
+    }
+
+    /// Two to a row, as Arc's grid lays them out.
+    public static func rows(_ files: [File]) -> [[File]] {
+        stride(from: 0, to: files.count, by: 2).map { Array(files[$0..<min($0 + 2, files.count)]) }
+    }
+}

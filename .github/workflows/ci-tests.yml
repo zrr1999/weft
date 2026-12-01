@@ -1,0 +1,160 @@
+name: CI - Tests
+
+# Documentation changes only need the static checks. The queue tests the merged tree.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    # No Chromium download: Packages/CraCore and the harnesses compile only the files they test.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # CraCore as the harnesses link it (scripts/harness-cracore.sh), kept between runs: a change that
+      # leaves CraCore alone links the last one instead of building it. The script checks the sources,
+      # flags and compiler itself, so a copy that doesn't match is rebuilt, never used.
+      - name: Compiler version
+        id: swift
+        run: echo "hash=$(xcrun swiftc --version 2>&1 | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore CraCore for the harnesses
+        id: cracore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/harness-cracore
+            !build/harness-cracore/.building.*
+          key: harness-cracore-${{ runner.arch }}-${{ steps.swift.outputs.hash }}-${{ hashFiles('Packages/CraCore/Sources/CraCore/**/*.swift', 'scripts/harness-cracore.sh') }}
+
+      # Every test once, compiled with coverage; a failing test fails this step with its output.
+      # Gates: changed lines under test >= 70 %, CraCore >= 85 % (docs/testing.md).
+      - name: CraCore, harnesses and coverage
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            scripts/test.sh
+          else
+            scripts/coverage.py --base "$BASE_SHA"
+          fi
+
+      # Also when a test failed: the library was built either way.
+      - name: Keep CraCore for the harnesses
+        if: always() && steps.cracore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/harness-cracore
+            !build/harness-cracore/.building.*
+          key: ${{ steps.cracore.outputs.cache-primary-key }}
+
+  iphone:
+    name: Build the iPhone app
+    # No Chromium and no signing: the app, its widgets and share extension for the simulator.
+    # Its UI tests (docs/ios.md) take over ten minutes and run on a Mac, not here.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build for the iOS simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+
+      - name: Verify simulator bundle names and architectures
+        run: |
+          shopt -s nullglob
+          app=build/ios/Build/Products/Debug-iphonesimulator/weft.app
+          for bundle in "$app" "$app/PlugIns/CraShare.appex" "$app/PlugIns/CraWidgets.appex"; do
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$bundle/Info.plist")" = weft
+            exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Info.plist")
+            for binary in "$bundle/$exe" "$bundle"/*.dylib; do
+              test "$(lipo -archs "$binary")" = arm64
+            done
+          done
+
+      - name: The app icon follows the Home Screen's Light, Dark and Tinted styles
+        # From iOS/Cra/Resources/AppIcon.icon (GitHub #952): actool compiles one icon stack per style.
+        run: |
+          info="$(xcrun assetutil --info build/ios/Build/Products/Debug-iphonesimulator/weft.app/Assets.car)"
+          for style in UIAppearanceLight UIAppearanceDark ISAppearanceTintable; do
+            python3 -c 'import json, sys; sys.exit(not any(a.get("Name") == "AppIcon" and a.get("AssetType") == "IconImageStack" and a.get("Appearance") == sys.argv[1] for a in json.loads(sys.stdin.read())[1:]))' "$style" <<< "$info" ||
+              { echo "Assets.car has no AppIcon stack for $style"; exit 1; }
+          done
+
+  build:
+    name: Build weft.app
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      APP: build/weft.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test installer and embedded binary architectures
+        run: python3 Tests/test_macos_architecture.py
+
+      - name: Cache the engine
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/engine
+          key: engine-arm64-${{ hashFiles('scripts/fetch-engine.sh') }}
+
+      - name: Build and verify the app bundle
+        run: |
+          scripts/build.sh debug
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Contents/Info.plist")" = weft
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
+          scripts/check-app-arch.sh "$APP"
+
+      - name: Keep the app icon
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-icon
+          path: build/app-icon
+
+      - name: Smoke test
+        continue-on-error: true
+        timeout-minutes: 5
+        run: Tests/smoke-launch.sh "$APP"
+
+      - name: Scenario
+        continue-on-error: true
+        timeout-minutes: 5
+        run: scripts/scenario.sh sleep-tabs
+
+      - name: Keep scenario logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenario-logs
+          path: build/scenarios
+          if-no-files-found: ignore
