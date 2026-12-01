@@ -23,7 +23,7 @@ struct ShareAcrossProfilesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Share “\(entry.name)” across Profiles").font(.headline)
-            Text("The profiles you check use \(name(home))’s settings and sign-in for it, and weft installs it from the Chrome Web Store "
+            Text(String(localized: "The profiles you check use \(name(home))’s settings and sign-in for it, and weft installs it from the Chrome Web Store ")
                  + String(localized: "where it’s missing. Websites’ cookies and logins stay each profile’s own."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -31,7 +31,7 @@ struct ShareAcrossProfilesSheet: View {
                 ForEach(ordered, id: \.folder) { p in
                     Toggle(isOn: Binding(get: { p.folder == home || picked.contains(p.folder) },
                                          set: { on in if on { picked.insert(p.folder) } else { picked.remove(p.folder) } })) {
-                        Text(p.folder == home ? "\(p.name) (set up here)" : p.name)
+                        Text(p.folder == home ? String(localized: "\(p.name) (set up here)") : p.name)
                     }
                     .toggleStyle(.checkbox)
                     .disabled(p.folder == home)

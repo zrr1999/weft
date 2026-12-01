@@ -711,13 +711,13 @@ final class PaneToolbarView: NSView {
         menu.addItem(.separator())
         if model.kind == .normal {
             let full = store.settings.toolbarShowsFullURL
-            menu.addItem(ToolbarMenuAction.item(full ? "Hide Full URL" : "Show Full URL", { [weak self] in
+            menu.addItem(ToolbarMenuAction.item(full ? String(localized: "Hide Full URL") : String(localized: "Show Full URL"), { [weak self] in
                 self?.store.settings.toolbarShowsFullURL.toggle()
             }))
         }
         // The page's own toolbar, not a split pane's or the developer bar: those never hide.
         if ui.splitPaneIDs.count <= 1, model.kind == .normal {
-            let hides = ToolbarMenuAction.item("Automatically Hide Toolbar", { [weak self] in self?.store.settings.autoHideToolbar.toggle() })
+            let hides = ToolbarMenuAction.item(String(localized: "Automatically Hide Toolbar"), { [weak self] in self?.store.settings.autoHideToolbar.toggle() })
             hides.state = store.settings.autoHideToolbar ? .on : .off
             menu.addItem(hides)
         }
@@ -731,7 +731,7 @@ final class PaneToolbarView: NSView {
         actions.focusPane(id)
         let menu = NSMenu()
         let items: [(String, String, () -> Void)?] = [
-            ("Separate Tab from Split", "separateFromSplit", { [weak self] in self?.actions.separatePane(id) }),
+            (String(localized: "Separate Tab from Split"), "separateFromSplit", { [weak self] in self?.actions.separatePane(id) }),
             ("Flip Split View Orientation", "flipSplitOrientation", { [weak self] in self?.actions.performAction("flipSplitOrientation") }),
             nil,
             ("Copy Link", "copyURL", { [weak self] in self?.actions.performAction("copyURL") }),
@@ -985,7 +985,7 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     private var resignObserver: NSObjectProtocol?
     private var url = ""
     private var ink = NSColor.white
-    private var press = WindowDragGesture(source: "toolbar address")
+    private var press = WindowDragGesture(source: String(localized: "toolbar address"))
     private var contextClick = false
     private let content = NSView()
     private let icon = NSImageView()
@@ -1070,7 +1070,7 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
 
     override func isAccessibilityElement() -> Bool { field == nil }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { url.isEmpty ? "Address" : "Address, \(url)" }
+    override func accessibilityLabel() -> String? { url.isEmpty ? String(localized: "Address") : String(localized: "Address, \(url)") }
     override func accessibilityPerformPress() -> Bool {
         guard field == nil else { return false }
         action()

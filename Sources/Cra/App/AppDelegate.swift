@@ -757,11 +757,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// window_dialog_sheet_visible, active tabs). Little Windows go to the Library on quit,
     /// so an open one waits too.
     func autoUpdateBlocker() -> String? {
-        if DownloadHistory.shared.hasRunningDownloads { return "a download is in progress" }
-        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }) { return "a dialog is open" }
-        if !littleWindows.isEmpty { return "a Little Window is open" }
-        if PictureInPictureChrome.shared.isPlaying { return "Picture in Picture is playing" }
-        if main.isImportVisible { return "the import is open" }
+        if DownloadHistory.shared.hasRunningDownloads { return String(localized: "a download is in progress") }
+        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }) { return String(localized: "a dialog is open") }
+        if !littleWindows.isEmpty { return String(localized: "a Little Window is open") }
+        if PictureInPictureChrome.shared.isPlaying { return String(localized: "Picture in Picture is playing") }
+        if main.isImportVisible { return String(localized: "the import is open") }
         return nil
     }
 
@@ -798,11 +798,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let pages = ChromeCommandPages.order(front: main.currentBrowser, sameWindow: main.browsers.runtimes.values.map(\.browser),
                                              elsewhere: elsewhere)
         if let page = pages.first(where: { $0.runChromeCommand("IDC_TASK_MANAGER") }) {
-            CraLog.note("task manager: opened from \(page === main.currentBrowser ? "the page in front" : "another open page")")
+            CraLog.note("task manager: opened from \(page === main.currentBrowser ? String(localized: "the page in front") : String(localized: "another open page"))")
             return
         }
         CraLog.note("task manager: no page open, \"Open a Page First\"")
-        main.showToast("Open a Page First")
+        main.showToast(String(localized: "Open a Page First"))
     }
 
     func openExternalURL(_ url: String) {
@@ -813,7 +813,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if BoostInstall.isBoostLink(url) {
             main.showWindow(nil)
             if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
-            BoostInstall.offer(url, over: main.window, from: "another app")
+            BoostInstall.offer(url, over: main.window, from: String(localized: "another app"))
             return
         }
         // An easel's Open in Cra (crabrowser.app/easel): asked about first, as a boost is.
@@ -4885,7 +4885,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note("shortcut \(action.id): the page kept it, Use Both offers the next press")
             let keys = bindings.action(action.id)?.primary?.display ?? ""
             let edit = ShinyToast.Action(title: String(localized: "Edit the shortcut")) { [weak self] in self?.showShortcutSettings(action.id) }
-            let text = "Press \(keys) again to \(action.name.trimmingCharacters(in: CharacterSet(charactersIn: "…")))"
+            let text = String(localized: "Press \(keys) again to \(action.name.trimmingCharacters(in: CharacterSet(charactersIn: "…")))")
             // The page is a child window of the browser window or Little Window it shows in.
             var w = window
             while let x = w {
@@ -5060,15 +5060,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let urls = ids.compactMap { store.item($0)?.tab?.url }
             if urls.count > 1 {
                 copy(CleanURL.links(urls))
-                main.showToast("Copied item links")  // Arc's wording, lower case as in Arc
+                main.showToast(String(localized: "Copied item links"))  // Arc's wording, lower case as in Arc
             } else if let url = urls.first.map(CleanURL.withoutTrackers) {
                 copy(url)
-                main.showToast("Copied Current URL", action: .share(url))
+                main.showToast(String(localized: "Copied Current URL"), action: .share(url))
             }
         case "copyURLMarkdown":
             if let c = current, let it = store.item(c), let url = it.tab?.url {
                 copy("[\(it.displayTitle)](\(CleanURL.withoutTrackers(url)))")
-                main.showToast("Copied URL as Markdown")
+                main.showToast(String(localized: "Copied URL as Markdown"))
             }
         case "copyURLQuote": main.copyURLAsQuote()
         case "pasteAndGo":
@@ -5087,7 +5087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let held = NSApp.currentEvent.map { $0.type == .keyDown && $0.modifierFlags.contains(.command) } ?? false
             main.openExtensions(commandHeld: held) { [bindings] e in bindings.action(for: e)?.id == "openExtensions" }
         case "manageExtensions": main.openExtensionsPage()
-        case "cast": if main.currentBrowser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { main.showToast("Nothing to Cast") }
+        case "cast": if main.currentBrowser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { main.showToast(String(localized: "Nothing to Cast")) }
         case "taskManager": openTaskManager()
         case "showArchive": main.showLibrary(.archive)
         case "clearArchive": store.clearArchive()
@@ -5108,7 +5108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             SoftwareUpdater.shared.openReleaseNotes()
         case "copyAppInfo":
             copy(appInfo())
-            main.showToast("Copied weft Info!")  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
+            main.showToast(String(localized: "Copied weft Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
         case "print": main.currentBrowser?.print()
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
@@ -5253,7 +5253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         copy(CraVersion.line(short: info?["CFBundleShortVersionString"] as? String ?? "dev",
                              build: info?["CFBundleVersion"] as? String ?? "",
                              engine: EngineVersion.label(chromium: CraCEFRuntime.chromiumVersion(), cef: CraCEFRuntime.cefVersion())))
-        settingsController?.showToast("weft version copied to clipboard", colors: ShinyToast.colors(main.focusedSpace.theme))
+        settingsController?.showToast(String(localized: "weft version copied to clipboard"), colors: ShinyToast.colors(main.focusedSpace.theme))
     }
 
     private func copy(_ s: String) {

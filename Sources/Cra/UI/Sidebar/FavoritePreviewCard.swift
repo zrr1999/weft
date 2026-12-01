@@ -189,7 +189,7 @@ final class FavoritePreviewCard {
         case .calendar, .notionCalendar, .outlookCalendar:
             // Arc's card shows its timeline whether or not the fetch worked; Cra waits for a first answer.
             guard let state = calendarState(target) else { return nil }
-            let service = SidebarTabPreview.card(for: target.favorite) == .outlookCalendar ? "Outlook" : "Google Calendar"
+            let service = SidebarTabPreview.card(for: target.favorite) == .outlookCalendar ? "Outlook" : String(localized: "Google Calendar")
             return AnyView(CalendarPreviewView(state: state, now: Date(), service: service, actions: calendarActions(target)))
         case .pullRequest:
             guard let item = target.pullRequest() else { return nil }
@@ -239,9 +239,9 @@ final class FavoritePreviewCard {
         let m = NSMenu()
         m.autoenablesItems = false
         MenuItems.add(m, CalendarPreview.lastFetch(calendarState(target)?.fetched, now: Date()), enabled: false) {}
-        MenuItems.add(m, "Refresh") { [weak self] in self?.refreshCalendar(target) }
+        MenuItems.add(m, String(localized: "Refresh")) { [weak self] in self?.refreshCalendar(target) }
         m.addItem(.separator())
-        MenuItems.add(m, SidebarTabPreview.card(for: target.favorite)?.turnOffTitle ?? "Disable Live Calendar") { [weak self] in
+        MenuItems.add(m, SidebarTabPreview.card(for: target.favorite)?.turnOffTitle ?? String(localized: "Disable Live Calendar")) { [weak self] in
             self?.dismiss(animated: false)
             target.turnOff()
         }
@@ -464,8 +464,8 @@ private struct MeetingReminderView: View {
 
     private var when: String {
         let s = Int(event.start.timeIntervalSince(now))
-        if s <= 0 { return "Now · " + CalendarPreview.timeRange(event) }
-        return "In \(max(1, Int(ceil(Double(s) / 60)))) min · " + CalendarPreview.timeRange(event)
+        if s <= 0 { return String(localized: "Now · ") + CalendarPreview.timeRange(event) }
+        return String(localized: "In \(max(1, Int(ceil(Double(s) / 60)))) min · ") + CalendarPreview.timeRange(event)
     }
 
     var body: some View {
@@ -890,7 +890,7 @@ struct CalendarPreviewView: View {
     let state: LiveCalendarClient.State
     let now: Date
     /// Whose sign-in the signed-out card asks for.
-    var service = "Google Calendar"
+    var service = String(localized: "Google Calendar")
     let actions: Actions
 
     static let nowColor = Color(red: 1, green: 0.94, blue: 0.78)
@@ -1039,7 +1039,7 @@ private struct PullRequestPreviewView: View {
     private let amber = Color(red: 210 / 255, green: 153 / 255, blue: 34 / 255)
 
     private var meta: String {
-        (["\(card.repo)#\(card.number)"] + [card.author, card.age.map { "Updated " + $0 }].compactMap { $0 }).joined(separator: " · ")
+        (["\(card.repo)#\(card.number)"] + [card.author, card.age.map { String(localized: "Updated ") + $0 }].compactMap { $0 }).joined(separator: " · ")
     }
 
     var body: some View {
@@ -1056,7 +1056,7 @@ private struct PullRequestPreviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if card.showsStatusRow(reservingChecks: reservesChecksSlot) {
                         FlowRow(spacing: 8) {
-                            if card.draft { status("circle.fill", "Draft", dot: true) }
+                            if card.draft { status("circle.fill", String(localized: "Draft"), dot: true) }
                             // Keep the snapshot's status items in place when checks arrive.
                             if reservesChecksSlot {
                                 ZStack(alignment: .leading) {

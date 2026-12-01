@@ -29,8 +29,8 @@ public enum ExclusiveAccessNotice: Int, Equatable, Sendable {
 
         public var text: String {
             switch self {
-            case .exitFullscreen: "To exit full screen, press ⎋."
-            case .pointerHidden: "Your cursor is hidden. Press 'esc' to show cursor."
+            case .exitFullscreen: String(localized: "To exit full screen, press ⎋.")
+            case .pointerHidden: String(localized: "Your cursor is hidden. Press 'esc' to show cursor.")
             }
         }
     }
@@ -74,7 +74,7 @@ public struct KeyboardLockEscape: Equatable, Sendable {
 
     /// The key cap and the words after it, for ShinyToast.
     public static let againKeys = "⎋"
-    public static let againText = "again to exit fullscreen"
+    public static let againText = String(localized: "again to exit fullscreen")
 
     private var offeredAt: TimeInterval?
 

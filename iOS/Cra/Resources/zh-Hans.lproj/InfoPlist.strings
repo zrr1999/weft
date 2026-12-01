@@ -2,3 +2,6 @@
 "NSMicrophoneUsageDescription" = "使用语音搜索时，weft 会使用麦克风。";
 "NSPhotoLibraryAddUsageDescription" = "weft 会将你选择保存的网页图片添加到照片图库。";
 "NSSpeechRecognitionUsageDescription" = "weft 会在此设备上将语音转换为搜索内容。";
+"Change App Icon" = "更改 App 图标";
+"Voice Search" = "语音搜索";
+"Search" = "搜索";

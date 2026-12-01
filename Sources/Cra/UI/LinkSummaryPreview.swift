@@ -366,7 +366,7 @@ final class LinkSummaryCardView: NSView {
     private typealias L = LinkSummaryCardLayout
     private let banner = CALayer()
     private let summary = NSTextField(wrappingLabelWithString: "")
-    private let empty = NSTextField(labelWithString: "No preview available")
+    private let empty = NSTextField(labelWithString: String(localized: "No preview available"))
     private let title = NSTextField(wrappingLabelWithString: "")
     private let address = NSTextField(labelWithString: "")
     private var rows: [(icon: NSImageView, text: NSTextField)] = []
@@ -583,7 +583,7 @@ final class LinkSummaryCardView: NSView {
         guard let link else { return }
         let menu = NSMenu()
         menu.appearance = NSAppearance(named: .darkAqua)
-        for (title, symbol, action) in [("Copy as Text", "doc.on.doc", #selector(copyAsText)), ("Copy as Image", "photo.on.rectangle", #selector(copyAsImage))] {
+        for (title, symbol, action) in [(String(localized: "Copy as Text"), "doc.on.doc", #selector(copyAsText)), (String(localized: "Copy as Image"), "photo.on.rectangle", #selector(copyAsImage))] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -620,7 +620,7 @@ final class LinkSummaryCardView: NSView {
     /// Plain text and rich text (bold labels), as Arc puts both on the pasteboard.
     @objc private func copyAsText() {
         guard let r = shown?.result else { return }
-        let text = LinkSummaryShare.text(r, attribution: "AI Summary by \(LinkSummaryShareImage.brand)")
+        let text = LinkSummaryShare.text(r, attribution: String(localized: "AI Summary by \(LinkSummaryShareImage.brand)"))
         let rich = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 13)])
         for d in r.details where !d.label.isEmpty {
             let range = (text as NSString).range(of: d.label + ":")

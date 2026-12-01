@@ -84,7 +84,8 @@ jobs:
           set -o pipefail
           xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO build | tail -20
+            SWIFT_EMIT_LOC_STRINGS=YES CODE_SIGNING_ALLOWED=NO build | tail -20
+          python3 -I scripts/check-localization.py --stringsdata build/ios/Build/Intermediates.noindex
 
       - name: Verify simulator bundle names and architectures
         run: |
@@ -129,7 +130,8 @@ jobs:
 
       - name: Build and verify the app bundle
         run: |
-          scripts/build.sh debug
+          CRA_LOCALIZATION_DIR="$RUNNER_TEMP/weft-strings" scripts/build.sh debug
+          python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings"
           codesign --verify --deep --strict --verbose=2 "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Contents/Info.plist")" = weft
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"

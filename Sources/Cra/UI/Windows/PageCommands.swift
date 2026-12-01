@@ -45,10 +45,10 @@ enum PageCommands {
             MainActor.assumeIsolated {
                 let value = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                 let text = (value?["result"] as? [String: Any])?["value"] as? String ?? ""
-                guard let quote = CleanURL.quote(text, url: url) else { host?.showCommandToast("Select Text to Copy as a Quote", action: nil); return }
+                guard let quote = CleanURL.quote(text, url: url) else { host?.showCommandToast(String(localized: "Select Text to Copy as a Quote"), action: nil); return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(quote, forType: .string)
-                host?.showCommandToast("Copied URL as Quote", action: nil)
+                host?.showCommandToast(String(localized: "Copied URL as Quote"), action: nil)
             }
         }
     }
@@ -61,7 +61,7 @@ enum PageCommands {
         let format = SavePageFormat(panel: panel)
         panel.accessoryView = format.view
         let base = page.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        panel.nameFieldStringValue = (base.isEmpty ? "Page" : base) + ".mhtml"
+        panel.nameFieldStringValue = (base.isEmpty ? String(localized: "Page") : base) + ".mhtml"
         panel.canCreateDirectories = true
         panel.beginSheetModal(for: window) { [weak host] response in
             guard response == .OK, let dest = panel.url else { return }
@@ -75,10 +75,10 @@ enum PageCommands {
                     let text = single ? o?["data"] as? String : (o?["result"] as? [String: Any])?["value"] as? String
                     guard let text, (try? Data(text.utf8).write(to: dest, options: .atomic)) != nil else {
                         NSLog("Cra: save page failed: %@", error ?? "no data")
-                        host?.showCommandToast("Couldn’t Save the Page", action: nil)
+                        host?.showCommandToast(String(localized: "Couldn’t Save the Page"), action: nil)
                         return
                     }
-                    host?.showCommandToast("Page Saved", action: nil)
+                    host?.showCommandToast(String(localized: "Page Saved"), action: nil)
                 }
             }
         }
@@ -87,7 +87,7 @@ enum PageCommands {
     /// Arc's "Capture the full page": the whole document, beyond the viewport, as a PNG.
     static func captureFullPage(_ host: PageCommandHost) {
         guard let b = host.commandBrowser else { return }
-        host.showCommandToast("Capture in Progress", action: nil)
+        host.showCommandToast(String(localized: "Capture in Progress"), action: nil)
         // Both completions come on the main queue.
         b.sendDevToolsMethod("Page.getLayoutMetrics", params: "{}") { [weak host] result, error in
             guard let result, let m = try? JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any],
@@ -107,7 +107,7 @@ enum PageCommands {
     /// the layout a site gives an iPhone 15) and captured at 3x, then put back as it was.
     static func capturePortrait(_ host: PageCommandHost) {
         guard let b = host.commandBrowser else { return }
-        host.showCommandToast("Capture in Progress", action: nil)
+        host.showCommandToast(String(localized: "Capture in Progress"), action: nil)
         let metrics = #"{"width":390,"height":844,"deviceScaleFactor":3,"mobile":true}"#
         b.sendDevToolsMethod("Emulation.setDeviceMetricsOverride", params: metrics) { [weak host] _, error in
             MainActor.assumeIsolated {
@@ -135,12 +135,12 @@ enum PageCommands {
         guard let shot, let o = try? JSONSerialization.jsonObject(with: Data(shot.utf8)) as? [String: Any],
               let b64 = o["data"] as? String, let png = Data(base64Encoded: b64), NSImage(data: png) != nil else {
             NSLog("Cra: capture failed: %@", error ?? "no data")
-            host.showCommandToast("Capture Failed", action: nil)
+            host.showCommandToast(String(localized: "Capture Failed"), action: nil)
             return
         }
         copyCapture(png)
         CaptureSound.play()
-        host.showCommandToast("Screenshot Copied to Clipboard", action: ShinyToast.Action(title: String(localized: "Save")) { [weak host] in
+        host.showCommandToast(String(localized: "Screenshot Copied to Clipboard"), action: ShinyToast.Action(title: String(localized: "Save")) { [weak host] in
             guard let host, let window = host.commandWindow else { return }
             saveCapture(png, over: window, host: host)
         })
@@ -166,7 +166,7 @@ enum PageCommands {
                 try png.write(to: url)
             } catch {
                 NSLog("Cra: saving a capture failed: %@", error.localizedDescription)
-                host?.showCommandToast("Failed to Save Capture", action: nil)
+                host?.showCommandToast(String(localized: "Failed to Save Capture"), action: nil)
             }
         }
     }
@@ -189,8 +189,8 @@ private final class SavePageFormat: NSObject {
 
     init(panel: NSSavePanel) {
         self.panel = panel
-        let label = NSTextField(labelWithString: "Format:")
-        popup.addItems(withTitles: ["Web Page, Single File", "Web Page, HTML Only"])
+        let label = NSTextField(labelWithString: String(localized: "Format:"))
+        popup.addItems(withTitles: [String(localized: "Web Page, Single File"), String(localized: "Web Page, HTML Only")])
         let row = NSStackView(views: [label, popup])
         row.edgeInsets = NSEdgeInsets(top: 10, left: 20, bottom: 10, right: 20)
         view = row

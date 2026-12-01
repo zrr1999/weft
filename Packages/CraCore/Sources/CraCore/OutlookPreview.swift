@@ -149,7 +149,7 @@ public enum OutlookPreview {
             let from = (item["From"] as? [String: Any]).flatMap { ($0["Mailbox"] as? [String: Any]) ?? $0 } ?? [:]
             let name = (from["Name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? from["EmailAddress"] as? String ?? ""
             return GmailPreview.Mail(from: name, subject: item["Subject"] as? String ?? "",
-                                     snippet: (item["Preview"] as? String ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                                     snippet: (item[String(localized: "Preview")] as? String ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " "),
                                      received: (item["DateTimeReceived"] as? String).flatMap(date),
                                      link: ((item["ItemId"] as? [String: Any])?["Id"] as? String).map { itemURL(host: host, id: $0, event: false) })
         }
@@ -164,8 +164,8 @@ public enum OutlookPreview {
               let end = (item["End"] as? String).flatMap(date) else { return nil }
         let location = (item["Location"] as? String) ?? ((item["Location"] as? [String: Any])?["DisplayName"] as? String) ?? ""
         let online = (item["OnlineMeetingJoinUrl"] as? String) ?? ((item["OnlineMeeting"] as? [String: Any])?["JoinUrl"] as? String)
-        let meeting = online ?? CalendarPreview.meetingAddress(in: location + " " + (item["Preview"] as? String ?? ""))
-        let title = (item["Subject"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "(No title)"
+        let meeting = online ?? CalendarPreview.meetingAddress(in: location + " " + (item[String(localized: "Preview")] as? String ?? ""))
+        let title = (item["Subject"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "(No title)")
         return CalendarPreview.Event(title: title, start: start, end: end, allDay: item["IsAllDayEvent"] as? Bool ?? false, meetingURL: meeting,
                                      link: ((item["ItemId"] as? [String: Any])?["Id"] as? String).map { itemURL(host: host, id: $0, event: true) })
     }

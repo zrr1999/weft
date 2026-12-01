@@ -40,9 +40,9 @@ public enum BoostPicker {
 
         public var title: String {
             switch self {
-            case .copyThis: "Copy selector for this"
-            case .copyRelated: "Copy selector for related"
-            case .zapRelated: "Zap all related elements"
+            case .copyThis: String(localized: "Copy selector for this")
+            case .copyRelated: String(localized: "Copy selector for related")
+            case .zapRelated: String(localized: "Zap all related elements")
             }
         }
 

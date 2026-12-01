@@ -566,7 +566,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private func runAlert(_ message: String, frame: WKFrameInfo, buttons: [String], accessory: NSView? = nil,
                           done: @escaping (NSApplication.ModalResponse) -> Void) {
         let alert = NSAlert()
-        alert.messageText = frame.securityOrigin.host.isEmpty ? "This page says" : "\(frame.securityOrigin.host) says"
+        alert.messageText = frame.securityOrigin.host.isEmpty ? String(localized: "This page says") : String(localized: "\(frame.securityOrigin.host) says")
         alert.informativeText = message
         for b in buttons { alert.addButton(withTitle: b) }
         alert.accessoryView = accessory
@@ -1355,7 +1355,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         <!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>\(esc(host))</title>
         <style>body{font:15px -apple-system,system-ui,sans-serif;margin:0;display:grid;place-items:center;height:100vh;color:CanvasText;background:Canvas}
         div{max-width:520px;padding:24px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{opacity:.7;margin:0}</style>
-        <div><h1>This page couldn’t load</h1><p>\(esc(host)): \(esc(message))</p></div>
+        <div><h1>\(esc(String(localized: "This page couldn’t load")))</h1><p>\(esc(host)): \(esc(message))</p></div>
         """
     }
 }

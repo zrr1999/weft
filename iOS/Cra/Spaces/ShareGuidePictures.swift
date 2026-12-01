@@ -114,10 +114,10 @@ struct ShareSheetPicture: View {
             apps
             Picture.arrow(from: CGPoint(x: 62, y: 360), to: CGPoint(x: 300, y: 360))
             // Actions.
-            row("Copy", symbol: "doc.on.doc", top: 444, corners: (true, true))
-            row("Add to Reading List", symbol: "eyeglasses", top: 509, corners: (true, false))
+            row(String(localized: "Copy"), symbol: "doc.on.doc", top: 444, corners: (true, true))
+            row(String(localized: "Add to Reading List"), symbol: "eyeglasses", top: 509, corners: (true, false))
             Rectangle().fill(Color(white: 0.85)).frame(width: 377 - 21, height: 1).offset(x: 37, y: 563)
-            row("Add Bookmark", symbol: "book", top: 564, corners: (false, false))
+            row(String(localized: "Add Bookmark"), symbol: "book", top: 564, corners: (false, false))
         }
     }
 
@@ -132,7 +132,7 @@ struct ShareSheetPicture: View {
                 Text("N").font(.system(size: 40, weight: .black)).foregroundStyle(Color(red: 0.96, green: 0.27, blue: 0.33))
             }
             .offset(x: 46, y: 326)
-            label("News", centre: 77)
+            label(String(localized: "News"), centre: 77)
             AppIcon {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach([Color.blue, .red, .orange], id: \.self) { color in
@@ -144,7 +144,7 @@ struct ShareSheetPicture: View {
                 }
             }
             .offset(x: 140, y: 326)
-            label("Reminders", centre: 171)
+            label(String(localized: "Reminders"), centre: 171)
             AppIcon(fill: Color(red: 1, green: 0.84, blue: 0.2)) {
                 VStack(spacing: 0) {
                     Color(red: 1, green: 0.84, blue: 0.2).frame(height: 16)
@@ -158,14 +158,14 @@ struct ShareSheetPicture: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .offset(x: 234, y: 326)
-            label("Notes", centre: 265)
+            label(String(localized: "Notes"), centre: 265)
             AppIcon {
                 HStack(spacing: 6) {
                     ForEach(0..<3, id: \.self) { _ in Circle().fill(Color(white: 0.4)).frame(width: 8, height: 8) }
                 }
             }
             .offset(x: 328, y: 326)
-            label("More", centre: 359)
+            label(String(localized: "More"), centre: 359)
         }
     }
 
@@ -216,9 +216,9 @@ struct AppsListPicture: View {
                 .offset(x: 340, y: 79)
             Rectangle().fill(Color(white: 0.85)).frame(width: 411, height: 1).offset(y: 118)
             Text("Favorites").font(.system(size: 21, weight: .bold)).foregroundStyle(Picture.label).offset(x: 29, y: 145)
-            group(top: 178, rows: [("Messages", .favorite)])
+            group(top: 178, rows: [(String(localized: "Messages"), .favorite)])
             Text("Suggestions").font(.system(size: 21, weight: .bold)).foregroundStyle(Picture.label).offset(x: 29, y: 275)
-            group(top: 308, rows: [("News", .suggestion(toggle: false)), ("Reminders", .suggestion(toggle: true)), ("weft", .suggestion(toggle: true))])
+            group(top: 308, rows: [(String(localized: "News"), .suggestion(toggle: false)), (String(localized: "Reminders"), .suggestion(toggle: true)), ("weft", .suggestion(toggle: true))])
             Picture.arrow(from: CGPoint(x: 56, y: 640), to: CGPoint(x: 56, y: 500))
         }
     }

@@ -4,9 +4,9 @@ import UniformTypeIdentifiers
 /// Tile backgrounds offered in a favorite's "Tile Color" menu.
 enum TileColor {
     static let presets: [(name: String, hex: String)] = [
-        ("White", "#FFFFFF"), ("Light Gray", "#D9D9DE"), ("Graphite", "#48484A"), ("Black", "#000000"),
-        ("Red", "#FF453A"), ("Orange", "#FF9F0A"), ("Yellow", "#FFD60A"), ("Green", "#30D158"),
-        ("Teal", "#40C8E0"), ("Blue", "#0A84FF"), ("Purple", "#BF5AF2"), ("Pink", "#FF375F"),
+        (String(localized: "White"), "#FFFFFF"), (String(localized: "Light Gray"), "#D9D9DE"), (String(localized: "Graphite"), "#48484A"), (String(localized: "Black"), "#000000"),
+        (String(localized: "Red"), "#FF453A"), (String(localized: "Orange"), "#FF9F0A"), (String(localized: "Yellow"), "#FFD60A"), (String(localized: "Green"), "#30D158"),
+        (String(localized: "Teal"), "#40C8E0"), (String(localized: "Blue"), "#0A84FF"), (String(localized: "Purple"), "#BF5AF2"), (String(localized: "Pink"), "#FF375F"),
     ]
 
     /// A 12pt dot for the menu; Default is drawn hollow.

@@ -13,10 +13,10 @@ public enum RecentPagesPreview {
         /// Arc's empty card (its "Empty state header for … preview" strings).
         public var emptyText: String {
             switch self {
-            case .linear: "Recent Linear projects and issues appear here."
-            case .notion: "Recent Notion docs appear here."
-            case .figma: "Recent Figma files appear here."
-            case .confluence: "Recent Confluence pages appear here."
+            case .linear: String(localized: "Recent Linear projects and issues appear here.")
+            case .notion: String(localized: "Recent Notion docs appear here.")
+            case .figma: String(localized: "Recent Figma files appear here.")
+            case .confluence: String(localized: "Recent Confluence pages appear here.")
             }
         }
 
@@ -33,10 +33,10 @@ public enum RecentPagesPreview {
         /// The ＋'s name for VoiceOver and its tooltip.
         public var newLabel: String {
             switch self {
-            case .linear: "New Issue"
-            case .notion: "New Page"
-            case .figma: "New File"
-            case .confluence: "New Page"
+            case .linear: String(localized: "New Issue")
+            case .notion: String(localized: "New Page")
+            case .figma: String(localized: "New File")
+            case .confluence: String(localized: "New Page")
             }
         }
     }
@@ -146,9 +146,9 @@ public enum SidebarTabPreview: Equatable, Sendable {
     /// "Disable Live Calendar", which also stops the tile's countdown and Join link).
     public var turnOffTitle: String? {
         switch self {
-        case .calendar: "Disable Live Calendar"
-        case .outlookCalendar: "Turn Off Outlook Calendar Preview"
-        case .notionCalendar: "Turn Off Notion Calendar Preview"
+        case .calendar: String(localized: "Disable Live Calendar")
+        case .outlookCalendar: String(localized: "Turn Off Outlook Calendar Preview")
+        case .notionCalendar: String(localized: "Turn Off Notion Calendar Preview")
         default: nil
         }
     }

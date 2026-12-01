@@ -260,7 +260,7 @@ enum FolderPreviewMetrics {
 
     /// "15 hours ago", "1 week ago", as Arc words lastVisitDate.
     static func age(of date: Date, now: Date = Date()) -> String {
-        if now.timeIntervalSince(date) < 60 { return "Just now" }
+        if now.timeIntervalSince(date) < 60 { return String(localized: "Just now") }
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .full
         f.dateTimeStyle = .numeric

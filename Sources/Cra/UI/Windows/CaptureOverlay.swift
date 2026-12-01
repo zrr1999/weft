@@ -906,8 +906,8 @@ final class CaptureBubble: NSView {
     static let size = CGSize(width: 354, height: 65)
     static let bottomInset: CGFloat = 36.5
     static let cornerRadius: CGFloat = 17
-    static let clickText = "Click or drag to capture a portion of this page"
-    static let dragText = "Drag to capture a portion of this page"
+    static let clickText = String(localized: "Click or drag to capture a portion of this page")
+    static let dragText = String(localized: "Drag to capture a portion of this page")
 
     private let glowPink = CAGradientLayer()
     private let glowBlue = CAGradientLayer()

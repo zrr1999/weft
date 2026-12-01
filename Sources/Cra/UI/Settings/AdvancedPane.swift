@@ -108,7 +108,7 @@ struct AdvancedPane: View {
                 SettingsCardDivider()
                 // GitHub #231, not in Arc: ⌘Q puts Cra in the menu bar instead of quitting.
                 SettingsToggleRow(String(localized: "Keep weft in the menu bar"),
-                                  detail: "⌘Q closes weft’s windows and pages but leaves it running in the menu bar, so \(newLittleWindow) opens a Little Window at once. Quit it from the menu bar.",
+                                  detail: String(localized: "⌘Q closes weft’s windows and pages but leaves it running in the menu bar, so \(newLittleWindow) opens a Little Window at once. Quit it from the menu bar."),
                                   isOn: $store.settings.keepInMenuBar)
             }
 
@@ -177,7 +177,7 @@ struct AdvancedPane: View {
                         SettingsCardDivider()
                         SettingsCardRow {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(agent.via.isEmpty ? agent.name : "\(agent.name) in \(agent.via)").font(.system(size: 13))
+                                Text(agent.via.isEmpty ? agent.name : String(localized: "\(agent.name) in \(agent.via)")).font(.system(size: 13))
                                 Text(agent.allowed ? String(localized: "Allowed") : String(localized: "Not allowed")).font(.system(size: 11)).foregroundStyle(.secondary)
                             }
                         } trailing: {
@@ -216,7 +216,7 @@ struct AdvancedPane: View {
         let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
             ? String(localized: "Bring bookmarks, open tabs, passwords and sign-ins over from Safari.")
-            : "Bring spaces, tabs, folders, favorites, passwords, sign-ins and extensions over from \(names.joined(separator: ", ")), Safari and more."
+            : String(localized: "Bring spaces, tabs, folders, favorites, passwords, sign-ins and extensions over from \(names.joined(separator: ", ")), Safari and more.")
     }
 }
 

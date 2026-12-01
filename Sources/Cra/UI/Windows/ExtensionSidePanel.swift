@@ -236,7 +236,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency CraBrowserDe
             return
         }
         let entry = ExtensionStore.shared.entries.first { $0.extensionID == page.extensionID }
-        shell.sidePanel.show(name: entry?.name ?? "Extension", icon: entry?.icon)
+        shell.sidePanel.show(name: entry?.name ?? String(localized: "Extension"), icon: entry?.icon)
         if let host = page.browser.hostWindow { attach(host) }
         place(bodyRect)
         shell.sidePanelWidth = Self.savedWidth

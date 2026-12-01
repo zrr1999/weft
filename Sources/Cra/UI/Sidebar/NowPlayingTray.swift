@@ -547,12 +547,12 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         }
         // Arc's own glyph, `pip` at 12 pt (Arc 1.173 binary); Cra's two overlapping squares didn't
         // read as Picture in Picture (#434).
-        pip = button("pip", 12, "Open Picture in Picture", .pictureInPicture)
-        close = button("xmark", 14, "Close Mini Player", .dismiss)
-        previous = button("backward.end.fill", 13.5, "Previous Track", .previous)
-        playPause = button("pause.fill", 13.5, "Pause", .togglePlayback)
-        next = button("forward.end.fill", 13.5, "Next Track", .next)
-        volume = button("speaker.wave.3.fill", 14, "Adjust Tab Volume", .toggleMute)
+        pip = button("pip", 12, String(localized: "Open Picture in Picture"), .pictureInPicture)
+        close = button("xmark", 14, String(localized: "Close Mini Player"), .dismiss)
+        previous = button("backward.end.fill", 13.5, String(localized: "Previous Track"), .previous)
+        playPause = button("pause.fill", 13.5, String(localized: "Pause"), .togglePlayback)
+        next = button("forward.end.fill", 13.5, String(localized: "Next Track"), .next)
+        volume = button("speaker.wave.3.fill", 14, String(localized: "Adjust Tab Volume"), .toggleMute)
         fill = NowPlayingFillView(colors: colors)
         super.init(frame: .zero)
         wantsLayer = true

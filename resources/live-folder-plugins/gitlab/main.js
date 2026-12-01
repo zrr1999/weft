@@ -1,27 +1,27 @@
 const presentation = {
     folderTitle: "Merge Requests",
-    menuTitle: "Merge Requests",
+    menuTitle: cra.localize("Merge Requests"),
     icon: "icon.svg",
     filters: [
-        {id: "authored", title: "My Merge Requests", enabledByDefault: true},
-        {id: "review", title: "Review Requests", enabledByDefault: true},
-        {id: "assigned", title: "Assigned to Me", enabledByDefault: true}
+        {id: "authored", title: cra.localize("My Merge Requests"), enabledByDefault: true},
+        {id: "review", title: cra.localize("Review Requests"), enabledByDefault: true},
+        {id: "assigned", title: cra.localize("Assigned to Me"), enabledByDefault: true}
     ],
-    groups: {title: "Projects", description: "Projects with active merge requests."},
+    groups: {title: cra.localize("Projects"), description: cra.localize("Projects with active merge requests.")},
     setup: {
         key: "server",
-        title: "Add a GitLab Live Folder",
-        message: "Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile.",
+        title: cra.localize("Add a GitLab Live Folder"),
+        message: cra.localize("Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile."),
         placeholder: "https://gitlab.com",
         defaultValue: "https://gitlab.com",
-        invalidTitle: "That isn’t a GitLab address",
-        invalidMessage: "Use the address you open GitLab at, like https://gitlab.example.com."
+        invalidTitle: cra.localize("That isn’t a GitLab address"),
+        invalidMessage: cra.localize("Use the address you open GitLab at, like https://gitlab.example.com.")
     },
     statusMessages: {
-        notSignedIn: "Not signed in to GitLab",
-        rateLimited: "GitLab rate limit exceeded",
-        unexpectedPage: "Failed to update: unexpected GitLab response",
-        network: "Failed to update: GitLab can’t be reached"
+        notSignedIn: cra.localize("Not signed in to GitLab"),
+        rateLimited: cra.localize("GitLab rate limit exceeded"),
+        unexpectedPage: cra.localize("Failed to update: unexpected GitLab response"),
+        network: cra.localize("Failed to update: GitLab can’t be reached")
     }
 };
 
@@ -97,10 +97,10 @@ return {
     describe() { return presentation; },
     refresh,
     signIn(input) {
-        return {title: "Sign In to GitLab…", url: input.settings.server + "/users/sign_in",
-            warning: "Sign back in to GitLab.",
-            emptyText: "Merge requests from you and your team will show up here automatically",
-            failureText: "We’re having trouble connecting to GitLab; click here to see your Merge Requests.",
+        return {title: cra.localize("Sign In to GitLab…"), url: input.settings.server + "/users/sign_in",
+            warning: cra.localize("Sign back in to GitLab."),
+            emptyText: cra.localize("Merge requests from you and your team will show up here automatically"),
+            failureText: cra.localize("We’re having trouble connecting to GitLab; click here to see your Merge Requests."),
             failureURL: input.settings.server + "/dashboard/merge_requests",
             instanceLabel: "GitLab (" + input.settings.server.replace(/^https?:\/\//, "") + ")",
             detailLabel: input.settings.server.replace(/^https?:\/\//, "")};

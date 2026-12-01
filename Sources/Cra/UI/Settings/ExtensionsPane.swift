@@ -157,7 +157,7 @@ struct ExtensionsPane: View {
         return Menu("Profiles") {
             ForEach(profiles, id: \.folder) { p in
                 let included = shares.profiles(of: e.extensionID, allProfiles: folders).contains(p.folder)
-                Toggle(p.folder == home ? "\(p.name) (its settings)" : p.name, isOn: Binding(get: { included }, set: { on in
+                Toggle(p.folder == home ? String(localized: "\(p.name) (its settings)") : p.name, isOn: Binding(get: { included }, set: { on in
                     if on { confirmInclude(e, profile: p) } else { confirmExclude(e, profile: p) }
                 }))
                 .disabled(included && !shares.canExclude(e.extensionID, profile: p.folder, allProfiles: folders))
@@ -172,7 +172,7 @@ struct ExtensionsPane: View {
 
     private func confirmShare(_ e: ExtensionStore.Entry) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Share “\(e.name)” with every profile?",
+        AppDialog(title: String(localized: "Share “\(e.name)” with every profile?"),
                   message: String(localized: "weft installs it from the Chrome Web Store in each of your profiles, and in profiles you make later. ")
                     + String(localized: "Each profile keeps its own settings for it.\n\nChrome’s extension manager then marks it as managed: ")
                     + String(localized: "choose its profiles or remove it here, in Settings."),
@@ -191,9 +191,11 @@ struct ExtensionsPane: View {
         }
         let homeName = names[home] ?? home
         let list = replaced.map { names[$0] ?? $0 }
-        AppDialog(title: "Use \(homeName)’s “\(e.name)” in \(Self.joined(list))?",
-                  message: "\(Self.joined(list)) \(list.count == 1 ? "has" : "have") “\(e.name)” already, with \(list.count == 1 ? "its" : "their") own "
-                    + "settings and sign-in. While it’s shared, \(list.count == 1 ? "it uses" : "they use") \(homeName)’s instead. "
+        let installations = list.count == 1
+            ? String(localized: "\(Self.joined(list)) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses \(homeName)’s instead. ")
+            : String(localized: "\(Self.joined(list)) have “\(e.name)” already, with their own settings and sign-in. While it’s shared, they use \(homeName)’s instead. ")
+        AppDialog(title: String(localized: "Use \(homeName)’s “\(e.name)” in \(Self.joined(list))?"),
+                  message: installations
                     + String(localized: "Websites’ cookies and logins stay each profile’s own."),
                   actions: [DialogAction(String(localized: "Share")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.share(e, from: home, with: picked) }
@@ -208,9 +210,9 @@ struct ExtensionsPane: View {
             return
         }
         let homeName = names[home] ?? home
-        AppDialog(title: "Use \(homeName)’s “\(e.name)” in \(profile.name)?",
-                  message: "\(profile.name) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses "
-                    + "\(homeName)’s instead.",
+        AppDialog(title: String(localized: "Use \(homeName)’s “\(e.name)” in \(profile.name)?"),
+                  message: String(localized: "\(profile.name) has “\(e.name)” already, with its own settings and sign-in. While it’s shared, it uses ")
+                    + String(localized: "\(homeName)’s instead."),
                   actions: [DialogAction(String(localized: "Share")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.setShared(e, profile: profile.folder, included: true) }
         }
@@ -219,12 +221,12 @@ struct ExtensionsPane: View {
     /// "A", "A and B", "A, B and C".
     static func joined(_ names: [String]) -> String {
         guard names.count > 1 else { return names.first ?? "" }
-        return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+        return names.dropLast().joined(separator: String(localized: ", ")) + String(localized: " and ") + names[names.count - 1]
     }
 
     private func confirmExclude(_ e: ExtensionStore.Entry, profile: (folder: String, name: String)) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Remove “\(e.name)” from \(profile.name)?",
+        AppDialog(title: String(localized: "Remove “\(e.name)” from \(profile.name)?"),
                   message: String(localized: "It will be removed from that profile, with its data there. Its other profiles keep it."),
                   actions: [DialogAction(String(localized: "Remove"), role: .destructive), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.setShared(e, profile: profile.folder, included: false) }
@@ -233,7 +235,7 @@ struct ExtensionsPane: View {
 
     private func confirmRemoveShared(_ e: ExtensionStore.Entry) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Remove “\(e.name)”?",
+        AppDialog(title: String(localized: "Remove “\(e.name)”?"),
                   message: ExtensionRemoval.message(isShared: true, isCraCopy: false, profileCount: e.profiles?.count),
                   actions: [DialogAction(String(localized: "Remove"), role: .destructive), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn { extensions.removeShared(e) }

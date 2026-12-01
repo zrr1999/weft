@@ -97,13 +97,13 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
             SidebarGlyphButton(symbol: symbol, size: size, height: size, iconSize: iconSize, help: help, colors: colors.buttonColors, action: action)
         }
         var forward: (NowPlaying.Action) -> Void = { _ in }
-        pip = button("pip", 24, 12, "Open Picture in Picture") { forward(.pictureInPicture) }
-        close = button("xmark", 24, 12, "Close Mini Player") { forward(.dismiss) }
-        back = button("globe", 28, 16, "Back to Tab") { forward(.show) }
-        leading = button("backward.end.fill", 36, 17, "Previous Track") { forward(.previous) }
-        playPause = button("pause.fill", 36, 20, "Pause") { forward(.togglePlayback) }
-        trailing = button("forward.end.fill", 36, 17, "Next Track") { forward(.next) }
-        volume = button("speaker.wave.3.fill", 28, 13, "Adjust Tab Volume") { forward(.toggleMute) }
+        pip = button("pip", 24, 12, String(localized: "Open Picture in Picture")) { forward(.pictureInPicture) }
+        close = button("xmark", 24, 12, String(localized: "Close Mini Player")) { forward(.dismiss) }
+        back = button("globe", 28, 16, String(localized: "Back to Tab")) { forward(.show) }
+        leading = button("backward.end.fill", 36, 17, String(localized: "Previous Track")) { forward(.previous) }
+        playPause = button("pause.fill", 36, 20, String(localized: "Pause")) { forward(.togglePlayback) }
+        trailing = button("forward.end.fill", 36, 17, String(localized: "Next Track")) { forward(.next) }
+        volume = button("speaker.wave.3.fill", 28, 13, String(localized: "Adjust Tab Volume")) { forward(.toggleMute) }
         fill = NowPlayingFillView(colors: colors)
         super.init(frame: .zero)
         Self.all.add(self)

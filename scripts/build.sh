@@ -56,6 +56,10 @@ scripts/fetch-sparkle.sh
 source scripts/swift-sdk-args.sh
 SWIFT_ARGS+=("${SWIFT_SDK_ARGS[@]}")
 
+if [ -n "${CRA_LOCALIZATION_DIR:-}" ]; then
+  mkdir -p "$CRA_LOCALIZATION_DIR"
+  SWIFT_ARGS+=(-Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$CRA_LOCALIZATION_DIR")
+fi
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 

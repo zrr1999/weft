@@ -12,8 +12,8 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
     private let ui: SidebarUIState
     private let actions: SidebarActions
     private let picture = SpaceCreationPicture()
-    private let title = NSTextField(labelWithString: "Create a Space")
-    private let subtitle = NSTextField(wrappingLabelWithString: "Separate your tabs for life,\nwork, projects, and more.")
+    private let title = NSTextField(labelWithString: String(localized: "Create a Space"))
+    private let subtitle = NSTextField(wrappingLabelWithString: String(localized: "Separate your tabs for life,\nwork, projects, and more."))
     private let fieldBox = NSView()
     private let iconButton = SpaceCreationIconButton()
     private let name = NSTextField()
@@ -26,7 +26,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
     private let enginePill = SpaceCreationPill()
     private let searchInfo = NSImageView()
     /// What the sheet said under each choice, in Arc's own tip on the row's (i).
-    static let profileNote = "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them."
+    static let profileNote = String(localized: "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them.")
     static let searchNote = "Searches from the command bar in this space go here. Default follows Settings."
     private let create = SpaceCreationButton()
     private let cancel = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
@@ -67,7 +67,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         fieldBox.addSubview(iconButton)
         fieldBox.addSubview(name)
         // Arc's (i) shows its tip as the pointer arrives, in its own bubble; the words are the sheet's.
-        for (view, note, label) in [(info, Self.profileNote, "About Profiles"), (searchInfo, Self.searchNote, "About the search engine")] {
+        for (view, note, label) in [(info, Self.profileNote, String(localized: "About Profiles")), (searchInfo, Self.searchNote, String(localized: "About the search engine"))] {
             view.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: label)
             view.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
             let tip = ArcTooltipAnchorView(frame: view.bounds)
@@ -135,7 +135,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         create.isOn = draft.canCreate
         pill.title = store.profileName(draft.profile)
         let engines = engineChoices(for: draft)
-        enginePill.title = draft.searchEngine.flatMap { k in engines.choices.first { $0.keyword == k }?.name } ?? "Default (\(engines.defaultName))"
+        enginePill.title = draft.searchEngine.flatMap { k in engines.choices.first { $0.keyword == k }?.name } ?? String(localized: "Default (\(engines.defaultName))")
         needsLayout = true
     }
 
@@ -343,7 +343,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
             i.state = keyword == draft.searchEngine ? .on : .off
             return i
         }
-        menu.addItem(item("Default (\(engines.defaultName))", nil))
+        menu.addItem(item(String(localized: "Default (\(engines.defaultName))"), nil))
         menu.addItem(.separator())
         for e in engines.choices { menu.addItem(item(e.name, e.keyword)) }
         menu.popUp(positioning: nil, at: NSPoint(x: enginePill.frame.minX, y: enginePill.frame.maxY + 4), in: searchRow)
@@ -673,7 +673,7 @@ final class SpaceCreationRow: NSView {
 @MainActor
 final class SpaceCreationPill: NSView {
     var onClick: () -> Void = {}
-    var title = "Default" { didSet { label.stringValue = title; superview?.superview?.needsLayout = true } }
+    var title = String(localized: "Default") { didSet { label.stringValue = title; superview?.superview?.needsLayout = true } }
     /// As wide as its row, under the label: the chevron goes to its end (Arc at 190 pt and under).
     var fills = false { didSet { if fills != oldValue { needsLayout = true } } }
     private let label = NSTextField(labelWithString: String(localized: "Default"))

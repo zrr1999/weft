@@ -197,7 +197,7 @@ enum SidebarMenus {
                     // What ⇧⌘C copies with tabs picked (#322): each link without trackers, one per line.
                     add(menu, title) {
                         copy(CleanURL.links(tabs.map { $0.1.url }))
-                        actions.showToast("Copied item links")
+                        actions.showToast(String(localized: "Copied item links"))
                     }
                 case "share":
                     // Arc's Share N Items… copied an arc.net folder link ("Copied Folder URL"); Cra's link
@@ -207,7 +207,7 @@ enum SidebarMenus {
                         guard let link else { return }
                         confirmShare(over: list.window) {
                             copy(link)
-                            actions.showToast("Copied Folder URL")
+                            actions.showToast(String(localized: "Copied Folder URL"))
                         }
                     }
                 case "mute":
@@ -277,7 +277,7 @@ enum SidebarMenus {
     private static func iconColor(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {
         let sub = submenu(menu, String(localized: "Icon Color"))
         let id = item.id
-        for (title, style) in [("Auto", FolderIconStyle?.none), ("White", .white), ("Black", .black)] {
+        for (title, style) in [(String(localized: "Auto"), FolderIconStyle?.none), (String(localized: "White"), .white), (String(localized: "Black"), .black)] {
             add(sub, title, on: item.folderIcon == style) { list.store.setFolderIcon(style, for: id) }
         }
     }
@@ -303,7 +303,7 @@ enum SidebarMenus {
             guard let link else { return }
             confirmShare(over: list.window) {
                 copy(link)
-                toast("Copied Folder URL")
+                toast(String(localized: "Copied Folder URL"))
             }
         }
         moveToItems(menu, [id], list: list)
@@ -320,7 +320,7 @@ enum SidebarMenus {
         let live = item.liveFolder ?? LiveFolderData()
         let menu = menu()
         let entry = LiveFolderPluginStore.shared.entry(for: live)
-        let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? "Live Folder", image: entry?.icon)
+        let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? String(localized: "Live Folder"), image: entry?.icon)
         note(requests, manager.refreshing.contains(id) ? "Updating…" : LiveFolderText.lastUpdate(live))
         if let detail = live.plugin?.detailLabel { note(requests, detail) }
         if let intervals = entry?.presentation.refreshIntervals, !intervals.isEmpty {
@@ -408,7 +408,7 @@ enum SidebarMenus {
 
     /// Arc asks first ("Delete your %@ Live Folder?") and says how to get it back, in its own words.
     static func confirmDeleteLiveFolder(_ item: SidebarItem, store: SidebarStore, in window: NSWindow? = nil) {
-        let alert = AppDialog(title: "Delete your \(item.title ?? "Pull Requests") Live Folder?",
+        let alert = AppDialog(title: String(localized: "Delete your \(item.title ?? "Pull Requests") Live Folder?"),
                               message: String(localized: "You can restore this folder at any time by right-clicking the sidebar."),
                               actions: [DialogAction(String(localized: "Delete Folder"), role: .destructive), .cancel])
         let id = item.id
@@ -427,17 +427,17 @@ enum SidebarMenus {
             let existing = store.liveFolders.filter { store.isInSpace($0.id, space) && $0.liveFolder?.plugin?.id == entry.package.manifest.id }
                 .sorted { ($0.liveFolder?.plugin?.instanceLabel ?? "") < ($1.liveFolder?.plugin?.instanceLabel ?? "") }
             if entry.presentation.setup == nil {
-                add(menu, entry.package.manifest.name, enabled: !store.isStandalone(space: space), on: !existing.isEmpty) {
+                add(menu, registry.displayText(entry.package.manifest.name, for: entry.package), enabled: !store.isStandalone(space: space), on: !existing.isEmpty) {
                     if let folder = existing.first { confirmDeleteLiveFolder(folder, store: store, in: window) }
                     else { addPluginFolder(entry, space: space, store: store, window: window) }
                 }
             } else {
                 for folder in existing {
-                    add(menu, folder.liveFolder?.plugin?.instanceLabel ?? entry.package.manifest.name, on: true) {
+                    add(menu, folder.liveFolder?.plugin?.instanceLabel ?? registry.displayText(entry.package.manifest.name, for: entry.package), on: true) {
                         confirmDeleteLiveFolder(folder, store: store, in: window)
                     }
                 }
-                add(menu, entry.package.manifest.name + "…", enabled: !store.isStandalone(space: space) && window != nil) {
+                add(menu, registry.displayText(entry.package.manifest.name, for: entry.package) + "…", enabled: !store.isStandalone(space: space) && window != nil) {
                     addPluginFolder(entry, space: space, store: store, window: window)
                 }
             }
@@ -452,7 +452,8 @@ enum SidebarMenus {
                     var configuration = try LiveFolderManager.configuration(entry: entry, settings: settings,
                         filters: entry.presentation.filters.filter(\.enabledByDefault).map(\.id))
                     try await LiveFolderManager.shared.updateSignIn(&configuration, entry: entry)
-                    guard let folder = store.createPluginFolder(configuration, title: entry.presentation.folderTitle, inSpace: space,
+                    let title = LiveFolderPluginStore.shared.displayText(entry.presentation.folderTitle, for: entry.package)
+                    guard let folder = store.createPluginFolder(configuration, title: title, inSpace: space,
                         legacySource: entry.package.manifest.legacySource) else { return }
                     if let interval = entry.presentation.defaultRefreshInterval {
                         store.updateLiveFolder(folder.id) { $0.refreshInterval = interval }
@@ -503,7 +504,7 @@ enum SidebarMenus {
             guard let link else { return }
             confirmShare(over: window, kind: "Split View") {
                 copy(link)
-                actions.showToast("Copied Folder URL")
+                actions.showToast(String(localized: "Copied Folder URL"))
             }
         }
         menu.addItem(.separator())

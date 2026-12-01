@@ -19,7 +19,7 @@ struct IconPane: View {
                     } trailing: { EmptyView() }
                 }
                 divider
-                IconRow(name: "Your own icon", image: icons.customImage, selected: icons.selectedID == AppIconManager.customID) {
+                IconRow(name: String(localized: "Your own icon"), image: icons.customImage, selected: icons.selectedID == AppIconManager.customID) {
                     if icons.customImage == nil { chooseImage() } else { icons.select(AppIconManager.customID) }
                 } trailing: {
                     if icons.customImage != nil {
@@ -58,7 +58,7 @@ struct IconPane: View {
             try icons.setCustom(from: url)
             error = nil
         } catch {
-            self.error = "“\(url.lastPathComponent)” isn’t an image weft can read."
+            self.error = String(localized: "“\(url.lastPathComponent)” isn’t an image weft can read.")
         }
     }
 }

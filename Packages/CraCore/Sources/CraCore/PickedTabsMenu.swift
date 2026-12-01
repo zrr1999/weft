@@ -87,13 +87,13 @@ public enum PickedTabsMenu {
         let n = picks.count
         return switch id {
         case "copyLinks": String(localized: "Copy Links")
-        case "share": "Share \(n) Items…"
+        case "share": String(localized: "Share \(n) Items…")
         case "changeIcon": String(localized: "Change Icon…")
         case "mute": picks.allMuted ? String(localized: "Unmute") : String(localized: "Mute")
         case "openInSplitView": String(localized: "Open in Split View")
         case "duplicate": String(localized: "Duplicate")
         case "moveTo": String(localized: "Move to")
-        case "newFolder": "New Folder with \(n) Items"
+        case "newFolder": String(localized: "New Folder with \(n) Items")
         case "archive": picks.anyEasel ? String(localized: "Archive Items") : String(localized: "Archive Tabs")
         case "archiveBelow": String(localized: "Archive Tabs Below")
         default: id

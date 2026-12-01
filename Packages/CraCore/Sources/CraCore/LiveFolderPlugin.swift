@@ -20,15 +20,15 @@ public struct LiveFolderPluginManifest: Codable, Equatable, Sendable {
     public func validate() throws {
         guard !id.isEmpty, !id.hasPrefix("."), !id.hasSuffix("."), !id.contains(".."), id.utf8.allSatisfy({
             (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 46
-        }) else { throw LiveFolderPluginError.invalidManifest("Invalid plugin ID") }
+        }) else { throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid plugin ID")) }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !version.isEmpty else {
-            throw LiveFolderPluginError.invalidManifest("Plugin name and version are required")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Plugin name and version are required"))
         }
-        guard apiVersion == 1 else { throw LiveFolderPluginError.invalidManifest("Unsupported plugin API version") }
+        guard apiVersion == 1 else { throw LiveFolderPluginError.invalidManifest(String(localized: "Unsupported plugin API version")) }
         let parts = entry.split(separator: "/", omittingEmptySubsequences: false)
         guard entry.hasSuffix(".js"), !entry.contains("\\"), !entry.contains(":"),
               parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
-            throw LiveFolderPluginError.invalidManifest("Entry must be a relative JavaScript file path")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Entry must be a relative JavaScript file path"))
         }
         for origin in sessionOrigins { _ = try LiveFolderSessionOrigin(origin) }
     }
@@ -43,7 +43,7 @@ public enum LiveFolderPluginError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidManifest(let message): return message
-        case .invalidSessionOrigin(let origin): return "Invalid session origin: \(origin)"
+        case .invalidSessionOrigin(let origin): return String(localized: "Invalid session origin: \(origin)")
         case .executionFailed(let message): return message
         case .pluginFailed(let message, _): return message
         }

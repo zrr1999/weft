@@ -44,7 +44,7 @@ final class SpaceColumnView: NSView {
     // it on) moves the window once it moves 3 pt, as the list's empty space does (#547).
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    private var press = WindowDragGesture(source: "sidebar column")
+    private var press = WindowDragGesture(source: String(localized: "sidebar column"))
     override func mouseDown(with event: NSEvent) { press.begin(event) }
     override func mouseDragged(with event: NSEvent) { press.drag(event) }
     override func mouseUp(with event: NSEvent) { _ = press.finish() }
@@ -619,7 +619,7 @@ extension SpaceMenu {
         let fallback = SearchEngines.shared.defaultEngine(profilePath: profile, legacy: store.settings.searchEngine)
         let choices = ChromiumSearchEngine.spaceChoices(among: SearchEngines.shared.keywords(profilePath: profile))
         let current = space.searchEngine?.lowercased()
-        MenuItems.add(menu, "Default (\(fallback.name))", on: current == nil) { store.setSearchEngine(nil, forSpace: space.id) }
+        MenuItems.add(menu, String(localized: "Default (\(fallback.name))"), on: current == nil) { store.setSearchEngine(nil, forSpace: space.id) }
         menu.addItem(.separator())
         for e in choices {
             MenuItems.add(menu, e.name, on: current == e.keyword.lowercased()) { store.setSearchEngine(e.keyword, forSpace: space.id) }
@@ -2024,7 +2024,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
             return
         }
         let state = LiveCalendarClient.shared.state(for: url, profilePath: profilePath)
-        let status = state?.failed == true ? "Failed to update" : state?.signedOut == true ? "Not signed in" : CalendarPreview.lastFetch(state?.fetched, now: Date())
+        let status = state?.failed == true ? String(localized: "Failed to update") : state?.signedOut == true ? String(localized: "Not signed in") : CalendarPreview.lastFetch(state?.fetched, now: Date())
         MenuItems.add(sub, status, enabled: false) {}
         MenuItems.add(sub, String(localized: "Refresh")) { LiveCalendarClient.shared.refresh(favorite: url, profilePath: profilePath) }
         sub.addItem(.separator())

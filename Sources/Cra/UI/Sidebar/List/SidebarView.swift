@@ -193,7 +193,7 @@ final class SidebarView: NSView {
                         ui.recentDownload = recent
                     }
                 }
-                if ok { toast("Download name reverted!") }
+                if ok { toast(String(localized: "Download name reverted!")) }
             }
         }
         tabs.addSubview(v)
@@ -765,7 +765,7 @@ final class SidebarTopBarView: NSView {
         fullscreen = ui.windowFullscreen
         // Arc 1.171: the header always carries the sidebar toggle; the toolbar has one only while the
         // sidebar is hidden (PaneToolbarView), so a floating sidebar shows both.
-        let help = store.window(ui.windowID).sidebarVisible ? "Hide Sidebar (⌘S)" : "Show Sidebar (⌘S)"
+        let help = store.window(ui.windowID).sidebarVisible ? String(localized: "Hide Sidebar (⌘S)") : String(localized: "Show Sidebar (⌘S)")
         // Below 212 pt Arc's header goes narrow (#287): where it carries ← → ↻ (toolbar hidden, or
         // a Developer Mode page) the toggle goes and ← → ••• take its place, Reload and Toggle
         // Sidebar under the •••; with only the toggle, the toggle shrinks to 28 pt.
@@ -942,7 +942,7 @@ final class SidebarTopBarView: NSView {
     // A double click on the empty strip does the title bar's double-click action; a drag moves
     // the window (from the floating sidebar too, without tearing its panel off).
     override var mouseDownCanMoveWindow: Bool { false }
-    private var press = WindowDragGesture(source: "sidebar top")
+    private var press = WindowDragGesture(source: String(localized: "sidebar top"))
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2, convert(event.locationInWindow, from: nil).y < CraMetrics.titleAreaHeight {
             _ = press.finish()
@@ -1525,7 +1525,7 @@ final class SpaceDockView: NSView {
             ("newFolder", String(localized: "New Folder"), "folder", true),
             ("newEasel", String(localized: "New Easel"), "scribble", true),
             ("newBoost", String(localized: "New Boost"), "paintbrush.pointed", canBoost),
-            ("addSplitView", "New Split", "rectangle.split.2x1", canSplit),
+            ("addSplitView", String(localized: "New Split"), "rectangle.split.2x1", canSplit),
             ("newTab", String(localized: "New Tab"), "plus.rectangle", true),
         ]
         let items = entries.map { id, title, symbol, enabled in
@@ -2070,7 +2070,7 @@ final class LibraryButtonView: NSView {
         glyph.layer?.cornerRadius = 7
         glyph.layer?.cornerCurve = .continuous
         addSubview(glyph)
-        (tip.text, tip.keys) = ArcTooltipLabel.split("View Library (⇧⌘L)")
+        (tip.text, tip.keys) = ArcTooltipLabel.split(String(localized: "View Library (⇧⌘L)"))
         tip.placement = .trailing
         addSubview(tip)
         bin.wantsLayer = true

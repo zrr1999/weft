@@ -95,9 +95,9 @@ final class SoftwareUpdater: NSObject {
     private(set) var olderStable: AppcastRelease?
     /// Settings ▸ Advanced, next to Check for Updates: when Sparkle last looked.
     var lastCheckSummary: String {
-        guard isAvailable else { return "Development builds don’t update." }
-        guard let date = updater?.lastUpdateCheckDate else { return "Not checked yet." }
-        return "Last checked " + RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()) + "."
+        guard isAvailable else { return String(localized: "Development builds don’t update.") }
+        guard let date = updater?.lastUpdateCheckDate else { return String(localized: "Not checked yet.") }
+        return String(localized: "Last checked ") + RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date()) + "."
     }
     /// This launch came from an automatic restart, so it should not take focus.
     private(set) var launchedByAutoUpdate = false
@@ -353,7 +353,7 @@ final class SoftwareUpdater: NSObject {
         phase = .readyToInstall
         showWindow()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let w = self?.window?.window, DialogClick.post("Install and Relaunch", in: w) else {
+            guard let w = self?.window?.window, DialogClick.post(String(localized: "Install and Relaunch"), in: w) else {
                 CraLog.note("\(label): no Install and Relaunch button"); return
             }
             // Timers in the common modes run inside the question's modal loop too.

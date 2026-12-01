@@ -10,8 +10,12 @@ public enum ImportKind: Hashable, Sendable, CaseIterable {
     /// "42 of 42 tabs", "12 of 12 favorites"; the archive tile counts tabs too, as it does before
     /// the import, and "1500 of 1501 archived" doesn't fit the tile.
     func summary(copied: Int, total: Int) -> String {
-        let noun = self == .favorites ? "favorite" : "tab"
-        return total == 0 ? "No \(noun)s" : "\(copied) of \(total) \(noun)\(total == 1 ? "" : "s")"
+        if self == .favorites {
+            if total == 0 { return String(localized: "No favorites") }
+            return total == 1 ? String(localized: "\(String(copied)) of 1 favorite") : String(localized: "\(String(copied)) of \(String(total)) favorites")
+        }
+        if total == 0 { return String(localized: "No tabs") }
+        return total == 1 ? String(localized: "\(String(copied)) of 1 tab") : String(localized: "\(String(copied)) of \(String(total)) tabs")
     }
 }
 
@@ -32,12 +36,12 @@ public enum ImportSkipReason: Equatable, Sendable {
 
     public var text: String {
         switch self {
-        case .notAWebPage: return "Not a web page"
-        case .olderArchive(let limit): return "Older than the newest \(limit) archived tabs"
-        case .notALiveItem: return "Not one of the live folder's items"
-        case .unreadable: return "Could not be read"
-        case .craAddress: return "weft's own address"
-        case .onlyInItsBrowser: return "Only works in the browser it came from"
+        case .notAWebPage: return String(localized: "Not a web page")
+        case .olderArchive(let limit): return String(localized: "Older than the newest \(String(limit)) archived tabs")
+        case .notALiveItem: return String(localized: "Not one of the live folder's items")
+        case .unreadable: return String(localized: "Could not be read")
+        case .craAddress: return String(localized: "weft's own address")
+        case .onlyInItsBrowser: return String(localized: "Only works in the browser it came from")
         }
     }
 }
@@ -103,7 +107,7 @@ public struct ImportReport: Equatable, Sendable {
     public var summary: String { kind.summary(copied: copied, total: total) }
 
     /// `summary` without its noun ("1500 of 1501"), for a tile too narrow for the whole line.
-    public var shortSummary: String { total == 0 ? summary : "\(copied) of \(total)" }
+    public var shortSummary: String { total == 0 ? summary : String(localized: "\(String(copied)) of \(String(total))") }
 
     /// The tile shows when it has anything to count or to list.
     public var isShown: Bool { total > 0 || !skipped.isEmpty }

@@ -33,8 +33,8 @@ struct LinksPane: View {
                     // Arc's Little Window switches, each with a picture of what it does (Victor, 30 Nov 2026).
                     SettingsFeatureCard {
                         // Arc: "Open Little Arc when I press ⌥⌘N in any app" (#195).
-                        SettingsSwitchRow("Open Little Window when I press \(shortcut) in any app",
-                                          detail: "Wherever you are on your Mac, \(shortcut) opens a Little Window over it for a quick look.",
+                        SettingsSwitchRow(String(localized: "Open Little Window when I press \(shortcut) in any app"),
+                                          detail: String(localized: "Wherever you are on your Mac, \(shortcut) opens a Little Window over it for a quick look."),
                                           isOn: $store.settings.littleWindowShortcutEverywhere) { SettingsArt.littleWindowShortcut }
                         SettingsCardDivider()
                         // Arc: "Open Little Arc when clicking on links with ⌥⌘ held" (#373). Off in Cra: a ⌘⌥-click opens
@@ -83,7 +83,7 @@ struct LinksPane: View {
                                           enabled: store.settings.peekLinksToOtherSites) { SettingsArt.peekInEveryTab }
                         SettingsCardDivider()
                         // Not in Arc (GitHub #380): off by default, Expand makes a new tab as in Arc.
-                        SettingsSwitchRow("⌘-click Expand opens in the tab",
+                        SettingsSwitchRow(String(localized: "⌘-click Expand opens in the tab"),
                                           detail: String(localized: "Hold ⌘ while you click a Peek’s Expand to open the page in the tab you were peeking from. Back takes that tab to where it was."),
                                           isOn: $store.settings.peekExpandInSourceTab) { SettingsArt.peekExpandInSourceTab }
                         SettingsCardDivider()
@@ -121,7 +121,7 @@ struct LinksPane: View {
                                           isOn: $store.settings.splitMiddleClickAddsPane) { SettingsArt.splitMiddleClickAddsPane }
                         SettingsCardDivider()
                         SettingsSwitchRow(String(localized: "More than four panes in a split"),
-                                          detail: "A split view holds up to \(SplitPaneLimit.more) panes instead of Arc’s four.",
+                                          detail: String(localized: "A split view holds up to \(SplitPaneLimit.more) panes instead of Arc’s four."),
                                           isOn: $store.settings.splitMorePanes) { SettingsArt.splitMorePanes }
                     }
                 }
@@ -138,11 +138,11 @@ struct LinksPane: View {
     private var shortcut: String { KeyBindingRegistry.shared.action("newLittleWindow")?.primary?.display ?? "⌥⌘N" }
 
     private var routesDetail: String {
-        let lead = "Send links from other apps to the space you choose, by what their address contains."
+        let lead = String(localized: "Send links from other apps to the space you choose, by what their address contains.")
         switch store.settings.linkRoutes.count {
         case 0: return lead
-        case 1: return lead + " 1 route set."
-        case let n: return lead + " \(n) routes set."
+        case 1: return lead + String(localized: " 1 route set.")
+        case let n: return lead + String(localized: " \(n) routes set.")
         }
     }
 }

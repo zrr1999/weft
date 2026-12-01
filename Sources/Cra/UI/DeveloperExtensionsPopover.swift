@@ -152,7 +152,7 @@ private final class DeveloperExtensionsView: NSView {
         pill.addSubview(glyph)
         pill.addSubview(label)
         pill.setAccessibilityRole(.staticText)
-        pill.setAccessibilityLabel("Profile: \(profileName)")
+        pill.setAccessibilityLabel(String(localized: "Profile: \(profileName)"))
         return pill
     }
 

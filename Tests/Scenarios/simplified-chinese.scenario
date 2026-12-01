@@ -19,3 +19,11 @@ cra://commandbar?query=%E5%8E%86%E5%8F%B2
 wait 1
 cra://debug?commandBarRows=chinese
 expect-log command bar rows chinese: .*other:查看历史记录
+
+cra://open?url=${ORIGIN}/features.html?n=zh-permissions
+expect-log GET /features.html\?n=zh-permissions
+wait 2
+cra://debug?cdp=Runtime.evaluate&params={"expression":"Notification.requestPermission()","userGesture":true}
+expect-log permission popover: 允许 127\.0\.0\.1:[0-9]+ 显示通知吗？
+cra://debug?permissionCard=%E6%9A%82%E4%B8%8D
+expect-log permission card: popover: .*显示通知吗？ .*; pressed 暂不

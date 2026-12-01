@@ -108,18 +108,18 @@ public struct BlockedPopups: Equatable, Sendable {
     // MARK: Words
 
     /// Help for the toolbar button and the URL field's affordance.
-    public static func buttonTitle(count: Int) -> String { count == 1 ? "Pop-up Blocked" : "Pop-ups Blocked" }
+    public static func buttonTitle(count: Int) -> String { count == 1 ? String(localized: "Pop-up Blocked") : String(localized: "Pop-ups Blocked") }
 
     /// The menu's heading.
     public static func heading(count: Int) -> String {
-        count == 1 ? "1 Pop-up Blocked on This Page" : "\(count) Pop-ups Blocked on This Page"
+        count == 1 ? String(localized: "1 Pop-up Blocked on This Page") : String(localized: "\(count) Pop-ups Blocked on This Page")
     }
 
-    public static func openAllTitle(count: Int) -> String { "Open All \(count) Pop-ups" }
+    public static func openAllTitle(count: Int) -> String { String(localized: "Open All \(count) Pop-ups") }
 
     /// "Always Allow Pop-ups from example.com", nil for a page with no web address to allow.
     public static func allowTitle(pageURL: String) -> String? {
-        site(of: pageURL).map { "Always Allow Pop-ups from \($0)" }
+        site(of: pageURL).map { String(localized: "Always Allow Pop-ups from \($0)") }
     }
 
     /// A pop-up's menu item: its address without the scheme, "www." or a lone trailing slash,

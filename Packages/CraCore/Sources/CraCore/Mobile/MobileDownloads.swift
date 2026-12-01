@@ -97,9 +97,9 @@ public struct MobileCertificateExceptions: Equatable {
         hosts.contains(host.lowercased())
     }
 
-    public static func warningTitle(host: String) -> String { "This connection is not private" }
+    public static func warningTitle(host: String) -> String { String(localized: "This connection is not private") }
 
     public static func warningMessage(host: String) -> String {
-        "weft can't verify the identity of \(host). Someone may be pretending to be this site. Go on only if you know why its certificate can't be checked."
+        String(localized: "weft can't verify the identity of \(host). Someone may be pretending to be this site. Go on only if you know why its certificate can't be checked.")
     }
 }

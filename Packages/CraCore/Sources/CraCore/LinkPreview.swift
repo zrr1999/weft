@@ -35,11 +35,11 @@ public enum LinkPreview {
             return Text(lead: "", emphasis: "", trail: shortAddress(status))
         }
         let trail = switch click {
-        case .peek: " in Peek"
-        case .splitView: " in Split View"
-        case .newTab: " in a new tab"
+        case .peek: String(localized: " in Peek")
+        case .splitView: String(localized: " in Split View")
+        case .newTab: String(localized: " in a new tab")
         }
-        return Text(lead: "Open ", emphasis: status, trail: trail)
+        return Text(lead: String(localized: "Open "), emphasis: status, trail: trail)
     }
 
     /// What a click on a link to `status` with these keys does in Cra, when it is one the preview

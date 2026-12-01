@@ -23,12 +23,12 @@ struct TabsPane: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
             }
-            SettingsFootnote("\(KeyBindingRegistry.shared.action("toggleToolbar")?.primary?.display ?? "⇧⌘D") in any window, or the View menu’s Show Toolbar, switches it too.")
+            SettingsFootnote(String(localized: "\(KeyBindingRegistry.shared.action("toggleToolbar")?.primary?.display ?? "⇧⌘D") in any window, or the View menu’s Show Toolbar, switches it too."))
             SettingsFeatureCard {
                 // GitHub #344, not in Arc: Arc's address opens its address panel on a click (#663).
                 // It applies to the toolbar's address as well (Discord #help, 25 Nov).
                 SettingsToggleRow(String(localized: "Edit the address in place"),
-                                  detail: "Clicking the address, at the top of the sidebar or in the toolbar, lets you edit it right there instead of opening the command bar. \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") still opens the command bar.",
+                                  detail: String(localized: "Clicking the address, at the top of the sidebar or in the toolbar, lets you edit it right there instead of opening the command bar. \(KeyBindingRegistry.shared.action("editURL")?.primary?.display ?? "⌘L") still opens the command bar."),
                                   isOn: $store.settings.editAddressInPlace)
             }
             .padding(.top, 12)
@@ -172,24 +172,24 @@ struct TabsPane: View {
     }
 
     private var keepActiveDetail: String {
-        let lead = "Tabs on these sites stay in memory and keep running, however long they’re hidden."
+        let lead = String(localized: "Tabs on these sites stay in memory and keep running, however long they’re hidden.")
         switch store.settings.keepActiveSites.count {
         case 0: return lead
-        case 1: return lead + " 1 site listed."
-        case let n: return lead + " \(n) sites listed."
+        case 1: return lead + String(localized: " 1 site listed.")
+        case let n: return lead + String(localized: " \(n) sites listed.")
         }
     }
 
     /// Says which tabs stay in memory, before the user finds out.
     private var tabSleepNote: String {
         let s = store.settings
-        var note = "Tabs playing sound, recording or holding text you typed stay in memory."
+        var note = String(localized: "Tabs playing sound, recording or holding text you typed stay in memory.")
         if s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs {
-            note += s.tabSleepOnMemoryPressure ? " So do the 10 tabs you used last, unless the Mac is short of memory." : " So do the 10 tabs you used last."
+            note += s.tabSleepOnMemoryPressure ? String(localized: " So do the 10 tabs you used last, unless the Mac is short of memory.") : String(localized: " So do the 10 tabs you used last.")
         }
         // #458: Chrome's urgent discarding takes kept sites after every other tab; say so where it applies.
         if !s.keepActiveSites.isEmpty, s.tabSleepOnMemoryPressure {
-            note += " Sites you keep active are the last to go when the Mac is short of memory."
+            note += String(localized: " Sites you keep active are the last to go when the Mac is short of memory.")
         }
         return note
     }

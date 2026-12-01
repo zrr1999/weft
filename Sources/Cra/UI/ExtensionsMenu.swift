@@ -168,7 +168,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// Remove from Cra: asked first, as Chrome's "Remove from Chrome…" does (#695). `profile`: the profile folder the
     /// menu is for.
     static func confirmRemove(_ e: ExtensionStore.Entry, profile: String) {
-        let dialog = AppDialog(title: "Remove “\(e.name)”?",
+        let dialog = AppDialog(title: String(localized: "Remove “\(e.name)”?"),
                                message: ExtensionRemoval.message(isShared: ExtensionStore.shared.shares.isShared(e.extensionID),
                                                                  isCraCopy: !e.managedByChrome, profileCount: e.profiles?.count),
                                actions: [DialogAction(String(localized: "Remove"), role: .destructive), .cancel])
@@ -236,7 +236,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let choose = BlockMenuItem(title: String(localized: "Choose Image…")) {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
-            panel.message = "Choose an icon for \(e.name)'s toolbar button"
+            panel.message = String(localized: "Choose an icon for \(e.name)'s toolbar button")
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do { try store.setCustomIcon(id, from: url) } catch { AppDialog(error: error).runModal() }
         }

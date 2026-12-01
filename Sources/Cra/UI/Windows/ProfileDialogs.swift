@@ -130,7 +130,7 @@ struct ChangeProfileDialog: View {
 
     private var choiceName: String {
         switch choice {
-        case .new: return "New Profile"
+        case .new: return String(localized: "New Profile")
         case .existing(let id): return id == nil ? defaultName : profiles.first { $0.id == id }?.name ?? defaultName
         }
     }

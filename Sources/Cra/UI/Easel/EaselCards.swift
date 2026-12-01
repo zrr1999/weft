@@ -218,5 +218,5 @@ final class EaselColorPicker: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
-    override func accessibilityLabel() -> String? { "Color" }
+    override func accessibilityLabel() -> String? { String(localized: "Color") }
 }

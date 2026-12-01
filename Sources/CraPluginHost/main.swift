@@ -59,9 +59,12 @@ do {
             return "{\"error\":\"Session transport failed\"}"
         }
     }
+    context.setObject(request["translations"] as? [String: String] ?? [:], forKeyedSubscript: "__translations" as NSString)
     context.setObject(fetch, forKeyedSubscript: "__sessionFetch" as NSString)
     context.evaluateScript("""
-        const cra = Object.freeze({session: Object.freeze({fetch(url, options = {}) {
+        const cra = Object.freeze({localize(key) {
+            return Object.prototype.hasOwnProperty.call(__translations, key) ? __translations[key] : key;
+        }, session: Object.freeze({fetch(url, options = {}) {
             const response = JSON.parse(__sessionFetch(JSON.stringify({url, ...options})));
             if (response.error) throw new Error(response.error);
             return response;

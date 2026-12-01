@@ -209,7 +209,7 @@ private struct SpacesStep: View {
             BackLink(c: c) { model.go(.source) }
             StepHeader(title: String(localized: "Select spaces to import"),
                        subtitle: model.source?.kind == .bookmarksFile ? String(localized: "Your bookmarks come over as one space, with their folders.")
-                           : "We'll import your \(name) spaces, tabs, and folders to weft.", c: c)
+                           : String(localized: "We'll import your \(name) spaces, tabs, and folders to weft."), c: c)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array((plan?.spaces ?? []).enumerated()), id: \.offset) { i, sp in
@@ -222,7 +222,7 @@ private struct SpacesStep: View {
                                 else { Text(sp.emoji).font(.system(size: 18)) }
                             }
                             .frame(width: 24)
-                            RowTitle(title: sp.title, caption: "\(sp.itemCount) tab\(sp.itemCount == 1 ? "" : "s")", c: c)
+                            RowTitle(title: sp.title, caption: sp.itemCount == 1 ? String(localized: "\(sp.itemCount) tab") : String(localized: "\(sp.itemCount) tabs"), c: c)
                         }
                     }
                     if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || model.includeSettings {
@@ -232,13 +232,13 @@ private struct SpacesStep: View {
                         if !plan.favorites.isEmpty {
                             SelectableRow(c: c, checked: model.includeFavorites, toggle: { model.includeFavorites.toggle() }) {
                                 RowSymbol(name: "star.fill", c: c)
-                                RowTitle(title: String(localized: "Favorites"), caption: "\(plan.favorites.count) in your current space", c: c)
+                                RowTitle(title: String(localized: "Favorites"), caption: String(localized: "\(plan.favorites.count) in your current space"), c: c)
                             }
                         }
                         if !plan.archive.isEmpty {
                             SelectableRow(c: c, checked: model.includeArchive, toggle: { model.includeArchive.toggle() }) {
                                 RowSymbol(name: "archivebox.fill", c: c)
-                                RowTitle(title: String(localized: "Archived Tabs"), caption: "\(plan.archive.count) tabs", c: c)
+                                RowTitle(title: String(localized: "Archived Tabs"), caption: String(localized: "\(plan.archive.count) tabs"), c: c)
                             }
                         }
                         if !plan.settings.isEmpty {
@@ -278,8 +278,8 @@ private struct ExtensionsStep: View {
                         SelectableRow(c: c, checked: model.selectedExtensions.contains(e.id), toggle: { model.toggleExtension(e.id) }) {
                             ExtensionIcon(image: e.icon, size: 24, c: c)
                             RowTitle(title: e.name,
-                                     caption: installed ? "Already in weft · \(e.version)"
-                                        : (e.isEnabled ? e.version + profiles : "Turned off in \(model.source?.rawValue ?? "Arc")"),
+                                     caption: installed ? String(localized: "Already in weft · \(e.version)")
+                                        : (e.isEnabled ? e.version + profiles : String(localized: "Turned off in \(model.source?.rawValue ?? "Arc")")),
                                      c: c)
                         }
                     }
@@ -293,7 +293,7 @@ private struct ExtensionsStep: View {
             HStack(spacing: 6) {
                 SecondaryButton(title: String(localized: "Skip"), c: c) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
-                PrimaryButton(title: model.selectedExtensions.isEmpty ? String(localized: "Continue") : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
+                PrimaryButton(title: model.selectedExtensions.isEmpty ? String(localized: "Continue") : model.selectedExtensions.count == 1 ? String(localized: "Import \(model.selectedExtensions.count) Extension") : String(localized: "Import \(model.selectedExtensions.count) Extensions"),
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -307,7 +307,7 @@ private struct ProgressStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text("\(model.finished ? "Imported" : "Importing") from \(model.source?.rawValue ?? "Arc")")
+            Text("\(model.finished ? String(localized: "Imported") : String(localized: "Importing")) from \(model.source?.rawValue ?? "Arc")")
                 .font(.system(size: 29, weight: .regular, design: .serif))
                 .tracking(-0.6)
                 .foregroundStyle(c.title)
@@ -429,7 +429,7 @@ private struct BrowserCard: View {
         .onHover { hover = $0 }
         .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(available ? source.rawValue : "\(source.rawValue), \(source.isInstalled ? "nothing to import" : "not on this Mac")")
+        .accessibilityLabel(available ? source.rawValue : "\(source.rawValue), \(source.isInstalled ? String(localized: "nothing to import") : String(localized: "not on this Mac"))")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
     }

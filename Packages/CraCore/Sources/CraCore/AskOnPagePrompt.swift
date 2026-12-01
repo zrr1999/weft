@@ -181,7 +181,7 @@ public enum AskOnPagePrompt {
     public static func fractionLine(_ fraction: Double?) -> String? {
         guard let fraction, fraction < 1 else { return nil }
         let percent = max(1, min(99, Int((fraction * 100).rounded(.down))))
-        return "This page was long, so I read the first \(percent)%."
+        return String(localized: "This page was long, so I read the first \(percent)%.")
     }
 
     /// How the request's page block and turns start their lines (`fit`).
@@ -199,8 +199,8 @@ public enum AskOnPagePrompt {
     /// How many times an answer that only copies the request back is asked for again.
     public static let echoRetries = 2
 
-    public static let unreadable = "Sorry, I can’t read this type of page."
-    public static let failed = "Sorry, I encountered an error"
+    public static let unreadable = String(localized: "Sorry, I can’t read this type of page.")
+    public static let failed = String(localized: "Sorry, I encountered an error")
 
     static func escaped(_ text: String) -> String {
         text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")

@@ -20,14 +20,14 @@ struct PluginsPane: View {
                     if index > 0 { SettingsCardDivider() }
                     SettingsCardRow {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(package.manifest.name) \(package.manifest.version)").font(.system(size: 13))
+                            Text("\(registry.displayText(package.manifest.name, for: package)) \(package.manifest.version)").font(.system(size: 13))
                             Text(registry.isBundled(package) ? String(localized: "Built-in") : String(localized: "Installed plugin"))
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     } trailing: {
                         HStack(spacing: 12) {
                             if !registry.isBundled(package) { Button("Remove…") { remove(package) } }
-                            Toggle("Enable \(package.manifest.name)", isOn: Binding(
+                            Toggle("Enable \(registry.displayText(package.manifest.name, for: package))", isOn: Binding(
                                 get: { registry.isEnabled(package.manifest.id) },
                                 set: { enabled in Task { await registry.setEnabled(enabled, id: package.manifest.id) } }
                             )).labelsHidden().toggleStyle(.arcSwitch)
@@ -74,15 +74,15 @@ struct PluginsPane: View {
                     let archive = try await Task.detached { try LiveFolderPluginArchive(url: url) }.value
                     let package = archive.package
                     var permissions = package.manifest.sessionOrigins.map { "• " + $0 }
-                    if package.manifest.sessionSetting != nil { permissions.append("• The address you enter when you add its folder") }
+                    if package.manifest.sessionSetting != nil { permissions.append(String(localized: "• The address you enter when you add its folder")) }
                     // A plugin reads these sites signed in as you, and can pass what it read from one to
                     // another in an address: say so, since that is what the user is trusting it with.
                     let message = permissions.isEmpty
                         ? String(localized: "This plugin doesn’t use your browser session. It can’t read files or reach the network.")
-                        : "This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, "
-                            + "and can send what it reads to any of them:\n\n" + permissions.joined(separator: "\n")
-                            + "\n\nOnly add plugins from people you trust."
-                    AppDialog(title: "Add “\(package.manifest.name)”?", message: message,
+                        : String(localized: "This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, ")
+                            + String(localized: "and can send what it reads to any of them:\n\n") + permissions.joined(separator: "\n")
+                            + String(localized: "\n\nOnly add plugins from people you trust.")
+                    AppDialog(title: String(localized: "Add “\(package.manifest.name)”?"), message: message,
                         actions: [DialogAction(String(localized: "Add Plugin")), .cancel]).present(over: window) { result in
                         guard result == .alertFirstButtonReturn else { return }
                         Task {
@@ -97,7 +97,7 @@ struct PluginsPane: View {
 
     private func remove(_ package: LiveFolderPluginPackage) {
         guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: "Remove “\(package.manifest.name)”?",
+        AppDialog(title: String(localized: "Remove “\(package.manifest.name)”?"),
             message: String(localized: "The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar."),
             actions: [DialogAction(String(localized: "Remove Plugin"), role: .destructive), .cancel]).present(over: window) { response in
             guard response == .alertFirstButtonReturn else { return }

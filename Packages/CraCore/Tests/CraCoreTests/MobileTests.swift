@@ -877,6 +877,9 @@ struct MobileArchiveTests {
         let tabs = [Self.tab("Morning", hoursAgo: 10), Self.tab("Evening", hoursAgo: 1), Self.tab("Tuesday", hoursAgo: 30),
                     Self.tab("LastWeek", hoursAgo: 24 * 6)]
         let sections = MobileArchive.sections(tabs, matching: "", now: Self.now, calendar: Self.calendar, locale: Locale(identifier: "en_US"))
+        let chinese = MobileArchive.sections(tabs, matching: "", now: Self.now, calendar: Self.calendar, locale: Locale(identifier: "zh-Hans"))
+        #expect(Array(chinese.prefix(2).map(\.title)) == ["今天", "昨天"])
+        #expect(chinese.map(\.tabs) == sections.map(\.tabs))
         #expect(sections.map(\.title) == ["TODAY", "YESTERDAY", "THURSDAY, NOVEMBER 5"])
         #expect(sections[0].tabs.map(\.title) == ["Evening", "Morning"])
     }

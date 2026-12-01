@@ -322,7 +322,7 @@ private struct SecureDNSRows: View {
                 return
             }
             editingCustom = false
-            if let prefs = SecureDNSPrefs(new), !dns.apply(prefs) { error = "weft couldn’t change secure DNS." }
+            if let prefs = SecureDNSPrefs(new), !dns.apply(prefs) { error = String(localized: "weft couldn’t change secure DNS.") }
         })
     }
 
@@ -336,7 +336,7 @@ private struct SecureDNSRows: View {
             editingCustom = false
             customText = prefs.templates
         } else {
-            error = "weft couldn’t change secure DNS."
+            error = String(localized: "weft couldn’t change secure DNS.")
         }
     }
 }

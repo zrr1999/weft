@@ -57,7 +57,7 @@ final class DownloadRenameCard: NSView {
         addSubview(close)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Download renamed to:, \(rename.newName), \(rename.oldName)")
+        setAccessibilityLabel(String(localized: "Download renamed to:, \(rename.newName), \(rename.oldName)"))
         style()
     }
 

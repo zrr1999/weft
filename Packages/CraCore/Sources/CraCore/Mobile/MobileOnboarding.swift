@@ -18,13 +18,22 @@ public enum MobileAppIcon: String, CaseIterable, Identifiable {
         case .segments: return "weft"
         case .flutedGlass: return String(localized: "Fluted Glass")
         case .earlyBirds: return String(localized: "Early Birds")
-        default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        case .original: return String(localized: "icon.original", defaultValue: "Original")
+        case .midnight: return String(localized: "Midnight")
+        case .mono: return String(localized: "Mono")
+        case .violet: return String(localized: "Violet")
+        case .candy: return String(localized: "Candy")
+        case .hologram: return String(localized: "Hologram")
+        case .neon: return String(localized: "Neon")
+        case .schoolbook: return String(localized: "Schoolbook")
+        case .colorful: return String(localized: "Colorful")
+        case .canary: return String(localized: "Canary")
         }
     }
 
     /// The alternate icon's name for iOS (its set in the asset catalog, `AppIcon-<Label>`); nil is the app's own icon.
     public var alternateName: String? {
-        self == .segments ? nil : "AppIcon-" + label.replacingOccurrences(of: " ", with: "")
+        self == .segments ? nil : "AppIcon-" + rawValue.split(separator: "-").map { $0.capitalized }.joined()
     }
 
     /// The picture the picker shows.

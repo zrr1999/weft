@@ -53,7 +53,7 @@ struct GeneralPane: View {
                 SettingsPlainRow(String(localized: "Default browser"),
                                    detail: system.isDefaultBrowser
                                        ? String(localized: "Links you click in other apps open in weft.")
-                                       : "Links you click in other apps open in \(system.defaultBrowserName ?? "another browser"). weft works best as your default browser.",
+                                       : String(localized: "Links you click in other apps open in \(system.defaultBrowserName ?? String(localized: "another browser")). weft works best as your default browser."),
                                    trailing: {
                     if system.isDefaultBrowser {
                         Label("Default", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)

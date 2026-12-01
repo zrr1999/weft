@@ -101,8 +101,8 @@ public enum SpaceCreationLayout {
         public var stacksPills: Bool { self == .narrow }
         /// The subtitle breaks after "life," unless the sidebar is too narrow for that.
         public var subtitle: String {
-            self == .narrow ? "Separate your tabs for life, work, projects, and more."
-                            : "Separate your tabs for life,\nwork, projects, and more."
+            self == .narrow ? String(localized: "Separate your tabs for life, work, projects, and more.")
+                            : String(localized: "Separate your tabs for life,\nwork, projects, and more.")
         }
     }
 

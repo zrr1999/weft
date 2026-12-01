@@ -37,9 +37,9 @@ public enum ExtensionSiteAccess: Equatable, Sendable {
         self = .choices(site: site, current: (engine["current"] as? String).flatMap(Choice.init(rawValue:)), enabled: enabled)
     }
 
-    public static let cantAccessTitle = "Can't Read or Change Site's Data"
-    public static let submenuTitle = "This Can Read and Change Site Data"
-    public static let learnMoreTitle = "Learn More About Site Access"
+    public static let cantAccessTitle = String(localized: "Can't Read or Change Site's Data")
+    public static let submenuTitle = String(localized: "This Can Read and Change Site Data")
+    public static let learnMoreTitle = String(localized: "Learn More About Site Access")
     /// Chrome's help article for site access (kRuntimeHostPermissionsHelpURL).
     public static let learnMorePage = "https://support.google.com/chrome?p=enable_extensions"
 
@@ -52,9 +52,9 @@ public enum ExtensionSiteAccess: Equatable, Sendable {
 
     public static func title(_ choice: Choice, site: String) -> String {
         switch choice {
-        case .onClick: "When You Click the Extension"
-        case .onSite: "On \(site)"
-        case .onAllSites: "On All Sites"
+        case .onClick: String(localized: "When You Click the Extension")
+        case .onSite: String(localized: "On \(site)")
+        case .onAllSites: String(localized: "On All Sites")
         }
     }
 

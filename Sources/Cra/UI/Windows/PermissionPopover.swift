@@ -248,7 +248,7 @@ final class PermissionCardView: NSView {
 
         // Arc's words, the lock drawn inline as the toolbar's and the Site Control Center's.
         let font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        let text = NSMutableAttributedString(string: "Click the ", attributes: [.font: font, .foregroundColor: NSColor.white])
+        let text = NSMutableAttributedString(string: String(localized: "Click the "), attributes: [.font: font, .foregroundColor: NSColor.white])
         if let lock = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "lock")?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold)) {
             let attachment = NSTextAttachment()

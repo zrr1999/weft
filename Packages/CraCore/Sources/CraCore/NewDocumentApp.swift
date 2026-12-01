@@ -11,10 +11,10 @@ public enum NewDocumentApp: String, Codable, CaseIterable, Identifiable, Sendabl
     /// The pop-up's name, and the command's after "New ".
     public var name: String {
         switch self {
-        case .confluencePage: "Confluence Page"
-        case .googleDoc: "Google Doc"
-        case .notionPage: "Notion Page"
-        case .wordDoc: "Word Doc"
+        case .confluencePage: String(localized: "Confluence Page")
+        case .googleDoc: String(localized: "Google Doc")
+        case .notionPage: String(localized: "Notion Page")
+        case .wordDoc: String(localized: "Word Doc")
         }
     }
 

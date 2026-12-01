@@ -42,7 +42,7 @@ public struct MemberCard: Equatable, Sendable {
     /// The name on the card: macOS's full name for the user, or "Cra Member" when it has none.
     public static func displayName(_ fullName: String) -> String {
         let trimmed = fullName.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return trimmed.isEmpty ? "weft Member" : trimmed
+        return trimmed.isEmpty ? String(localized: "weft Member") : trimmed
     }
 
     /// The early stamp first, then in the first year the months stamp (its latest milestone only), after it the
@@ -101,7 +101,7 @@ public struct MemberCard: Equatable, Sendable {
 /// "Share Cra with a Friend" (Arc's "Gift Arc to a Friend"): the words and the link a user sends. Arc's link is the
 /// member's own gift page on arc.net. A weft invitation opens the project's repository.
 public enum ShareCra {
-    public static let message = "Here’s weft, the browser I was telling you about!"
+    public static let message = String(localized: "Here’s weft, the browser I was telling you about!")
     public static let link = "https://github.com/zrr1999/weft"
     /// What the system share menu and the member card's Share… send.
     public static var text: String { "\(message)\n\n\(link)" }

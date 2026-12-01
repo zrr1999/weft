@@ -14,7 +14,7 @@ public struct LiveFolderPluginPackage: Sendable {
         try manifest.validate()
         let entry = try Self.resource(manifest.entry, under: root)
         guard let script = String(data: try Self.read(entry, limit: 2 * 1024 * 1024), encoding: .utf8) else {
-            throw LiveFolderPluginError.invalidManifest("Plugin script must be UTF-8")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Plugin script must be UTF-8"))
         }
         self.script = script
     }
@@ -34,7 +34,7 @@ public struct LiveFolderPluginPackage: Sendable {
         let url = root.appendingPathComponent(path).resolvingSymlinksInPath().standardizedFileURL
         guard url.path.hasPrefix(root.path + "/"),
               try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            throw LiveFolderPluginError.invalidManifest("Plugin resource must be a file inside its package")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Plugin resource must be a file inside its package"))
         }
         return url
     }
@@ -43,7 +43,7 @@ public struct LiveFolderPluginPackage: Sendable {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let data = try handle.read(upToCount: limit + 1) ?? Data()
-        guard data.count <= limit else { throw LiveFolderPluginError.invalidManifest("Plugin resource is too large") }
+        guard data.count <= limit else { throw LiveFolderPluginError.invalidManifest(String(localized: "Plugin resource is too large")) }
         return data
     }
 }
@@ -63,7 +63,7 @@ public struct LiveFolderPluginCatalog {
             do {
                 let package = try LiveFolderPluginPackage(directory: directory)
                 guard ids.insert(package.manifest.id).inserted else {
-                    throw LiveFolderPluginError.invalidManifest("Duplicate plugin ID: \(package.manifest.id)")
+                    throw LiveFolderPluginError.invalidManifest(String(localized: "Duplicate plugin ID: \(package.manifest.id)"))
                 }
                 packages.append(package)
             } catch {

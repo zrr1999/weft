@@ -55,13 +55,13 @@ struct ProfilesPane: View {
             HStack(spacing: 0) {
                 barButton("plus", help: String(localized: "Create Profile…")) { actions.newProfile() }
                 barDivider
-                barButton("minus", help: current == nil ? String(localized: "The default Profile cannot be deleted.") : "Delete “\(name)”…") {
+                barButton("minus", help: current == nil ? String(localized: "The default Profile cannot be deleted.") : String(localized: "Delete “\(name)”…")) {
                     if let p = store.profile(current) { delete(p) }
                 }
                 .disabled(current == nil || !store.spaces(usingProfile: current).isEmpty)
                 barDivider
                 // Arc renames every profile, its default one too (#666).
-                barButton("rectangle.and.pencil.and.ellipsis", help: "Rename “\(name)”…") { rename(current) }
+                barButton("rectangle.and.pencil.and.ellipsis", help: String(localized: "Rename “\(name)”…")) { rename(current) }
                 Spacer(minLength: 0)
             }
             .frame(height: 33)
@@ -78,7 +78,7 @@ struct ProfilesPane: View {
             HStack {
                 Text(name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(count == 1 ? String(localized: "1 Space") : "\(count) Spaces").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(count == 1 ? String(localized: "1 Space") : String(localized: "\(count) Spaces")).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
@@ -170,7 +170,7 @@ struct ProfilesPane: View {
         (String(localized: "Passwords"), "key.fill", Color(.sRGB, red: 0.30, green: 0.72, blue: 0.35), "chrome://password-manager/passwords"),
         (String(localized: "Credit Cards"), "creditcard.and.123", Color(.sRGB, red: 0.90, green: 0.75, blue: 0.20), "chrome://settings/payments"),
         (String(localized: "Notifications"), "bell.fill", Color(.sRGB, red: 0.92, green: 0.55, blue: 0.25), "chrome://settings/content/notifications"),
-        ("Clear Browsing Data", "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
+        (String(localized: "Clear Browsing Data"), "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
     ]
 
     private func dataRow(_ page: (title: String, symbol: String, color: Color, url: String), profileID: UUID?) -> some View {
@@ -208,7 +208,7 @@ struct ProfilesPane: View {
                     panel.canCreateDirectories = true
                     panel.directoryURL = folder
                     panel.prompt = String(localized: "Select")
-                    panel.message = "Choose where \(name) saves downloaded files."
+                    panel.message = String(localized: "Choose where \(name) saves downloaded files.")
                     guard panel.runModal() == .OK, let url = panel.url else { return }
                     l.folder = url.standardizedFileURL.path == DownloadDestinations.downloadsFolder.standardizedFileURL.path ? nil : url.path
                     l.askWhereToSave = false
@@ -304,7 +304,7 @@ struct ProfilesPane: View {
 
     private func delete(_ profile: BrowserProfile) {
         guard let window = AppDialog.parentWindow else { return }
-        let dialog = AppDialog(title: "Delete “\(profile.name)”?",
+        let dialog = AppDialog(title: String(localized: "Delete “\(profile.name)”?"),
                                message: String(localized: "Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
                                actions: [DialogAction(String(localized: "Delete Profile"), role: .destructive), .cancel])
         dialog.present(over: window) { response in

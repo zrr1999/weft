@@ -12,7 +12,7 @@ import Carbon.HIToolbox
 /// through to the overlay, which drags and resizes the window.
 @MainActor
 final class PictureInPictureControlsView: NSView {
-    var isPlaying = false { didSet { playButton.symbol = isPlaying ? "pause.fill" : "play.fill"; playButton.tip = isPlaying ? "Pause" : "Play" } }
+    var isPlaying = false { didSet { playButton.symbol = isPlaying ? "pause.fill" : "play.fill"; playButton.tip = isPlaying ? String(localized: "Pause") : String(localized: "Play") } }
 
     var address = "" { didSet { addressLabel.stringValue = address; needsLayout = true } }
 

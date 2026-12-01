@@ -23,7 +23,7 @@ final class DotFieldView: UIView {
         // For the UI tests and VoiceOver: how many rings the field has sent.
         isAccessibilityElement = true
         accessibilityIdentifier = "dot-field"
-        accessibilityLabel = "Dots"
+        accessibilityLabel = String(localized: "Dots")
         applyColors()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: DotFieldView, _) in view.applyColors() }
         NotificationCenter.default.addObserver(self, selector: #selector(reduceMotionChanged),

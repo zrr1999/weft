@@ -61,16 +61,16 @@ public enum MobileArchiveAfter: String, Codable, CaseIterable, Identifiable {
     /// The choice as the menu words it.
     public var label: String {
         switch self {
-        case .twelveHours: return "12 hours"
-        case .oneDay: return "1 day"
-        case .threeDays: return "3 days"
-        case .sevenDays: return "7 days"
-        case .thirtyDays: return "30 days"
+        case .twelveHours: return String(localized: "12 hours")
+        case .oneDay: return String(localized: "1 day")
+        case .threeDays: return String(localized: "3 days")
+        case .sevenDays: return String(localized: "7 days")
+        case .thirtyDays: return String(localized: "30 days")
         }
     }
 
     /// The row's value in Settings: "After 1 day".
-    public var settingValue: String { "After \(label)" }
+    public var settingValue: String { String(localized: "After \(label)") }
 }
 
 /// `tabs.json` in the iPhone app's data folder: the open tabs, oldest first, the one on screen,

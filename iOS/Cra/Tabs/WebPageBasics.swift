@@ -12,7 +12,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
     }
 
     private var pageName: String {
-        webView.url?.host.map(MobileSettings.siteKey) ?? "This page"
+        webView.url?.host.map(MobileSettings.siteKey) ?? String(localized: "This page")
     }
 
     // MARK: JavaScript dialogs
@@ -58,7 +58,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
             completionHandler(.performDefaultHandling, nil)
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
             guard let presenter, challenge.previousFailureCount < 3 else { return completionHandler(.cancelAuthenticationChallenge, nil) }
-            let alert = UIAlertController(title: "Sign in to \(space.host)", message: space.realm, preferredStyle: .alert)
+            let alert = UIAlertController(title: String(localized: "Sign in to \(space.host)"), message: space.realm, preferredStyle: .alert)
             alert.addTextField { $0.placeholder = String(localized: "User Name"); $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
             alert.addTextField { $0.placeholder = String(localized: "Password"); $0.isSecureTextEntry = true }
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completionHandler(.cancelAuthenticationChallenge, nil) })

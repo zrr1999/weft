@@ -45,11 +45,11 @@ final class MCPAgentInstaller {
             for file in targets(agent) {
                 try edit(file) { try MCPAgentSetup.adding(entry, to: $0, format: file.format) }
             }
-            say("weft is added to \(agent.name). \(agent.afterAdding) weft asks before it’s used the first time.")
+            say(String(localized: "weft is added to \(agent.name). \(agent.afterAdding) weft asks before it’s used the first time."))
         } catch let failure as Failure {
-            say("weft couldn’t change \(failure.path), so it left the file as it was. Copy the configuration and add it by hand.", error: true)
+            say(String(localized: "weft couldn’t change \(failure.path), so it left the file as it was. Copy the configuration and add it by hand."), error: true)
         } catch {
-            say("weft couldn’t add itself to \(agent.name): \(error.localizedDescription)", error: true)
+            say(String(localized: "weft couldn’t add itself to \(agent.name): \(error.localizedDescription)"), error: true)
         }
         refresh()
     }
@@ -60,11 +60,11 @@ final class MCPAgentInstaller {
             for file in targets(agent) where FileManager.default.fileExists(atPath: url(file).path) {
                 try edit(file) { try MCPAgentSetup.removing(name, from: $0, format: file.format) }
             }
-            say("weft is removed from \(agent.name).")
+            say(String(localized: "weft is removed from \(agent.name)."))
         } catch let failure as Failure {
-            say("weft couldn’t change \(failure.path), so it left the file as it was.", error: true)
+            say(String(localized: "weft couldn’t change \(failure.path), so it left the file as it was."), error: true)
         } catch {
-            say("weft couldn’t remove itself from \(agent.name): \(error.localizedDescription)", error: true)
+            say(String(localized: "weft couldn’t remove itself from \(agent.name): \(error.localizedDescription)"), error: true)
         }
         refresh()
     }

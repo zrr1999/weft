@@ -83,7 +83,7 @@ enum SidebarSymbols {
             return true
         }
         out.isTemplate = true
-        out.accessibilityDescription = "Refresh (Ignore Cache)"
+        out.accessibilityDescription = String(localized: "Refresh (Ignore Cache)")
         return out
     }
 
@@ -1310,7 +1310,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// Arc's hover subtitle (HoverSubtitleState.reset, ⌘: resetAndSeparate) stands in for the
     /// line under the title while the pointer is on the icon.
     private var shownSubtitle: String? {
-        overIcon ? (separating ? "Separate From Pinned Tab" : "Back to Pinned URL") : model?.subtitle
+        overIcon ? (separating ? String(localized: "Separate From Pinned Tab") : String(localized: "Back to Pinned URL")) : model?.subtitle
     }
 
     private func refreshSubtitle() {
@@ -1916,7 +1916,7 @@ struct SplitRowModel: Equatable {
     /// Arc's customInfo layout for a renamed split, or one with an icon: the pane count (or the
     /// icon) and the name, "N Tabs" when it has none, one row.
     var named: Bool { title != nil || editing || icon != nil }
-    var shownTitle: String { title ?? "\(cells.count) Tabs" }
+    var shownTitle: String { title ?? String(localized: "\(cells.count) Tabs") }
 }
 
 /// Arc's split cell (SplitViewCellView): the panes side by side, hairlines between them, each
@@ -2728,7 +2728,7 @@ struct ClipboardPaste: Equatable {
     /// The text itself where it can be read without macOS's paste alert, else nil.
     let text: String?
 
-    var title: String { isAddress ? "Paste and Go" : "Paste and Search" }
+    var title: String { isAddress ? "Paste and Go" : String(localized: "Paste and Search") }
 
     /// What the clipboard holds. Since macOS 15.4 reading it unasked raises an alert unless the user
     /// allowed Cra always; asking what kind of text it is never does.

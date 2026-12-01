@@ -16,18 +16,18 @@ public enum ShortcutPriority: String, CaseIterable, Codable, Hashable, Sendable 
     /// The pop-up's item: Arc's names, with Cra for Arc.
     public var title: String {
         switch self {
-        case .preferCra: "Prefer weft"
-        case .useBoth: "Use Both"
-        case .preferWebsites: "Prefer Websites"
+        case .preferCra: String(localized: "Prefer weft")
+        case .useBoth: String(localized: "Use Both")
+        case .preferWebsites: String(localized: "Prefer Websites")
         }
     }
 
     /// The line under the pop-up: Arc's wording, with Cra for Arc.
     public var subtitle: String {
         switch self {
-        case .preferCra: "When shortcuts conflict, weft wins."
-        case .useBoth: "Press this shortcut once to use the website’s shortcut. Press it twice to use weft’s shortcut."
-        case .preferWebsites: "When shortcuts conflict, the website wins."
+        case .preferCra: String(localized: "When shortcuts conflict, weft wins.")
+        case .useBoth: String(localized: "Press this shortcut once to use the website’s shortcut. Press it twice to use weft’s shortcut.")
+        case .preferWebsites: String(localized: "When shortcuts conflict, the website wins.")
         }
     }
 

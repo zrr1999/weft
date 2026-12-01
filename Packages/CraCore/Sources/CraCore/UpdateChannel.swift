@@ -21,8 +21,8 @@ public enum UpdateChannel: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .new: "New"
-        case .stable: "Stable"
+        case .new: String(localized: "New")
+        case .stable: String(localized: "Stable")
         }
     }
 

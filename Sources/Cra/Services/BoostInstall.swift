@@ -24,14 +24,14 @@ enum BoostInstall {
         }
         guard let shared = SharedBoost.from(link: url) else {
             CraLog.note("boost link from \(page) doesn't read")
-            AppDialog(title: "This Boost Link Doesn’t Work",
-                      message: "It may have been cut short when it was copied.").present(over: window) { _ in }
+            AppDialog(title: String(localized: "This Boost Link Doesn’t Work"),
+                      message: String(localized: "It may have been cut short when it was copied.")).present(over: window) { _ in }
             return
         }
         let problems = shared.problems
         guard problems.isEmpty else {
             CraLog.note("boost link from \(page) refused: \(problems.joined(separator: " "))")
-            AppDialog(title: "weft Can’t Add “\(shared.name)”",
+            AppDialog(title: String(localized: "weft Can’t Add “\(shared.name)”"),
                       message: problems.joined(separator: "\n")).present(over: window) { _ in }
             return
         }
@@ -39,12 +39,12 @@ enum BoostInstall {
         // A built-in keeps its place: a link that shares its name is added beside it.
         let existing = BoostStore.shared.boosts.first { $0.host == shared.host && $0.name == shared.name && !BuiltInBoosts.isBuiltIn($0.id) }
         var message = shared.about.map { $0 + "\n\n" } ?? ""
-        message += "It changes how \(shared.host) looks. No code runs."
-        if !store.settings.boostsEnabled { message += " Boosts are turned off; adding this turns them on." }
-        if existing != nil { message += "\n\nYou already have a Boost by this name for \(shared.host); this replaces it." }
+        message += String(localized: "It changes how \(shared.host) looks. No code runs.")
+        if !store.settings.boostsEnabled { message += String(localized: " Boosts are turned off; adding this turns them on.") }
+        if existing != nil { message += String(localized: "\n\nYou already have a Boost by this name for \(shared.host); this replaces it.") }
         CraLog.note("boost link from \(page) offers \(shared.host)")
-        let alert = AppDialog(title: "Add the “\(shared.name)” Boost to \(shared.host)?", message: message,
-                              actions: [DialogAction(existing == nil ? "Add Boost" : "Replace Boost"), .cancel])
+        let alert = AppDialog(title: String(localized: "Add the “\(shared.name)” Boost to \(shared.host)?"), message: message,
+                              actions: [DialogAction(existing == nil ? String(localized: "Add Boost") : String(localized: "Replace Boost")), .cancel])
         alert.present(over: window) { response in
             guard response == .alertFirstButtonReturn else { return }
             var boost = shared.boost()
@@ -52,7 +52,7 @@ enum BoostInstall {
             BoostStore.shared.add(boost)
             store.settings.boostsEnabled = true
             CraLog.note("boost added for \(shared.host)")
-            (app.mainWindows.first { $0.window === window } ?? app.main)?.showToast("Boost Added")
+            (app.mainWindows.first { $0.window === window } ?? app.main)?.showToast(String(localized: "Boost Added"))
         }
     }
 
@@ -61,12 +61,12 @@ enum BoostInstall {
     static func share(_ boost: Boost, toast: (String) -> Void) {
         let shared = SharedBoost(boost)
         guard let link = shared.link else {
-            toast(shared.isEmpty ? "This Boost Doesn’t Change Anything Yet" : "This Boost Can’t Be Shared")
+            toast(shared.isEmpty ? String(localized: "This Boost Doesn’t Change Anything Yet") : String(localized: "This Boost Can’t Be Shared"))
             return
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(link, forType: .string)
-        toast(boost.js.isEmpty ? "Copied Boost URL" : "Copied Boost URL, Without Its JavaScript")
+        toast(boost.js.isEmpty ? String(localized: "Copied Boost URL") : String(localized: "Copied Boost URL, Without Its JavaScript"))
     }
 
     /// Whether Share Boost… has anything to share.

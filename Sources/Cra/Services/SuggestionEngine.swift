@@ -258,7 +258,7 @@ final class SuggestionEngine {
             for folder in store.children(of: parent) where folder.isFolder && !folder.isTabGroup {
                 rows.append(Suggestion(id: "reveal:\(folder.id)", kind: .revealFolder(folder.id),
                                        title: folder.displayTitle, subtitle: String(localized: "Folder"), url: nil, symbol: "folder",
-                                       trailing: "Show in Sidebar", score: 0))
+                                       trailing: String(localized: "Show in Sidebar"), score: 0))
                 collect(in: folder.id)
             }
         }
@@ -530,7 +530,7 @@ final class SuggestionEngine {
             if score < 30 { continue }
             score += recencyBoost(entry.archivedAt) * 0.5
             out.append(Suggestion(id: index.archiveIDs[n], kind: .archived(entry.id), title: entry.item.displayTitle, subtitle: "",
-                                  url: t.url, faviconKey: t.faviconKey, symbol: nil, trailing: "Restore", score: score,
+                                  url: t.url, faviconKey: t.faviconKey, symbol: nil, trailing: String(localized: "Restore"), score: score,
                                   loose: text < Self.looseBelow))
         }
         return out
@@ -669,7 +669,7 @@ final class SuggestionEngine {
             guard let t = entry.item.tab else { continue }
             out.append(Suggestion(id: "arch:\(entry.id)", kind: .archived(entry.id), title: entry.item.displayTitle,
                                   subtitle: String(localized: "Archived \(Self.relative(entry.archivedAt))"), url: t.url, faviconKey: t.faviconKey,
-                                  symbol: nil, trailing: "Restore", score: 0))
+                                  symbol: nil, trailing: String(localized: "Restore"), score: 0))
         }
         return out
     }
@@ -723,7 +723,7 @@ final class SuggestionEngine {
             let sid = store.spaceID(ofItem: id)
             let spaceName = sid.flatMap { store.space($0)?.title } ?? ""
             s.spaceID = sid
-            s.subtitle = [spaceName, store.isPinned(id) ? "Pinned" : "", Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+            s.subtitle = [spaceName, store.isPinned(id) ? String(localized: "Pinned") : "", Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
         case .archived(let id) where s.id.hasPrefix("arch:"):
             guard let entry = store.archive.first(where: { $0.id == id }) else { break }
             let spaceName = entry.sourceSpaceID.flatMap { store.space($0)?.title } ?? ""

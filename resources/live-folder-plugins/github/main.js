@@ -1,14 +1,14 @@
 const presentation = {
-    folderTitle: "Pull Requests", menuTitle: "Pull Requests", icon: "icon.svg",
+    folderTitle: "Pull Requests", menuTitle: cra.localize("Pull Requests"), icon: "icon.svg",
     filters: [
-        {id: "authored", title: "Created by Me", enabledByDefault: true},
-        {id: "review", title: "Review Requests", enabledByDefault: true},
-        {id: "teamReview", title: "Team Review Requests", enabledByDefault: true}
+        {id: "authored", title: cra.localize("Created by Me"), enabledByDefault: true},
+        {id: "review", title: cra.localize("Review Requests"), enabledByDefault: true},
+        {id: "teamReview", title: cra.localize("Team Review Requests"), enabledByDefault: true}
     ],
-    groups: {title: "Repositories", description: "This list is generated based on your currently active pull requests."},
+    groups: {title: cra.localize("Repositories"), description: cra.localize("This list is generated based on your currently active pull requests.")},
     statusMessages: {
-        notSignedIn: "Not signed in to GitHub", rateLimited: "GitHub rate limit exceeded",
-        unexpectedPage: "Failed to update: unexpected GitHub response", network: "Failed to update: GitHub can’t be reached"
+        notSignedIn: cra.localize("Not signed in to GitHub"), rateLimited: cra.localize("GitHub rate limit exceeded"),
+        unexpectedPage: cra.localize("Failed to update: unexpected GitHub response"), network: cra.localize("Failed to update: GitHub can’t be reached")
     }
 };
 
@@ -226,9 +226,9 @@ function refresh(input) {
             const left = a.createdAt ?? a.updatedAt, right = b.createdAt ?? b.updatedAt;
             return left != null && right != null ? right - left : 0;
         }),
-        actions: orgs.map(org => ({title: "Sign In to " + org + " with SSO…", url: "https://github.com/orgs/" + org + "/sso"})),
+        actions: orgs.map(org => ({title: cra.localize("Sign In to {org} with SSO…").replace("{org}", () => org), url: "https://github.com/orgs/" + org + "/sso"})),
         actionMessage: orgs.length ? "SSO ensures all of your organizations’ PRs appear" : null,
-        warning: orgs.length ? "Login with SSO to unlock this folder" : null,
+        warning: orgs.length ? cra.localize("Login with SSO to unlock this folder") : null,
         preservedGroups: (input.groups ?? []).filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/")))
     };
 }
@@ -294,9 +294,9 @@ return {
     },
     describe() { return presentation; }, refresh, checks,
     signIn(input) {
-        return {title: "Sign In to GitHub…", warning: "Sign back in to GitHub.",
-            emptyText: "Pull requests from you and your team will show up here automatically",
-            failureText: "We’re having trouble connecting to GitHub; click here to see your Pull Requests.",
+        return {title: cra.localize("Sign In to GitHub…"), warning: cra.localize("Sign back in to GitHub."),
+            emptyText: cra.localize("Pull requests from you and your team will show up here automatically"),
+            failureText: cra.localize("We’re having trouble connecting to GitHub; click here to see your Pull Requests."),
             failureURL: "https://github.com/pulls", instanceLabel: "GitHub",
             url: input.state?.enterprise ? "https://github.com/enterprises/" + encodeURIComponent(input.state.enterprise) + "/sso" : "https://github.com/login?return_to=%2Fpulls"};
     },

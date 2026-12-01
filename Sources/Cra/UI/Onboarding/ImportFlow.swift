@@ -354,7 +354,7 @@ final class ImportFlowModel {
                     let denied = CredentialImportError.keychainDenied(source.name)
                     return (.failure(denied), readsSidebar ? .failure(denied) : nil)
                 }
-                CraLog.note("import: unlocked \(service)\(readsSidebar ? ", reading the sidebar" : "")")
+                CraLog.note("import: unlocked \(service)\(readsSidebar ? String(localized: ", reading the sidebar") : "")")
                 let credentials = profiles.isEmpty ? .success(ImportedCredentials()) : Result {
                     try ChromiumImporter.credentials(browser: source.name, profiles: profiles, secret: secret, cookies: true, passwords: true)
                 }
@@ -587,7 +587,7 @@ final class ImportFlowModel {
         if importedExtensionCount > 0 { store.settings.chromeEngine = true }
         categories[i].detail = count(importedExtensionCount, "extension")
         categories[i].state = failed.isEmpty ? .done : .failed
-        if !failed.isEmpty { failures.append("Extensions import failed for \(failed.joined(separator: ", "))") }
+        if !failed.isEmpty { failures.append(String(localized: "Extensions import failed for \(failed.joined(separator: ", "))")) }
     }
 
     private func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
@@ -661,7 +661,7 @@ final class ImportFlowModel {
     func continueFromPinnedTabs() {
         let picked = pinCandidates.filter { selectedPins.contains($0.host) }
         if !picked.isEmpty {
-            var plan = ImportPlan(source: "Onboarding")
+            var plan = ImportPlan(source: String(localized: "Onboarding"))
             plan.favorites = picked.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.url) }
             store.apply(plan, includeArchive: false, includeSettings: false)
             for p in picked { if let icon = pinIcons[p.host], let key = FaviconKey.key(for: p.url) { favicons.store(icon, forKey: key) } }

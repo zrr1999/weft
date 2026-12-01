@@ -33,7 +33,7 @@ extension BrowserViewController {
             }
             let source = Locale.Language(identifier: detected.rawValue)
             if source.languageCode == target.languageCode {
-                return self.announce("This page is already in \(Locale.current.localizedString(forLanguageCode: detected.rawValue) ?? detected.rawValue)",
+                return self.announce(String(localized: "This page is already in \(Locale.current.localizedString(forLanguageCode: detected.rawValue) ?? detected.rawValue)"),
                                      symbol: "translate", id: "translate-toast")
             }
             guard #available(iOS 18.0, *) else {

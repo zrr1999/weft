@@ -24,9 +24,9 @@ public enum DownloadRow {
             if let speed, speed > 0, received < total { s += " · " + remaining(Double(total - received) / speed) }
             return s
         // Arc 1.172's "Subtitle copy for a paused download".
-        case .paused: return "Paused"
-        case .failed: return "Failed to Download"
-        case .cancelled: return "Cancelled"
+        case .paused: return String(localized: "Paused")
+        case .failed: return String(localized: "Failed to Download")
+        case .cancelled: return String(localized: "Cancelled")
         // At least a second: a row read just as it finished said "in 0 seconds".
         case let .finished(at): return age.localizedString(fromTimeInterval: -max(1, now.timeIntervalSince(at)))
         }
@@ -35,7 +35,7 @@ public enum DownloadRow {
     /// Arc's progress while a download runs: both sizes in the total's unit, one decimal ("4.7/24.0 MB",
     /// measured on Arc 1.174.3 with a 24 MB file at 2 MB/s; Cra keeps English decimals).
     public static func progress(_ received: Int64, of total: Int64) -> String {
-        guard total >= 1000 else { return "\(received)/\(total) bytes" }
+        guard total >= 1000 else { return String(localized: "\(received)/\(total) bytes") }
         let units = ["KB", "MB", "GB", "TB"]
         var scale = 1000.0, i = 0
         while Double(total) / scale >= 999.95, i < units.count - 1 { scale *= 1000; i += 1 }
@@ -47,10 +47,10 @@ public enum DownloadRow {
     /// a running download never says it has no time left. Arc's own past a minute wasn't measured.
     public static func remaining(_ seconds: Double) -> String {
         let s = max(1, Int(seconds.rounded(.up)))
-        if s < 60 { return "\(s)s" }
-        if s < 3600 { return s % 60 == 0 ? "\(s / 60)m" : "\(s / 60)m \(s % 60)s" }
+        if s < 60 { return String(localized: "\(s)s") }
+        if s < 3600 { return s % 60 == 0 ? String(localized: "\(s / 60)m") : String(localized: "\(s / 60)m \(s % 60)s") }
         let m = (s % 3600) / 60
-        return m == 0 ? "\(s / 3600)h" : "\(s / 3600)h \(m)m"
+        return m == 0 ? String(localized: "\(s / 3600)h") : String(localized: "\(s / 3600)h \(m)m")
     }
 
     /// A download's speed from its last estimate and a new sample, weighted so the time left counts down
@@ -70,7 +70,7 @@ public enum DownloadRow {
     public static func libraryDetail(kind: DownloadMenu.Kind?, whereFroms: [String]) -> String {
         let name = kind?.name ?? "Download"
         guard let site = whereFroms.lazy.compactMap({ URL(string: $0)?.host }).compactMap(site(ofHost:)).first else { return name }
-        return name + " from " + site
+        return name + String(localized: " from ") + site
     }
 
     /// The site a host belongs to: its last two labels, or three under a country's "co.", "com." and the
@@ -93,21 +93,20 @@ public enum DownloadRow {
         return Double(b - a) / dt
     }
 
-    /// Finder's sizes (1000-based: "980 bytes", "12 KB", "3 MB", "1.5 GB"), always in English like the
-    /// rest of Cra; ByteCountFormatter follows the system's locale.
+    /// Finder's sizes (1000-based: "980 bytes", "12 KB", "3 MB", "1.5 GB"), with labels in the app language.
     public static func bytes(_ n: Int64) -> String {
-        if n < 1000 { return "\(n) bytes" }
+        if n < 1000 { return String(localized: "\(n) bytes") }
         let units = ["KB", "MB", "GB", "TB"]
         var v = Double(n) / 1000, i = 0
         while v >= 999.95, i < units.count - 1 { v /= 1000; i += 1 }
-        if i == 0 { return "\(Int(v.rounded())) KB" }
+        if i == 0 { return String(localized: "\(Int(v.rounded())) KB") }
         let r = (v * 10).rounded() / 10
         return (r == r.rounded() ? "\(Int(r))" : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), r)) + " " + units[i]
     }
 
     private static let age: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "en_US")
+        f.locale = .weftInterface
         f.unitsStyle = .full
         return f
     }()

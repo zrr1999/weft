@@ -704,6 +704,18 @@ final class SettingsTests: BrowserTestCase {
         XCTAssertEqual(app.switches["setting-block-ads"].value as? String, "1", "the site's choice leaves the global one alone")
     }
 
+    func testSimplifiedChineseSettingsAndWebsiteTitle() {
+        launch(["-CraOpenURL", Self.page("Settings"), "-CraSearch", "NO",
+                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        waitForPage("Settings")
+        app.buttons["bar-tabs"].tap()
+        app.buttons["bar-settings"].tap()
+        XCTAssertTrue(app.buttons["setting-global-site-settings"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["settings-downloads"].label, "下载")
+        XCTAssertEqual(app.buttons["settings-archive"].label, "归档")
+        XCTAssertTrue(app.staticTexts["全局网站设置"].exists)
+    }
+
     // promise: #674
     func testAppSettingsOpensTallOnIPadAndHalfOnIPhone() {
         launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO"])

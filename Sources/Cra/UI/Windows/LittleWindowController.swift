@@ -1475,7 +1475,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     func promoteToSplit() {
         guard let b = browser, hasPage, let parent = peekParent, let source = parent.selectedTabID else { return }
         guard parent.canAddPane(to: source) else {
-            parent.showToast("Cannot Add New Pane")
+            parent.showToast(String(localized: "Cannot Add New Pane"))
             return
         }
         closePopup()
@@ -1802,7 +1802,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         let spec: (String, [String])? = switch h {
         case .puzzle: ("Extensions", [])
         case .link: ("Copy URL", ["⇧", "⌘", "C"])
-        case .chevron: ("More Spaces", [])
+        case .chevron: (String(localized: "More Spaces"), [])
         default: nil
         }
         guard let spec else { return }
@@ -1958,7 +1958,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     func changeProfile(to id: UUID?) {
         guard id != state.profileID, let window else { return }
         if UserDefaults.standard.bool(forKey: Self.bypassProfileDialogKey) { reload(inProfile: id); return }
-        let alert = AppDialog(title: "Open this page in \(store.profileName(id))?",
+        let alert = AppDialog(title: String(localized: "Open this page in \(store.profileName(id))?"),
                               message: String(localized: "Each Profile has different browser data, so this webpage might look a little different."),
                               actions: [DialogAction(String(localized: "Change Profile")), .cancel], suppressionTitle: String(localized: "Don’t ask again"))
         alert.present(over: window) { [weak self, weak alert] resp in
@@ -2058,7 +2058,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         case "copyURL": copyURL()
         case "copyURLMarkdown":
             copy("[\(browser?.currentTitle ?? state.title)](\(currentURL))")
-            showToast("Copied URL as Markdown")
+            showToast(String(localized: "Copied URL as Markdown"))
         case "viewSource": browser?.viewSource()
         case "devTools": runDevTools(.toggle)
         case "jsConsole": runDevTools(.console)
@@ -2073,8 +2073,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         case "capturePortrait": PageCommands.capturePortrait(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)
         case "pictureInPicture": browser?.requestPictureInPicture(automatic: false)
-        case "cast": if browser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { showToast("Nothing to Cast") }
-        case "taskManager": if browser?.runChromeCommand("IDC_TASK_MANAGER") != true { showToast("Open a Page First") }
+        case "cast": if browser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { showToast(String(localized: "Nothing to Cast")) }
+        case "taskManager": if browser?.runChromeCommand("IDC_TASK_MANAGER") != true { showToast(String(localized: "Open a Page First")) }
         case "toggleDeveloperMode": if hasPage { store.settings.toggleDeveloperMode(url: currentURL) }
         case "stayOnTop": toggleStayOnTop()
         case "promoteLittleWindow": promote(to: nil)
@@ -2118,7 +2118,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// ⇧⌘C and the link button: Arc's toast over the window's top-right corner, as in a browser window.
     func copyURL() {
         copy(currentURL)
-        showToast("Copied Current URL", action: .share(currentURL))
+        showToast(String(localized: "Copied Current URL"), action: .share(currentURL))
     }
 
     /// The toast sits 8 pt under the window's top, over the toolbar (Arc's Little Arc).
@@ -3732,12 +3732,12 @@ final class LittleToolbarView: NSView {
         profileChip.name = profile ?? ""
         profileChip.hovered = hover == .profile
         let openTitle = SpaceMenuTitle.named(space.title) { String(localized: "Open in \($0)") }
-        let text = NSMutableAttributedString(string: "Open in ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium),
+        let text = NSMutableAttributedString(string: String(localized: "Open in "), attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium),
                                                                              .foregroundColor: NSColor(tones.label)])
         text.append(NSAttributedString(string: openTitle.displayedName, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold),
                                                                          .foregroundColor: NSColor(tones.spaceName)]))
         openLabel.attributedStringValue = text
-        openButton.toolTip = "Open this page in \(space.title) as a tab (⌘O)"
+        openButton.toolTip = String(localized: "Open this page in \(space.title) as a tab (⌘O)")
         openPart.layer?.backgroundColor = hover == .open ? NSColor(tones.buttonHover).cgColor : nil
         chevronPart.layer?.backgroundColor = hover == .chevron ? NSColor(tones.buttonHover).cgColor : nil
         chevron.image = SidebarSymbols.image(popupOpen ? "chevron.up" : "chevron.down", size: 10, weight: .bold)

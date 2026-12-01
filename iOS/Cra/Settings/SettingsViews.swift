@@ -390,7 +390,7 @@ struct AppSettingsList: View {
         }
     }
 
-    private func capsule(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+    private func capsule(_ title: LocalizedStringKey, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 17, weight: .medium))

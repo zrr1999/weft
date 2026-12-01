@@ -179,10 +179,10 @@ struct ExportedFileStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: isSafari ? String(localized: "Import from Safari") : isBookmarksFile ? String(localized: "Import a bookmarks file") : "Import \(browser) passwords",
+            StepHeader(title: isSafari ? String(localized: "Import from Safari") : isBookmarksFile ? String(localized: "Import a bookmarks file") : String(localized: "Import \(browser) passwords"),
                        subtitle: isSafari ? String(localized: "Open Safari and follow these steps to import your passwords, history, and bookmarks.")
                            : isBookmarksFile ? String(localized: "Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over.")
-                           : "In \(browser), open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.", c: c)
+                           : String(localized: "In \(browser), open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here."), c: c)
             VStack(alignment: .leading, spacing: 10) {
                 if isSafari {
                     InstructionRow(n: 1, text: String(localized: "Open the Safari app."), c: c)
@@ -221,7 +221,7 @@ struct ExportedFileStep: View {
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = isSafari ? [.zip, .folder] : isBookmarksFile ? [.html] : [.commaSeparatedText]
-        panel.prompt = "Choose .\(fileKind.rawValue) file"
+        panel.prompt = String(localized: "Choose .\(fileKind.rawValue) file")
         if panel.runModal() == .OK, let url = panel.url { model.readExport(url) }
     }
 }
@@ -340,7 +340,7 @@ struct PinnedTabsStep: View {
             .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + 8)
             .mask(ScrollFade())
             .offset(y: ImportMetrics.listTop - 8)
-            PrimaryButton(title: model.selectedPins.isEmpty ? String(localized: "Skip") : "Pin \(model.selectedPins.count)", c: c, enabled: true) {
+            PrimaryButton(title: model.selectedPins.isEmpty ? String(localized: "Skip") : String(localized: "Pin \(model.selectedPins.count)"), c: c, enabled: true) {
                 model.continueFromPinnedTabs()
             }
             .offset(x: -1, y: ImportMetrics.buttonTop)

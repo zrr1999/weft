@@ -201,11 +201,11 @@ enum BlockListError: Error {
 
     var message: String {
         switch self {
-        case .network: return "Couldn’t reach the list. weft tries again later."
-        case .status(let code): return "The server answered \(code). weft tries again later."
-        case .unreadable: return "weft couldn’t read the list."
-        case .tooBig: return "The list is bigger than 64 MB."
-        case .noRules: return "weft found no rules it can use in this list."
+        case .network: return String(localized: "Couldn’t reach the list. weft tries again later.")
+        case .status(let code): return String(localized: "The server answered \(code). weft tries again later.")
+        case .unreadable: return String(localized: "weft couldn’t read the list.")
+        case .tooBig: return String(localized: "The list is bigger than 64 MB.")
+        case .noRules: return String(localized: "weft found no rules it can use in this list.")
         }
     }
 }

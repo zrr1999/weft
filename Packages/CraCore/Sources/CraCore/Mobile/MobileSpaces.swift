@@ -77,7 +77,7 @@ public enum MobileSpaces {
                     return [Row(id: id, kind: .tab(url: tab.url), title: title, depth: depth)]
                 case .folder:
                     let open = openFolders.contains(id)
-                    let folder = Row(id: id, kind: .folder(open: open), title: item.title ?? "Folder", depth: depth)
+                    let folder = Row(id: id, kind: .folder(open: open), title: item.title ?? String(localized: "Folder"), depth: depth)
                     return [folder] + (open ? rows(under: id, depth: depth + 1) : [])
                 case .split, .container:
                     // A split's tabs are its children: listed one by one.
@@ -89,7 +89,7 @@ public enum MobileSpaces {
         return ordered.filter { $0.standaloneWindowID == nil }.map { space in
             let pinned = rows(under: space.pinnedContainerID, depth: 0)
             let today = rows(under: space.todayContainerID, depth: 0)
-            let header = today.isEmpty ? [] : [Row(id: space.todayContainerID, kind: .todayHeader, title: "Today", depth: 0)]
+            let header = today.isEmpty ? [] : [Row(id: space.todayContainerID, kind: .todayHeader, title: String(localized: "Today"), depth: 0)]
             return SpaceView(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol,
                              colors: space.theme.colors, rows: pinned + header + today)
         }

@@ -285,11 +285,14 @@ struct ShortcutRecorder: View {
 @MainActor
 enum ShortcutDescriptions {
     static func text(for a: KeyAction) -> String {
-        if let description = LiveFolderPluginStore.shared.entry(forCommand: a.id)?.package.manifest.command?.description { return description }
+        if let package = LiveFolderPluginStore.shared.entry(forCommand: a.id)?.package,
+           let description = package.manifest.command?.description {
+            return LiveFolderPluginStore.shared.displayText(description, for: package)
+        }
         if let text = table[a.id] { return NSLocalizedString(text, comment: "Keyboard shortcut description") }
-        if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return "Switch to the \(n). item in the sidebar. A split counts as one." }
-        if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return "Switch to the \(n). space." }
-        if a.id.hasPrefix("moveTabToSpace"), let n = a.id.dropFirst(14).first { return "Move the current tab, or a Little Window's page, to the \(n). space and switch to it." }
+        if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return String(localized: "Switch to the \(n). item in the sidebar. A split counts as one.") }
+        if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return String(localized: "Switch to the \(n). space.") }
+        if a.id.hasPrefix("moveTabToSpace"), let n = a.id.dropFirst(14).first { return String(localized: "Move the current tab, or a Little Window's page, to the \(n). space and switch to it.") }
         return a.name + "."
     }
 

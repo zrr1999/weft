@@ -537,7 +537,7 @@ final class SharingCard: BannerCard {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         app.store.settings.answerSharingPrompt(share: share)
         CraLog.note("sharing: the sidebar card was answered, \(share ? "share" : "not now")")
-        if share { app.main.showToast("Thanks! Usage stats are on") }
+        if share { app.main.showToast(String(localized: "Thanks! Usage stats are on")) }
     }
 
     init() {

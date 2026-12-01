@@ -2142,7 +2142,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// A finished download says so in a capsule above the bar; a tap opens the file.
     func downloadFinished(_ item: MobileDownloads.Item) {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        announce("Downloaded \(item.name)", symbol: "arrow.down.circle.fill", id: "download-toast") { [weak self] in
+        announce(String(localized: "Downloaded \(item.name)"), symbol: "arrow.down.circle.fill", id: "download-toast") { [weak self] in
             guard let self else { return }
             DownloadManager.shared.open(item, from: self.topPresenter)
         }

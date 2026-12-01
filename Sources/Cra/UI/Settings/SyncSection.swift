@@ -110,7 +110,9 @@ struct SyncSection: View {
 
     private static func describe(_ s: SyncBundleSummary) -> String {
         let when = s.writtenAt.formatted(date: .abbreviated, time: .shortened)
-        return "\(s.device) saved \(s.spaces) \(s.spaces == 1 ? "space" : "spaces") and \(s.tabs) \(s.tabs == 1 ? "tab" : "tabs") on \(when)."
+        let spaces = s.spaces == 1 ? String(localized: "1 space") : String(localized: "\(s.spaces) spaces")
+        let tabs = s.tabs == 1 ? String(localized: "1 tab") : String(localized: "\(s.tabs) tabs")
+        return String(localized: "\(s.device) saved \(spaces) and \(tabs) on \(when).")
     }
 
     private func enableICloud() {
@@ -139,7 +141,7 @@ struct SyncSection: View {
     private func exportBundle() {
         let panel = folderPanel(prompt: String(localized: "Export"), message: String(localized: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        sync.export(to: url) { notice = $0.map { "Not exported: \($0)" } ?? "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra." }
+        sync.export(to: url) { notice = $0.map { String(localized: "Not exported: \($0)") } ?? String(localized: "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra.") }
     }
 
     private func importBundle() {

@@ -80,7 +80,7 @@ struct MaxPane: View {
                     TidyDownloadsPicture()
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("5-Second Previews",
+                SettingsSwitchRow(String(localized: "5-Second Previews"),
                                   detail: String(localized: "Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link."),
                                   isOn: $store.settings.fiveSecondPreviews, enabled: available) {
                     FiveSecondPreviewsPicture()

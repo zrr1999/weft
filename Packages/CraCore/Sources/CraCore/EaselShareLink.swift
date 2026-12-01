@@ -177,7 +177,7 @@ public enum EaselShareLink {
             pictures[name] = data
             return name
         }
-        var easel = Easel(title: wire.t.flatMap { clip($0) } ?? "Untitled Easel")
+        var easel = Easel(title: wire.t.flatMap { clip($0) } ?? String(localized: "Untitled Easel"))
         easel.titleStyle = wire.ts.flatMap(Easel.FontStyle.init(rawValue:))
         easel.titleSize = wire.tz.flatMap { $0.isFinite && $0 >= 6 && $0 <= 400 ? $0 : nil }
         easel.palette = wire.p.flatMap(Easel.Palette.init(rawValue:))

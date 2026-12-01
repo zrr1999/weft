@@ -369,11 +369,11 @@ private struct BoostEditorView: View {
                     ForEach([0.8, 0.9, 1, 1.1, 1.25, 1.5], id: \.self) { s in
                         Button(s == 1 ? String(localized: "Original") : "\(Int(s * 100)) %") { model.change { $0.textScale = s } }
                     }
-                } label: { wide("Size", trailing: nil) }
+                } label: { wide(String(localized: "Size"), trailing: nil) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help("Change text size")
                 Menu {
                     ForEach(Boost.TextCase.allCases, id: \.self) { c in Button(c.title) { model.change { $0.textCase = c } } }
-                } label: { wide("Case", trailing: nil) }
+                } label: { wide(String(localized: "Case"), trailing: nil) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help("Change text case")
             }
             .frame(width: 147)
@@ -381,9 +381,9 @@ private struct BoostEditorView: View {
             Button { model.toggleZap() } label: {
                 wide("Zap", trailing: "bolt.fill", count: model.boost.zapped.count, on: model.zapping)
             }
-            .buttonStyle(.plain).accessibilityLabel(model.boost.zapped.isEmpty ? String(localized: "Zap") : "Zap, \(model.boost.zapped.count)")
+            .buttonStyle(.plain).accessibilityLabel(model.boost.zapped.isEmpty ? String(localized: "Zap") : String(localized: "Zap, \(model.boost.zapped.count)"))
                 .help("Click things on the page to hide them")
-            Button { model.setCode(true) } label: { wide("Code", trailing: "curlybraces") }.buttonStyle(.plain)
+            Button { model.setCode(true) } label: { wide(String(localized: "Code"), trailing: "curlybraces") }.buttonStyle(.plain)
             Spacer(minLength: 0)
         }
         .frame(width: 183)
@@ -393,9 +393,9 @@ private struct BoostEditorView: View {
     /// system's dark popover left the editor's light controls on a dark grey (#478).
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 18) {
-            slider("Contrast", \.contrast)
-            slider("Brightness", \.brightness)
-            slider("Original Saturation", \.saturation)
+            slider(String(localized: "Contrast"), \.contrast)
+            slider(String(localized: "Brightness"), \.brightness)
+            slider(String(localized: "Original Saturation"), \.saturation)
         }
         .padding(.horizontal, 19).padding(.vertical, 20)
         .frame(width: 224)
@@ -486,7 +486,7 @@ private struct BoostEditorView: View {
     private func delete() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete this Boost?")
-        alert.informativeText = "Its changes to \(model.boost.host) go away."
+        alert.informativeText = String(localized: "Its changes to \(model.boost.host) go away.")
         alert.addButton(withTitle: String(localized: "Delete"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.buttons.first?.hasDestructiveAction = true

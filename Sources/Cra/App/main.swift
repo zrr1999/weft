@@ -100,7 +100,7 @@ MainActor.assumeIsolated {
             exit(0)
         }
         let alert = AppDialog(title: String(localized: "weft could not start Chromium"),
-                              message: "Chromium failed to initialize. See \(AppPaths.log.path).")
+                              message: String(localized: "Chromium failed to initialize. See \(AppPaths.log.path)."))
         alert.runModal()
         exit(1)
     }

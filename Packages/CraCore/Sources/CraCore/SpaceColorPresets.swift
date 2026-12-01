@@ -43,11 +43,11 @@ public enum SpaceColorPresets {
 
     /// Arc's five pages (offline Arc 1.171, AX + captures): Brand, Brand sets, Pastel, Drab, Greyscale.
     public static let pages: [Page] = [
-        Page(group: "Brand", colors: brand, seconds: nil, thirds: nil),
-        Page(group: "Brand", colors: brand, seconds: brandPairs, thirds: brandThirds),
-        Page(group: "Pastel", colors: pastel, seconds: nil, thirds: nil),
-        Page(group: "Drab", colors: drab, seconds: nil, thirds: nil),
-        Page(group: "Greyscale", colors: greyscale, seconds: nil, thirds: nil),
+        Page(group: String(localized: "Brand"), colors: brand, seconds: nil, thirds: nil),
+        Page(group: String(localized: "Brand"), colors: brand, seconds: brandPairs, thirds: brandThirds),
+        Page(group: String(localized: "Pastel"), colors: pastel, seconds: nil, thirds: nil),
+        Page(group: String(localized: "Drab"), colors: drab, seconds: nil, thirds: nil),
+        Page(group: String(localized: "Greyscale"), colors: greyscale, seconds: nil, thirds: nil),
     ]
 
     /// The page that holds a theme's pad colours, so the editor opens where they are; nil when

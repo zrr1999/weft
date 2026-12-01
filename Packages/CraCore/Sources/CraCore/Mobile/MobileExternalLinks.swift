@@ -32,7 +32,7 @@ public enum MobileExternalLinks {
     /// Apps that own a scheme on every iPhone, for the question. mailto: is left out: it goes to
     /// whichever mail app the user picked.
     public static let appNames: [String: String] = [
-        "sms": "Messages", "maps": "Maps", "itms-apps": "App Store", "itms-appss": "App Store",
+        "sms": String(localized: "Messages"), "maps": String(localized: "Maps"), "itms-apps": "App Store", "itms-appss": "App Store",
     ]
 
     public static let openButton = String(localized: "Open")
@@ -66,6 +66,6 @@ public enum MobileExternalLinks {
 
     /// Safari's question for a page that sends itself to another app without a tap.
     public static func question(app: String?) -> String {
-        app.map { "Open this page in “\($0)”?" } ?? String(localized: "Open this page in another app?")
+        app.map { String(localized: "Open this page in “\($0)”?") } ?? String(localized: "Open this page in another app?")
     }
 }

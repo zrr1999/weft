@@ -157,7 +157,7 @@ enum SyncedSidebar {
         let playID = UUID()
         let containers = [SidebarItem.container(.favorites(spaceID: playID)), .container(.pinned(spaceID: playID)), .container(.today(spaceID: playID))]
         document.items += containers
-        document.spaces.append(Space(id: playID, title: "Play", emoji: "🎮", theme: SpaceTheme.presets[min(2, SpaceTheme.presets.count - 1)],
+        document.spaces.append(Space(id: playID, title: String(localized: "Play"), emoji: "🎮", theme: SpaceTheme.presets[min(2, SpaceTheme.presets.count - 1)],
                                      favoritesContainerID: containers[0].id, pinnedContainerID: containers[1].id,
                                      todayContainerID: containers[2].id, createdAt: Date()))
         document.spaceOrder.append(playID)

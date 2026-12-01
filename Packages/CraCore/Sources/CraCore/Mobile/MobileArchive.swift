@@ -11,7 +11,7 @@ public enum MobileArchive {
 
     /// `tabs` newest first, grouped by day, keeping those whose title or address contains `query`.
     public static func sections(_ tabs: [MobileTab], matching query: String, now: Date, calendar: Calendar = .current,
-                                locale: Locale = .current) -> [Section] {
+                                locale: Locale = .weftInterface) -> [Section] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = tabs.filter { needle.isEmpty || $0.title.lowercased().contains(needle) || $0.url.lowercased().contains(needle) }
             .sorted { $0.lastActive > $1.lastActive }
@@ -20,12 +20,17 @@ public enum MobileArchive {
         formatter.timeZone = calendar.timeZone
         formatter.locale = locale
         formatter.setLocalizedDateFormatFromTemplate("EEEEMMMMd")
+        let relative = RelativeDateTimeFormatter()
+        relative.locale = locale
+        relative.dateTimeStyle = .named
         let today = calendar.startOfDay(for: now)
         var sections: [Section] = []
         for tab in shown {
             let day = calendar.startOfDay(for: tab.lastActive)
             let days = calendar.dateComponents([.day], from: day, to: today).day ?? 0
-            let title = days <= 0 ? "TODAY" : days == 1 ? "YESTERDAY" : formatter.string(from: tab.lastActive).uppercased(with: locale)
+            let dayName = days <= 1 ? relative.localizedString(from: DateComponents(day: -max(days, 0)))
+                                    : formatter.string(from: day)
+            let title = dayName.uppercased(with: locale)
             if sections.last?.title == title {
                 sections[sections.count - 1].tabs.append(tab)
             } else {

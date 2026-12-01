@@ -171,10 +171,10 @@ final class SiteControlCenterView: NSView {
         var y: CGFloat = 9
         // The four raised action buttons.
         let share = actions.share
-        let second: (String, String, () -> Void) = actions.newBoost.map { (BoostGlyph.symbol, "New Boost", $0) } ?? ("link", "Copy URL", actions.copyURL)
-        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), second,
-                                         ("camera", "Capture this page", actions.capture),
-                                         ("text.viewfinder", "Capture the full page", actions.captureFullPage)].enumerated() {
+        let second: (String, String, () -> Void) = actions.newBoost.map { (BoostGlyph.symbol, String(localized: "New Boost"), $0) } ?? ("link", String(localized: "Copy URL"), actions.copyURL)
+        for (i, (symbol, help, run)) in [("square.and.arrow.up", String(localized: "Share"), {}), second,
+                                         ("camera", String(localized: "Capture this page"), actions.capture),
+                                         ("text.viewfinder", String(localized: "Capture the full page"), actions.captureFullPage)].enumerated() {
             let b = SiteActionButton(symbol: symbol, help: help, colors: colors, action: run)
             if i == 0 { b.onClick = { [weak b] in if let b { share(b) } } }
             b.frame = NSRect(x: x + CGFloat(i) * (M.tile.width + M.gap), y: y, width: M.tile.width, height: M.tile.height)
@@ -241,21 +241,21 @@ final class SiteControlCenterView: NSView {
         let autoPiP = store.settings.allowsAutoPictureInPicture(url: url)
         let store = store, url = url
         var rowsSpec: [(String, String, String, Bool, () -> Void)] = [
-            ("hammer.fill", "Developer Mode", developer ? "On" : "Off", developer, { store.settings.toggleDeveloperMode(url: url) }),
-            ("gearshape.fill", "Automatic Picture-In-Picture", autoPiP ? "Allowed" : "Disabled",
+            ("hammer.fill", String(localized: "Developer Mode"), developer ? String(localized: "On") : String(localized: "Off"), developer, { store.settings.toggleDeveloperMode(url: url) }),
+            ("gearshape.fill", String(localized: "Automatic Picture-In-Picture"), autoPiP ? String(localized: "Allowed") : String(localized: "Disabled"),
              autoPiP, { store.settings.toggleAutoPictureInPicture(url: url) }),
         ]
         // WebKit pages block with the same lists (WebKitContentBlocking), so the switch is on both engines.
         if let host = AppSettings.filterHost(url) {
             let active = store.settings.pausedFilterHosts?.contains(host) != true
-            rowsSpec.insert(("shield.fill", "Ad Blocking", active ? "On" : "Off · Reload page",
+            rowsSpec.insert(("shield.fill", String(localized: "Ad Blocking"), active ? String(localized: "On") : String(localized: "Off · Reload page"),
                              active, { store.settings.toggleFilters(on: host) }), at: 1)
         }
         // A page that plays DRM, or one in WebKit: which engine plays this site, or for a mixed
         // site (YouTube) its protected videos or just this one (docs/protected-media.md).
         if let row = safariEngine {
             let press = actions.pressSafariEngine
-            rowsSpec.append(("safari", "Safari’s Engine", row.state, row.isOn, { press(row) }))
+            rowsSpec.append(("safari", String(localized: "Safari’s Engine"), row.state, row.isOn, { press(row) }))
         }
         for (i, r) in rowsSpec.enumerated() {
             let row = SiteSettingRow(symbol: r.0, title: r.1, subtitle: r.2, active: r.3, colors: colors, action: r.4)
@@ -508,7 +508,7 @@ private final class SiteExtensionTile: SiteTile {
         didSet {
             guard ringed != oldValue else { return }
             ring.isHidden = !ringed
-            setAccessibilityValue(ringed ? "Selected" : nil)
+            setAccessibilityValue(ringed ? String(localized: "Selected") : nil)
         }
     }
 
@@ -699,7 +699,7 @@ private final class SiteProtectedMediaCard: NSView {
         header.frame = NSRect(x: -SidebarText.inset, y: 0, width: width + SidebarText.inset, height: 17)
         addSubview(header)
         var y: CGFloat = 25
-        let body = NSTextField(wrappingLabelWithString: "\(service) plays with Safari’s engine, which has the DRM it needs. Here, that means:")
+        let body = NSTextField(wrappingLabelWithString: String(localized: "\(service) plays with Safari’s engine, which has the DRM it needs. Here, that means:"))
         body.font = .systemFont(ofSize: 13)
         body.textColor = colors.text
         body.isSelectable = false
@@ -708,8 +708,8 @@ private final class SiteProtectedMediaCard: NSView {
         body.frame = NSRect(x: 0, y: y, width: width, height: bodyH)
         addSubview(body)
         y += bodyH + 9
-        for (symbol, text) in [("person.crop.circle", "You sign in here once"), ("puzzlepiece.extension", "Extensions don’t run here"),
-                               ("hammer", "Web Inspector instead of DevTools")] {
+        for (symbol, text) in [("person.crop.circle", String(localized: "You sign in here once")), ("puzzlepiece.extension", String(localized: "Extensions don’t run here")),
+                               ("hammer", String(localized: "Web Inspector instead of DevTools"))] {
             let glyph = NSImageView(frame: NSRect(x: 0, y: y, width: 18, height: 18))
             glyph.image = SidebarSymbols.image(symbol, size: 13, weight: .medium)
             glyph.contentTintColor = colors.secondary
@@ -733,7 +733,7 @@ private final class SiteProtectedMediaCard: NSView {
         setFrameSize(NSSize(width: width, height: y))
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Protected Media. \(service) plays with Safari’s engine. You sign in here once, extensions don’t run here, Web Inspector instead of DevTools.")
+        setAccessibilityLabel(String(localized: "Protected Media. \(service) plays with Safari’s engine. You sign in here once, extensions don’t run here, Web Inspector instead of DevTools."))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -786,7 +786,7 @@ private final class SiteSecurityPill: SiteHoverView {
         lock.contentTintColor = colors.text
         lock.imageScaling = .scaleNone
         let label = NSTextField.sidebarLabel(size: 14, weight: .semibold)
-        label.stringValue = secure ? "Secure" : "Not Secure"
+        label.stringValue = secure ? String(localized: "Secure") : String(localized: "Not Secure")
         label.textColor = colors.text
         let lw = lock.image?.size.width ?? 10
         let tw = ceil(label.attributedStringValue.size().width)

@@ -42,11 +42,11 @@ public enum MobileAI {
             return nil
         case .turnedOff:
             return Prompt(title: String(localized: "Turn on Apple Intelligence"),
-                          message: "Browse for Me and Summarize run on this iPhone with Apple Intelligence, so nothing you read leaves it. Turn it on in Settings \u{25B8} Apple Intelligence & Siri, then come back.",
+                          message: String(localized: "Browse for Me and Summarize run on this iPhone with Apple Intelligence, so nothing you read leaves it. Turn it on in Settings \u{25B8} Apple Intelligence & Siri, then come back."),
                           opensSettings: true)
         case .preparing:
             return Prompt(title: String(localized: "Apple Intelligence is getting ready"),
-                          message: "Apple Intelligence is still downloading to this iPhone. Browse for Me and Summarize work as soon as it\u{2019}s done.",
+                          message: String(localized: "Apple Intelligence is still downloading to this iPhone. Browse for Me and Summarize work as soon as it\u{2019}s done."),
                           opensSettings: false)
         }
     }

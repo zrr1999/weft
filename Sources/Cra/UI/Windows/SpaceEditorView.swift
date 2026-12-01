@@ -202,12 +202,12 @@ struct SpaceEditorView: View {
 
     private var profileNote: String {
         if let existing, profile != .existing(existing.profileID) {
-            return "Each Profile has different browser data, so you might get logged out of some websites or need to re-install extensions. Open tabs in this space reload."
+            return String(localized: "Each Profile has different browser data, so you might get logged out of some websites or need to re-install extensions. Open tabs in this space reload.")
         }
         if profile == .new {
-            return "This Space will start fresh in your brand new Profile, signed out of every website."
+            return String(localized: "This Space will start fresh in your brand new Profile, signed out of every website.")
         }
-        return "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them."
+        return String(localized: "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them.")
     }
 }
 

@@ -57,7 +57,7 @@ struct ImportedSpace {
     var historyFolder: String? = nil
 
     /// The source profile folder whose History holds what was typed in this space.
-    var historySource: String { historyFolder ?? profile?.folder ?? "Default" }
+    var historySource: String { historyFolder ?? profile?.folder ?? String(localized: "Default") }
 }
 
 /// A source profile whose typed addresses an import brings (#809), and the Cra profile they go on (nil: Default).
@@ -178,8 +178,8 @@ enum ImportError: LocalizedError {
     case unreadable(String)
     var errorDescription: String? {
         switch self {
-        case .notFound(let s): return "\(s) data was not found on this Mac."
-        case .unreadable(let s): return "Could not read \(s)."
+        case .notFound(let s): return String(localized: "\(s) data was not found on this Mac.")
+        case .unreadable(let s): return String(localized: "Could not read \(s).")
         }
     }
 }
@@ -255,7 +255,7 @@ enum ArcImporter {
                      archive: Data? = try? Data(contentsOf: supportDir.appendingPathComponent("StorableArchiveItems.json"))) throws -> ImportPlan {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sidebar = root["sidebar"] as? [String: Any],
-              let containers = sidebar["containers"] as? [[String: Any]] else { throw ImportError.unreadable("Arc's sidebar") }
+              let containers = sidebar["containers"] as? [[String: Any]] else { throw ImportError.unreadable(String(localized: "Arc's sidebar")) }
         var plan = ImportPlan(source: "Arc")
         // A file can hold an older spaces container ahead of the real one, one untitled space with an
         // empty Today (#749): take the one holding the most items, the first of equals.
@@ -281,7 +281,7 @@ enum ArcImporter {
                                     faviconPath: faviconFile(forItemID: id), liveItemURL: tagged(tab["liveItemID"], "url"))
             }
             if let list = dataDict["list"] as? [String: Any] {
-                return ImportedItem(customTitle: custom, pageTitle: custom ?? "Folder", url: nil, isFolder: true,
+                return ImportedItem(customTitle: custom, pageTitle: custom ?? String(localized: "Folder"), url: nil, isFolder: true,
                                     children: childIDs.compactMap(convert), createdAt: created,
                                     liveFolder: liveFolder(list["automaticLiveFolderData"]))
             }
@@ -302,7 +302,7 @@ enum ArcImporter {
                     }
                     split.focusIndex = (sv["focusItemID"] as? String).flatMap { f in panes.firstIndex { $0.id == f } }
                 }
-                return ImportedItem(customTitle: custom, pageTitle: "Split View", url: nil, isFolder: true,
+                return ImportedItem(customTitle: custom, pageTitle: String(localized: "Split View"), url: nil, isFolder: true,
                                     children: panes.map(\.item), createdAt: created, split: split)
             }
             return nil
@@ -326,7 +326,7 @@ enum ArcImporter {
         }
 
         for (sid, space) in pairs(main["spaces"]) {
-            let title = space["title"] as? String ?? "Space"
+            let title = space["title"] as? String ?? String(localized: "Space")
             spaceTitleByID[sid] = title
             // An emoji, an Icon-tab glyph as Cra's symbol in that slot, or no icon (a dot, #252).
             let icon = ArcSpaceIcon.icon((space["customInfo"] as? [String: Any])?["iconType"] as? [String: Any],
@@ -485,7 +485,7 @@ enum DiaImporter {
         var plan = ImportPlan(source: "Dia")
         if let secret, hasEncryptedSidebar(userData: userData) {
             plan.spaces = DiaSidebar.spaces(userData: userData, rootKey: ChromiumCrypto.key(fromSecret: secret))
-            if plan.spaces.isEmpty { throw ImportError.unreadable("Dia's spaces and tabs") }
+            if plan.spaces.isEmpty { throw ImportError.unreadable(String(localized: "Dia's spaces and tabs")) }
         } else {
             addLegacySidebar(to: &plan, supportDir: dir, userData: userData)
         }
@@ -566,8 +566,8 @@ enum DiaImporter {
             kind = .tabs
             refused = []
             if let other = roots["other"] as? [String: Any], let kids = (other["children"] as? [[String: Any]])?.compactMap(convert), !kids.isEmpty {
-                plan.spaces.append(ImportedSpace(title: "Other Bookmarks", emoji: "🔖", theme: nil, pinned: kids))
-                file(refused, in: "Other Bookmarks")
+                plan.spaces.append(ImportedSpace(title: String(localized: "Other Bookmarks"), emoji: "🔖", theme: nil, pinned: kids))
+                file(refused, in: String(localized: "Other Bookmarks"))
             } else {
                 file(refused, in: nil)
             }
@@ -777,7 +777,7 @@ extension SidebarStore {
                 result.profiles.folders[source.folder] = folder
                 if let p = profiles.first(where: { $0.directoryName == folder }) { setProfile(p.id, forSpace: space.id) }
             } else {
-                result.profiles.folders["Default"] = "Default"
+                result.profiles.folders[String(localized: "Default")] = String(localized: "Default")
             }
             let history = ImportHistorySource(folder: sp.historySource, profile: self.space(space.id)?.profileID)
             if !result.historySources.contains(history) { result.historySources.append(history) }

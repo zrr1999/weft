@@ -35,15 +35,15 @@ public struct Boost: Codable, Equatable, Identifiable, Sendable {
         case none, upper, lower, capitalize
         public var title: String {
             switch self {
-            case .none: "As Is"
-            case .upper: "UPPERCASE"
-            case .lower: "lowercase"
-            case .capitalize: "Title Case"
+            case .none: String(localized: "As Is")
+            case .upper: String(localized: "UPPERCASE")
+            case .lower: String(localized: "lowercase")
+            case .capitalize: String(localized: "Title Case")
             }
         }
     }
 
-    public init(id: UUID = UUID(), host: String, name: String = "My Boost") {
+    public init(id: UUID = UUID(), host: String, name: String = String(localized: "My Boost")) {
         self.id = id
         self.host = Self.siteHost(host)
         self.name = name

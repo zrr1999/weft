@@ -50,7 +50,7 @@ public struct BlockListCount: Equatable, Sendable {
     public var summary: String {
         guard applied > 0 || skipped > 0 else { return "" }
         var text = Self.rules(applied)
-        if skipped > 0 { text += " · \(Self.number(skipped)) weft can’t use" }
+        if skipped > 0 { text += String(localized: " · \(Self.number(skipped)) weft can’t use") }
         return text
     }
 
@@ -75,16 +75,17 @@ public struct BlockListCount: Equatable, Sendable {
 
     /// The Block lists row on the Privacy pane: what is in use now.
     public static func inUse(rules: Int, lists: Int) -> String {
-        guard rules > 0, lists > 0 else { return "No block list is in use." }
-        return "In use: \(Self.rules(rules)) from \(lists == 1 ? "1 list" : "\(number(lists)) lists")."
+        guard rules > 0, lists > 0 else { return String(localized: "No block list is in use.") }
+        let sources = lists == 1 ? String(localized: "1 list") : String(localized: "\(number(lists)) lists")
+        return String(localized: "In use: \(Self.rules(rules)) from \(sources).")
     }
 
-    static func rules(_ n: Int) -> String { n == 1 ? "1 rule" : "\(number(n)) rules" }
+    static func rules(_ n: Int) -> String { n == 1 ? String(localized: "1 rule") : String(localized: "\(number(n)) rules") }
 
     static func number(_ n: Int) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
+        f.locale = .weftInterface
         return f.string(from: NSNumber(value: n)) ?? String(n)
     }
 }

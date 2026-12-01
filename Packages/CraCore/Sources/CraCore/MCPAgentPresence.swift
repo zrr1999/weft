@@ -17,7 +17,7 @@ public enum MCPAgentPresence {
 
         public static let standard: Linger = .ten
         public var seconds: TimeInterval { TimeInterval(rawValue) }
-        public var title: String { self == .minute ? "1 minute" : "\(rawValue) seconds" }
+        public var title: String { self == .minute ? String(localized: "1 minute") : String(localized: "\(rawValue) seconds") }
         /// A saved number of seconds, or the standard when it is missing or not one of the choices.
         public init(saved: Int?) { self = saved.flatMap(Linger.init(rawValue:)) ?? .standard }
     }
@@ -55,41 +55,41 @@ public enum MCPAgentPresence {
     /// when the agent named one by ref; `site` is the tab's host.
     public static func activity(agent: String, tool: String, arguments: [String: Any], target: String?, site: String?) -> String {
         let quoted = target.flatMap(quote)
-        let on = site.map { " on \($0)" } ?? ""
+        let on = site.map { String(localized: " on \($0)") } ?? ""
         let what: String
         switch tool {
         case "page_click":
-            what = quoted.map { "is clicking \($0)" } ?? "is clicking\(on)"
+            what = quoted.map { String(localized: "is clicking \($0)") } ?? String(localized: "is clicking\(on)")
         case "page_hover":
-            what = quoted.map { "is pointing at \($0)" } ?? "is moving the pointer\(on)"
+            what = quoted.map { String(localized: "is pointing at \($0)") } ?? String(localized: "is moving the pointer\(on)")
         case "page_type", "page_fill":
-            what = quoted.map { "is typing in \($0)" } ?? "is typing\(on)"
+            what = quoted.map { String(localized: "is typing in \($0)") } ?? String(localized: "is typing\(on)")
         case "page_press":
-            what = (arguments["key"] as? String).flatMap { keys($0, modifiers: arguments["modifiers"] as? String) }.map { "is pressing \($0)" }
-                ?? "is pressing a key"
+            what = (arguments["key"] as? String).flatMap { keys($0, modifiers: arguments["modifiers"] as? String) }.map { String(localized: "is pressing \($0)") }
+                ?? String(localized: "is pressing a key")
         case "page_select":
-            what = quoted.map { "is choosing in \($0)" } ?? "is choosing an option\(on)"
+            what = quoted.map { String(localized: "is choosing in \($0)") } ?? String(localized: "is choosing an option\(on)")
         case "page_scroll":
-            what = site.map { "is scrolling \($0)" } ?? "is scrolling"
+            what = site.map { String(localized: "is scrolling \($0)") } ?? String(localized: "is scrolling")
         case "page_drag":
-            what = quoted.map { "is dragging \($0)" } ?? "is dragging\(on)"
+            what = quoted.map { String(localized: "is dragging \($0)") } ?? String(localized: "is dragging\(on)")
         case "page_upload":
-            what = site.map { "is uploading a file to \($0)" } ?? "is uploading a file"
+            what = site.map { String(localized: "is uploading a file to \($0)") } ?? String(localized: "is uploading a file")
         case "page_navigate", "tab_open":
             let host = (arguments["url"] as? String).flatMap(Self.site)
-            what = host.map { "is opening \($0)" } ?? "is opening a page"
+            what = host.map { String(localized: "is opening \($0)") } ?? String(localized: "is opening a page")
         case "page_history":
             switch arguments["action"] as? String {
-            case "back": what = "is going back"
-            case "forward": what = "is going forward"
-            default: what = site.map { "is reloading \($0)" } ?? "is reloading the page"
+            case "back": what = String(localized: "is going back")
+            case "forward": what = String(localized: "is going forward")
+            default: what = site.map { String(localized: "is reloading \($0)") } ?? String(localized: "is reloading the page")
             }
-        case "tab_close": what = "is closing a tab"
-        case "page_evaluate": what = site.map { "is running a script on \($0)" } ?? "is running a script"
-        case "page_download": what = site.map { "is downloading from \($0)" } ?? "is downloading a file"
-        case "download_cancel": what = "is cancelling a download"
-        case "page_pdf": what = site.map { "is saving \($0) as a PDF" } ?? "is saving a PDF"
-        default: what = "is using weft"
+        case "tab_close": what = String(localized: "is closing a tab")
+        case "page_evaluate": what = site.map { String(localized: "is running a script on \($0)") } ?? String(localized: "is running a script")
+        case "page_download": what = site.map { String(localized: "is downloading from \($0)") } ?? String(localized: "is downloading a file")
+        case "download_cancel": what = String(localized: "is cancelling a download")
+        case "page_pdf": what = site.map { String(localized: "is saving \($0) as a PDF") } ?? String(localized: "is saving a PDF")
+        default: what = String(localized: "is using weft")
         }
         return "\(agent) \(what)"
     }
