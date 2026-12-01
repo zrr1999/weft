@@ -121,7 +121,7 @@ extension TabsMenu {
             // A Favorite comes out of Favorites with ⌘D, as a pinned tab comes out of Pinned.
             let unpins = f.selection == .pinned || f.selection == .favorite
             return RowState(enabled: tabWindow && f.selection != .none && f.window != .blank,
-                            title: unpins ? "Unpin Tab" : "Pin Tab")
+                            title: unpins ? String(localized: "Unpin Tab") : String(localized: "Pin Tab"))
         case "newFolder":
             return RowState(enabled: f.window != .blank && !f.makingSpace)
         case "nextTab", "previousTab":

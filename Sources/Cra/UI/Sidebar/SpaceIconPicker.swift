@@ -200,11 +200,11 @@ struct SpaceImageTab: View {
                 }
                 return true
             }
-            Button(current == nil ? "Choose Image…" : "Choose Another…") {
+            Button(current == nil ? String(localized: "Choose Image…") : String(localized: "Choose Another…")) {
                 failed = false
                 SpaceIconImage.choose(completion: onPick)
             }
-            Text(failed ? "That file isn't a picture weft can read." : "Shown in full colour when the space is open, faded when it isn't.")
+            Text(failed ? String(localized: "That file isn't a picture weft can read.") : String(localized: "Shown in full colour when the space is open, faded when it isn't."))
                 .font(.system(size: 11))
                 .foregroundStyle(failed ? Color.red : Color.secondary)
                 .multilineTextAlignment(.center)

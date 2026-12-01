@@ -21,7 +21,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping () -> Void) {
         guard let presenter else { return completionHandler() }
         let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in completionHandler() })
         presenter.present(alert, animated: true)
     }
 
@@ -29,8 +29,8 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping (Bool) -> Void) {
         guard let presenter else { return completionHandler(false) }
         let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in completionHandler(true) })
         presenter.present(alert, animated: true)
     }
 
@@ -39,8 +39,8 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         guard let presenter else { return completionHandler(nil) }
         let alert = UIAlertController(title: pageName, message: prompt, preferredStyle: .alert)
         alert.addTextField { $0.text = defaultText }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(alert.textFields?.first?.text ?? "") })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in completionHandler(alert.textFields?.first?.text ?? "") })
         presenter.present(alert, animated: true)
     }
 
@@ -59,10 +59,10 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest:
             guard let presenter, challenge.previousFailureCount < 3 else { return completionHandler(.cancelAuthenticationChallenge, nil) }
             let alert = UIAlertController(title: "Sign in to \(space.host)", message: space.realm, preferredStyle: .alert)
-            alert.addTextField { $0.placeholder = "User Name"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
-            alert.addTextField { $0.placeholder = "Password"; $0.isSecureTextEntry = true }
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(.cancelAuthenticationChallenge, nil) })
-            alert.addAction(UIAlertAction(title: "Sign In", style: .default) { _ in
+            alert.addTextField { $0.placeholder = String(localized: "User Name"); $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
+            alert.addTextField { $0.placeholder = String(localized: "Password"); $0.isSecureTextEntry = true }
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completionHandler(.cancelAuthenticationChallenge, nil) })
+            alert.addAction(UIAlertAction(title: String(localized: "Sign In"), style: .default) { _ in
                 let credential = URLCredential(user: alert.textFields?[0].text ?? "", password: alert.textFields?[1].text ?? "", persistence: .forSession)
                 completionHandler(.useCredential, credential)
             })
@@ -131,8 +131,8 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         guard let url = failure.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let host = url.host, let presenter else { return false }
         let alert = UIAlertController(title: MobileCertificateExceptions.warningTitle(host: host),
                                       message: MobileCertificateExceptions.warningMessage(host: host), preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Go Back", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Continue Anyway", style: .destructive) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Go Back"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Continue Anyway"), style: .destructive) { [weak self] _ in
             WebPage.certificateExceptions.allow(host)
             self?.webView.load(URLRequest(url: url))
         })

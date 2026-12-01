@@ -12,7 +12,7 @@ public enum ChatGPTCommandBar {
     /// query) and its colour, #75A99C (drawn #64AB9C on the dark bar).
     public static let site = SiteSearch(name: "ChatGPT", host: "chatgpt.com", url: "https://chatgpt.com/?q=%s", color: "#75A99C")
     /// The hint at the field's end and the row's caption.
-    public static let ask = "Ask ChatGPT"
+    public static let ask = String(localized: "Ask ChatGPT")
     /// The scoped field's placeholder.
     public static let placeholder = "Send a Message…"
     public static let actionID = "newChatGPTMessage"

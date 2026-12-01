@@ -72,7 +72,7 @@ enum NewestCopy {
     @MainActor private static func stillOpenAlert(_ theirs: String, pid: pid_t) -> NSApplication.ModalResponse {
         let alert = AppDialog(title: "weft \(theirs) is still open",
                               message: "Quit it to open weft \(version). If it asked whether to quit, choose Quit.",
-                              actions: [DialogAction("Try Again"), DialogAction("Force Quit", role: .destructive), .cancel])
+                              actions: [DialogAction(String(localized: "Try Again")), DialogAction(String(localized: "Force Quit"), role: .destructive), .cancel])
         let window = alert.prepareWindow()
         window.hidesOnDeactivate = false
         if let screen = NSScreen.main?.visibleFrame {

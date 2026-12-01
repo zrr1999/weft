@@ -256,7 +256,7 @@ final class PermissionCardView: NSView {
             attachment.bounds = NSRect(x: 0, y: -0.5, width: lock.size.width, height: lock.size.height)
             text.append(NSAttributedString(attachment: attachment))
         }
-        text.append(NSAttributedString(string: " to change this any time", attributes: [.font: font, .foregroundColor: NSColor.white]))
+        text.append(NSAttributedString(string: String(localized: " to change this any time"), attributes: [.font: font, .foregroundColor: NSColor.white]))
         hint.attributedStringValue = text
 
         // Arc: the cancel button first, then the one that allows.

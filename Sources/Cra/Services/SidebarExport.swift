@@ -55,7 +55,7 @@ enum SidebarExport {
     @MainActor
     static func run(_ store: SidebarStore, in window: NSWindow?) {
         let panel = NSSavePanel()
-        panel.title = "Export Spaces"
+        panel.title = String(localized: "Export Spaces")
         panel.message = "Spaces, favorites and pinned tabs, as a bookmarks file any browser can import."
         panel.nameFieldStringValue = "weft Spaces \(Date().formatted(.iso8601.year().month().day())).html"
         panel.allowedContentTypes = [.html]

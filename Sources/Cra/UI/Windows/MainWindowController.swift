@@ -1193,7 +1193,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let page = shell.webContainer.convert(shell.webContainer.bounds, to: nil)
         protectedVideoPromptUp = false
         toast.show(SlowResponseNotice.message(for: url),
-                   action: ShinyToast.Action(title: "Stop Loading") { [weak self] in
+                   action: ShinyToast.Action(title: String(localized: "Stop Loading")) { [weak self] in
                        CraLog.note("page \(self?.slowResponseLogHost(id) ?? "") stopped from the notice")
                        self?.browsers.runtime(for: id)?.browser.stopLoading()
                    },
@@ -6124,7 +6124,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             self.slowResponseToastTab = nil
             self.protectedVideoPromptUp = false
             self.toast.show("\(service) plays with Safari's engine",
-                            action: ShinyToast.Action(title: "Why?") { [weak self] in self?.showSiteControlsFromTheirButton() },
+                            action: ShinyToast.Action(title: String(localized: "Why?")) { [weak self] in self?.showSiteControlsFromTheirButton() },
                             page: page, in: window, theme: self.focusedSpace.theme, onClose: told)
         }
     }

@@ -22,7 +22,7 @@ final class UpdaterWindowController: NSWindowController, NSWindowDelegate {
         w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
-        w.title = "Software Update"
+        w.title = String(localized: "Software Update")
         w.isReleasedWhenClosed = false
         w.standardWindowButton(.zoomButton)?.isEnabled = false
         super.init(window: w)
@@ -82,10 +82,10 @@ struct UpdaterWindowView: View {
         switch updater.phase {
         case .idle, .checking:
             status("Checking for updates…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+            UpdaterButton(title: String(localized: "Cancel")) { updater.dismissWindowAction() }
         case .upToDate:
             status("Your browser is up to date")
-            UpdaterButton(title: "Close") { updater.dismissWindowAction() }
+            UpdaterButton(title: String(localized: "Close")) { updater.dismissWindowAction() }
         case .found(let r, let downloaded):
             if let html = r.notesHTML, !html.isEmpty {
                 ReleaseNotesView(html: html)
@@ -93,25 +93,25 @@ struct UpdaterWindowView: View {
             } else {
                 status("A new version is available")
             }
-            UpdaterButton(title: downloaded ? "Install and Relaunch" : "Download") { updater.installAndRelaunch() }
-            LaterButton(title: "Later") { updater.dismissWindowAction() }
+            UpdaterButton(title: downloaded ? String(localized: "Install and Relaunch") : String(localized: "Download")) { updater.installAndRelaunch() }
+            LaterButton(title: String(localized: "Later")) { updater.dismissWindowAction() }
         case .downloading(let received, let expected):
             progress(expected > 0 ? Double(received) / Double(expected) : nil,
                      expected > 0 ? "\(Self.bytes(received)) of \(Self.bytes(expected))" : "Downloading…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+            UpdaterButton(title: String(localized: "Cancel")) { updater.dismissWindowAction() }
         case .extracting:
             progress(nil, "Preparing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            UpdaterButton(title: String(localized: "Install and Relaunch")) {}.disabled(true)
         case .readyToInstall:
             status("Ready to Install")
-            UpdaterButton(title: "Install and Relaunch") { updater.installAndRelaunch() }
+            UpdaterButton(title: String(localized: "Install and Relaunch")) { updater.installAndRelaunch() }
         case .installing:
             progress(nil, "Installing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            UpdaterButton(title: String(localized: "Install and Relaunch")) {}.disabled(true)
         case .failed(let message):
             status(message)
-            UpdaterButton(title: "Download Manually") { updater.openDownloadPage() }
-            LaterButton(title: "Close") { updater.dismissWindowAction() }
+            UpdaterButton(title: String(localized: "Download Manually")) { updater.openDownloadPage() }
+            LaterButton(title: String(localized: "Close")) { updater.dismissWindowAction() }
         }
     }
 

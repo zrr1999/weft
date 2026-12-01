@@ -22,7 +22,7 @@ struct FilterListGroupCard<Rows: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
-            .accessibilityValue(isExpanded ? "Expanded, " + summary : "Collapsed, " + summary)
+            .accessibilityValue(isExpanded ? String(localized: "Expanded, ") + summary : String(localized: "Collapsed, ") + summary)
             if isExpanded { rows() }
         }
     }

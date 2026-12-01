@@ -242,15 +242,15 @@ final class BottomBar: UIView {
         addSubview(drawerEdge)
         configureDrawerSurface(drawerEdge)
         tabsButton.accessibilityIdentifier = "bar-tabs"
-        tabsButton.accessibilityLabel = "Tabs"
+        tabsButton.accessibilityLabel = String(localized: "Tabs")
         pill.accessibilityIdentifier = "bar-search"
-        pill.accessibilityLabel = "New tab"
+        pill.accessibilityLabel = String(localized: "New tab")
         menuButton.accessibilityIdentifier = "bar-menu"
-        menuButton.accessibilityLabel = "Menu"
+        menuButton.accessibilityLabel = String(localized: "Menu")
         spacesButton.accessibilityIdentifier = "bar-spaces"
-        spacesButton.accessibilityLabel = "Spaces"
+        spacesButton.accessibilityLabel = String(localized: "Spaces")
         settingsButton.accessibilityIdentifier = "bar-settings"
-        settingsButton.accessibilityLabel = "Settings"
+        settingsButton.accessibilityLabel = String(localized: "Settings")
         // The buttons keep one centre; the right side button's glyph reads a point high in its
         // circle, and its blocker ring stays on the button.
         menuButton.glyphRise = 1

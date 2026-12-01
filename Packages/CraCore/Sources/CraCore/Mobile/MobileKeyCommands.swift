@@ -1,3 +1,4 @@
+import Foundation
 /// A hardware keyboard's shortcuts on the iPad (and an iPhone with a keyboard attached).
 ///
 /// ⌘T opens the search for a new tab, as it does in Arc Search on the iPad. ⌘L opens it on the
@@ -25,9 +26,9 @@ public enum MobileKeyCommands {
 
         public var title: String {
             switch self {
-            case .newTab: "New Tab"
-            case .openLocation: "Open Location"
-            case .closeSearch: "Close Search"
+            case .newTab: String(localized: "New Tab")
+            case .openLocation: String(localized: "Open Location")
+            case .closeSearch: String(localized: "Close Search")
             }
         }
     }

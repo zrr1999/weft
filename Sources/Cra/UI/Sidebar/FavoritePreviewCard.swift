@@ -201,7 +201,7 @@ final class FavoritePreviewCard {
             if state.signedOut || state.inbox == nil {
                 // Arc's MailPreviewLoginView line; Cra's button opens the favorite to sign in there.
                 guard state.signedOut else { return nil }
-                return AnyView(SignInCard(text: "Sign in to your Email to see messages at a glance.") { [weak self] in self?.open(target.favorite) })
+                return AnyView(SignInCard(text: String(localized: "Sign in to your Email to see messages at a glance.")) { [weak self] in self?.open(target.favorite) })
             }
             return AnyView(GmailPreviewView(inbox: state.inbox!, now: Date(), open: { [weak self] in self?.open($0) },
                                             compose: { [weak self] in OutlookPreview.composeURL(for: target.favorite).map { self?.open($0) } }))
@@ -748,7 +748,7 @@ private struct GmailPreviewView: View {
                         }
                     }
                 }
-                RoundButton(symbol: "plus", label: "New Email") { _ in compose() }
+                RoundButton(symbol: "plus", label: String(localized: "New Email")) { _ in compose() }
                     .padding(FavoritePreviewMetrics.buttonInset)
             }
             .frame(width: FavoritePreviewMetrics.width, height: height))
@@ -949,8 +949,8 @@ struct CalendarPreviewView: View {
                     }
                 }
                 HStack(spacing: FavoritePreviewMetrics.buttonGap) {
-                    RoundButton(symbol: "gearshape.fill", light: true, label: "Calendar Settings", run: actions.gear)
-                    RoundButton(symbol: "plus", label: "New Event") { _ in actions.newEvent() }
+                    RoundButton(symbol: "gearshape.fill", light: true, label: String(localized: "Calendar Settings"), run: actions.gear)
+                    RoundButton(symbol: "plus", label: String(localized: "New Event")) { _ in actions.newEvent() }
                 }
                 .padding(FavoritePreviewMetrics.buttonInset)
             }

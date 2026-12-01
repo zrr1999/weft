@@ -38,9 +38,9 @@ struct ProfileSpacesStep: View {
             .padding(.top, 14)
             HStack(spacing: 7) {
                 Spacer()
-                DialogButton(title: "Back", key: "ESC", enabled: true, primary: false, action: onBack)
+                DialogButton(title: String(localized: "Back"), key: "ESC", enabled: true, primary: false, action: onBack)
                     .keyboardShortcut(.cancelAction)
-                DialogButton(title: "Create Profile", key: "↩", enabled: true, style: .accent, action: onCreate)
+                DialogButton(title: String(localized: "Create Profile"), key: "↩", enabled: true, style: .accent, action: onCreate)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 31)
@@ -143,7 +143,7 @@ struct ChangeProfileDialog: View {
         MenuItems.add(m, defaultName) { choice = .existing(nil) }
         for p in profiles { MenuItems.add(m, p.name) { choice = .existing(p.id) } }
         m.addItem(.separator())
-        MenuItems.add(m, "New Profile") { choice = .new }
+        MenuItems.add(m, String(localized: "New Profile")) { choice = .new }
         // SwiftUI's global frame is top-left based in the window; the content view is not flipped.
         let y = content.isFlipped ? pill.maxY + 4 : content.bounds.height - pill.maxY - 4
         // Next turn of the run loop, so the button's press returns before the menu tracks.
@@ -203,9 +203,9 @@ struct ChangeProfileDialog: View {
             .padding(.top, 8)
             HStack(spacing: 7) {
                 Spacer()
-                DialogButton(title: "Cancel", key: "ESC", enabled: true, primary: false, action: onCancel)
+                DialogButton(title: String(localized: "Cancel"), key: "ESC", enabled: true, primary: false, action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                DialogButton(title: "Change Profile", key: "↩", enabled: true, style: .accent, action: confirm)
+                DialogButton(title: String(localized: "Change Profile"), key: "↩", enabled: true, style: .accent, action: confirm)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 27.5)

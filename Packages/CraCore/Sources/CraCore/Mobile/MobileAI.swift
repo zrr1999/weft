@@ -41,11 +41,11 @@ public enum MobileAI {
         case .ready, .unsupported:
             return nil
         case .turnedOff:
-            return Prompt(title: "Turn on Apple Intelligence",
+            return Prompt(title: String(localized: "Turn on Apple Intelligence"),
                           message: "Browse for Me and Summarize run on this iPhone with Apple Intelligence, so nothing you read leaves it. Turn it on in Settings \u{25B8} Apple Intelligence & Siri, then come back.",
                           opensSettings: true)
         case .preparing:
-            return Prompt(title: "Apple Intelligence is getting ready",
+            return Prompt(title: String(localized: "Apple Intelligence is getting ready"),
                           message: "Apple Intelligence is still downloading to this iPhone. Browse for Me and Summarize work as soon as it\u{2019}s done.",
                           opensSettings: false)
         }

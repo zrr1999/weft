@@ -140,7 +140,7 @@ enum PageCommands {
         }
         copyCapture(png)
         CaptureSound.play()
-        host.showCommandToast("Screenshot Copied to Clipboard", action: ShinyToast.Action(title: "Save") { [weak host] in
+        host.showCommandToast("Screenshot Copied to Clipboard", action: ShinyToast.Action(title: String(localized: "Save")) { [weak host] in
             guard let host, let window = host.commandWindow else { return }
             saveCapture(png, over: window, host: host)
         })
@@ -156,7 +156,7 @@ enum PageCommands {
     /// The toast's Save: Arc's "Save Capture Image" panel, in Downloads.
     static func saveCapture(_ png: Data, over window: NSWindow, host: PageCommandHost) {
         let panel = NSSavePanel()
-        panel.title = "Save Capture Image"
+        panel.title = String(localized: "Save Capture Image")
         panel.nameFieldStringValue = captureFileName()
         panel.allowedContentTypes = [.png]
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first

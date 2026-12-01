@@ -7,7 +7,7 @@ import Foundation
 public enum MobileSyncIntro {
     public enum Page: Equatable { case intro, haveMac, noMac }
 
-    public static let title = "Sync with weft for Mac"
+    public static let title = String(localized: "Sync with weft for Mac")
     public static let body = "Search and browse your weft Spaces on the go."
     public static let haveMacButton = "I have weft on my Mac"
     public static let noMacButton = "I don\u{2019}t have weft yet"
@@ -25,7 +25,7 @@ public enum MobileSyncIntro {
     public static let noMacBody = "Visit github.com/zrr1999/weft to get weft for Mac."
 
     public static let cardTitle = "Every tab, anywhere."
-    public static let cardDetail = "Sync with weft for Mac"
+    public static let cardDetail = String(localized: "Sync with weft for Mac")
 
     /// The card shows over the tab row until it is closed, and never once the Mac's Spaces are here.
     public static func showsCard(hasSpaces: Bool, dismissed: Bool) -> Bool { !hasSpaces && !dismissed }

@@ -465,7 +465,7 @@ struct SettingsMarginSlider: View {
     var enabled = true
 
     var body: some View {
-        SettingsPointsSlider("Margin", value: $margin, range: PageMargin.range, clamp: PageMargin.clamped,
+        SettingsPointsSlider(String(localized: "Margin"), value: $margin, range: PageMargin.range, clamp: PageMargin.clamped,
                              enabled: enabled, disabledValue: 0)
     }
 }

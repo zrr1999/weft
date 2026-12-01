@@ -120,11 +120,11 @@ private struct SiteOptionRows {
 
     @ViewBuilder var blockers: some View {
         Group {
-            Toggle(isOn: bind(\.blockAds)) { SettingLabel(title: "Block Ads", symbol: "hand.raised.fill", color: Color(red: 1, green: 0.22, blue: 0.33)) }
+            Toggle(isOn: bind(\.blockAds)) { SettingLabel(title: String(localized: "Block Ads"), symbol: "hand.raised.fill", color: Color(red: 1, green: 0.22, blue: 0.33)) }
                 .accessibilityIdentifier("setting-block-ads")
-            Toggle(isOn: bind(\.blockCookieBanners)) { SettingLabel(title: "Block Cookie Banners", symbol: "birthday.cake.fill", color: .orange) }
+            Toggle(isOn: bind(\.blockCookieBanners)) { SettingLabel(title: String(localized: "Block Cookie Banners"), symbol: "birthday.cake.fill", color: .orange) }
                 .accessibilityIdentifier("setting-block-cookie-banners")
-            Toggle(isOn: bind(\.blockTrackers)) { SettingLabel(title: "Block Trackers", symbol: "sunglasses.fill", color: Color(red: 1, green: 0.78, blue: 0.1)) }
+            Toggle(isOn: bind(\.blockTrackers)) { SettingLabel(title: String(localized: "Block Trackers"), symbol: "sunglasses.fill", color: Color(red: 1, green: 0.78, blue: 0.1)) }
                 .accessibilityIdentifier("setting-block-trackers")
         }
     }
@@ -132,12 +132,12 @@ private struct SiteOptionRows {
     @ViewBuilder var behaviour: some View {
         Group {
             if model.canSummarize {
-                Toggle(isOn: bind(\.pinchToSummarize)) { SettingLabel(title: "Pinch to Summarize", symbol: "doc.richtext.fill", color: .blue) }
+                Toggle(isOn: bind(\.pinchToSummarize)) { SettingLabel(title: String(localized: "Pinch to Summarize"), symbol: "doc.richtext.fill", color: .blue) }
                     .accessibilityIdentifier("setting-pinch-to-summarize")
             }
-            Toggle(isOn: bind(\.collapseBottomBar)) { SettingLabel(title: "Collapse Bottom Bar", symbol: "iphone.gen3", color: .purple) }
+            Toggle(isOn: bind(\.collapseBottomBar)) { SettingLabel(title: String(localized: "Collapse Bottom Bar"), symbol: "iphone.gen3", color: .purple) }
                 .accessibilityIdentifier("setting-collapse-bottom-bar")
-            ValueRow(label: SettingLabel(title: "Swipe to Navigate", symbol: "hand.point.up.left.fill", color: .green),
+            ValueRow(label: SettingLabel(title: String(localized: "Swipe to Navigate"), symbol: "hand.point.up.left.fill", color: .green),
                      selection: bind(\.swipeToNavigate), options: MobileSwipeToNavigate.allCases, title: \.label)
                 .accessibilityIdentifier("setting-swipe-to-navigate")
         }
@@ -198,11 +198,11 @@ struct SiteSettingsView: View {
         NavigationStack {
             List {
                 let rows = SiteOptionRows(model: model, global: model.host == nil)
-                Section((model.host ?? "all sites").uppercased() + " SETTINGS") { rows.blockers }.settingsRow()
+                Section((model.host ?? String(localized: "all sites")).uppercased() + String(localized: " SETTINGS")) { rows.blockers }.settingsRow()
                 Section { rows.behaviour }.settingsRow()
                 Section {
                     NavigationLink { AppSettingsList(model: model).toolbarRole(.editor) } label: {
-                        SettingLabel(title: "App Settings", symbol: "gearshape.fill", color: .gray)
+                        SettingLabel(title: String(localized: "App Settings"), symbol: "gearshape.fill", color: .gray)
                     }
                     .accessibilityIdentifier("setting-app-settings")
                 }
@@ -252,25 +252,25 @@ struct AppSettingsList: View {
             .settingsRow()
             Section {
                 NavigationLink { GlobalSiteSettingsView(model: model).toolbarRole(.editor) } label: {
-                    SettingLabel(title: "Global Site Settings", symbol: "globe", color: .black)
+                    SettingLabel(title: String(localized: "Global Site Settings"), symbol: "globe", color: .black)
                 }
                 .accessibilityIdentifier("setting-global-site-settings")
             }
             .settingsRow()
             // Arc Search keeps these three in one group.
             Section {
-                ActionRow(label: SettingLabel(title: "Set weft as Default Browser", symbol: "safari.fill", color: .indigo)) {
+                ActionRow(label: SettingLabel(title: String(localized: "Set weft as Default Browser"), symbol: "safari.fill", color: .indigo)) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
                 .accessibilityIdentifier("setting-default-browser")
-                ActionRow(label: SettingLabel(title: "Change App Icon", symbol: "app.badge.fill", color: .blue)) { model.showIconDock() }
+                ActionRow(label: SettingLabel(title: String(localized: "Change App Icon"), symbol: "app.badge.fill", color: .blue)) { model.showIconDock() }
                     .accessibilityIdentifier("setting-app-icon")
-                ActionRow(label: SettingLabel(title: "Add to Home Screen", symbol: "iphone.gen3", color: .purple), chevron: false) { model.showWidgetGuide() }
+                ActionRow(label: SettingLabel(title: String(localized: "Add to Home Screen"), symbol: "iphone.gen3", color: .purple), chevron: false) { model.showWidgetGuide() }
                     .accessibilityIdentifier("setting-add-widget")
             }
             .settingsRow()
             Section {
-                ValueRow(label: SettingLabel(title: "Search Engine", symbol: "magnifyingglass", color: .blue),
+                ValueRow(label: SettingLabel(title: String(localized: "Search Engine"), symbol: "magnifyingglass", color: .blue),
                          selection: Binding(get: { model.settings.searchChoice }, set: { choice in
                              // Custom asks for its address first (and again to change it).
                              if choice == .custom {
@@ -283,17 +283,17 @@ struct AppSettingsList: View {
                          options: MobileSearchChoice.all(browseForMeAvailable: BrowseForMe.isAvailable),
                          title: { $0 == .custom && model.settings.customSearchURL != nil ? model.settings.search.label : $0.label })
                     .accessibilityIdentifier("setting-search-engine")
-                ValueRow(label: SettingLabel(title: "Languages", symbol: "character.bubble.fill", color: .green),
+                ValueRow(label: SettingLabel(title: String(localized: "Languages"), symbol: "character.bubble.fill", color: .green),
                          selection: model.binding(\.answerLanguage),
                          options: [nil] + MobileLanguages.codes.map(Optional.some),
-                         title: { code in code.map { Locale.current.localizedString(forLanguageCode: $0)?.capitalized ?? $0 } ?? "Same as iPhone" })
+                         title: { code in code.map { Locale.current.localizedString(forLanguageCode: $0)?.capitalized ?? $0 } ?? String(localized: "Same as iPhone") })
                     .accessibilityIdentifier("setting-languages")
                 // #792, not in Arc Search: where Apple Intelligence can't be turned on, Browse for Me and
                 // Summarize can go. Only on a phone that could run them.
                 if BrowseForMe.deviceState.offersSwitch {
                     Toggle(isOn: model.binding(\.appleIntelligence)) {
-                        SettingLabel(title: "Apple Intelligence", symbol: "sparkles", color: .pink,
-                                     subtitle: "Browse for Me and Summarize")
+                        SettingLabel(title: String(localized: "Apple Intelligence"), symbol: "sparkles", color: .pink,
+                                     subtitle: String(localized: "Browse for Me and Summarize"))
                     }
                     .accessibilityIdentifier("setting-apple-intelligence")
                 }
@@ -301,27 +301,27 @@ struct AppSettingsList: View {
             .settingsRow()
             Section {
                 Toggle(isOn: model.binding(\.opensKeyboardOnLaunch)) {
-                    SettingLabel(title: "Auto-Open Keyboard", symbol: "keyboard.fill", color: .yellow)
+                    SettingLabel(title: String(localized: "Auto-Open Keyboard"), symbol: "keyboard.fill", color: .yellow)
                 }
                 .accessibilityIdentifier("setting-keyboard-on-launch")
-                ValueRow(label: SettingLabel(title: "Archive Inactive Tabs", symbol: "archivebox.fill", color: .purple),
+                ValueRow(label: SettingLabel(title: String(localized: "Archive Inactive Tabs"), symbol: "archivebox.fill", color: .purple),
                          selection: model.binding(\.archiveAfter), options: MobileArchiveAfter.allCases, title: \.settingValue)
                     .accessibilityIdentifier("setting-archive-after")
-                ValueRow(label: SettingLabel(title: "Open App Links in...", symbol: "arrow.up.forward.square", color: .blue),
+                ValueRow(label: SettingLabel(title: String(localized: "Open App Links in..."), symbol: "arrow.up.forward.square", color: .blue),
                          selection: model.binding(\.openAppLinksIn), options: MobileAppLinks.allCases, title: \.label)
                     .accessibilityIdentifier("setting-app-links")
-                ActionRow(label: SettingLabel(title: "Clear Browsing Data...", symbol: "eraser.fill", color: .red), chevron: false) { clearing = true }
+                ActionRow(label: SettingLabel(title: String(localized: "Clear Browsing Data..."), symbol: "eraser.fill", color: .red), chevron: false) { clearing = true }
                     .accessibilityIdentifier("setting-clear-data")
-                ActionRow(label: SettingLabel(title: "Export Data", symbol: "square.and.arrow.up", color: .blue,
-                                              subtitle: "Share your open tab URLs"), chevron: false) { model.exportData(exportFrame) }
+                ActionRow(label: SettingLabel(title: String(localized: "Export Data"), symbol: "square.and.arrow.up", color: .blue,
+                                              subtitle: String(localized: "Share your open tab URLs")), chevron: false) { model.exportData(exportFrame) }
                     .accessibilityIdentifier("setting-export-data")
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { exportFrame = $0 }
             }
             .settingsRow()
             // Arc Search's "Sync with Arc Desktop / Sign in": Cra's Mac shares its Spaces through iCloud.
             Section {
-                ActionRow(label: SettingLabel(title: "Sync with weft for Mac", symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.55, green: 0.1, blue: 0.5),
-                                              subtitle: FileManager.default.ubiquityIdentityToken == nil ? "Sign in to iCloud" : "Through iCloud")) { model.showSpaces() }
+                ActionRow(label: SettingLabel(title: String(localized: "Sync with weft for Mac"), symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.55, green: 0.1, blue: 0.5),
+                                              subtitle: FileManager.default.ubiquityIdentityToken == nil ? String(localized: "Sign in to iCloud") : String(localized: "Through iCloud"))) { model.showSpaces() }
                     .accessibilityIdentifier("setting-sync")
             }
             .settingsRow()
@@ -347,18 +347,18 @@ struct AppSettingsList: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shareFrame = $0 }
             }
             Section {
-                ActionRow(label: SettingLabel(title: "weft on GitHub", symbol: "link", color: .gray), chevron: false) {
+                ActionRow(label: SettingLabel(title: String(localized: "weft on GitHub"), symbol: "link", color: .gray), chevron: false) {
                     UIApplication.shared.open(URL(string: ShareCra.link)!)
                 }
                 .accessibilityIdentifier("setting-contact")
-                ActionRow(label: SettingLabel(title: "Show Onboarding", symbol: "hand.wave.fill", color: .gray), chevron: false) { model.showOnboarding() }
+                ActionRow(label: SettingLabel(title: String(localized: "Show Onboarding"), symbol: "hand.wave.fill", color: .gray), chevron: false) { model.showOnboarding() }
                     .accessibilityIdentifier("setting-show-onboarding")
-                ActionRow(label: SettingLabel(title: "Privacy Policy", symbol: "doc.text.fill", color: .gray), chevron: false) {
+                ActionRow(label: SettingLabel(title: String(localized: "Privacy Policy"), symbol: "doc.text.fill", color: .gray), chevron: false) {
                     UIApplication.shared.open(URL(string: "https://crabrowser.app/privacy")!)
                 }
                 .accessibilityIdentifier("setting-privacy")
                 NavigationLink { LicensesView().toolbarRole(.editor) } label: {
-                    SettingLabel(title: "Open Source Licenses", symbol: "doc.fill", color: .gray)
+                    SettingLabel(title: String(localized: "Open Source Licenses"), symbol: "doc.fill", color: .gray)
                 }
                 .accessibilityIdentifier("setting-licenses")
             } footer: {
@@ -423,7 +423,7 @@ struct GlobalSiteSettingsView: View {
             Section {
                 NavigationLink { BlockListsView(model: model).toolbarRole(.editor) } label: {
                     HStack {
-                        SettingLabel(title: "Block Lists", symbol: "list.bullet.rectangle.fill", color: Color(red: 1, green: 0.22, blue: 0.33))
+                        SettingLabel(title: String(localized: "Block Lists"), symbol: "list.bullet.rectangle.fill", color: Color(red: 1, green: 0.22, blue: 0.33))
                         Spacer()
                         if !model.settings.customBlocklists.isEmpty {
                             Text("\(model.settings.customBlocklists.count)").foregroundStyle(.secondary)
@@ -501,8 +501,8 @@ struct BlockListsView: View {
                         Text(failure).foregroundStyle(.red)
                     } else if let list {
                         // A list with full rules (#570) says how many apply once they're read.
-                        let summary = lists.rules[address].map(CustomBlocklist.summary) ?? "Reading the list…"
-                        Text(summary + " · Updated " + list.fetched.formatted(.relative(presentation: .named)))
+                        let summary = lists.rules[address].map(CustomBlocklist.summary) ?? String(localized: "Reading the list…")
+                        Text(summary + String(localized: " · Updated ") + list.fetched.formatted(.relative(presentation: .named)))
                     } else {
                         Text("Fetching…")
                     }
@@ -656,7 +656,7 @@ struct ArchiveView: View {
                             editing = .inactive
                         }
                     } else if !model.tabs.isEmpty {
-                        Button(editing == .active ? "Cancel" : "Edit") { editing = editing == .active ? .inactive : .active }
+                        Button(editing == .active ? String(localized: "Cancel") : String(localized: "Edit")) { editing = editing == .active ? .inactive : .active }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {

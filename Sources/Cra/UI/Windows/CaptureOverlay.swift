@@ -1047,11 +1047,11 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = font
         field.textColor = colors.text
-        field.placeholderAttributedString = NSAttributedString(string: "Send To…", attributes: [.font: font, .foregroundColor: colors.prompt])
+        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Send To…"), attributes: [.font: font, .foregroundColor: colors.prompt])
         field.cell?.usesSingleLineMode = true
         field.cell?.lineBreakMode = .byTruncatingTail
         field.delegate = self
-        field.setAccessibilityLabel("Send To")
+        field.setAccessibilityLabel(String(localized: "Send To"))
         let fh = ceil(field.intrinsicContentSize.height)
         field.frame = NSRect(x: 8, y: ((m.fieldHeight - fh) / 2).rounded(), width: fieldBox.frame.width - 16, height: fh)
         fieldBox.addSubview(field)

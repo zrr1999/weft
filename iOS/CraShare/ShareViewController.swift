@@ -38,7 +38,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         check.contentMode = .center
         view.addSubview(check)
 
-        savedLabel.text = "Saved"
+        savedLabel.text = String(localized: "Saved")
         savedLabel.textColor = .white
         savedLabel.textAlignment = .center
         let heavy = UIFont.systemFont(ofSize: 46, weight: .heavy)
@@ -53,7 +53,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         done.baseBackgroundColor = UIColor(red: 0, green: 0x01 / 255, blue: 0x93 / 255, alpha: 1)
         done.baseForegroundColor = .white
         done.background.cornerRadius = 14
-        done.attributedTitle = AttributedString("Done", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 20, weight: .semibold)]))
+        done.attributedTitle = AttributedString(String(localized: "Done"), attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 20, weight: .semibold)]))
         doneButton.configuration = done
         doneButton.accessibilityIdentifier = "share-done"
         doneButton.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
@@ -95,7 +95,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
             image = UIImage(systemName: destination.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
         case .space(let id):
             let space = spaces.first { $0.id == id }
-            label = space?.title ?? "Space"
+            label = space?.title ?? String(localized: "Space")
             image = space.map { Self.icon(for: $0) } ?? nil
         }
         var config = UIButton.Configuration.filled()

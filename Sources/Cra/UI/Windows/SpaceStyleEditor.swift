@@ -50,7 +50,7 @@ struct SpaceStyleEditor: View {
                 .frame(width: 340, height: 340)
                 .padding(.top, 9)
             HStack(spacing: 0) {
-                pageArrow("chevron.left", to: swatchPage - 1, label: "Move to previous preset page.")
+                pageArrow("chevron.left", to: swatchPage - 1, label: String(localized: "Move to previous preset page."))
                 HStack(spacing: 5.5) {
                     let page = SpaceColorPresets.pages[swatchPage]
                     ForEach(Array(page.swatches.enumerated()), id: \.offset) { i, colors in
@@ -67,7 +67,7 @@ struct SpaceStyleEditor: View {
                         .accessibilityLabel("Set space color to \(page.name(i))")
                     }
                 }
-                pageArrow("chevron.right", to: swatchPage + 1, label: "Move to next preset page.")
+                pageArrow("chevron.right", to: swatchPage + 1, label: String(localized: "Move to next preset page."))
             }
             .padding(.top, 16.75)
             HStack(spacing: 0) {
@@ -236,10 +236,10 @@ private struct ColorPad: View {
                     Spacer()
                     HStack(spacing: 16) {
                         // − takes the last colour too: an empty pad is Arc's colourless theme (#300).
-                        padButton("minus", label: "Remove a color", enabled: SpaceColorWheel.canRemove(pad.key.count)) {
+                        padButton("minus", label: String(localized: "Remove a color"), enabled: SpaceColorWheel.canRemove(pad.key.count)) {
                             pad.key = SpaceColorWheel.removing(from: pad.key, wheel: pad.wheel)
                         }
-                        padButton("plus", label: "Add a color", enabled: SpaceColorWheel.canAdd(pad.key)) { addColor() }
+                        padButton("plus", label: String(localized: "Add a color"), enabled: SpaceColorWheel.canAdd(pad.key)) { addColor() }
                     }
                     .padding(.bottom, 20)
                 }

@@ -205,9 +205,9 @@ struct PerformancePane: View {
     }
 
     private func confirmClear() {
-        let alert = AppDialog(title: "Clear the performance recording?",
-                              message: "This session's numbers, the last 24 hours and saved freezes are deleted.",
-                              actions: [DialogAction("Clear", role: .destructive), .cancel])
+        let alert = AppDialog(title: String(localized: "Clear the performance recording?"),
+                              message: String(localized: "This session's numbers, the last 24 hours and saved freezes are deleted."),
+                              actions: [DialogAction(String(localized: "Clear"), role: .destructive), .cancel])
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         PerfRecorder.clear()
         report = nil

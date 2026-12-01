@@ -110,7 +110,7 @@ final class PaneToolbarView: NSView {
         devTrailingDivider.wantsLayer = true
         stripes.isHidden = true
         addSubview(stripes)
-        placeholderLabel.stringValue = "Search or Enter URL…"
+        placeholderLabel.stringValue = String(localized: "Search or Enter URL…")
         urlButton.action = { [weak self] in self?.editURL() }
         urlButton.onCopy = { [weak self] in self?.copyURL() }
         urlButton.onSiteControls = { [weak self] in
@@ -412,17 +412,17 @@ final class PaneToolbarView: NSView {
             switch item {
             case .toggleSidebar:
                 // At the bar's right end with the sidebar on the right, a right-hand box like its neighbours (#464).
-                return glyph("toggle", m.sidebarSide.toggleSymbol, help: m.sidebarVisible ? "Hide Sidebar (⌘S)" : "Show Sidebar (⌘S)",
+                return glyph("toggle", m.sidebarSide.toggleSymbol, help: m.sidebarVisible ? String(localized: "Hide Sidebar (⌘S)") : String(localized: "Show Sidebar (⌘S)"),
                              width: m.sidebarSide == .right ? rightBox : 37, iconSize: 15.5) { $0.actions.toggleSidebar() }
             case .back(let enabled):
-                return glyph("back", "arrow.left", help: wide ? "" : "Go Back (⌘[)", enabled: enabled, width: 37, iconSize: 15,
+                return glyph("back", "arrow.left", help: wide ? "" : String(localized: "Go Back (⌘[)"), enabled: enabled, width: 37, iconSize: 15,
                              history: wide ? nil : .back) { if !wide { $0.navigate("goBack") } }
             case .forward(let enabled):
-                return glyph("forward", "arrow.right", help: wide ? "" : "Go Forward (⌘])", enabled: enabled, width: 37, iconSize: 15,
+                return glyph("forward", "arrow.right", help: wide ? "" : String(localized: "Go Forward (⌘])"), enabled: enabled, width: 37, iconSize: 15,
                              history: wide ? nil : .forward) { if !wide { $0.navigate("goForward") } }
             case .reload(let loading, let enabled):
                 let b = glyph("reload", loading ? "xmark" : m.reloadIgnoresCache ? SidebarSymbols.ignoreCacheReload : "arrow.clockwise",
-                              help: enabled ? (m.reloadIgnoresCache ? "Refresh (Ignore Cache) (⌘R)" : "Refresh (⌘R)") : "", enabled: enabled, width: 37,
+                              help: enabled ? (m.reloadIgnoresCache ? String(localized: "Refresh (Ignore Cache) (⌘R)") : String(localized: "Refresh (⌘R)")) : "", enabled: enabled, width: 37,
                               iconSize: 15, animated: enabled) { if !wide { $0.navigate("reload") } }
                 // A right-click (or ⌃-click) shows the reload menu: Force Refresh, Clear Cookies, Clear Cache and the
                 // developer items, with Clear Site Data while this bar's site is in Developer Mode (a split pane's
@@ -435,15 +435,15 @@ final class PaneToolbarView: NSView {
                 } : nil
                 return b
             case .copyURL:
-                return glyph("copy", "link", help: "Copy URL (⇧⌘C)", width: 28) { $0.actions.performAction("copyURL") }
+                return glyph("copy", "link", help: String(localized: "Copy URL (⇧⌘C)"), width: 28) { $0.actions.performAction("copyURL") }
             case .divider:
                 return devDivider
             case .console:
-                return glyph("console", "terminal", help: "Toggle Console (⌥⌘J)", width: 28) { $0.actions.performAction("jsConsole") }
+                return glyph("console", "terminal", help: String(localized: "Toggle Console (⌥⌘J)"), width: 28) { $0.actions.performAction("jsConsole") }
             case .network:
-                return glyph("network", "globe", help: "Toggle Network Panel", width: 28) { $0.actions.performAction("networkPanel") }
+                return glyph("network", "globe", help: String(localized: "Toggle Network Panel"), width: 28) { $0.actions.performAction("networkPanel") }
             case .inspect:
-                return glyph("inspect", "scope", help: "Inspect Element (⌥⌘C)", width: 28) { $0.actions.performAction("inspectElement") }
+                return glyph("inspect", "scope", help: String(localized: "Inspect Element (⌥⌘C)"), width: 28) { $0.actions.performAction("inspectElement") }
             case .pinnedExtension(let id):
                 let e = m.pinned.first { $0.id == id }
                 let b = button("ext:" + id) { ToolbarGlyphButton() }
@@ -476,27 +476,27 @@ final class PaneToolbarView: NSView {
                 // Arc: `character.bubble`, filled on a translated page, "Translation Options" (#310).
                 let tab = m.tabID
                 return glyph("translate", m.translation?.translated == true ? "character.bubble.fill" : "character.bubble",
-                             help: "Translation Options", width: rightBox, iconSize: 16) { bar in
+                             help: String(localized: "Translation Options"), width: rightBox, iconSize: 16) { bar in
                     guard let tab else { return }
                     bar.actions.showTranslate(tab, bar.buttonFrameOnScreen("translate"))
                 }
             case .extensions where m.kind == .developer:
                 // Arc's developer bar has its puzzle piece here, for the Extensions popover; the Site Control Center
                 // hangs from the address glyph instead (#944).
-                return glyph("extensions", DeveloperExtensionsList.symbol, help: "Extensions", width: rightBox, iconSize: 16) { bar in
+                return glyph("extensions", DeveloperExtensionsList.symbol, help: String(localized: "Extensions"), width: rightBox, iconSize: 16) { bar in
                     bar.actions.showDeveloperExtensions(bar.paneTabID, bar.buttonFrameOnScreen("extensions"))
                 }
             case .extensions:
-                return glyph("extensions", "slider.horizontal.2.square", help: "Extensions", width: rightBox, iconSize: 16) {
+                return glyph("extensions", "slider.horizontal.2.square", help: String(localized: "Extensions"), width: rightBox, iconSize: 16) {
                     if let pane = $0.paneTabID { $0.actions.paneExtensionsMenu(pane) } else { $0.actions.showExtensionsMenu() }
                 }
             case .addSplit:
-                return glyph("split", "square.split.2x1", help: "Add Split View (⌃⇧=)", width: rightBox, iconSize: 16) { $0.actions.performAction("addSplitView") }
+                return glyph("split", "square.split.2x1", help: String(localized: "Add Split View (⌃⇧=)"), width: rightBox, iconSize: 16) { $0.actions.performAction("addSplitView") }
             case .splitOptions:
-                return glyph("splitOptions", "rectangle.split.2x1", help: "Split View Options", width: rightBox) { $0.showSplitMenu(from: $0.buttons["splitOptions"]) }
+                return glyph("splitOptions", "rectangle.split.2x1", help: String(localized: "Split View Options"), width: rightBox) { $0.showSplitMenu(from: $0.buttons["splitOptions"]) }
             case .closePane:
                 let id = paneTabID
-                return glyph("close", "xmark", help: "Close this Split Pane (⌃⇧-)", width: rightBox, iconSize: 14, tint: m.closeTint) {
+                return glyph("close", "xmark", help: String(localized: "Close this Split Pane (⌃⇧-)"), width: rightBox, iconSize: 14, tint: m.closeTint) {
                     if let id { $0.actions.closePane(id) }
                 }
             }
@@ -703,11 +703,11 @@ final class PaneToolbarView: NSView {
         guard model.kind == .normal || model.kind == .developer else { return nil }
         let menu = NSMenu()
         let focus = { [weak self] in if let id = self?.paneTabID { self?.actions.focusPane(id) } }
-        menu.addItem(ToolbarMenuAction.item("Copy URL", shortcut: "copyURL", { [weak self] in self?.copyURL() }))
-        menu.addItem(ToolbarMenuAction.item("Capture…", shortcut: "capturePage", { [weak self] in focus(); self?.actions.performAction("capturePage") }))
-        menu.addItem(ToolbarMenuAction.item("Capture Full Page", shortcut: "captureFullPage", { [weak self] in focus(); self?.actions.performAction("captureFullPage") }))
+        menu.addItem(ToolbarMenuAction.item(String(localized: "Copy URL"), shortcut: "copyURL", { [weak self] in self?.copyURL() }))
+        menu.addItem(ToolbarMenuAction.item(String(localized: "Capture…"), shortcut: "capturePage", { [weak self] in focus(); self?.actions.performAction("capturePage") }))
+        menu.addItem(ToolbarMenuAction.item(String(localized: "Capture Full Page"), shortcut: "captureFullPage", { [weak self] in focus(); self?.actions.performAction("captureFullPage") }))
         menu.addItem(.separator())
-        menu.addItem(ToolbarMenuAction.item("Manage Extensions…", { [weak self] in self?.actions.performAction("manageExtensions") }))
+        menu.addItem(ToolbarMenuAction.item(String(localized: "Manage Extensions…"), { [weak self] in self?.actions.performAction("manageExtensions") }))
         menu.addItem(.separator())
         if model.kind == .normal {
             let full = store.settings.toolbarShowsFullURL
@@ -721,7 +721,7 @@ final class PaneToolbarView: NSView {
             hides.state = store.settings.autoHideToolbar ? .on : .off
             menu.addItem(hides)
         }
-        menu.addItem(ToolbarMenuAction.item("Hide Toolbar", shortcut: "toggleToolbar", { [weak self] in self?.store.settings.showToolbar = false }))
+        menu.addItem(ToolbarMenuAction.item(String(localized: "Hide Toolbar"), shortcut: "toggleToolbar", { [weak self] in self?.store.settings.showToolbar = false }))
         return menu
     }
 

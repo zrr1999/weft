@@ -144,12 +144,12 @@ enum SyncedSidebar {
     private static func demo() -> SidebarDocument {
         var document = SidebarDocument.fresh()
         let space = document.spaces[0]
-        var inbox = SidebarItem.tab("data:text/html,<title>Inbox</title><h1>Inbox</h1>", title: "Inbox", parent: space.pinnedContainerID)
-        inbox.title = "Inbox"
+        var inbox = SidebarItem.tab("data:text/html,<title>Inbox</title><h1>Inbox</h1>", title: String(localized: "Inbox"), parent: space.pinnedContainerID)
+        inbox.title = String(localized: "Inbox")
         var work = SidebarItem.folder("Work", parent: space.pinnedContainerID)
-        let docs = SidebarItem.tab("https://example.com/docs", title: "Docs", parent: work.id)
+        let docs = SidebarItem.tab("https://example.com/docs", title: String(localized: "Docs"), parent: work.id)
         work.children = [docs.id]
-        let story = SidebarItem.tab("https://example.com/story", title: "A Story", parent: space.todayContainerID)
+        let story = SidebarItem.tab("https://example.com/story", title: String(localized: "A Story"), parent: space.todayContainerID)
         document.items += [inbox, work, docs, story]
         for (container, children) in [(space.pinnedContainerID, [inbox.id, work.id]), (space.todayContainerID, [story.id])] {
             if let index = document.items.firstIndex(where: { $0.id == container }) { document.items[index].children = children }

@@ -294,7 +294,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         title.alignment = .center
         title.font = Self.font(document.titleStyle, size: document.titleSize ?? 34, title: true)
         title.textColor = .white
-        title.placeholderString = "Untitled Easel"
+        title.placeholderString = String(localized: "Untitled Easel")
         title.delegate = self
         title.onFocus = { [weak self] in self?.selected = nil; self?.titlePicked = true }
         addSubview(title)
@@ -800,13 +800,13 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         let group = picked.count > 1 && picked.contains(id) ? picked : [id]
         add(menu, "Bring to Front", enabled: !document.isFront(group)) { [weak self] in self?.commit("Bring to Front") { $0.bringToFront(group) } }
         add(menu, "Send to Back", enabled: !document.isBack(group)) { [weak self] in self?.commit("Send to Back") { $0.sendToBack(group) } }
-        add(menu, "Delete") { [weak self] in self?.deleteSelected() }
+        add(menu, String(localized: "Delete")) { [weak self] in self?.deleteSelected() }
         menu.addItem(.separator())
-        add(menu, "Cut", key: "x") { [weak self] in self?.cut(nil) }
-        add(menu, "Copy", key: "c") { [weak self] in self?.copy(nil) }
-        add(menu, "Paste", key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
+        add(menu, String(localized: "Cut"), key: "x") { [weak self] in self?.cut(nil) }
+        add(menu, String(localized: "Copy"), key: "c") { [weak self] in self?.copy(nil) }
+        add(menu, String(localized: "Paste"), key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
         menu.addItem(.separator())
-        add(menu, "Duplicate") { [weak self] in self?.duplicateSelected() }
+        add(menu, String(localized: "Duplicate")) { [weak self] in self?.duplicateSelected() }
         var extra: [() -> Void] = []
         guard group.count == 1 else { return menu }
         switch item.kind {
@@ -815,7 +815,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
                 if c.live == true {
                     extra.append { self.add(menu, "Show Screenshot") { [weak self] in self?.setLive(false, for: id) } }
                 } else {
-                    extra.append { self.add(menu, "Show Live Website") { [weak self] in self?.confirmLive(id) } }
+                    extra.append { self.add(menu, String(localized: "Show Live Website")) { [weak self] in self?.confirmLive(id) } }
                 }
             }
             extra.append {
@@ -852,7 +852,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func canvasMenu(at p: NSPoint) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        add(menu, "Paste", key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
+        add(menu, String(localized: "Paste"), key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
         menu.addItem(.separator())
         let palettes = NSMenu()
         let current: Easel.Palette = document.palette == .chill ? .chill : .vibrant
@@ -863,11 +863,11 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             row.state = current == palette ? .on : .off
             palettes.addItem(row)
         }
-        let paletteRow = NSMenuItem(title: "Color Palette", action: nil, keyEquivalent: "")
+        let paletteRow = NSMenuItem(title: String(localized: "Color Palette"), action: nil, keyEquivalent: "")
         paletteRow.submenu = palettes
         menu.addItem(paletteRow)
         menu.addItem(.separator())
-        let guidesRow = EaselMenuItem(title: "Use Alignment Guides") { Self.usesGuides.toggle() }
+        let guidesRow = EaselMenuItem(title: String(localized: "Use Alignment Guides")) { Self.usesGuides.toggle() }
         guidesRow.state = Self.usesGuides ? .on : .off
         menu.addItem(guidesRow)
         return menu
@@ -904,10 +904,10 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func confirmLive(_ id: UUID) {
         guard !UserDefaults.standard.bool(forKey: Self.liveToldKey), let window else { setLive(true, for: id); return }
         let alert = NSAlert()
-        alert.messageText = "Replace this screenshot with the live website?"
-        alert.informativeText = "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu."
-        alert.addButton(withTitle: "Show Live Website")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Replace this screenshot with the live website?")
+        alert.informativeText = String(localized: "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu.")
+        alert.addButton(withTitle: String(localized: "Show Live Website"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             UserDefaults.standard.set(true, forKey: Self.liveToldKey)
@@ -919,13 +919,13 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func editAltText(_ id: UUID) {
         guard let window, let i = document.items.firstIndex(where: { $0.id == id }) else { return }
         let alert = NSAlert()
-        alert.messageText = "Alt Text"
-        alert.informativeText = "Describe this image for people who can't see it."
+        alert.messageText = String(localized: "Alt Text")
+        alert.informativeText = String(localized: "Describe this image for people who can't see it.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.stringValue = document.items[i].altText ?? ""
         alert.accessoryView = field
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
@@ -1360,7 +1360,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         f.focusRingType = .none
         f.font = Self.font(item.style, size: size, title: false)
         f.textColor = textColor(of: item)
-        f.placeholderString = "Type something"
+        f.placeholderString = String(localized: "Type something")
         // Several lines that wrap in the box, as Arc's (#580).
         f.usesSingleLineMode = false
         f.cell?.wraps = true

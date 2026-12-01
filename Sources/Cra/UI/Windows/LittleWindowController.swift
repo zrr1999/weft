@@ -322,7 +322,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         window.minSize = LittleMetrics.minSize
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.title = "Little Window"
+        window.title = String(localized: "Little Window")
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = LittlePalette.barNS
         window.contentView = shell
@@ -1026,13 +1026,13 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         syncPeekBar()
         syncFloatingBar()
         var buttons: [PeekControlsPanel.Button] = [
-            .init(control: .close, symbol: "xmark", help: "Close (⌘W)") { [weak self] in self?.attemptPeekClose(.closeButton) },
-            .init(control: .expand, symbol: "arrow.up.left.and.arrow.down.right", help: "Expand (⌘O)") { [weak self] in
+            .init(control: .close, symbol: "xmark", help: String(localized: "Close (⌘W)")) { [weak self] in self?.attemptPeekClose(.closeButton) },
+            .init(control: .expand, symbol: "arrow.up.left.and.arrow.down.right", help: String(localized: "Expand (⌘O)")) { [weak self] in
                 self?.expandPeek(commandClick: NSApp.currentEvent?.modifierFlags.contains(.command) == true)
             },
         ]
         if easel == nil {
-            buttons.append(.init(control: .addToSplit, symbol: "square.split.2x1", help: "Add To Split") { [weak self] in self?.promoteToSplit() })
+            buttons.append(.init(control: .addToSplit, symbol: "square.split.2x1", help: String(localized: "Add To Split")) { [weak self] in self?.promoteToSplit() })
         }
         let controls = PeekControlsPanel(buttons: buttons)
         self.controls = controls
@@ -1959,8 +1959,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         guard id != state.profileID, let window else { return }
         if UserDefaults.standard.bool(forKey: Self.bypassProfileDialogKey) { reload(inProfile: id); return }
         let alert = AppDialog(title: "Open this page in \(store.profileName(id))?",
-                              message: "Each Profile has different browser data, so this webpage might look a little different.",
-                              actions: [DialogAction("Change Profile"), .cancel], suppressionTitle: "Don’t ask again")
+                              message: String(localized: "Each Profile has different browser data, so this webpage might look a little different."),
+                              actions: [DialogAction(String(localized: "Change Profile")), .cancel], suppressionTitle: String(localized: "Don’t ask again"))
         alert.present(over: window) { [weak self, weak alert] resp in
             guard let self, resp == .alertFirstButtonReturn else { return }
             if alert?.isSuppressed == true { UserDefaults.standard.set(true, forKey: Self.bypassProfileDialogKey) }
@@ -2482,7 +2482,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     func browser(_ browser: CraBrowser, didChangeTitle title: String) {
         state.title = title
-        window?.title = title.isEmpty ? "Little Window" : title
+        window?.title = title.isEmpty ? String(localized: "Little Window") : title
     }
 
     func browser(_ browser: CraBrowser, didChangeSoundPlaying playing: Bool) {
@@ -2546,7 +2546,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             slowResponseShown = true
             let host = browser.isIncognito ? "(incognito)" : CraLog.host(browser.navigatingURL ?? currentURL)
             toast.show(SlowResponseNotice.message(for: browser.navigatingURL ?? currentURL),
-                       action: ShinyToast.Action(title: "Stop Loading") { [weak browser] in
+                       action: ShinyToast.Action(title: String(localized: "Stop Loading")) { [weak browser] in
                            CraLog.note("Little Window: page \(host) stopped from the notice")
                            browser?.stopLoading()
                        },
@@ -2947,7 +2947,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         // The main window's card, in the page's top left corner as in a Little Arc (#371). A quiet
         // notification deny here would save a block for the site that its tabs then hit too (#137).
         let card = PermissionPopover(title: PermissionPrompt.message(origin: origin, kinds: kinds),
-                                     actions: [DialogAction("Allow"), DialogAction("Not Now", role: .cancel)])
+                                     actions: [DialogAction(String(localized: "Allow")), DialogAction(String(localized: "Not Now"), role: .cancel)])
         guard window != nil else { completion(false); return }
         let page = shell.page
         permissionCards.append(card)
@@ -3731,7 +3731,7 @@ final class LittleToolbarView: NSView {
         profileChip.isHidden = profile == nil
         profileChip.name = profile ?? ""
         profileChip.hovered = hover == .profile
-        let openTitle = SpaceMenuTitle.named(space.title, prefix: "Open in ")
+        let openTitle = SpaceMenuTitle.named(space.title) { String(localized: "Open in \($0)") }
         let text = NSMutableAttributedString(string: "Open in ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium),
                                                                              .foregroundColor: NSColor(tones.label)])
         text.append(NSAttributedString(string: openTitle.displayedName, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold),
@@ -4015,7 +4015,7 @@ final class LittleSpacesPopup: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 13)
         field.textColor = tones.light ? NSColor(tones.menuTitle) : NSColor.white.withAlphaComponent(0.9)
-        field.placeholderAttributedString = NSAttributedString(string: "Search Spaces...", attributes: [
+        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Search Spaces..."), attributes: [
             .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(tones.menuPlaceholder)])
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
@@ -4039,7 +4039,7 @@ final class LittleSpacesPopup: NSView, NSTextFieldDelegate {
         scroll.verticalScrollElasticity = .allowed
         scroll.documentView = listView
         addSubview(scroll)
-        empty.stringValue = "No results"
+        empty.stringValue = String(localized: "No results")
         empty.alignment = .center
         empty.textColor = NSColor(tones.menuGlyph)
         addSubview(empty)

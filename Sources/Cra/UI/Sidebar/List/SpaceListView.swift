@@ -354,7 +354,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             d.dimmed = drop.draggedID == id || (picks.count > 1 && picks.contains(drop.draggedID) && picks.contains(id))
             switch drop.target {
             case .into(let t)? where t == id:
-                d.badge = store.item(id)?.isFolder == true ? .init(symbol: "folder", label: "Move to Folder") : .init(symbol: "rectangle.split.3x1", label: "Add to Split")
+                d.badge = store.item(id)?.isFolder == true ? .init(symbol: "folder", label: String(localized: "Move to Folder")) : .init(symbol: "rectangle.split.3x1", label: String(localized: "Add to Split"))
             case .split(let t, let leading)? where t == id:
                 d.combine = .split(leading: leading)
                 d.combineDragged = drop.draggedID
@@ -437,7 +437,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
                 let (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
-                    ? (NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: "Easel"), false) : icon(tab.iconKey)
+                    ? (NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: String(localized: "Easel")), false) : icon(tab.iconKey)
                 if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.

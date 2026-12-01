@@ -193,7 +193,7 @@ final class EaselTile: NSView {
         m.autoenablesItems = false
         MenuItems.add(m, "Share Easel…") { [weak self] in self?.share(entry) }
         m.addItem(.separator())
-        MenuItems.add(m, "Delete") { [weak self] in self?.delete(entry) }
+        MenuItems.add(m, String(localized: "Delete")) { [weak self] in self?.delete(entry) }
         return m
     }
 }

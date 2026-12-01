@@ -33,7 +33,7 @@ final class EssentialShortcutsWindow {
                         styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         p.titlebarAppearsTransparent = true
         p.titleVisibility = .hidden
-        p.title = "Essential Keyboard Shortcuts"
+        p.title = String(localized: "Essential Keyboard Shortcuts")
         p.isMovableByWindowBackground = true
         p.level = .floating
         p.isReleasedWhenClosed = false

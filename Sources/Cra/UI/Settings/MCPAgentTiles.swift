@@ -111,7 +111,7 @@ private struct MCPAgentTile: View {
         case .current: Label("Added", systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(.green)
         case .outdated: Text("Update").foregroundStyle(Color.accentColor)
         case .unreadable: Text("Can’t edit its settings").foregroundStyle(.red)
-        case .absent: Text(installed ? (agent.detail.isEmpty ? "Add" : agent.detail) : "Not on this Mac").foregroundStyle(.secondary)
+        case .absent: Text(installed ? (agent.detail.isEmpty ? String(localized: "Add") : agent.detail) : String(localized: "Not on this Mac")).foregroundStyle(.secondary)
         }
     }
 

@@ -545,19 +545,19 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor () -> Void) {
-        runAlert(message, frame: frame, buttons: ["OK"]) { _ in completionHandler() }
+        runAlert(message, frame: frame, buttons: [String(localized: "OK")]) { _ in completionHandler() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor (Bool) -> Void) {
-        runAlert(message, frame: frame, buttons: ["OK", "Cancel"]) { completionHandler($0 == .alertFirstButtonReturn) }
+        runAlert(message, frame: frame, buttons: [String(localized: "OK"), String(localized: "Cancel")]) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = defaultText ?? ""
-        runAlert(prompt, frame: frame, buttons: ["OK", "Cancel"], accessory: field) {
+        runAlert(prompt, frame: frame, buttons: [String(localized: "OK"), String(localized: "Cancel")], accessory: field) {
             completionHandler($0 == .alertFirstButtonReturn ? field.stringValue : nil)
         }
     }
@@ -1404,10 +1404,10 @@ final class CraWebView: WKWebView {
         super.willOpenMenu(menu, with: event)
         for item in menu.items {
             switch item.identifier?.rawValue {
-            case "WKMenuItemIdentifierOpenLinkInNewWindow": item.title = "Open Link in New Tab"
-            case "WKMenuItemIdentifierOpenImageInNewWindow": item.title = "Open Image in New Tab"
-            case "WKMenuItemIdentifierOpenMediaInNewWindow": item.title = "Open Video in New Tab"
-            case "WKMenuItemIdentifierOpenFrameInNewWindow": item.title = "Open Frame in New Tab"
+            case "WKMenuItemIdentifierOpenLinkInNewWindow": item.title = String(localized: "Open Link in New Tab")
+            case "WKMenuItemIdentifierOpenImageInNewWindow": item.title = String(localized: "Open Image in New Tab")
+            case "WKMenuItemIdentifierOpenMediaInNewWindow": item.title = String(localized: "Open Video in New Tab")
+            case "WKMenuItemIdentifierOpenFrameInNewWindow": item.title = String(localized: "Open Frame in New Tab")
             default: break
             }
         }

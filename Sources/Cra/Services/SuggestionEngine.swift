@@ -257,7 +257,7 @@ final class SuggestionEngine {
         func collect(in parent: UUID) {
             for folder in store.children(of: parent) where folder.isFolder && !folder.isTabGroup {
                 rows.append(Suggestion(id: "reveal:\(folder.id)", kind: .revealFolder(folder.id),
-                                       title: folder.displayTitle, subtitle: "Folder", url: nil, symbol: "folder",
+                                       title: folder.displayTitle, subtitle: String(localized: "Folder"), url: nil, symbol: "folder",
                                        trailing: "Show in Sidebar", score: 0))
                 collect(in: folder.id)
             }
@@ -481,11 +481,11 @@ final class SuggestionEngine {
     private func typedRow(query: String) -> Suggestion {
         if Self.looksLikeURL(query) {
             let url = Self.urlFromInput(query)
-            return Suggestion(id: "typed", kind: .navigate, title: query, subtitle: "Open URL", url: url,
+            return Suggestion(id: "typed", kind: .navigate, title: query, subtitle: String(localized: "Open URL"), url: url,
                               faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: nil, score: 1000)
         }
         let engine = searchEngine
-        return Suggestion(id: "typed", kind: .search, title: query, subtitle: "Search \(engine.name)",
+        return Suggestion(id: "typed", kind: .search, title: query, subtitle: String(localized: "Search \(engine.name)"),
                           url: engine.searchURL(query), faviconKey: nil, symbol: "magnifyingglass", trailing: nil, score: 1000)
     }
 
@@ -569,7 +569,7 @@ final class SuggestionEngine {
             let bare = d.hasPrefix("www.") ? String(d.dropFirst(4)) : d
             guard bare.hasPrefix(q) || d.hasPrefix(q) else { continue }
             let url = "https://\(d)/"
-            out.append(Suggestion(id: "top:\(d)", kind: .topDomain, title: bare, subtitle: "Open URL", url: url,
+            out.append(Suggestion(id: "top:\(d)", kind: .topDomain, title: bare, subtitle: String(localized: "Open URL"), url: url,
                                   faviconKey: FaviconKey.sectionKey(for: url), symbol: "globe", trailing: nil,
                                   score: 72 - Double(i) * 0.1))
         }
@@ -598,9 +598,9 @@ final class SuggestionEngine {
             return 0
         }
         for a in bindings.actions where a.inCommandBar {
-            let s = nameScore(a.name, triggers: a.triggers)
+            let s = max(nameScore(a.name, triggers: a.triggers), a.englishName.map { nameScore($0, triggers: []) } ?? 0)
             guard s > 0 else { continue }
-            out.append((Suggestion(id: "cmd:\(a.id)", kind: .command(a.id), title: a.name, subtitle: "Command",
+            out.append((Suggestion(id: "cmd:\(a.id)", kind: .command(a.id), title: a.name, subtitle: String(localized: "Command"),
                                    url: nil, faviconKey: nil, symbol: a.symbol ?? "command", trailing: a.primary?.display, score: s),
                         store.ranking.commandUsage[a.id] ?? 0))
         }
@@ -609,7 +609,7 @@ final class SuggestionEngine {
             let s = nameScore(doc.commandName, triggers: doc.triggers)
             if s > 0 {
                 let id = NewDocumentApp.commandID
-                out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: doc.commandName, subtitle: "Command",
+                out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: doc.commandName, subtitle: String(localized: "Command"),
                                        url: nil, faviconKey: nil, symbol: "doc.badge.plus", trailing: nil, score: s),
                             store.ranking.commandUsage[id] ?? 0))
             }
@@ -620,25 +620,26 @@ final class SuggestionEngine {
             let s = nameScore(title, triggers: [space.title.lowercased()])
             if s > 0 && space.id != (spaceShown ?? store.focusedSpaceID) {
                 var row = Suggestion(id: "space:\(space.id)", kind: .switchSpace(space.id), title: title,
-                                     subtitle: "Space", url: nil, faviconKey: nil, symbol: nil, trailing: space.emoji, score: s)
+                                     subtitle: String(localized: "Space"), url: nil, faviconKey: nil, symbol: nil, trailing: space.emoji, score: s)
                 row.pillName = space.title
                 out.append((row, 0))
             }
             if currentTabID != nil, space.id != store.focusedSpaceID {
-                let m = nameScore("Move Tab to \(space.title)", triggers: ["move"])
+                let title = String(localized: "Move Tab to \(space.title)")
+                let m = nameScore(title, triggers: ["move", space.title.lowercased()])
                 if m > 0 {
-                    out.append((Suggestion(id: "move:\(space.id)", kind: .moveToSpace(space.id), title: "Move Tab to \(space.title)",
-                                           subtitle: "Space", url: nil, faviconKey: nil, symbol: "arrow.right.square", trailing: space.emoji, score: m - 5), 0))
+                    out.append((Suggestion(id: "move:\(space.id)", kind: .moveToSpace(space.id), title: title,
+                                           subtitle: String(localized: "Space"), url: nil, faviconKey: nil, symbol: "arrow.right.square", trailing: space.emoji, score: m - 5), 0))
                 }
             }
         }
         if currentTabID != nil {
             for f in store.children(of: store.focusedSpace.pinnedContainerID) where f.isFolder && !f.isLiveFolder {
-                let name = f.title ?? "Folder"
-                let m = nameScore("Move Tab to Folder \(name)", triggers: [name.lowercased()])
+                let name = f.title ?? String(localized: "Folder")
+                let m = nameScore(String(localized: "Move Tab to Folder \(name)"), triggers: [name.lowercased()])
                 if m > 0 {
-                    out.append((Suggestion(id: "folder:\(f.id)", kind: .moveToFolder(f.id), title: "Move Tab to \(name)",
-                                           subtitle: "Folder", url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: m - 5), 0))
+                    out.append((Suggestion(id: "folder:\(f.id)", kind: .moveToFolder(f.id), title: String(localized: "Move Tab to \(name)"),
+                                           subtitle: String(localized: "Folder"), url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: m - 5), 0))
                 }
             }
         }
@@ -667,7 +668,7 @@ final class SuggestionEngine {
         for entry in store.archive.lazy.filter({ self.suggests($0, on: self.barProfile) }).prefix(incognito ? 0 : 2) {
             guard let t = entry.item.tab else { continue }
             out.append(Suggestion(id: "arch:\(entry.id)", kind: .archived(entry.id), title: entry.item.displayTitle,
-                                  subtitle: "Archived \(Self.relative(entry.archivedAt))", url: t.url, faviconKey: t.faviconKey,
+                                  subtitle: String(localized: "Archived \(Self.relative(entry.archivedAt))"), url: t.url, faviconKey: t.faviconKey,
                                   symbol: nil, trailing: "Restore", score: 0))
         }
         return out
@@ -726,7 +727,7 @@ final class SuggestionEngine {
         case .archived(let id) where s.id.hasPrefix("arch:"):
             guard let entry = store.archive.first(where: { $0.id == id }) else { break }
             let spaceName = entry.sourceSpaceID.flatMap { store.space($0)?.title } ?? ""
-            s.subtitle = ["Archived \(Self.relative(entry.archivedAt))", spaceName, Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+            s.subtitle = [String(localized: "Archived \(Self.relative(entry.archivedAt))"), spaceName, Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
         case .history where s.id.hasPrefix("hist:"):
             s.subtitle = Self.humanURL(s.url ?? "")
             s.faviconKey = s.url.flatMap { FaviconKey.sectionKey(for: $0) }
@@ -834,7 +835,7 @@ enum CommandBarScope: Equatable {
     /// The hint at the field's end while Tab offers the scope: "Search YouTube", ChatGPT's "Ask ChatGPT" (#828).
     var hint: String {
         if case .site(let site) = self { return site.hint }
-        return "Search \(name)"
+        return String(localized: "Search \(name)")
     }
 }
 

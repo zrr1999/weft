@@ -24,7 +24,7 @@ struct ShareAcrossProfilesSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Share “\(entry.name)” across Profiles").font(.headline)
             Text("The profiles you check use \(name(home))’s settings and sign-in for it, and weft installs it from the Chrome Web Store "
-                 + "where it’s missing. Websites’ cookies and logins stay each profile’s own.")
+                 + String(localized: "where it’s missing. Websites’ cookies and logins stay each profile’s own."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -38,7 +38,7 @@ struct ShareAcrossProfilesSheet: View {
                 }
             }
             HStack {
-                Button(picked.isSuperset(of: others) ? "Select None" : "Select All") {
+                Button(picked.isSuperset(of: others) ? String(localized: "Select None") : String(localized: "Select All")) {
                     picked = picked.isSuperset(of: others) ? [] : Set(others)
                 }
                 .disabled(others.isEmpty)

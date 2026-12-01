@@ -2210,6 +2210,15 @@ final class VoiceFromFieldTests: BrowserTestCase {
 
 final class OnboardingTests: BrowserTestCase {
 
+    func testSimplifiedChineseOnboarding() {
+        launch(["-CraOnboarding", "YES", "-CraFakeModel", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        let next = app.buttons["onboarding-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "下一步")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["认识你的新浏览器"].waitForExistence(timeout: 3))
+    }
+
     func testTheDemoPhoneMatchesTheScreen() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPads keep the phone mock")
         launch(["-CraOnboarding", "YES", "-CraFakeModel", "YES"])

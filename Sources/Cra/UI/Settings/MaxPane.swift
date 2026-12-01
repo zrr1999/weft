@@ -20,7 +20,7 @@ struct MaxPane: View {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb("Let weft do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+                    SettingsBlurb(String(localized: "Let weft do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen."))
                         .padding(.top, 20)
                     // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
                     SettingsCard {
@@ -50,13 +50,13 @@ struct MaxPane: View {
                     .padding(.top, 20)
                     SettingsFeatureCard {
                         // Arc's first Max row (MaxSettingsUnit.askOnPage), with its text.
-                        SettingsSwitchRow("Ask on Page",
-                                  detail: "Press Command + F on any page to ask a question and let Max answer it for you in seconds.",
+                        SettingsSwitchRow(String(localized: "Ask on Page"),
+                                  detail: String(localized: "Press Command + F on any page to ask a question and let Max answer it for you in seconds."),
                                   isOn: $store.settings.askOnPage, enabled: available) {
                     AskOnPagePicture()
                 }
                 SettingsCardDivider()
-                        SettingsSwitchRow("Tidy Tabs",
+                        SettingsSwitchRow(String(localized: "Tidy Tabs"),
                                   detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
                                   isOn: $store.settings.tidyTabs, enabled: available) {
                     TidyTabsPicture()
@@ -68,20 +68,20 @@ struct MaxPane: View {
                     InstantLinksPicture()
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("Tidy Tab Titles",
-                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                SettingsSwitchRow(String(localized: "Tidy Tab Titles"),
+                                  detail: String(localized: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them."),
                                   isOn: $store.settings.tidyTabTitles, enabled: available) {
                     TidyTabTitlesPicture()
                 }
                 SettingsCardDivider()
-                SettingsSwitchRow("Tidy Downloads",
-                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                SettingsSwitchRow(String(localized: "Tidy Downloads"),
+                                  detail: String(localized: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later."),
                                   isOn: $store.settings.tidyDownloads, enabled: available) {
                     TidyDownloadsPicture()
                 }
                 SettingsCardDivider()
                 SettingsSwitchRow("5-Second Previews",
-                                  detail: "Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link.",
+                                  detail: String(localized: "Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link."),
                                   isOn: $store.settings.fiveSecondPreviews, enabled: available) {
                     FiveSecondPreviewsPicture()
                 }

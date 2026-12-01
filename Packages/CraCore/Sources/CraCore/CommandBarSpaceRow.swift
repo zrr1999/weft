@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Arc's command bar row for a space: "Focus on" and the space in a pill, its icon then its name, after the arrow tile
 /// where other rows have their icon (Arc's "Focus on <space>"; measured on Arc 1.176.0's 2x capture in PR #911, 28 Nov
@@ -6,9 +7,9 @@ import CoreGraphics
 /// in, the name 10 pt after it and 9 pt from the pill's end, white at 13 % on the selected row).
 public enum CommandBarSpaceRow {
     /// The words before the pill.
-    public static let lead = "Focus on"
+    public static let lead = String(localized: "Focus on")
     /// The row's title, what the bar's logs and VoiceOver read.
-    public static func title(space: String) -> String { "\(lead) \(space)" }
+    public static func title(space: String) -> String { String(localized: "Focus on \(space)") }
 
     public static let pillGap: CGFloat = 10
     public static let pillHeight: CGFloat = 24

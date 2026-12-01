@@ -35,7 +35,7 @@ enum DevToolsWindowChrome {
         w.titlebarAppearsTransparent = false
         w.titleVisibility = .visible
         if let url = pageURL, !url.isEmpty {
-            w.title = "DevTools - " + url.replacingOccurrences(of: "^[a-z]+://", with: "", options: .regularExpression)
+            w.title = String(localized: "DevTools - ") + url.replacingOccurrences(of: "^[a-z]+://", with: "", options: .regularExpression)
         }
         for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(type)?.isHidden = false }
         w.hasShadow = true

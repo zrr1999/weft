@@ -590,7 +590,7 @@ final class LinkSummaryCardView: NSView {
             menu.addItem(item)
         }
         // Arc's Share is a submenu of the share services, not the share sheet.
-        let shareItem = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
+        let shareItem = NSMenuItem(title: String(localized: "Share"), action: nil, keyEquivalent: "")
         shareItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
         let services = NSMenu()
         for service in Self.shareServices(for: [link]) {
@@ -673,7 +673,7 @@ final class LinkSummaryShareButton: NSView {
         glyph.contentsScale = scale
         // Drawn at the symbol's own size (13 pt, as Arc's measures), centred by the layer.
         let ink = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [NSColor(white: 0.9, alpha: 1)]))
-        let symbol = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Share")?.withSymbolConfiguration(ink)
+        let symbol = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "Share"))?.withSymbolConfiguration(ink)
         var rect = NSRect(origin: .zero, size: symbol?.size ?? .zero)
         glyph.contents = symbol?.cgImage(forProposedRect: &rect, context: nil, hints: [.ctm: AffineTransform(scale: scale)])
         CATransaction.commit()

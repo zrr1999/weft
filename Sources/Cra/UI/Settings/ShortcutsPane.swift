@@ -66,7 +66,7 @@ struct ShortcutsPane: View {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let customized = all.filter { bindings.isOverridden($0.id) }
         let rest = all.filter { !bindings.isOverridden($0.id) }
-        return [("Customized Shortcuts", customized), ("Default Shortcuts", rest)].filter { !$0.1.isEmpty }
+        return [(String(localized: "Customized Shortcuts"), customized), (String(localized: "Default Shortcuts"), rest)].filter { !$0.1.isEmpty }
     }
 
     private func conflicts(of a: KeyAction) -> [KeyAction] {
@@ -140,9 +140,9 @@ struct ShortcutsPane: View {
                     BigKeyCap(glyph: cap, dim: a != nil && caps.isEmpty)
                 }
             }
-            Text(a?.name ?? "Custom Shortcuts").font(.system(size: 14, weight: .semibold))
+            Text(a?.name ?? String(localized: "Custom Shortcuts")).font(.system(size: 14, weight: .semibold))
                 .padding(.top, 22)
-            Text(a.map { ShortcutDescriptions.text(for: $0) } ?? "Change shortcuts for your favorite actions, and even choose whether weft or a website takes priority.")
+            Text(a.map { ShortcutDescriptions.text(for: $0) } ?? String(localized: "Change shortcuts for your favorite actions, and even choose whether weft or a website takes priority."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -150,7 +150,7 @@ struct ShortcutsPane: View {
                 ShortcutRecorder(action: a).padding(.top, 14)
                 let c = conflicts(of: a)
                 if !c.isEmpty {
-                    Text((c.count == 1 ? "This shortcut conflicts with another shortcut: " : "This shortcut conflicts with other shortcuts: ")
+                    Text((c.count == 1 ? String(localized: "This shortcut conflicts with another shortcut: ") : String(localized: "This shortcut conflicts with other shortcuts: "))
                          + c.map(\.name).joined(separator: ", "))
                         .font(.system(size: 11)).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
@@ -240,7 +240,7 @@ struct ShortcutRecorder: View {
         Button {
             recording ? stop() : start()
         } label: {
-            Text(recording ? "Press keys…" : (action.shortcuts.isEmpty ? "Record Shortcut" : "Change Shortcut"))
+            Text(recording ? String(localized: "Press keys…") : (action.shortcuts.isEmpty ? String(localized: "Record Shortcut") : String(localized: "Change Shortcut")))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(recording ? Color.settingsBlue : Color.primary)
                 .frame(maxWidth: .infinity)
@@ -286,7 +286,7 @@ struct ShortcutRecorder: View {
 enum ShortcutDescriptions {
     static func text(for a: KeyAction) -> String {
         if let description = LiveFolderPluginStore.shared.entry(forCommand: a.id)?.package.manifest.command?.description { return description }
-        if let t = table[a.id] { return t }
+        if let text = table[a.id] { return NSLocalizedString(text, comment: "Keyboard shortcut description") }
         if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return "Switch to the \(n). item in the sidebar. A split counts as one." }
         if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return "Switch to the \(n). space." }
         if a.id.hasPrefix("moveTabToSpace"), let n = a.id.dropFirst(14).first { return "Move the current tab, or a Little Window's page, to the \(n). space and switch to it." }

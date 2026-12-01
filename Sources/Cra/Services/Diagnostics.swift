@@ -132,7 +132,7 @@ enum Diagnostics {
 
     private static func askWhere(_ fileName: String) -> URL? {
         let panel = NSSavePanel()
-        panel.title = "Export Diagnostics"
+        panel.title = String(localized: "Export Diagnostics")
         panel.message = "weft's logs, its performance record, the state of the pages on screen and recent crash reports. Site names only: no addresses, history, cookies or passwords."
         panel.nameFieldStringValue = fileName
         panel.allowedContentTypes = [.zip]

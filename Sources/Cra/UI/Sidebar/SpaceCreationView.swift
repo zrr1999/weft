@@ -17,19 +17,19 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
     private let fieldBox = NSView()
     private let iconButton = SpaceCreationIconButton()
     private let name = NSTextField()
-    private let profileRow = SpaceCreationRow(symbol: "face.smiling", label: "Profile")
+    private let profileRow = SpaceCreationRow(symbol: "face.smiling", label: String(localized: "Profile"))
     private let pill = SpaceCreationPill()
     private let info = NSImageView()
-    private let themeRow = SpaceCreationRow(symbol: "paintbrush.fill", label: "Choose a Theme")
+    private let themeRow = SpaceCreationRow(symbol: "paintbrush.fill", label: String(localized: "Choose a Theme"))
     /// Cra's own row (#306): the command bar's search engine in this space.
-    private let searchRow = SpaceCreationRow(symbol: "magnifyingglass", label: "Search Engine")
+    private let searchRow = SpaceCreationRow(symbol: "magnifyingglass", label: String(localized: "Search Engine"))
     private let enginePill = SpaceCreationPill()
     private let searchInfo = NSImageView()
     /// What the sheet said under each choice, in Arc's own tip on the row's (i).
     static let profileNote = "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them."
     static let searchNote = "Searches from the command bar in this space go here. Default follows Settings."
     private let create = SpaceCreationButton()
-    private let cancel = NSButton(title: "Cancel", target: nil, action: nil)
+    private let cancel = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
     private let card = NSView()
     private let cardIcon = EmojiLabel.sidebar(size: SpaceCreationAnimation.cardIcon)
     /// A symbol or picture icon on the card, where an emoji goes in `cardIcon`.
@@ -58,7 +58,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         name.drawsBackground = false
         name.focusRingType = .none
         name.font = .systemFont(ofSize: SpaceCreationLayout.textFont, weight: .semibold)
-        name.placeholderString = "Space name..."
+        name.placeholderString = String(localized: "Space name...")
         name.delegate = self
         name.lineBreakMode = .byTruncatingTail
         name.cell?.usesSingleLineMode = true
@@ -88,7 +88,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         searchRow.addSubview(enginePill)
         searchRow.addSubview(searchInfo)
         searchRow.onClick = { [weak self] in self?.showEngineMenu() }
-        create.title = "Create Space"
+        create.title = String(localized: "Create Space")
         create.onClick = { [weak self] in self?.actions.commitSpaceCreation() }
         cancel.isBordered = false
         cancel.font = .systemFont(ofSize: SpaceCreationLayout.textFont, weight: .medium)
@@ -149,7 +149,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         fieldBox.layer?.backgroundColor = NSColor.white.withAlphaComponent(dark ? 0.06 : 0.6).cgColor
         name.textColor = dark ? c.textPrimary : NSColor.black.withAlphaComponent(0.85)
         let placeholder = (dark ? NSColor.white : NSColor.black).withAlphaComponent(dark ? 0.55 : 0.4)
-        name.placeholderAttributedString = NSAttributedString(string: "Space name...", attributes: [
+        name.placeholderAttributedString = NSAttributedString(string: String(localized: "Space name..."), attributes: [
             .foregroundColor: placeholder, .font: NSFont.systemFont(ofSize: SpaceCreationLayout.textFont, weight: .semibold)])
         iconButton.ink = placeholder
         for row in [profileRow, themeRow, searchRow] { row.apply(colors: c, dark: dark) }
@@ -158,7 +158,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         info.contentTintColor = c.textPrimary.withAlphaComponent(0.85)
         searchInfo.contentTintColor = info.contentTintColor
         cancel.contentTintColor = c.textPrimary.withAlphaComponent(0.6)
-        cancel.attributedTitle = NSAttributedString(string: "Cancel", attributes: [
+        cancel.attributedTitle = NSAttributedString(string: String(localized: "Cancel"), attributes: [
             .foregroundColor: c.textPrimary.withAlphaComponent(0.6), .font: NSFont.systemFont(ofSize: SpaceCreationLayout.textFont, weight: .medium)])
         create.fill = Self.buttonColor(palette)
         let tint = NSColor(palette.gradientColors.first ?? .white)
@@ -309,7 +309,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         menu.addItem(item(store.profileName(nil), nil))
         for p in store.profiles { menu.addItem(item(p.name, p.id)) }
         menu.addItem(.separator())
-        let new = NSMenuItem(title: "New Profile…", action: #selector(newProfile), keyEquivalent: "")
+        let new = NSMenuItem(title: String(localized: "New Profile…"), action: #selector(newProfile), keyEquivalent: "")
         new.target = self
         menu.addItem(new)
         menu.popUp(positioning: nil, at: NSPoint(x: pill.frame.minX, y: pill.frame.maxY + 4), in: profileRow)
@@ -518,7 +518,7 @@ final class SpaceCreationIconButton: NSView {
         refresh()
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Choose Icon")
+        setAccessibilityLabel(String(localized: "Choose Icon"))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -676,7 +676,7 @@ final class SpaceCreationPill: NSView {
     var title = "Default" { didSet { label.stringValue = title; superview?.superview?.needsLayout = true } }
     /// As wide as its row, under the label: the chevron goes to its end (Arc at 190 pt and under).
     var fills = false { didSet { if fills != oldValue { needsLayout = true } } }
-    private let label = NSTextField(labelWithString: "Default")
+    private let label = NSTextField(labelWithString: String(localized: "Default"))
     private let chevron = NSImageView()
 
     override init(frame: NSRect) {
@@ -738,7 +738,7 @@ final class SpaceCreationButton: NSView {
         addSubview(label)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Create Space")
+        setAccessibilityLabel(String(localized: "Create Space"))
         refresh()
     }
 

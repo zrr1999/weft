@@ -1,0 +1,21 @@
+# Native menus and command search with Chinese selected for this app alone.
+arg -AppleLanguages
+arg (zh-Hans-CN)
+arg -AppleLocale
+arg zh_CN
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"searchSuggestions":false}
+cra://open?url=${PAGE}
+expect-log loaded 127\.0\.0\.1
+cra://debug?menuRows=%E6%96%87%E4%BB%B6&label=file
+expect-log menu rows file: 新建标签页…\|新建窗口\|
+cra://debug?spacesMenuChange=renameFirst&title=Settings
+cra://debug?sidebarMenus=sidebar
+expect-log sidebar menus sidebar: bar=更改空间图标…;重命名空间…;编辑主题颜色…;设置配置文件;搜索引擎;\|;新建文件夹;动态文件夹;\|;将“Settings”导出为文件夹;.* field=复制网址;共享;截取页面…;截取整页;\|;显示为工具栏
+cra://commandbar?query=View%20History
+wait 1
+cra://debug?commandBarRows=english
+expect-log command bar rows english: .*other:查看历史记录
+cra://commandbar?query=%E5%8E%86%E5%8F%B2
+wait 1
+cra://debug?commandBarRows=chinese
+expect-log command bar rows chinese: .*other:查看历史记录

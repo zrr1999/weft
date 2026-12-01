@@ -64,7 +64,7 @@ final class ExtensionSidePanelCard: NSView {
         let ink = dark ? NSColor(white: 1, alpha: 0.85) : NSColor(white: 0, alpha: 0.8)
         title.textColor = ink
         hairline.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: 0.08).cgColor
-        closeButton.configure(symbol: "xmark", image: nil, help: "Close Side Panel", enabled: true, width: 26, iconSize: 11,
+        closeButton.configure(symbol: "xmark", image: nil, help: String(localized: "Close Side Panel"), enabled: true, width: 26, iconSize: 11,
                               tint: ink.withAlphaComponent(0.7), hover: NSColor(white: dark ? 1 : 0, alpha: 0.08))
     }
 

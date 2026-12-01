@@ -30,7 +30,7 @@ final class AppDialog {
     private var runningModal = false
     private var result = NSApplication.ModalResponse.abort
 
-    init(title: String, message: String = "", actions: [DialogAction] = [DialogAction("OK")],
+    init(title: String, message: String = "", actions: [DialogAction] = [DialogAction(String(localized: "OK"))],
          input: String? = nil, placeholder: String = "", requiresInput: Bool = false, suppressionTitle: String? = nil,
          icon: Icon = .mark, width: CGFloat = 450, buttonSpacing: CGFloat = 38, buttonOutset: CGFloat = 10.5,
          older: Bool = false) {
@@ -54,9 +54,9 @@ final class AppDialog {
     }
 
     static func easelDeletion() -> AppDialog {
-        AppDialog(title: "Are you sure you want to delete this Easel?",
-                  message: "Doing so will delete the Easel permanently.",
-                  actions: [DialogAction("Delete", role: .destructive), .cancel])
+        AppDialog(title: String(localized: "Are you sure you want to delete this Easel?"),
+                  message: String(localized: "Doing so will delete the Easel permanently."),
+                  actions: [DialogAction(String(localized: "Delete"), role: .destructive), .cancel])
     }
 
     /// Arc's privacy warning before a share link is made (Share Folder…, Share N Items…; #356,
@@ -66,7 +66,7 @@ final class AppDialog {
     static func shareLink(kind: String = "Folder") -> AppDialog {
         AppDialog(title: "Send this \(kind) to anyone, on any browser.",
                   message: "Anyone with this link can view your \(kind). Viewers won’t receive future updates and this permalink cannot be deleted.",
-                  actions: [DialogAction("Copy Link to \(kind)"), .cancel], suppressionTitle: "Never show me this again.",
+                  actions: [DialogAction("Copy Link to \(kind)"), .cancel], suppressionTitle: String(localized: "Never show me this again."),
                   icon: .envelope, width: 560, buttonSpacing: 32, buttonOutset: 21, older: true)
     }
 

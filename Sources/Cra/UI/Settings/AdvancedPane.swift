@@ -18,24 +18,24 @@ struct AdvancedPane: View {
             // Arc's Advanced (Arc 1.172.2, GitHub #372): three cards of switches on coloured tiles, then buttons.
             // Its Shared Quotes switch isn't in Cra (the links it makes are arc.net's).
             SettingsCard {
-                SettingsTileRow("Play weft sound effects", symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
+                SettingsTileRow(String(localized: "Play weft sound effects"), symbol: "speaker.wave.2.fill", tile: .blue, isOn: $store.settings.soundEffects)
                 SettingsCardDivider()
-                SettingsTileRow("Haptic feedback when reordering tabs", symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
+                SettingsTileRow(String(localized: "Haptic feedback when reordering tabs"), symbol: "hand.tap.fill", tile: .blue, isOn: $store.settings.hapticFeedbackOnReorder)
             }
             SettingsCard {
-                SettingsTileRow("When opening weft, restore windows from previous session", symbol: "macwindow", tile: .green, isOn: $store.settings.restoreWindows)
+                SettingsTileRow(String(localized: "When opening weft, restore windows from previous session"), symbol: "macwindow", tile: .green, isOn: $store.settings.restoreWindows)
                 SettingsCardDivider()
-                SettingsTileRow("Allow window dragging from the top of webpages", symbol: "rectangle.topthird.inset.filled", tile: .green, isOn: $store.settings.pageTopWindowDrag)
+                SettingsTileRow(String(localized: "Allow window dragging from the top of webpages"), symbol: "rectangle.topthird.inset.filled", tile: .green, isOn: $store.settings.pageTopWindowDrag)
                 SettingsCardDivider()
-                SettingsTileRow("Show full URL when Toolbar is enabled", symbol: "ellipsis.rectangle", tile: .red, isOn: $store.settings.toolbarShowsFullURL)
+                SettingsTileRow(String(localized: "Show full URL when Toolbar is enabled"), symbol: "ellipsis.rectangle", tile: .red, isOn: $store.settings.toolbarShowsFullURL)
             }
             .padding(.top, 9)
             SettingsCard {
-                SettingsTileRow("Enable Picture in Picture when you leave a video tab", symbol: "play.square", tile: .purple, isOn: $store.settings.autoPictureInPicture)
+                SettingsTileRow(String(localized: "Enable Picture in Picture when you leave a video tab"), symbol: "play.square", tile: .purple, isOn: $store.settings.autoPictureInPicture)
                 SettingsCardDivider()
-                SettingsTileRow("Allow websites to get your theme data", symbol: "paintpalette.fill", tile: .purple, isOn: $store.settings.shareThemeWithWebsites)
+                SettingsTileRow(String(localized: "Allow websites to get your theme data"), symbol: "paintpalette.fill", tile: .purple, isOn: $store.settings.shareThemeWithWebsites)
                 SettingsCardDivider()
-                SettingsTileRow("Enable Boosts on websites you visit", symbol: "paintbrush.fill", tile: .purple, isOn: $store.settings.boostsEnabled)
+                SettingsTileRow(String(localized: "Enable Boosts on websites you visit"), symbol: "paintbrush.fill", tile: .purple, isOn: $store.settings.boostsEnabled)
             }
             .padding(.top, 9)
             HStack(spacing: 16) {
@@ -48,8 +48,8 @@ struct AdvancedPane: View {
             SettingsHeader("weft").padding(.top, 20)
             SettingsFeatureCard {
                 // The switch is Arc's General ▸ "Automatically update my Arc".
-                SettingsPlainRow("Updates",
-                                 detail: "weft downloads new versions in the background and installs them the next time it opens (General).",
+                SettingsPlainRow(String(localized: "Updates"),
+                                 detail: String(localized: "weft downloads new versions in the background and installs them the next time it opens (General)."),
                                  trailing: { EmptyView() }) {
                     HStack(spacing: 8) {
                         Button("Check for Updates…") { updater.checkForUpdates(nil) }
@@ -59,8 +59,8 @@ struct AdvancedPane: View {
                 }
                 SettingsCardDivider()
                 // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
-                SettingsPlainRow("Update channel",
-                                 detail: "New gets each version of weft the day it comes out. Stable gets a version once it has held up on New.",
+                SettingsPlainRow(String(localized: "Update channel"),
+                                 detail: String(localized: "New gets each version of weft the day it comes out. Stable gets a version once it has held up on New."),
                                  trailing: {
                                      Picker("Update channel", selection: $updater.channel) {
                                          ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -79,58 +79,58 @@ struct AdvancedPane: View {
                 }
                 .onAppear { updater.lookUpStable() }
                 SettingsCardDivider()
-                SettingsToggleRow("Chrome engine for pages",
-                                  detail: "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when weft restarts.",
+                SettingsToggleRow(String(localized: "Chrome engine for pages"),
+                                  detail: String(localized: "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when weft restarts."),
                                   isOn: $store.settings.chromeEngine)
             }
 
             // The search engine and its suggestions are in Profiles, where Arc has them.
-            SettingsHeader("Command bar").padding(.top, 20)
+            SettingsHeader(String(localized: "Command bar")).padding(.top, 20)
             SettingsFeatureCard {
                 // GitHub #457, not in Arc: Arc's bar stays neutral, with the site in the pill and a short wash.
-                SettingsSwitchRow("Fill the command bar with the site’s color",
-                                  detail: "When Tab starts a search on a site, like YouTube or GitHub, the command bar takes that site’s color until you leave the search.",
+                SettingsSwitchRow(String(localized: "Fill the command bar with the site’s color"),
+                                  detail: String(localized: "When Tab starts a search on a site, like YouTube or GitHub, the command bar takes that site’s color until you leave the search."),
                                   isOn: $store.settings.commandBarSiteColor) { SettingsArt.commandBarSiteColor }
                 SettingsCardDivider()
                 // GitHub #307, not in Arc: ⌘T finds tabs in the window's space only.
-                SettingsToggleRow("Only this space’s tabs",
-                                  detail: "The command bar finds open tabs in the space you’re in, not in all your spaces.",
+                SettingsToggleRow(String(localized: "Only this space’s tabs"),
+                                  detail: String(localized: "The command bar finds open tabs in the space you’re in, not in all your spaces."),
                                   isOn: $store.settings.commandBarCurrentSpaceOnly)
                     .settingsTextColumn()
             }
 
-            SettingsHeader("Opening and quitting").padding(.top, 20)
+            SettingsHeader(String(localized: "Opening and quitting")).padding(.top, 20)
             SettingsFeatureCard {
                 // Not in Arc (X DM 7 Nov 2026): Arc opens on the tab in use last.
-                SettingsToggleRow("Start on a new tab",
-                                  detail: "When weft opens, it starts on a new tab instead of the tab you used last.",
+                SettingsToggleRow(String(localized: "Start on a new tab"),
+                                  detail: String(localized: "When weft opens, it starts on a new tab instead of the tab you used last."),
                                   isOn: $store.settings.startOnNewTab)
                 SettingsCardDivider()
                 // GitHub #231, not in Arc: ⌘Q puts Cra in the menu bar instead of quitting.
-                SettingsToggleRow("Keep weft in the menu bar",
+                SettingsToggleRow(String(localized: "Keep weft in the menu bar"),
                                   detail: "⌘Q closes weft’s windows and pages but leaves it running in the menu bar, so \(newLittleWindow) opens a Little Window at once. Quit it from the menu bar.",
                                   isOn: $store.settings.keepInMenuBar)
             }
 
-            SettingsHeader("Your data").padding(.top, 20)
+            SettingsHeader(String(localized: "Your data")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow("Import from another browser",
+                SettingsPlainRow(String(localized: "Import from another browser"),
                                    detail: importDetail,
                                    trailing: { Button("Import…") { actions.importData() } })
                 SettingsCardDivider()
-                SettingsPlainRow("Export spaces and pinned tabs",
-                                   detail: "Save every space’s favorites, pinned tabs and folders as a bookmarks file that Chrome, Safari, Firefox and other browsers can import.",
+                SettingsPlainRow(String(localized: "Export spaces and pinned tabs"),
+                                   detail: String(localized: "Save every space’s favorites, pinned tabs and folders as a bookmarks file that Chrome, Safari, Firefox and other browsers can import."),
                                    trailing: { Button("Export…") { SidebarExport.run(store, in: NSApp.keyWindow) } })
             }
 
-            SettingsHeader("Agents").padding(.top, 20)
+            SettingsHeader(String(localized: "Agents")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsToggleRow("Allow local agents to control weft",
-                                  detail: "AI agents on this Mac can read pages and act using your signed-in sessions, through MCP.",
+                SettingsToggleRow(String(localized: "Allow local agents to control weft"),
+                                  detail: String(localized: "AI agents on this Mac can read pages and act using your signed-in sessions, through MCP."),
                                   isOn: Binding(get: { MCPServer.shared.enabled }, set: { MCPServer.shared.setEnabled($0) })) {
                     Text(MCPServer.shared.status)
                     if MCPServer.shared.enabled {
-                        Text("Last tool: \(MCPServer.shared.lastTool.isEmpty ? "None" : MCPServer.shared.lastTool)")
+                        Text("Last tool: \(MCPServer.shared.lastTool.isEmpty ? String(localized: "None") : MCPServer.shared.lastTool)")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -178,7 +178,7 @@ struct AdvancedPane: View {
                         SettingsCardRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(agent.via.isEmpty ? agent.name : "\(agent.name) in \(agent.via)").font(.system(size: 13))
-                                Text(agent.allowed ? "Allowed" : "Not allowed").font(.system(size: 11)).foregroundStyle(.secondary)
+                                Text(agent.allowed ? String(localized: "Allowed") : String(localized: "Not allowed")).font(.system(size: 11)).foregroundStyle(.secondary)
                             }
                         } trailing: {
                             Button("Forget") { MCPServer.shared.forget(agent) }
@@ -187,7 +187,7 @@ struct AdvancedPane: View {
                 }
             }
 
-            SettingsHeader("About").padding(.top, 20)
+            SettingsHeader(String(localized: "About")).padding(.top, 20)
             SettingsFeatureCard {
                 HStack(spacing: 14) {
                     BrandMark(size: 48)
@@ -215,7 +215,7 @@ struct AdvancedPane: View {
     private var importDetail: String {
         let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
-            ? "Bring bookmarks, open tabs, passwords and sign-ins over from Safari."
+            ? String(localized: "Bring bookmarks, open tabs, passwords and sign-ins over from Safari.")
             : "Bring spaces, tabs, folders, favorites, passwords, sign-ins and extensions over from \(names.joined(separator: ", ")), Safari and more."
     }
 }
@@ -259,7 +259,7 @@ private struct ResetTranslatedSitesButton: View {
     @State private var done = false
 
     var body: some View {
-        Button(done ? "Done" : "Reset Translated-site Prompts") {
+        Button(done ? String(localized: "Done") : String(localized: "Reset Translated-site Prompts")) {
             reset()
             done = true
             Task { try? await Task.sleep(for: .seconds(2)); done = false }
