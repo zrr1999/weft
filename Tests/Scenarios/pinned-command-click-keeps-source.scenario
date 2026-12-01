@@ -1,0 +1,22 @@
+# https://github.com/crest-browser/Crest/issues/1408
+# On a pinned page, Command-click keeps its source selected and opens the crossed-host link in a background tab.
+cases _self _blank weft_destination
+budget rss=850 stalls50=30
+arg --host-resolver-rules=MAP weft-links.test 127.0.0.1
+seed settings.json {"hasSeenImportPrompt":true,"peekLinksToOtherSites":true,"peekInEveryTab":true}
+cra://open?url=${PAGE}?n=pin
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/pinTab
+cra://debug?back=pinned
+expect-log back pinned: selected=\S+n=pin .*today=0$
+cra://debug?cdp=Runtime.evaluate&params={"expression":"const a=document.createElement('a');const target=new URL(location.href);target.hostname='weft-links.test';target.search='?n=destination';a.href=target.href;a.target='@case@';a.textContent='open link';a.style='position:fixed;inset:0;display:block;z-index:9999';document.body.append(a);document.elementFromPoint(40,40)===a"}
+expect-log Cra cdp Runtime\.evaluate .*"value":true
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":40,"y":40,"button":"left","buttons":1,"clickCount":1,"modifiers":4}
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":40,"y":40,"button":"left","buttons":0,"clickCount":1,"modifiers":4}
+expect-log GET /page\.html\?n=destination
+cra://debug?back=after
+cra://debug?peeks=after
+cra://debug?todayOrder=after
+expect-log back after: selected=\S+n=pin .*today=1$
+expect-log Cra peeks after: none$
+expect-log today order after: \S+n=destination$

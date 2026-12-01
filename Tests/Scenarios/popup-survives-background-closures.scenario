@@ -1,0 +1,19 @@
+# https://github.com/dpfaffenbauer/OpenArch/commit/5d9d5fe6e68e459bc1205ea80fa75af154186616
+# Closing other tabs must leave the foreground page's extension popup visible.
+cases 1 2 4
+budget rss=900 stalls50=30
+extension ${FIXTURES}/Extension
+cra://open?url=${PAGE}?n=owner
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+repeat @case@ cra://open?url=${PAGE}?n=target${i}&background=1
+cra://debug?todayOrder=before
+expect-log today order before: .*n=target@case@
+cra://debug?extensionAction=${EXTENSION_ID}
+expect-log extension popup shown
+repeat @case@ cra://debug?applescript=tell%20current%20application%20to%20%C2%ABevent%20coreclos%C2%BB%20%28%C2%ABclass%20tAbB%C2%BB%201%20of%20%C2%ABclass%20WiND%C2%BB%201%29
+wait 1
+cra://debug?todayOrder=after
+expect-log today order after: \S+n=owner$
+cra://debug?extensionPopup=afterBackgroundClose
+expect-log extension popup afterBackgroundClose: shown
+cra://dismiss

@@ -1,0 +1,14 @@
+# https://github.com/yetanotherbrowser/yab/issues/1014
+# With identical titles and recency, each port is a destination and frequency orders the history rows.
+cases 3100 4101 5102
+budget rss=700 stalls50=20
+seed history.json [{"url":"http://localhost:3105/","title":"Dev","lastVisit":"2026-11-01T00:00:00Z","visitCount":1},{"url":"http://localhost:4100/","title":"Dev","lastVisit":"2026-11-01T00:00:00Z","visitCount":7},{"url":"http://localhost:@case@/","title":"Dev","lastVisit":"2026-11-01T00:00:00Z","visitCount":18}]
+wait 1
+cra://commandbar?query=local
+wait 1
+cra://debug?commandBarRows=prefix
+expect-log Cra command bar rows prefix: .*localhost:@case@/.*localhost:4100/.*localhost:3105/.*completion=localhost:@case@
+cra://commandbar?query=localhost:
+wait 1
+cra://debug?commandBarRows=colon
+expect-log Cra command bar rows colon: .*localhost:@case@/.*localhost:4100/.*localhost:3105/

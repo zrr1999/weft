@@ -1,0 +1,25 @@
+# https://github.com/crest-browser/Crest/issues/333
+# https://github.com/crest-browser/Crest/issues/518
+# Each query has a different number of matches so an older result cannot satisfy the next assertion.
+cases ORIGIN WEBKIT
+budget rss=800 stalls50=30
+cra://open?url=${@case@}/find.html
+expect-log loaded .* \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"for(const [word,n] of [['northneedle',3],['southneedle',4],['eastneedle',5],['westneedle',6]]){for(let i=0;i<n;i++){const p=document.createElement('p');p.textContent=word;document.body.append(p)}}; 'match sets ready'"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"match sets ready"
+cra://debug?findQuery=northneedle
+expect-log find generation=\S+ identifier=-?[0-9]+ count=3 ordinal=1 final=true purpose=ordinary
+cra://debug?key=%0D,36,0&target=find
+expect-log find generation=\S+ identifier=-?[0-9]+ count=3 ordinal=2 final=true purpose=ordinary
+cra://debug?findQuery=southneedle
+expect-log find generation=\S+ identifier=-?[0-9]+ count=4 ordinal=1 final=true purpose=ordinary
+cra://debug?key=%0D,36,131072&target=find
+expect-log find generation=\S+ identifier=-?[0-9]+ count=4 ordinal=4 final=true purpose=ordinary
+cra://debug?findQuery=eastneedle
+expect-log find generation=\S+ identifier=-?[0-9]+ count=5 ordinal=1 final=true purpose=ordinary
+cra://action/findNext
+expect-log find generation=\S+ identifier=-?[0-9]+ count=5 ordinal=2 final=true purpose=ordinary
+cra://debug?findQuery=westneedle
+expect-log find generation=\S+ identifier=-?[0-9]+ count=6 ordinal=1 final=true purpose=ordinary
+cra://action/findPrevious
+expect-log find generation=\S+ identifier=-?[0-9]+ count=6 ordinal=6 final=true purpose=ordinary

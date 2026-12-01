@@ -29,6 +29,7 @@
 #   wait <s>                    let the app work
 #   pace <s>                    pause after each command (default 0.2)
 #   repeat <n> <cra://…${i}…>   the command n times, ${i} = 1…n
+#   cases <values>              run once per value with its own profile, replacing @case@ in seeds and steps
 #   budget rss=<MB> maxstall=<ms> stalls50=<n> launchstall=<ms> perfcpu=<% of a core>
 #     stalls16=<n> (dropped frames: stalls over 16 ms; no budget unless a scenario sets one)
 #     (stalls count from the first command; start-up has its own launchstall budget)
@@ -55,6 +56,9 @@
 #                               them, or macOS's own files opened before Chromium starts, leave them: where Chrome's
 #                               --remote-debugging-pipe has to go (#752)
 #   home                        a throwaway home folder, so downloads stay out of ~/Downloads
+#                               ${DOWNLOADS}/<folder> in a seeded download location creates a folder inside it
+#   expect-download-size <name> <bytes>  wait for the completed file in that throwaway Downloads folder
+#   rename-download <old> <new>  rename a file in that folder outside the running browser
 #   data-symlink                Cra's data folder given as a symbolic link to it (a folder moved to another disk, #906)
 #   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
 #                               before launch, as macOS leaves one (needs home)
@@ -229,6 +233,20 @@ fi
 NAME="${1:?usage: scripts/scenario.sh <name>|all|web-features|snapshots}"
 FILE="Tests/Scenarios/$NAME.scenario"
 [ -f "$FILE" ] || { echo "No scenario $FILE"; exit 2; }
+case_values=$(sed -n 's/^cases //p' "$FILE")
+if [ -n "$case_values" ]; then
+  read -ra values <<< "$case_values"
+  for value in "${values[@]}"; do
+    [[ "$value" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Invalid scenario case: $value" >&2; exit 2; }
+  done
+  if [ "$#" -eq 1 ]; then
+    status=0
+    for value in "${values[@]}"; do "$0" "$NAME" "$value" || status=1; done
+    exit "$status"
+  fi
+  [[ "$#" -eq 2 && "$2" =~ ^[a-zA-Z0-9_-]+$ && " $case_values " == *" $2 "* ]] || { echo "Unknown case for $NAME: $2" >&2; exit 2; }
+  NAME="$NAME-$2"
+fi
 # The app's executable: Cra, or CraEngine for a build on Chrome's own framework (CRA_ENGINE=chromium).
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Cra)"
 [ -x "$EXE" ] || { echo "No Cra at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
@@ -238,6 +256,10 @@ fi
 
 OUT="$ROOT/build/scenarios/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
+if [ -n "$case_values" ]; then
+  sed -e '/^cases /d' -e "s/@case@/$2/g" "$FILE" > "$OUT/input.scenario" || exit 2
+  FILE="$OUT/input.scenario"
+fi
 # replace-app replaces the app it runs, so that is a copy of the build.
 if grep -q '^replace-app' "$FILE"; then
   mkdir -p "$OUT/app" && cp -c -R "$APP" "$OUT/app/weft.app" || { echo "No copy of $APP"; exit 2; }
@@ -286,11 +308,23 @@ fi
 if [ -f "$DATA/settings.json" ]; then
   python3 -I -c '
 import json, sys
+from pathlib import Path
 p = sys.argv[1]; s = json.load(open(p))
 s.setdefault("disabledDefaultDeveloperHosts", ["127.0.0.1"])
 if not {"autoArchive", "autoArchiveEnabled", "profileAutoArchive"} & s.keys():
     s["autoArchiveEnabled"] = False
-json.dump(s, open(p, "w"))' "$DATA/settings.json"
+downloads = Path(p).parent / "home" / "Downloads"
+locations = s.get("downloadLocations")
+for location in locations.values() if isinstance(locations, dict) else ():
+    folder = location.get("folder") if isinstance(location, dict) else None
+    if isinstance(folder, str) and folder.startswith("${DOWNLOADS}/"):
+        name = folder[len("${DOWNLOADS}/"):]
+        if not downloads.is_dir() or name in ("", ".", "..") or Path(name).name != name:
+            sys.exit("a seeded Downloads subfolder needs home and a single folder name")
+        target = downloads / name
+        target.mkdir(exist_ok=True)
+        location["folder"] = str(target)
+json.dump(s, open(p, "w"))' "$DATA/settings.json" || exit 2
 fi
 
 PIDS=()
@@ -409,9 +443,25 @@ s.bind(("127.0.0.1", 0))
 s.listen(16)
 print(s.getsockname()[1], flush=True)
 held = []
+released = threading.Event()
 def serve(c):
     try:
-        c.recv(65536)
+        request = c.recv(65536).split()
+        path = request[1] if len(request) >= 2 else b""
+        if path == b"/release-download":
+            released.set()
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK")
+            c.close()
+            return
+        if path in (b"/complete/131072", b"/complete/262144", b"/complete/524288"):
+            size = int(path.rsplit(b"/", 1)[1])
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                      b"Content-Disposition: attachment; filename=\"complete.bin\"\r\n"
+                      + ("Content-Length: %d\r\n\r\n" % size).encode() + b"A" * 65536)
+            if released.wait(timeout=60):
+                c.sendall(b"B" * (size - 65536))
+            c.close()
+            return
         c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 10000000\r\n"
                   b"Content-Disposition: attachment; filename=\"trickle.bin\"\r\n\r\n" + b"\0" * 65536)
         held.append(c)
@@ -563,6 +613,21 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       PIDS+=("$PID"); echo "  relaunched: pid $PID"
       ready "$PID" || problem "the relaunched Cra did not read commands in 30 s"
       sleep 2 ;;
+    rename-download)
+      if [[ "$2" == */* || "$3" == */* || ! -f "$DATA/home/Downloads/$2" || -e "$DATA/home/Downloads/$3" ]]; then
+        problem "cannot rename download $2 to $3"
+      else
+        mv "$DATA/home/Downloads/$2" "$DATA/home/Downloads/$3" || problem "rename of $2 failed"
+      fi ;;
+    expect-download-size)
+      file="$DATA/home/Downloads/$2"
+      actual=missing
+      for _ in $(seq 1 100); do
+        if [ -f "$file" ]; then actual=$(stat -f %z "$file"); fi
+        [ "$actual" = "$3" ] && break
+        sleep 0.1
+      done
+      [ "$actual" = "$3" ] || problem "download $2 has $actual bytes, expected $3" ;;
     expect-log)
       shift; re="$*"; found=""
       # chromium.log has the engine's own LOG lines (bridge hooks and patches; the app's go to stdout.log).

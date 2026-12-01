@@ -1,0 +1,21 @@
+# https://github.com/crest-browser/Crest/issues/936
+# Clear from a shortcut and Clear from its command must both archive newly created background tabs.
+cases 1 3 6
+budget rss=850 stalls50=30
+seed keybindings.json {"clearToday":[{"key":"k","modifiers":1179648,"priority":"overrideWebView"}]}
+cra://open?url=${PAGE}?n=keep
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+repeat @case@ cra://open?url=${PAGE}?n=key${i}&background=1
+cra://debug?todayOrder=beforeKey
+expect-log today order beforeKey: .*n=key@case@
+cra://debug?key=K,40,1179648
+wait 1
+cra://debug?todayOrder=afterKey
+expect-log today order afterKey: \S+n=keep$
+repeat @case@ cra://open?url=${PAGE}?n=action${i}&background=1
+cra://debug?todayOrder=beforeAction
+expect-log today order beforeAction: .*n=action@case@
+cra://action/clearToday
+wait 1
+cra://debug?todayOrder=afterAction
+expect-log today order afterAction: \S+n=keep$

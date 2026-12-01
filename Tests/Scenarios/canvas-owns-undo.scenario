@@ -1,0 +1,22 @@
+# promise: #1010
+# A page handling Undo on its focused canvas consumes one edit per press and leaves the closed-tab stack alone.
+cases 2 3 5
+budget rss=800 stalls50=30
+cra://open?url=${PAGE}?n=canvas
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://open?url=${PAGE}?n=archived
+wait 1
+cra://action/closeTab
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(()=>{const c=document.body.appendChild(document.createElement('canvas'));c.tabIndex=0;c.focus();window.edits=Array.from({length:1+@case@},(_,i)=>i+1);c.addEventListener('keydown',e=>{if(!e.metaKey)return;if(e.key==='z'){e.preventDefault();edits.pop()}});return location.search+' focus='+document.activeElement.tagName})()"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"\?n=canvas focus=CANVAS"
+cra://debug?key=z,6,1048576&page=1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'renderer undo '+edits.length"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"renderer undo @case@"
+repeat @case@ cra://debug?key=z,6,1048576&source=keyboard
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'after undo '+location.search+' edits='+JSON.stringify(window.edits)"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"after undo \?n=canvas edits=\[\]"
+cra://action/reopenClosedTab
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'restored '+location.search"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"restored \?n=archived"

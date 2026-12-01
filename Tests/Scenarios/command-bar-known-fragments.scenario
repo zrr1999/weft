@@ -1,0 +1,20 @@
+# https://github.com/crest-browser/Crest/issues/1210
+# Start with an open page in history. Each address entered in the palette must reach its own fragment.
+cases History See_also part-2
+budget rss=700 stalls50=12
+cra://open?url=${PAGE}?n=article
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+
+cra://commandbar?query=${PAGE}?n=article%23@case@
+wait 0.7
+cra://debug?key=%0D,36,0
+wait 0.7
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'opened-1:'+location.hash"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"opened-1:#@case@"
+
+cra://commandbar?query=${PAGE}?n=article%23@case@-next
+wait 0.7
+cra://debug?key=%0D,36,0
+wait 0.7
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'opened-2:'+location.hash"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"opened-2:#@case@-next"

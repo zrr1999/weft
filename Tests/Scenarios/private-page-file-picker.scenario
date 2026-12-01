@@ -1,0 +1,24 @@
+# https://github.com/dpfaffenbauer/OpenArch/pull/57
+# A private page may show a file chooser over its own window, and receives cancellation only when the user cancels.
+cases single multiple directory
+budget rss=850 stalls50=30
+cra://open?url=${PAGE}?n=normal
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?incognitoWindow=${ORIGIN}/upload.html?n=private
+expect-log loaded \(incognito\) \(HTTP 200\)
+cra://debug?selectedTab=beforePicker
+expect-log selected tab beforePicker: \S+n=private in an incognito window$
+cra://debug?cdp=Runtime.evaluate&params={"expression":"file.multiple='@case@'==='multiple';file.webkitdirectory='@case@'==='directory';file.click();'requested'","userGesture":true}
+expect-log Cra cdp Runtime\.evaluate .*"value":"requested"
+wait 1
+cra://debug?windowState=picker
+expect-log window state picker: main1 .* sheet=1
+expect-log window state picker: main0 .* sheet=0
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'before cancel='+events.join(',')"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"before cancel="
+cra://debug?endSheets=1
+wait 1
+cra://debug?windowState=cancelled
+expect-log window state cancelled: main1 .* sheet=0
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'after cancel='+events.join(',')"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"after cancel=cancel"

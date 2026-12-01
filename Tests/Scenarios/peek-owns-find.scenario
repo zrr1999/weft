@@ -1,0 +1,26 @@
+# https://github.com/crest-browser/Crest/issues/332
+# The number of matches belongs to the visible Peek. Escape closes Find before it closes the Peek.
+cases 1 3 7
+budget rss=850 stalls50=30
+seed settings.json {"hasSeenImportPrompt":true,"peekInEveryTab":true}
+cra://open?url=${PAGE}?n=parent
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"document.body.textContent='weftmatch '.repeat(12);!!window.open('${PAGE}?n=peek')","userGesture":true}
+expect-log peek: from
+wait 1
+cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"document.body.textContent='weftmatch '.repeat(@case@);document.body.textContent.trim().split(' ').length"}
+expect-log Cra cdp Runtime\.evaluate .*"value":@case@
+cra://debug?key=f,3,1048576&page=1&target=little
+wait 0.5
+cra://debug?littleFindQuery=weftmatch
+wait 1
+cra://debug?littleFind=found
+expect-log little find found: visible=1 .*count=@case@ active=1 query=weftmatch$
+cra://debug?findBar=parent
+expect-log findBar parent: visible=0
+cra://debug?key=%1B,53,0&target=littleFind
+wait 0.5
+cra://debug?littleFind=escaped
+expect-log little find escaped: visible=0
+cra://debug?peeks=escaped
+expect-log Cra peeks escaped: shown \S+n=peek$

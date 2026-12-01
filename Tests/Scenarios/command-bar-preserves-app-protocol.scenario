@@ -1,0 +1,16 @@
+# https://github.com/crest-browser/Crest/issues/930
+# Both the selected row and the external-app decision on Return receive the original scheme.
+# Making this browser the handler selects its logged fallback and keeps the real handler out of the test.
+cases vnc smb weft-test
+budget rss=700 stalls50=30
+arg --host-resolver-rules=MAP www.google.com ~NOTFOUND
+cra://open?url=${PAGE}?n=start
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?appLinkOwnedByCra=@case@
+cra://commandbar?query=@case@://weft.invalid/path
+wait 0.6
+cra://debug?commandBarRows=typed
+expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 other:@case@://weft\.invalid/path
+cra://debug?commandBarReturn=typed
+expect-log command bar return typed: pressed
+expect-log command bar: no app opens @case@: but Cra, searched

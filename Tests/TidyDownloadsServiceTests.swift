@@ -1,3 +1,4 @@
+import CraCEF
 import Foundation
 
 /// Inference deliberately ignores cancellation and can finish in any order.
@@ -161,12 +162,13 @@ enum TidyDownloadsServiceTests {
         try await missingOwner(root)
         try await obsoleteCompletion(root)
         try await independentDownloads(root)
+        try await normalTabDownloadsUseTheLatestProfileFolder(root)
         try await separateOwners(root)
         try await sourceRetirement(root)
         try await sourceTabCloses(root)
         try await rejectedAnswers(root)
         try await storeLifetime(root)
-        print("Tidy Downloads lifecycle/filesystem/undo: 31 cases passed")
+        print("Tidy Downloads lifecycle/filesystem/undo: 32 cases passed")
     }
 
     private static func replacementDuringEligibility(_ root: URL) async throws {
@@ -849,6 +851,38 @@ enum TidyDownloadsServiceTests {
         f.model.complete(with: "Missing.pdf")
         await task?.value
         precondition(f.moved.isEmpty && f.service.card == nil && !FileManager.default.fileExists(atPath: f.folder.appendingPathComponent("Missing.pdf").path))
+    }
+
+    // https://github.com/amenophis/arbalete/issues/334
+    private static func normalTabDownloadsUseTheLatestProfileFolder(_ root: URL) async throws {
+        let store = SidebarStore(clock: ManualScheduler())
+        let profiles: [BrowserProfile?] = [nil, store.createProfile(name: "Work"), store.createProfile(name: "Study")]
+        var folders = [URL]()
+        for (index, profile) in profiles.enumerated() {
+            let folder = root.appendingPathComponent("downloads-\(index)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            store.settings.setDownloadLocation(DownloadLocation(folder: folder.path), profileID: profile?.id)
+            folders.append(folder)
+        }
+        DownloadDestinations.install(store: store)
+        guard let request = CraCEFRuntime.downloadDestinationHandler else { preconditionFailure("missing browser download handler") }
+        // Include the initial configuration and changes to just one profile at a time.
+        for changed in [nil, 2, 0, 1, 2] as [Int?] {
+            if let changed {
+                let next = folders[changed].appendingPathComponent("new location")
+                try FileManager.default.createDirectory(at: next, withIntermediateDirectories: true)
+                store.settings.setDownloadLocation(DownloadLocation(folder: next.path), profileID: profiles[changed]?.id)
+                folders[changed] = next
+            }
+            for (index, profile) in profiles.enumerated() {
+                let profilePath = root.appendingPathComponent(profile?.directoryName ?? "Default").path
+                let path: String? = await withCheckedContinuation { continuation in
+                    request(profilePath, "notes.txt") { continuation.resume(returning: $0) }
+                }
+                let expected = folders[index].appendingPathComponent("notes.txt").path
+                precondition(path == expected, "expected \(expected) for \(profilePath), got \(path ?? "nil")")
+            }
+        }
     }
 
     private static func storeLifetime(_ root: URL) async throws {

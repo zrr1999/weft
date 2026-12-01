@@ -1,0 +1,23 @@
+# https://github.com/yetanotherbrowser/yab/issues/1179
+# A resident, playing pin with a beforeunload handler keeps its page and advances during tab and Space switches.
+cases 1 2 4
+budget rss=900 stalls50=30
+profile ${FIXTURES}/TwoProfiles
+seed settings.json {"hasSeenImportPrompt":true,"autoPictureInPictureSites":{"127.0.0.1":false}}
+cra://open?url=${ORIGIN}/sound-video.html?n=playing
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/pinTab
+cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"expression":"unmute().then(()=>{window.unloads=0;window.pauses=0;v.addEventListener('pause',()=>pauses++);window.onbeforeunload=e=>{unloads++;e.preventDefault();e.returnValue=''};window.started=v.currentTime;return !v.paused})"}
+expect-log Cra cdp Runtime\.evaluate .*"value":true
+repeat @case@ cra://open?url=${PAGE}?n=background${i}
+cra://open?url=${PAGE}?n=other-space&space=A0000000-0000-0000-0000-000000000002
+cra://debug?selectedTab=otherSpace
+expect-log selected tab otherSpace: \S+n=other-space$
+cra://action/previousSpace
+cra://debug?selectTab=n=playing
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'still playing '+[!v.paused,v.currentTime>window.started].every(Boolean)+' pauses='+window.pauses+' unloads='+window.unloads"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"still playing true pauses=0 unloads=0"
+reject-log enters Picture in Picture
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.onbeforeunload=null;v.pause();'fixture stopped'"}
+expect-log Cra cdp Runtime\.evaluate .*"value":"fixture stopped"

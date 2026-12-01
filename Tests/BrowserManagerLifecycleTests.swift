@@ -285,6 +285,7 @@ enum BrowserManagerLifecycleTests {
         linkRouteCase()
         backgroundPageStartsHiddenCase()
         pageHistoryCase()
+        navigationHistoryCursorProperty()
         await permissionWaitsForItsTabCase()
         permissionPopoverStepsAsideCase()
         await askOnPageQuoteCase()
@@ -3323,6 +3324,39 @@ enum BrowserManagerLifecycleTests {
     /// #273: a tab's back and forward list comes from its page a second after it settles and when
     /// it goes off screen, and a new page for the tab (after a relaunch, a close, a wake) opens with
     /// it, as Arc's do. Not once the tab has moved elsewhere, and never for an incognito page.
+    // https://github.com/yetanotherbrowser/yab/issues/1187
+    // https://github.com/crest-browser/Crest/issues/30
+    // https://github.com/dpfaffenbauer/OpenArch/commit/67ad7213357b4a9ceeb7db010d999ab020fa2f4b
+    // https://github.com/amenophis/arbalete/commit/fd72e0e39717409e78e0b32b05cf2af5208893d5
+    @MainActor
+    private static func navigationHistoryCursorProperty() {
+        let store = SidebarStore()
+        let clock = ManualScheduler()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        defer { manager.closeAll() }
+        for count in 2...7 {
+            // The same address can occur at different positions. Its URL alone cannot identify the current entry.
+            let urls = (0..<count).map { "https://history.example/page/\($0 % 3)" }
+            let history = Data(urls.joined(separator: "\n").utf8).base64EncodedString()
+            for cursor in urls.indices {
+                let id = store.createTab(url: urls[cursor]).id
+                manager.show(id, focus: false)
+                let page = manager.runtime(for: id)!.browser
+                page.navigate(to: urls[cursor])
+                page.setLoading(true)
+                page.setLoading(false)
+                clock.advance(by: 1)
+                page.reply(to: "Cra.getHistory", with: #"{"history":"\#(history)","index":\#(cursor),"url":"\#(urls[cursor])"}"#)
+                manager.unload(id)
+                manager.show(id, focus: false)
+                let restored = manager.runtime(for: id)!.browser.restoredHistory
+                expect(restored?["index"] as? Int == cursor && restored?["history"] as? String == history,
+                       "the full \(count)-entry Chromium history reopens at cursor \(cursor), including repeated addresses")
+                manager.unload(id)
+            }
+        }
+    }
+
     // promise: #273
     @MainActor
     private static func pageHistoryCase() {

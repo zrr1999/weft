@@ -1,0 +1,38 @@
+# https://github.com/yetanotherbrowser/yab/issues/1187
+# https://github.com/crest-browser/Crest/issues/30
+# https://github.com/dpfaffenbauer/OpenArch/commit/67ad7213357b4a9ceeb7db010d999ab020fa2f4b
+# https://github.com/amenophis/arbalete/commit/fd72e0e39717409e78e0b32b05cf2af5208893d5
+# Closing and reopening at the middle of a history must preserve the current entry and both directions.
+cases 1 2 4
+budget rss=800 stalls50=30
+pace 0.5
+cra://open?url=${PAGE}?n=first
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+repeat @case@ cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=prefix${i}'","userGesture":true}
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=middle'","userGesture":true}
+wait 1.5
+cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=last'","userGesture":true}
+wait 1.5
+cra://action/goBack
+wait 1
+cra://debug?back=beforeClose
+expect-log back beforeClose: selected=\S+n=middle back=1 today=1$
+cra://action/closeTab
+wait 1
+cra://action/reopenClosedTab
+wait 1.5
+cra://debug?back=afterReopen
+expect-log back afterReopen: selected=\S+n=middle back=1 today=1$
+cra://action/goForward
+wait 1
+cra://debug?back=afterForward
+expect-log back afterForward: selected=\S+n=last back=1 today=1$
+cra://action/goBack
+wait 1
+cra://action/goBack
+wait 1
+repeat @case@ cra://action/goBack
+wait 1
+cra://debug?back=afterBack
+expect-log back afterBack: selected=\S+n=first back=0 today=1$

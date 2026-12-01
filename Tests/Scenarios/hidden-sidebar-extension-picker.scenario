@@ -1,0 +1,24 @@
+# promise: #995
+# Opening the extensions picker from a hidden sidebar must work from either screen edge.
+cases left right
+budget rss=900 stalls50=30
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"sidebarSide":"@case@"}
+cra://debug?installExtension=${FIXTURES}/Extension
+cra://debug?installExtension=${FIXTURES}/SidePanelExtension
+relaunch
+cra://open?url=${PAGE}?n=hidden-picker
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/toggleSidebar
+wait 1
+cra://debug?windowState=hidden
+expect-log window state hidden: main0 .*sidebar=@case@ edge=none
+cra://debug?key=e,14,1048576
+wait 1
+cra://debug?siteControlsRead=first
+expect-log site controls picked first: Cra Scenario Fixture$
+cra://debug?key=e,14,1048576
+wait 0.5
+cra://debug?siteControlsRead=second
+expect-log site controls picked second: Cra Side Panel Fixture$
+cra://debug?windowState=picker
+expect-log window state picker: main0 .*sidebar=@case@ edge=floating

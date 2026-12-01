@@ -1,0 +1,17 @@
+# https://github.com/dpfaffenbauer/OpenArch/pull/38
+# View Frame Source must use the frame beneath the pointer, at any tested depth, and render its HTML.
+cases 1 2 3
+budget rss=850 stalls50=30
+cra://open?url=${PAGE}?n=outer
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(async()=>{let doc=document;for(let i=1;i<=@case@;i++){const f=doc.createElement('iframe');f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999';const ready=new Promise(r=>f.addEventListener('load',r,{once:true}));f.src=i===@case@?'find.html?n=inside':'page.html?n=level'+i;doc.body.append(f);await ready;doc=f.contentDocument}return doc.title})()","awaitPromise":true}
+expect-log Cra cdp Runtime\.evaluate .*"value":"Find correlation fixture"
+cra://debug?nextPageMenuCommand=IDC_CONTENT_CONTEXT_VIEWFRAMESOURCE
+expect-log Cra next page menu command IDC_CONTENT_CONTEXT_VIEWFRAMESOURCE: set
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":90,"y":80,"button":"right","buttons":2,"clickCount":1}
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":90,"y":80,"button":"right","buttons":0,"clickCount":1}
+wait 1.2
+cra://debug?browserWindows=source
+expect-log Cra browser windows source: kind=normal .*open=view-source:\S*/find\.html\?n=inside
+cra://debug?cdp=Runtime.evaluate&params={"expression":"[...document.querySelectorAll('td.line-content')].some(line=>line.textContent.includes('<p>First cobalt anchor.</p>'))"}
+expect-log Cra cdp Runtime\.evaluate .*"value":true

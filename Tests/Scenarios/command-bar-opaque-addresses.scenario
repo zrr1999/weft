@@ -1,0 +1,13 @@
+# https://github.com/crest-browser/Crest/issues/408
+# A valid application address belongs in a navigation row even without two slashes.
+# Inspect the picker before Return so the test stays independent of installed apps.
+cases mailto sip xmpp
+budget rss=700 stalls50=30
+cra://commandbar?query=web%2Bweft://weft.invalid/item
+wait 0.6
+cra://debug?commandBarRows=hierarchical
+expect-log Cra command bar rows hierarchical: open=1 mode=newTab selected=0 other:web\+weft://weft\.invalid/item
+cra://commandbar?query=@case@%3Aqa%40weft.invalid
+wait 0.6
+cra://debug?commandBarRows=opaque
+expect-log Cra command bar rows opaque: open=1 mode=newTab selected=0 other:@case@:qa@weft\.invalid
