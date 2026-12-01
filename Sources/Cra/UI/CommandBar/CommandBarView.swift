@@ -41,7 +41,7 @@ final class CommandBarView: NSView {
     /// cra://debug?commandBarIcon (#755): the n-th row's favicon as it is drawn.
     func debugRowIcon(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugIcon : "none" }
     /// cra://debug?commandBarPill: the n-th row's space pill as it is drawn (CommandBarSpaceRow).
-    func debugRowPill(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugPill : "none" }
+    func debugRowLayout(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none" }
     /// cra://debug?commandBarShown (#805): the rows in view, as drawn: listed, first in view, and each row
     /// showing inside the clip, top down.
     var debugShown: String {
@@ -671,9 +671,12 @@ final class CommandBarRowView: NSView {
     /// cra://debug?commandBarIcon (#755): "tile=<0|1> tinted=<0|1>", whether the favicon sits on the white tile
     /// and is drawn in the row's colour.
     /// cra://debug?commandBarPill: "lead=<title> tile=<0|1> pill=<emoji> <name> gap=<pt> height=<pt>", or "pill=-".
-    var debugPill: String {
+    var debugLayout: String {
         let tile = iconBox.isHidden || icon.isHidden ? 0 : 1
-        guard !pill.isHidden else { return "lead=\(label.stringValue) tile=\(tile) pill=-" }
+        guard !pill.isHidden else {
+            let fits = label.intrinsicContentSize.width <= label.bounds.width
+            return "lead=\(label.stringValue) tile=\(tile) pill=- fits=\(fits ? 1 : 0)"
+        }
         let titleEnd = label.frame.minX + SidebarText.inset + ceil(label.attributedStringValue.size().width)
         return "lead=\(label.stringValue) tile=\(tile) pill=\(pillEmoji.stringValue) \(pillName.stringValue) gap=\(pill.frame.minX - titleEnd) height=\(pill.frame.height)"
     }

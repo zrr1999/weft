@@ -2883,10 +2883,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
+            if let id = dict["commandBarRow"] {
+                let row = main.commandBar.result.items.firstIndex { $0.id == id }
+                let layout = row.map { main.debugCommandBarRow($0) } ?? "none"
+                CraLog.note("command bar row \(id): \(layout)")
+                return
+            }
             // commandBarPill=<n>: "command bar pill <n>: lead=… tile=… pill=<emoji> <name> gap=… height=…", the open bar's
             // n-th row as drawn: a space's row is Arc's "Focus on" with the space in a pill (CommandBarSpaceRow).
             if let n = dict["commandBarPill"].flatMap(Int.init) {
-                CraLog.note("command bar pill \(n): \(main.debugCommandBarPill(n))")
+                CraLog.note("command bar pill \(n): \(main.debugCommandBarRow(n))")
                 return
             }
             // commandBarMove=<n> (#805): the open bar's selection moved n rows, as n presses of ↓ (↑ for a negative n) do.

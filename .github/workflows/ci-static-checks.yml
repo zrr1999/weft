@@ -32,6 +32,7 @@ jobs:
         run: |
           python3 -I scripts/lint.py
           python3 -I scripts/check-localization.py
+          python3 -I Tests/test_localization.py
           python3 Tests/test_harnesses.py
           python3 -I scripts/promises.py
           python3 Tests/test_promises.py

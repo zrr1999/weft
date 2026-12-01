@@ -306,8 +306,9 @@ private struct ProgressStep: View {
     let model: ImportFlowModel
     let c: ImportColors
     var body: some View {
+        let source = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
-            Text("\(model.finished ? String(localized: "Imported") : String(localized: "Importing")) from \(model.source?.rawValue ?? "Arc")")
+            Text(model.finished ? String(localized: "Imported from \(source)") : String(localized: "Importing from \(source)"))
                 .font(.system(size: 29, weight: .regular, design: .serif))
                 .tracking(-0.6)
                 .foregroundStyle(c.title)

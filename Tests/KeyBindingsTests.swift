@@ -56,8 +56,8 @@ enum KeyBindingsTests {
     }
 
     static func localizedCommandNames() {
-        guard let chinese = Bundle(path: "resources/zh-Hans.lproj"),
-              let english = Bundle(path: "resources/en.lproj") else {
+        guard let chinese = Bundle(path: CommandLine.arguments[1] + "/zh-Hans.lproj"),
+              let english = Bundle(path: CommandLine.arguments[1] + "/en.lproj") else {
             expect(false, "both app language resources exist")
             return
         }

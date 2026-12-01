@@ -1,6 +1,0 @@
-"NSAppDataUsageDescription" = "weft 会读取你选择导入的浏览器中的空间、标签页、书签、密码和登录状态，以及其扩展使用的桌面 App（如 1Password）。所有数据都保留在这台 Mac 上。";
-"NSBluetoothAlwaysUsageDescription" = "网站可以请求连接蓝牙设备。使用通行密钥登录时，也可以使用附近的手机。";
-"NSCameraUsageDescription" = "你访问的网站可以请求使用摄像头。";
-"NSLocalNetworkUsageDescription" = "视频通话和网站可以连接到本地网络上的设备，例如同一 Wi-Fi 下的通话对象或路由器设置页。";
-"NSLocationUsageDescription" = "你访问的网站可以请求获取你的位置。";
-"NSMicrophoneUsageDescription" = "你访问的网站可以请求使用麦克风。";

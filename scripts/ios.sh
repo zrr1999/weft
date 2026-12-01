@@ -101,11 +101,12 @@ case "$command" in
     export TEST_RUNNER_CRA_UNTRUSTED_TEST_URL
     # One simulator: parallel testing clones it per worker, which loads the Mac and has left a
     # run waiting for a runner that never launched.
-    xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
+    test_status=0
+    xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug SWIFT_EMIT_LOC_STRINGS=YES \
       -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
       -resultBundlePath "$DERIVED/test.xcresult" -parallel-testing-enabled NO \
       ${only[@]+"${only[@]}"} test 2>&1 |
-      grep -E "error|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)|BUILD FAILED" || true
+      grep -E "error|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)|BUILD FAILED" || test_status=${PIPESTATUS[0]}
     # The screenshots the tests attached, as build/ios/test-screens/<name>.png.
     if [ -d "$DERIVED/test.xcresult" ]; then
       xcrun xcresulttool export attachments --path "$DERIVED/test.xcresult" --output-path "$DERIVED/test-screens" >/dev/null 2>&1 || true
@@ -124,6 +125,7 @@ if os.path.exists(manifest):
                 os.replace(source, os.path.join(folder, name.split("_0_")[0] + ".png"))
 PY
     fi
+    exit "$test_status"
     ;;
   open)
     boot "$UDID"

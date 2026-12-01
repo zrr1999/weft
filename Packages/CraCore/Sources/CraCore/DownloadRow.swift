@@ -33,13 +33,15 @@ public enum DownloadRow {
     }
 
     /// Arc's progress while a download runs: both sizes in the total's unit, one decimal ("4.7/24.0 MB",
-    /// measured on Arc 1.174.3 with a 24 MB file at 2 MB/s; Cra keeps English decimals).
+    /// measured on Arc 1.174.3 with a 24 MB file at 2 MB/s).
     public static func progress(_ received: Int64, of total: Int64) -> String {
         guard total >= 1000 else { return String(localized: "\(received)/\(total) bytes") }
         let units = ["KB", "MB", "GB", "TB"]
         var scale = 1000.0, i = 0
         while Double(total) / scale >= 999.95, i < units.count - 1 { scale *= 1000; i += 1 }
-        func one(_ n: Int64) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(n) / scale) }
+        func one(_ n: Int64) -> String {
+            (Double(n) / scale).formatted(.number.grouping(.never).precision(.fractionLength(1)))
+        }
         return one(min(received, total)) + "/" + one(total) + " " + units[i]
     }
 
@@ -68,9 +70,9 @@ public enum DownloadRow {
     /// `whereFroms`: the file's kMDItemWhereFroms, which Chromium writes and Arc reads: the download's
     /// address, then the page it was on.
     public static func libraryDetail(kind: DownloadMenu.Kind?, whereFroms: [String]) -> String {
-        let name = kind?.name ?? "Download"
+        let name = kind?.name ?? String(localized: "Download")
         guard let site = whereFroms.lazy.compactMap({ URL(string: $0)?.host }).compactMap(site(ofHost:)).first else { return name }
-        return name + String(localized: " from ") + site
+        return String(localized: "\(name) from \(site)")
     }
 
     /// The site a host belongs to: its last two labels, or three under a country's "co.", "com." and the
@@ -95,13 +97,15 @@ public enum DownloadRow {
 
     /// Finder's sizes (1000-based: "980 bytes", "12 KB", "3 MB", "1.5 GB"), with labels in the app language.
     public static func bytes(_ n: Int64) -> String {
-        if n < 1000 { return String(localized: "\(n) bytes") }
+        if n < 1000 {
+            return n.formatted(.byteCount(style: .file, allowedUnits: .bytes, spellsOutZero: false).locale(.weftInterface))
+        }
         let units = ["KB", "MB", "GB", "TB"]
         var v = Double(n) / 1000, i = 0
         while v >= 999.95, i < units.count - 1 { v /= 1000; i += 1 }
         if i == 0 { return String(localized: "\(Int(v.rounded())) KB") }
         let r = (v * 10).rounded() / 10
-        return (r == r.rounded() ? "\(Int(r))" : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), r)) + " " + units[i]
+        return r.formatted(.number.grouping(.never).precision(.fractionLength(0...1))) + " " + units[i]
     }
 
     private static let age: RelativeDateTimeFormatter = {

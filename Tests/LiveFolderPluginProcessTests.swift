@@ -29,7 +29,7 @@ struct LiveFolderPluginProcessTests {
         do { _ = try invoke("while(true) {}", timeout: 0.2); fatalError("Infinite loop succeeded") }
         catch is LiveFolderPluginError {}
         precondition(Date().timeIntervalSince(start) < 3)
-        let table = try Data(contentsOf: URL(fileURLWithPath: "resources/zh-Hans.lproj/LiveFolderPlugins.strings"))
+        let table = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
         let chinese = try PropertyListDecoder().decode([String: String].self, from: table)
         let rss = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/rss"))
         let signIn = try LiveFolderPluginProcess.invoke(executable: executable, script: rss.script, method: "signIn",

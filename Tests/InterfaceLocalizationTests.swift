@@ -5,6 +5,21 @@ struct InterfaceLocalizationTests {
     static func main() {
         let chinese = Locale.weftInterface.language.languageCode == .chinese
         precondition(chinese == (CommandLine.arguments.last == "zh-Hans"))
+        let camera = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String
+        precondition(camera == (chinese ? "你访问的网站可以请求使用摄像头。" : "Web sites you visit can ask to use the camera."))
+        precondition(Bundle.main.localizedString(forKey: "missing.test.key", value: "English fallback", table: nil) == "English fallback")
+        for count in [0, 1, 2, 21] {
+            let title = String(localized: "Move \(count) spaces to their Arc profiles?")
+            let english = count == 1 ? "Move 1 space to its Arc profile?" : "Move \(count) spaces to their Arc profiles?"
+            precondition(title == (chinese ? "将 \(count) 个空间移至对应的 Arc 配置文件吗？" : english))
+        }
+        // The region supplies decimal separators even when the interface language is Chinese.
+        precondition(Locale.weftInterface.region == Locale.Region("DE"))
+        precondition(DownloadRow.progress(1_500_000, of: 2_000_000) == "1,5/2,0 MB")
+        precondition(DownloadRow.bytes(1_500_000_000) == "1,5 GB")
+        precondition(DownloadRow.bytes(1) == (chinese ? "1字节" : "1 byte"))
+        let detail = DownloadRow.libraryDetail(kind: nil, whereFroms: ["https://example.test/video"])
+        precondition(detail == (chinese ? "来自 example.test 的下载" : "Download from example.test"))
         precondition(MobileAppIcon.flutedGlass.alternateName == "AppIcon-FlutedGlass")
         precondition(MobileAppIcon.flutedGlass.previewName == "AppIcon-FlutedGlass-Preview")
         precondition(MobileAppIcon.original.label == (chinese ? "经典" : "Original"))

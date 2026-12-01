@@ -30,6 +30,7 @@ suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Linked SDK (#876)" scripts/test-sdk-version.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
+suite "String Catalog checks" python3 -I Tests/test_localization.py
 suite "Interface localization" scripts/test-interface-localization.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh

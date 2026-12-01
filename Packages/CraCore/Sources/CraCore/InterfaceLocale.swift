@@ -1,8 +1,12 @@
 import Foundation
 
 extension Locale {
-    /// The language selected for the app can differ from the system language.
+    /// Display names use the app's language and dates and numbers keep the user's region.
     public static var weftInterface: Locale {
-        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        let current = Locale.current
+        var components = Locale.Components(locale: current)
+        components.languageComponents = .init(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        components.region = current.region
+        return Locale(components: components)
     }
 }

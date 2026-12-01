@@ -24,7 +24,7 @@ enum ArcProfileRebuilder {
         let message = moves.map { "\($0.spaceTitle) → \($0.profileName)" }.joined(separator: "\n") + "\n\n"
             + String(localized: "weft brings over the sign-ins, passwords and extensions these Arc profiles have, so the spaces work as they did in Arc. ")
             + String(localized: "Sign-ins and passwords you added in weft since the import stay with Default. macOS asks for your password to unlock Arc's data, then weft restarts.")
-        let a = AppDialog(title: moves.count == 1 ? String(localized: "Move this space to its Arc profile?") : String(localized: "Move these spaces to their Arc profiles?"),
+        let a = AppDialog(title: String(localized: "Move \(moves.count) spaces to their Arc profiles?"),
                           message: message, actions: [DialogAction(String(localized: "Move and Restart")), .cancel])
         guard a.runModal() == .alertFirstButtonReturn else { return }
 

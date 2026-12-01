@@ -1,0 +1,14 @@
+# AppKit expands every localized title. Read the menu item and measure the rendered command row.
+arg -AppleLanguages
+arg (zh-Hans)
+arg -NSDoubleLocalizedStrings
+arg YES
+seed settings.json {"hasSeenImportPrompt":true,"searchSuggestions":false}
+cra://open?url=${PAGE}
+expect-log loaded 127\.0\.0\.1
+cra://debug?menuRows=%E6%96%87%E4%BB%B6%20%E6%96%87%E4%BB%B6&label=expanded
+expect-log menu rows expanded: .*恢复上次关闭的标签页 恢复上次关闭的标签页\|
+cra://commandbar?query=reopen
+wait 1
+cra://debug?commandBarRow=cmd:reopenClosedTab
+expect-log command bar row cmd:reopenClosedTab: lead=恢复上次关闭的标签页 恢复上次关闭的标签页 .* fits=1$

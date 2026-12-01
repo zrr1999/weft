@@ -78,7 +78,7 @@ struct ProfilesPane: View {
             HStack {
                 Text(name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(count == 1 ? String(localized: "1 Space") : String(localized: "\(count) Spaces")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("\(count) Spaces").font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)

@@ -70,8 +70,7 @@ jobs:
 
   iphone:
     name: Build the iPhone app
-    # No Chromium and no signing: the app, its widgets and share extension for the simulator.
-    # Its UI tests (docs/ios.md) take over ten minutes and run on a Mac, not here.
+    # Two Chinese UI tests exercise the app on a simulator. The same build embeds both extensions.
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -79,13 +78,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build for the iOS simulator
+      - name: Test Simplified Chinese on iPhone
         run: |
-          set -o pipefail
-          xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-            SWIFT_EMIT_LOC_STRINGS=YES CODE_SIGNING_ALLOWED=NO build | tail -20
-          python3 -I scripts/check-localization.py --stringsdata build/ios/Build/Intermediates.noindex
+          if ! xcrun simctl list runtimes available | grep -q '^iOS '; then
+            xcodebuild -downloadPlatform iOS -architectureVariant arm64
+          fi
+          scripts/ios.sh test CraUITests/OnboardingTests/testSimplifiedChineseOnboarding \
+            CraUITests/SettingsTests/testSimplifiedChineseSettingsAndWebsiteTitle
+          app=build/ios/Build/Products/Debug-iphonesimulator/weft.app
+          python3 -I scripts/check-localization.py --stringsdata build/ios/Build/Intermediates.noindex \
+            --bundle "$app" --bundle "$app/PlugIns/CraShare.appex" --bundle "$app/PlugIns/CraWidgets.appex"
 
       - name: Verify simulator bundle names and architectures
         run: |
@@ -131,11 +133,18 @@ jobs:
       - name: Build and verify the app bundle
         run: |
           CRA_LOCALIZATION_DIR="$RUNNER_TEMP/weft-strings" scripts/build.sh debug
-          python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings"
+          python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings" --bundle "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Contents/Info.plist")" = weft
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
           scripts/check-app-arch.sh "$APP"
+
+      - name: Test Simplified Chinese menus, shortcuts and expanded text
+        env:
+          CRA_BUDGETS: report  # Performance budgets are calibrated for release builds.
+        run: |
+          scripts/scenario.sh simplified-chinese
+          scripts/scenario.sh simplified-chinese-expanded
 
       - name: Keep the app icon
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
