@@ -11,7 +11,7 @@
 #   scripts/ios.sh open               # show the Simulator window
 #
 # CRA_IOS_SIM names the simulator (default "Cra iPhone 17"); it is created on the newest
-# installed iOS runtime when missing. Xcode needs the iOS platform that matches its SDK:
+# compatible iOS runtime when missing. Xcode needs the iOS platform that matches its SDK:
 # `xcodebuild -downloadPlatform iOS` fetches it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,19 +22,54 @@ APP="$DERIVED/Build/Products/Debug-iphonesimulator/weft.app"
 BUNDLE_ID="dk.kildahl.cra"
 
 device() {
-  local udid
-  udid="$(xcrun simctl list devices available | awk -v name="$SIM_NAME" -F '[()]' 'index($0, name " (") { print $2; exit }')"
-  if [ -z "$udid" ]; then
-    local runtime type
-    runtime="$(xcrun simctl list runtimes | awk '/^iOS/ { id = $NF } END { print id }')"
-    type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPhone 17 \(/ { print $2; exit }')"
-    [ -n "$type" ] || type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPhone/ { id = $2 } END { print id }')"
-    if [[ "$SIM_NAME" == *iPad* ]]; then
-      type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPad Pro 11-inch/ { print $(NF-1); exit }')"
-    fi
-    udid="$(xcrun simctl create "$SIM_NAME" "$type" "$runtime")"
-  fi
-  echo "$udid"
+  python3 -I - "$SIM_NAME" "${CRA_IOS_DOWNLOAD_RUNTIME:-0}" <<'PY'
+import json
+import subprocess
+import sys
+
+name, download = sys.argv[1:]
+simctl = ["xcrun", "simctl"]
+type_prefix = "com.apple.CoreSimulator.SimDeviceType."
+default_type = type_prefix + "iPhone-17"
+
+for attempt in range(2 if download == "1" else 1):
+    inventory = json.loads(subprocess.check_output([*simctl, "list", "--json"]))
+    device_type = default_type
+    if "iPad" in name:
+        ipad = next((t for t in inventory["devicetypes"] if t["name"].startswith("iPad Pro 11-inch")), None)
+        if ipad is None:
+            sys.exit("No iPad Pro 11-inch simulator device type found")
+        device_type = ipad["identifier"]
+    runtimes = [r for r in inventory["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
+    for runtime in runtimes:
+        for device in inventory["devices"].get(runtime["identifier"], []):
+            # A caller can explicitly name an existing Duo or iPad, but CI needs the regular iPhone.
+            if device["isAvailable"] and device["name"] == name and (
+                name != "Cra iPhone 17" or device["deviceTypeIdentifier"] == device_type
+            ):
+                print(f"Using {device['deviceTypeIdentifier']} on {runtime['identifier']} ({runtime['buildversion']}): "
+                      f"{device['udid']}", file=sys.stderr)
+                print(device["udid"])
+                sys.exit(0)
+
+    compatible = [
+        r for r in runtimes
+        if any(t["identifier"] == device_type for t in r.get("supportedDeviceTypes", []))
+    ]
+    if compatible:
+        runtime = max(compatible, key=lambda r: tuple(map(int, r["version"].split("."))))
+        udid = subprocess.check_output([*simctl, "create", name, device_type, runtime["identifier"]], text=True).strip()
+        print(f"Created {device_type} on {runtime['identifier']} ({runtime['buildversion']}): {udid}", file=sys.stderr)
+        print(udid)
+        sys.exit(0)
+
+    if download == "1" and attempt == 0:
+        subprocess.run(["xcodebuild", "-downloadPlatform", "iOS", "-architectureVariant", "arm64"],
+                       stdout=sys.stderr, check=True)
+
+available = ", ".join(r["identifier"] for r in runtimes) or "none"
+sys.exit(f"No available iOS runtime supports {device_type}. Available runtimes: {available}")
+PY
 }
 
 boot() {
