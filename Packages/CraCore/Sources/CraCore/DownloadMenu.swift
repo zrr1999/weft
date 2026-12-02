@@ -18,13 +18,13 @@ public enum DownloadMenu {
 
         public var name: String {
             switch self {
-            case .image: "Image"
-            case .diskImage: "Disk Image"
+            case .image: String(localized: "Image")
+            case .diskImage: String(localized: "Disk Image")
             case .pdf: "PDF"
-            case .movie: "Movie"
-            case .audio: "Audio"
-            case .zip: "Zip Archive"
-            case .archive: "Archive"
+            case .movie: String(localized: "Movie")
+            case .audio: String(localized: "Audio")
+            case .zip: String(localized: "Zip Archive")
+            case .archive: String(localized: "Archive")
             }
         }
 
@@ -48,16 +48,16 @@ public enum DownloadMenu {
     }
 
     public static func title(_ action: Action, kind: Kind?, fileName: String) -> String {
-        let noun = kind?.name ?? { let ext = (fileName as NSString).pathExtension; return ext.isEmpty ? "File" : ext }()
+        let noun = kind?.name ?? { let ext = (fileName as NSString).pathExtension; return ext.isEmpty ? String(localized: "File") : ext }()
         switch action {
-        case .open: return "Open \(noun)"
-        case .copy: return "Copy \(noun)"
-        case .showInFinder: return "Show in Finder"
-        case .pause: return "Pause Download"
-        case .resume: return "Resume Download"
-        case .cancel: return "Cancel Download"
-        case .hide: return "Hide from weft"
-        case .moveToTrash: return "Move to Trash"
+        case .open: return String(localized: "Open \(noun)")
+        case .copy: return String(localized: "Copy \(noun)")
+        case .showInFinder: return String(localized: "Show in Finder")
+        case .pause: return String(localized: "Pause Download")
+        case .resume: return String(localized: "Resume Download")
+        case .cancel: return String(localized: "Cancel Download")
+        case .hide: return String(localized: "Hide from weft")
+        case .moveToTrash: return String(localized: "Move to Trash")
         }
     }
 }

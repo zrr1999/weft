@@ -53,7 +53,7 @@ final class BrowseToggleView: UIView {
         engineLetter.isUserInteractionEnabled = false
         addSubview(engineLetter)
 
-        browseButton.accessibilityLabel = "Browse for Me"
+        browseButton.accessibilityLabel = String(localized: "Browse for Me")
         browseButton.accessibilityIdentifier = "toggle-browse"
         browseButton.addTarget(self, action: #selector(browseTapped), for: .touchUpInside)
         engineButton.accessibilityIdentifier = "toggle-engine"

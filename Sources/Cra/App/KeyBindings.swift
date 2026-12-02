@@ -43,15 +43,26 @@ enum MenuSection: String, Codable {
 /// shortcut + the phrases type-travel matches ("typeTravelTriggers").
 struct KeyAction: Identifiable, Hashable {
     let id: String
-    let name: String
+    var name: String
     let section: MenuSection
     var shortcuts: [Shortcut]
     var triggers: [String] = []
+    var englishName: String? = nil
     var inCommandBar: Bool = true
     /// The command bar row's glyph, where Arc gives the command its own (else ⌘).
     var symbol: String? = nil
 
     var primary: Shortcut? { shortcuts.first }
+
+    /// Keep the English command searchable when the menus use its translated name.
+    func localized(in bundle: Bundle) -> Self {
+        let translated = bundle.localizedString(forKey: name, value: name, table: nil)
+        guard translated != name else { return self }
+        var command = self
+        command.name = translated
+        command.englishName = name
+        return command
+    }
 }
 
 /// The action table plus user overrides (keybindings.json).
@@ -355,23 +366,23 @@ final class KeyBindingRegistry {
         ]
         // Arc: Switch to Split View 1–4 (⌃⇧1…4), the panes of the open split.
         for n in 1...4 {
-            list.append(KeyAction(id: "splitPane\(n)", name: "Switch to Split View \(n)", section: .none,
+            list.append(KeyAction(id: "splitPane\(n)", name: String(localized: "Switch to Split View \(n)"), section: .none,
                                   shortcuts: [Shortcut("\(n)", [.control, .shift])], inCommandBar: false))
         }
         for n in 1...9 {
             // Arc: ⌘9 is "Go to last Sidebar Item", as in Chrome.
-            list.append(KeyAction(id: "item\(n)", name: n == 9 ? "Go to Last Tab" : "Go to Tab \(n)", section: .tabs,
+            list.append(KeyAction(id: "item\(n)", name: n == 9 ? "Go to Last Tab" : String(localized: "Go to Tab \(n)"), section: .tabs,
                                   shortcuts: [Shortcut("\(n)", cmd)], triggers: ["\(n). tab", "\(n). item"], inCommandBar: false))
-            list.append(KeyAction(id: "space\(n)", name: "Go to Space \(n)", section: .spaces,
+            list.append(KeyAction(id: "space\(n)", name: String(localized: "Go to Space \(n)"), section: .spaces,
                                   shortcuts: [Shortcut("\(n)", .control)], inCommandBar: false))
         }
         // Arc has no default for this (its command bar's "Move to Today in <space>" has no key);
         // ⌃⌘N adds ⌘ to Go to Space N (#86). Neither Arc nor macOS binds ⌃⌘1–9.
         for n in 1...9 {
-            list.append(KeyAction(id: "moveTabToSpace\(n)", name: "Move Tab to Space \(n)", section: .spaces,
+            list.append(KeyAction(id: "moveTabToSpace\(n)", name: String(localized: "Move Tab to Space \(n)"), section: .spaces,
                                   shortcuts: [Shortcut("\(n)", [.command, .control])], inCommandBar: false))
         }
-        return list
+        return list.map { $0.localized(in: .main) }
     }()
 }
 

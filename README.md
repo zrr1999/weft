@@ -27,6 +27,9 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 ## Install
 
 The Mac app requires Apple silicon and macOS 14 or later.
+简体中文是 weft 优先支持的界面语言。Mac 和 iPhone 的新功能同步提供中文和英文，可在系统设置中为 weft 单独选择语言。[查看中文命令栏](docs/screenshots/weft-zh-hans-command-bar.png)
+
+New features ship in Simplified Chinese and English on Mac and iPhone. Choose your preferred language for weft in system settings.
 
 Build weft locally on macOS or for iPhone using the [build instructions](#build-from-source).
 

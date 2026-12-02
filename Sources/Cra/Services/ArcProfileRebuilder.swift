@@ -13,19 +13,19 @@ enum ArcProfileRebuilder {
     /// Asks, moves the spaces and restarts; says so when there is nothing to do or Arc can't be read.
     static func run(store: SidebarStore, relaunch: @escaping () -> Void) {
         guard let plan = try? ArcImporter.plan() else {
-            alert("weft couldn't read Arc's spaces.", "Arc's sidebar file is missing or in a format this version doesn't know.")
+            alert(String(localized: "weft couldn't read Arc's spaces."), String(localized: "Arc's sidebar file is missing or in a format this version doesn't know."))
             return
         }
         let moves = store.arcProfileMoves(plan)
         guard !moves.isEmpty else {
-            alert("No spaces to move", "Every space named like one of your Arc spaces is already on the right profile, or Arc has it on its Default profile.")
+            alert(String(localized: "No spaces to move"), String(localized: "Every space named like one of your Arc spaces is already on the right profile, or Arc has it on its Default profile."))
             return
         }
         let message = moves.map { "\($0.spaceTitle) → \($0.profileName)" }.joined(separator: "\n") + "\n\n"
-            + "weft brings over the sign-ins, passwords and extensions these Arc profiles have, so the spaces work as they did in Arc. "
-            + "Sign-ins and passwords you added in weft since the import stay with Default. macOS asks for your password to unlock Arc's data, then weft restarts."
-        let a = AppDialog(title: "Move \(moves.count == 1 ? "this space" : "these spaces") to \(moves.count == 1 ? "its" : "their") Arc profile\(moves.count == 1 ? "" : "s")?",
-                          message: message, actions: [DialogAction("Move and Restart"), .cancel])
+            + String(localized: "weft brings over the sign-ins, passwords and extensions these Arc profiles have, so the spaces work as they did in Arc. ")
+            + String(localized: "Sign-ins and passwords you added in weft since the import stay with Default. macOS asks for your password to unlock Arc's data, then weft restarts.")
+        let a = AppDialog(title: String(localized: "Move \(moves.count) spaces to their Arc profiles?"),
+                          message: message, actions: [DialogAction(String(localized: "Move and Restart")), .cancel])
         guard a.runModal() == .alertFirstButtonReturn else { return }
 
         let folders = Set(moves.map(\.folder))
@@ -41,16 +41,16 @@ enum ArcProfileRebuilder {
                 case .success(let c): credentials = c
                 case .failure(let error):
                     CraLog.note("rebuild from Arc: sign-ins not read: \(error.localizedDescription)")
-                    let b = AppDialog(title: "Move the spaces without their sign-ins?",
-                                      message: "\(error.localizedDescription) The spaces would start signed out of every site. Cancel changes nothing.",
-                                      actions: [DialogAction("Move Without Sign-ins"), .cancel])
+                    let b = AppDialog(title: String(localized: "Move the spaces without their sign-ins?"),
+                                      message: String(localized: "\(error.localizedDescription) The spaces would start signed out of every site. Cancel changes nothing."),
+                                      actions: [DialogAction(String(localized: "Move Without Sign-ins")), .cancel])
                     guard b.runModal() == .alertFirstButtonReturn else { return }
                 }
             }
             let map = store.applyArcProfileMoves(moves)
             CraLog.note("rebuild from Arc: moved \(moves.count) space(s), \(credentials.cookies.count) cookies, \(credentials.logins.count) passwords")
             if !credentials.isEmpty, !(await Task.detached(priority: .userInitiated) { CredentialImport.stage(credentials, profiles: map) }.value) {
-                alert("weft couldn't save Arc's sign-ins.", "The spaces moved, but they start signed out.")
+                alert(String(localized: "weft couldn't save Arc's sign-ins."), String(localized: "The spaces moved, but they start signed out."))
             }
             scopeExtensions(map, store: store)
             seedPins(map)

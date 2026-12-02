@@ -91,7 +91,7 @@ public enum CalendarPreview {
         guard let start = item["start"] as? [String: Any], let end = item["end"] as? [String: Any] else { return nil }
         let allDay = start["date"] != nil
         guard let s = time(start), let e = time(end) else { return nil }
-        return Event(title: (item["summary"] as? String) ?? "(No title)", start: s, end: max(e, s), allDay: allDay,
+        return Event(title: (item["summary"] as? String) ?? String(localized: "(No title)"), start: s, end: max(e, s), allDay: allDay,
                      meetingURL: meetingURL(in: item), link: item["htmlLink"] as? String)
     }
 
@@ -131,10 +131,10 @@ public enum CalendarPreview {
 
     // MARK: The card
 
-    /// Arc's hour labels ("8 AM", "12 PM"), in English whatever the Mac's clock says.
+    /// The time on each grid line in the app language.
     public static func hourLabel(_ hour: Int) -> String {
         let h = hour % 12 == 0 ? 12 : hour % 12
-        return "\(h) \(hour % 24 < 12 ? "AM" : "PM")"
+        return hour % 24 < 12 ? String(localized: "\(h) AM") : String(localized: "\(h) PM")
     }
 
     /// Where the card scrolls to: the current hour's line 13 pt under the top, as in Arc.
@@ -190,10 +190,10 @@ public enum CalendarPreview {
         public var title: String {
             switch self {
             case .never: return "Never"
-            case .onStart: return "On Start"
-            case .twoMinutes: return "Two Minutes Before"
-            case .fiveMinutes: return "Five Minutes Before"
-            case .tenMinutes: return "Ten Minutes Before"
+            case .onStart: return String(localized: "On Start")
+            case .twoMinutes: return String(localized: "Two Minutes Before")
+            case .fiveMinutes: return String(localized: "Five Minutes Before")
+            case .tenMinutes: return String(localized: "Ten Minutes Before")
             }
         }
 
@@ -228,10 +228,10 @@ public enum CalendarPreview {
     /// ("12m", "Now" while it runs), nil when none is near.
     public static func timeToNext(in events: [Event], now: Date) -> String? {
         let timed = events.filter { !$0.allDay && $0.end > now }
-        if timed.contains(where: { $0.start.isAtOrBefore(now) && $0.meetingURL != nil }) { return "Now" }
+        if timed.contains(where: { $0.start.isAtOrBefore(now) && $0.meetingURL != nil }) { return String(localized: "Now") }
         guard let next = timed.filter({ $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
         let minutes = Int(ceil(next.start.timeIntervalSince(now) / 60))
-        return minutes <= 60 ? "\(minutes)m" : nil
+        return minutes <= 60 ? String(localized: "\(minutes)m") : nil
     }
 
     /// Identifies an event for dismissal (title and start).
@@ -248,10 +248,10 @@ public enum CalendarPreview {
 
     /// The gear menu's "Last fetch: …" line ("Just now", "5 min ago").
     public static func lastFetch(_ date: Date?, now: Date) -> String {
-        guard let date else { return "Last fetch: Never" }
+        guard let date else { return String(localized: "Last fetch: Never") }
         let s = Int(now.timeIntervalSince(date))
-        if s < 60 { return "Last fetch: Just now" }
-        if s < 3600 { return "Last fetch: \(s / 60) min ago" }
-        return "Last fetch: \(s / 3600) h ago"
+        if s < 60 { return String(localized: "Last fetch: Just now") }
+        if s < 3600 { return String(localized: "Last fetch: \(s / 60) min ago") }
+        return String(localized: "Last fetch: \(s / 3600) h ago")
     }
 }

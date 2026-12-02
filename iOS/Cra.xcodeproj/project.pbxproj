@@ -15,6 +15,9 @@
 		C0A0000000000000000000B9 /* CraCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A0000000000000000000B8 /* CraCore */; };
 		C0A0000000000000000000A1 /* CraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000A0 /* CraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0A0000000000000000000C0 /* CraCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A0000000000000000000C1 /* CraCore */; };
+		C0A0000000000000000000D3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
+		C0A0000000000000000000D4 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
+		C0A0000000000000000000D5 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +68,7 @@
 		C0A000000000000000000055 /* filters.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = filters.txt; path = ../resources/blocklist/filters.txt; sourceTree = "<group>"; };
 		C0A0000000000000000000A0 /* CraWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0A0000000000000000000B0 /* CraShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CraShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A0000000000000000000D0 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = Localizable.xcstrings; path = ../resources/Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -133,6 +137,7 @@
 				C0A0000000000000000000A5 /* CraWidgets */,
 				C0A0000000000000000000B5 /* CraShare */,
 				C0A000000000000000000005 /* Support */,
+				C0A0000000000000000000D0 /* Localizable.xcstrings */,
 				C0A000000000000000000054 /* Blocklist */,
 				C0A000000000000000000006 /* Products */,
 			);
@@ -285,6 +290,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = C0A000000000000000000002;
@@ -310,6 +316,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0A0000000000000000000D3 /* Localizable.xcstrings in Resources */,
 				C0A000000000000000000052 /* domains.txt in Resources */,
 				C0A000000000000000000053 /* NOTICE.txt in Resources */,
 				C0A000000000000000000056 /* filters.txt in Resources */,
@@ -327,6 +334,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0A0000000000000000000D4 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -334,6 +342,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0A0000000000000000000D5 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

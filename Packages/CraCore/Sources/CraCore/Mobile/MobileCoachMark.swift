@@ -1,10 +1,11 @@
+import Foundation
 import CoreGraphics
 
 /// Arc Search 1.49's first-run coach mark over the search sheet (Victor's recording, 1:21):
 /// "Tap *Browse for Me* / for a faster answer" above the field, and a thin purple-to-pink line
 /// that leaves the text, runs right and turns down onto the first question's Browse for Me chip.
 public enum MobileCoachMark {
-    public static let title = (before: "Tap ", emphasis: "Browse for Me", after: "for a faster answer")
+    public static let title = (before: String(localized: "Tap "), emphasis: String(localized: "Browse for Me"), after: String(localized: "for a faster answer"))
 
     /// Shown while the starter questions are and Browse for Me can be picked.
     public static func shows(startersShown: Bool, offersBrowseForMe: Bool) -> Bool {

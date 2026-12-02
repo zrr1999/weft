@@ -16,11 +16,11 @@ final class EssentialShortcutsWindow {
 
     /// The rows: Arc's five, with Cra's action for each.
     static let rows: [(action: String, title: String, detail: String)] = [
-        ("newTab", "Open a New Tab", "Open the Command Bar to create a new tab"),
-        ("recentTab", "Switch to a Recent Tab", "Hold this to quickly switch between recent tabs"),
-        ("copyURL", "Copy Page URL", "Copy the current tab's URL without trackers"),
-        ("addSplitView", "Add Split View", "View multiple websites side-by-side"),
-        ("newLittleWindow", "Open Little Window", "Use a smaller browser window for quick searches"),
+        ("newTab", String(localized: "Open a New Tab"), String(localized: "Open the Command Bar to create a new tab")),
+        ("recentTab", String(localized: "Switch to a Recent Tab"), String(localized: "Hold this to quickly switch between recent tabs")),
+        ("copyURL", String(localized: "Copy Page URL"), String(localized: "Copy the current tab's URL without trackers")),
+        ("addSplitView", "Add Split View", String(localized: "View multiple websites side-by-side")),
+        ("newLittleWindow", String(localized: "Open Little Window"), String(localized: "Use a smaller browser window for quick searches")),
     ]
 
     func show(bindings: KeyBindingRegistry, viewAll: @escaping () -> Void) {
@@ -33,7 +33,7 @@ final class EssentialShortcutsWindow {
                         styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         p.titlebarAppearsTransparent = true
         p.titleVisibility = .hidden
-        p.title = "Essential Keyboard Shortcuts"
+        p.title = String(localized: "Essential Keyboard Shortcuts")
         p.isMovableByWindowBackground = true
         p.level = .floating
         p.isReleasedWhenClosed = false

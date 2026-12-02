@@ -170,19 +170,19 @@ public enum MobileBrowseForMe {
 
     /// A stand-in answer for tests, built from the sources themselves.
     public static func fakeAnswer(query: String, sources: [Source]) -> Answer {
-        Answer(title: "About \(query)",
+        Answer(title: String(localized: "About \(query)"),
                points: sources.prefix(3).map { Point(emoji: "⭐️", term: $0.hit.host, text: $0.title) },
                sections: sources.prefix(2).map { Section(heading: $0.title, text: MobileSummary.clipped($0.text, limit: 160)) },
-               followUps: ["best \(query)", "\(query) for beginners"])
+               followUps: [String(localized: "best \(query)"), String(localized: "\(query) for beginners")])
     }
 
     // MARK: The loading screen
 
     public static func readingLabel(_ count: Int) -> String {
-        count == 1 ? "Reading 1 web page" : "Reading \(count) web pages"
+        count == 1 ? String(localized: "Reading 1 web page") : String(localized: "Reading \(count) web pages")
     }
 
-    public static let makingLabel = "Making a website for you"
+    public static let makingLabel = String(localized: "Making a website for you")
 
     // MARK: The page
 
@@ -236,6 +236,8 @@ public enum MobileBrowseForMe {
     /// The capsule edits the question (`editAddress`); `searchURL` is kept for the engine's results
     /// (the floating switch goes there).
     public static func pageHTML(query: String, answer: Answer, sources: [Source], searchURL: String) -> String {
+        let readCount = sources.count == 1 ? String(localized: "Read 1 web page") : String(localized: "Read \(sources.count) web pages")
+        let sourcesHeading = String(localized: "Sources")
         let pictures = sources.compactMap { source -> String? in
             guard let image = source.image, let url = URL(string: image, relativeTo: URL(string: source.hit.url))?.absoluteURL,
                   url.scheme == "https" else { return nil }
@@ -292,13 +294,13 @@ public enum MobileBrowseForMe {
         </style></head><body><main>
         <a class="query" href="\(escape(editAddress(query: query)))"><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6.3" cy="6.3" r="4.8"/><path d="M10 10l3.6 3.6"/></svg><span>\(escape(query))</span></a>
         \(pictures.isEmpty ? "" : "<div class=\"shots\">\(pictures.joined())</div>")
-        <div class="read">Read \(sources.count) web page\(sources.count == 1 ? "" : "s")</div>
+        <div class="read">\(escape(readCount))</div>
         <div class="cards">\(cards.joined())</div>
         <h1>\(escape(answer.title.isEmpty ? query : answer.title))</h1>
         <ul>\(points.joined())</ul>
         \(sections.joined())
         \(followUps.isEmpty ? "" : "<div class=\"chips\">\(followUps.joined())</div>")
-        \(sourceLinks.isEmpty ? "" : "<h2>Sources</h2><ul class=\"sources\">\(sourceLinks.joined())</ul>")
+        \(sourceLinks.isEmpty ? "" : "<h2>\(escape(sourcesHeading))</h2><ul class=\"sources\">\(sourceLinks.joined())</ul>")
         </main></body></html>
         """
     }

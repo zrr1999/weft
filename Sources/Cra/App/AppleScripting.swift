@@ -151,7 +151,7 @@ final class AppleScriptSpaceWrapper: NSObject {
     @objc var id: String { spaceID.uuidString }
     @objc var title: String {
         guard let controller = window.controller else { return "" }
-        return controller.isBlank ? "This Window" : controller.store.space(spaceID)?.title ?? ""
+        return controller.isBlank ? String(localized: "This Window") : controller.store.space(spaceID)?.title ?? ""
     }
     /// Not in Arc (#438): the profile's name, so `pause media` and scripts can pick a profile.
     @objc var profile: String {
@@ -244,12 +244,12 @@ final class AppleScriptTabWrapper: NSObject {
     @objc func executeJavascript(_ command: NSScriptCommand) -> Any? {
         guard store?.settings.allowAppleEventsJavaScript == true else {
             command.scriptErrorNumber = -1723  // errAEAccessorNotFound's neighbour: "access not allowed"
-            command.scriptErrorString = "Executing JavaScript through AppleScript is turned off. To turn it on, choose View ▸ Developer ▸ Allow JavaScript from Apple Events in weft."
+            command.scriptErrorString = String(localized: "Executing JavaScript through AppleScript is turned off. To turn it on, choose View ▸ Developer ▸ Allow JavaScript from Apple Events in weft.")
             return nil
         }
         guard let js = command.evaluatedArguments?["javascript"] as? String, let browser else {
             command.scriptErrorNumber = -1728
-            command.scriptErrorString = "The tab has no page loaded."
+            command.scriptErrorString = String(localized: "The tab has no page loaded.")
             return nil
         }
         guard let params = try? JSONSerialization.data(withJSONObject: ["expression": js, "returnByValue": true, "awaitPromise": true]),
@@ -299,7 +299,7 @@ final class CraPauseMediaCommand: NSScriptCommand {
                 scope.profile = .some(p.id)
             } else {
                 scriptErrorNumber = -1728  // errAENoSuchObject
-                scriptErrorString = "weft has no profile named \"\(name)\"."
+                scriptErrorString = String(localized: "weft has no profile named \"\(name)\".")
                 return
             }
         }

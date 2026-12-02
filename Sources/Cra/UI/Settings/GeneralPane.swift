@@ -25,7 +25,7 @@ struct GeneralPane: View {
                 SettingsCardDivider()
                 SettingsCardRow {
                     Text("Warn before quitting").font(.system(size: 13))
-                        .help(store.settings.keepInMenuBar ? "⌘Q doesn’t quit weft while it stays in the menu bar (Advanced)." : "⌘Q asks “Quit weft?” first.")
+                        .help(store.settings.keepInMenuBar ? String(localized: "⌘Q doesn’t quit weft while it stays in the menu bar (Advanced).") : String(localized: "⌘Q asks “Quit weft?” first."))
                 } trailing: {
                     Toggle("Warn before quitting", isOn: $store.settings.warnBeforeQuitting)
                         .toggleStyle(.arcSwitch).labelsHidden()
@@ -48,25 +48,25 @@ struct GeneralPane: View {
             }
             .padding(.top, 9)
 
-            SettingsHeader("System").padding(.top, 20)
+            SettingsHeader(String(localized: "System")).padding(.top, 20)
             SettingsFeatureCard {
-                SettingsPlainRow("Default browser",
+                SettingsPlainRow(String(localized: "Default browser"),
                                    detail: system.isDefaultBrowser
-                                       ? "Links you click in other apps open in weft."
-                                       : "Links you click in other apps open in \(system.defaultBrowserName ?? "another browser"). weft works best as your default browser.",
+                                       ? String(localized: "Links you click in other apps open in weft.")
+                                       : String(localized: "Links you click in other apps open in \(system.defaultBrowserName ?? String(localized: "another browser")). weft works best as your default browser."),
                                    trailing: {
                     if system.isDefaultBrowser {
                         Label("Default", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
                     } else {
-                        Button(system.isPromptingDefault ? "Confirm in the Dialog…" : "Make Default") {
+                        Button(system.isPromptingDefault ? String(localized: "Confirm in the Dialog…") : String(localized: "Make Default")) {
                             Task { await system.makeDefaultBrowser() }
                         }
                         .disabled(system.isPromptingDefault)
                     }
                 })
                 SettingsCardDivider()
-                SettingsPlainRow("Dock",
-                                   detail: system.isInDock ? "weft is in the Dock." : "Keep weft in the Dock to open it with one click.",
+                SettingsPlainRow(String(localized: "Dock"),
+                                   detail: system.isInDock ? String(localized: "weft is in the Dock.") : String(localized: "Keep weft in the Dock to open it with one click."),
                                    trailing: {
                     if system.isInDock {
                         Label("In the Dock", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
@@ -75,8 +75,8 @@ struct GeneralPane: View {
                     }
                 })
                 SettingsCardDivider()
-                SettingsToggleRow("Open weft at login",
-                                  detail: "weft opens by itself when you log in to your Mac.",
+                SettingsToggleRow(String(localized: "Open weft at login"),
+                                  detail: String(localized: "weft opens by itself when you log in to your Mac."),
                                   isOn: Binding(get: { system.launchesAtLogin }, set: { error = system.setLaunchAtLogin($0) }))
             }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }

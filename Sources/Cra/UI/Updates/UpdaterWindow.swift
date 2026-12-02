@@ -22,7 +22,7 @@ final class UpdaterWindowController: NSWindowController, NSWindowDelegate {
         w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
-        w.title = "Software Update"
+        w.title = String(localized: "Software Update")
         w.isReleasedWhenClosed = false
         w.standardWindowButton(.zoomButton)?.isEnabled = false
         super.init(window: w)
@@ -69,49 +69,49 @@ struct UpdaterWindowView: View {
     }
 
     private var title: String {
-        if case .found(let r, _) = updater.phase { return "weft \(r.version)" }
+        if case .found(let r, _) = updater.phase { return String(localized: "weft \(r.version)") }
         return "weft"
     }
 
     private var subtitle: String {
-        if case .found = updater.phase { return "You have \(current)" }
+        if case .found = updater.phase { return String(localized: "You have \(current)") }
         return current
     }
 
     @ViewBuilder private var content: some View {
         switch updater.phase {
         case .idle, .checking:
-            status("Checking for updates…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+            status(String(localized: "Checking for updates…"))
+            UpdaterButton(title: String(localized: "Cancel")) { updater.dismissWindowAction() }
         case .upToDate:
-            status("Your browser is up to date")
-            UpdaterButton(title: "Close") { updater.dismissWindowAction() }
+            status(String(localized: "Your browser is up to date"))
+            UpdaterButton(title: String(localized: "Close")) { updater.dismissWindowAction() }
         case .found(let r, let downloaded):
             if let html = r.notesHTML, !html.isEmpty {
                 ReleaseNotesView(html: html)
                     .padding(.top, 18)
             } else {
-                status("A new version is available")
+                status(String(localized: "A new version is available"))
             }
-            UpdaterButton(title: downloaded ? "Install and Relaunch" : "Download") { updater.installAndRelaunch() }
-            LaterButton(title: "Later") { updater.dismissWindowAction() }
+            UpdaterButton(title: downloaded ? String(localized: "Install and Relaunch") : String(localized: "Download")) { updater.installAndRelaunch() }
+            LaterButton(title: String(localized: "Later")) { updater.dismissWindowAction() }
         case .downloading(let received, let expected):
             progress(expected > 0 ? Double(received) / Double(expected) : nil,
-                     expected > 0 ? "\(Self.bytes(received)) of \(Self.bytes(expected))" : "Downloading…")
-            UpdaterButton(title: "Cancel") { updater.dismissWindowAction() }
+                     expected > 0 ? String(localized: "\(Self.bytes(received)) of \(Self.bytes(expected))") : String(localized: "Downloading…"))
+            UpdaterButton(title: String(localized: "Cancel")) { updater.dismissWindowAction() }
         case .extracting:
-            progress(nil, "Preparing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            progress(nil, String(localized: "Preparing update…"))
+            UpdaterButton(title: String(localized: "Install and Relaunch")) {}.disabled(true)
         case .readyToInstall:
-            status("Ready to Install")
-            UpdaterButton(title: "Install and Relaunch") { updater.installAndRelaunch() }
+            status(String(localized: "Ready to Install"))
+            UpdaterButton(title: String(localized: "Install and Relaunch")) { updater.installAndRelaunch() }
         case .installing:
-            progress(nil, "Installing update…")
-            UpdaterButton(title: "Install and Relaunch") {}.disabled(true)
+            progress(nil, String(localized: "Installing update…"))
+            UpdaterButton(title: String(localized: "Install and Relaunch")) {}.disabled(true)
         case .failed(let message):
             status(message)
-            UpdaterButton(title: "Download Manually") { updater.openDownloadPage() }
-            LaterButton(title: "Close") { updater.dismissWindowAction() }
+            UpdaterButton(title: String(localized: "Download Manually")) { updater.openDownloadPage() }
+            LaterButton(title: String(localized: "Close")) { updater.dismissWindowAction() }
         }
     }
 

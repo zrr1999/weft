@@ -22,7 +22,7 @@ public struct LiveFolderPluginResponse: Codable, Sendable {
 #if os(macOS)
 public enum LiveFolderPluginProcess {
     public static func invoke(executable: URL, script: String, method: String, input: Data,
-                              origins: [LiveFolderSessionOrigin], timeout: TimeInterval = 30,
+                              origins: [LiveFolderSessionOrigin], translations: [String: String] = [:], timeout: TimeInterval = 30,
                               fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) throws -> Data {
         let process = Process()
         let incoming = Pipe(), outgoing = Pipe()
@@ -31,10 +31,10 @@ public enum LiveFolderPluginProcess {
         process.standardOutput = outgoing
         process.standardError = FileHandle.nullDevice
         guard fcntl(incoming.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else {
-            throw failure("Unable to configure plugin transport")
+            throw failure(String(localized: "Unable to configure plugin transport"))
         }
         let inputObject = try JSONSerialization.jsonObject(with: input, options: [.fragmentsAllowed])
-        let invocation = try JSONSerialization.data(withJSONObject: ["script": script, "method": method, "input": inputObject])
+        let invocation = try JSONSerialization.data(withJSONObject: ["script": script, "method": method, "input": inputObject, "translations": translations])
         try process.run()
         let watchdog = DispatchWorkItem {
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
@@ -55,44 +55,44 @@ public enum LiveFolderPluginProcess {
                 var bytes = [UInt8](repeating: 0, count: 4096)
                 let count = Darwin.read(outgoing.fileHandleForReading.fileDescriptor, &bytes, bytes.count)
                 if count < 0, errno == EINTR { continue }
-                guard count > 0 else { throw failure("Plugin stopped before returning a result (crash or timeout)") }
+                guard count > 0 else { throw failure(String(localized: "Plugin stopped before returning a result (crash or timeout)")) }
                 buffer.append(contentsOf: bytes.prefix(count))
-                guard buffer.count <= 8 * 1024 * 1024 else { throw failure("Plugin message exceeds the size limit") }
+                guard buffer.count <= 8 * 1024 * 1024 else { throw failure(String(localized: "Plugin message exceeds the size limit")) }
             }
             let end = buffer.firstIndex(of: 10)!
             let line = buffer.subdata(in: buffer.startIndex..<end)
             buffer.removeSubrange(buffer.startIndex...end)
             guard let message = try JSONSerialization.jsonObject(with: line) as? [String: Any],
-                  let type = message["type"] as? String else { throw failure("Invalid plugin message") }
+                  let type = message["type"] as? String else { throw failure(String(localized: "Invalid plugin message")) }
             switch type {
             case "result":
-                guard let json = message["json"] as? String else { throw failure("Missing plugin result") }
+                guard let json = message["json"] as? String else { throw failure(String(localized: "Missing plugin result")) }
                 let data = Data(json.utf8)
                 _ = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
                 return data
             case "error":
-                throw LiveFolderPluginError.pluginFailed(message["message"] as? String ?? "Plugin failed",
+                throw LiveFolderPluginError.pluginFailed(message["message"] as? String ?? String(localized: "Plugin failed"),
                                                         message["state"] as? [String: String] ?? [:])
             case "fetch":
                 requests += 1
-                guard requests <= 200, let json = message["request"] as? String else { throw failure("Invalid plugin request") }
+                guard requests <= 200, let json = message["request"] as? String else { throw failure(String(localized: "Invalid plugin request")) }
                 let request = try JSONDecoder().decode(LiveFolderPluginRequest.self, from: Data(json.utf8))
                 guard let url = URL(string: request.url), origins.contains(where: { $0.permits(url) }) else {
-                    throw failure("Plugin requested an origin without permission")
+                    throw failure(String(localized: "Plugin requested an origin without permission"))
                 }
                 let blockedHeaders = Set(["cookie", "authorization", "proxy-authorization", "host", "origin", "referer"])
                 guard (request.headers ?? [:]).allSatisfy({ key, value in
                     !blockedHeaders.contains(key.lowercased()) && !key.contains("\r") && !key.contains("\n")
                         && !value.contains("\r") && !value.contains("\n")
-                }) else { throw failure("Plugin supplied a restricted request header") }
+                }) else { throw failure(String(localized: "Plugin supplied a restricted request header")) }
                 let response = try fetch(request)
-                guard response.body.utf8.count <= 4 * 1024 * 1024 else { throw failure("Session response exceeds the size limit") }
+                guard response.body.utf8.count <= 4 * 1024 * 1024 else { throw failure(String(localized: "Session response exceeds the size limit")) }
                 guard let final = URL(string: response.url), origins.contains(where: { $0.permits(final) }) else {
-                    throw failure("Session response is outside the permitted origins")
+                    throw failure(String(localized: "Session response is outside the permitted origins"))
                 }
                 try incoming.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(response) + Data([10]))
             default:
-                throw failure("Unknown plugin message")
+                throw failure(String(localized: "Unknown plugin message"))
             }
         }
     }

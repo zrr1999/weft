@@ -33,10 +33,14 @@ public struct ProtectedVideoPrompt: Equatable, Sendable {
     public enum Choice: String, Equatable, Sendable {
         case once = "Once"
         case always = "Always"
+
+        public var title: String {
+            self == .once ? String(localized: "Once") : String(localized: "Always")
+        }
     }
 
     /// It names the cost with the gain: the page's extensions stop.
-    public static let text = "Protected video: better quality with Safari's engine, no extensions"
+    public static let text = String(localized: "Protected video: better quality with Safari's engine, no extensions")
 
     public var site: MixedMediaSite
     /// An incognito page offers Once only: Always would write the site to disk.
@@ -66,10 +70,10 @@ public enum SafariEngineRow: Equatable, Sendable {
 
     public var state: String {
         switch self {
-        case .on: "On"
-        case .off, .videosOff: "Off"
-        case .protectedVideos: "Protected Videos"
-        case .thisVideo: "This Video"
+        case .on: String(localized: "On")
+        case .off, .videosOff: String(localized: "Off")
+        case .protectedVideos: String(localized: "Protected Videos")
+        case .thisVideo: String(localized: "This Video")
         }
     }
 

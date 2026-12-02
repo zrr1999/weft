@@ -79,16 +79,16 @@ final class PageMenuView: UIView {
         plusGlyph.contentMode = .center
         plusGlyph.alpha = 0
         capsule.addSubview(plusGlyph)
-        configure(back, symbol: "chevron.left", size: 17, weight: .semibold, id: "menu-back", label: "Back", action: #selector(backTapped))
-        configure(forward, symbol: "chevron.right", size: 17, weight: .semibold, id: "menu-forward", label: "Forward", action: #selector(forwardTapped))
-        configure(link, symbol: "link", size: 17, weight: .medium, id: "menu-copy-link", label: "Copy Link", action: #selector(linkTapped))
-        configure(reload, symbol: "arrow.clockwise", size: 17, weight: .medium, id: "menu-reload", label: "Reload", action: #selector(reloadTapped))
+        configure(back, symbol: "chevron.left", size: 17, weight: .semibold, id: "menu-back", label: String(localized: "Back"), action: #selector(backTapped))
+        configure(forward, symbol: "chevron.right", size: 17, weight: .semibold, id: "menu-forward", label: String(localized: "Forward"), action: #selector(forwardTapped))
+        configure(link, symbol: "link", size: 17, weight: .medium, id: "menu-copy-link", label: String(localized: "Copy Link"), action: #selector(linkTapped))
+        configure(reload, symbol: "arrow.clockwise", size: 17, weight: .medium, id: "menu-reload", label: String(localized: "Reload"), action: #selector(reloadTapped))
         hostLabel.font = .systemFont(ofSize: 18, weight: .regular)
         hostLabel.textColor = Palette.primaryText
         hostLabel.textAlignment = .center
         hostLabel.lineBreakMode = .byTruncatingTail
         hostLabel.accessibilityIdentifier = "menu-host"
-        hostLabel.accessibilityHint = "Edits the address"
+        hostLabel.accessibilityHint = String(localized: "Edits the address")
         // A tap on the address edits it, as the reporter of #572 expected.
         hostLabel.isUserInteractionEnabled = true
         hostLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(addressTapped)))
@@ -189,9 +189,9 @@ final class PageMenuView: UIView {
         for (row, view) in options {
             switch row {
             case .pageZoom: view.setZoomLabel(MobilePageMenu.zoomLabel(state.zoom))
-            case .requestDesktopSite: view.setTitle(state.isDesktopSite ? "Request Mobile Site" : row.label)
-            case .translate: view.setTitle(state.isTranslated ? "Show Original" : row.label)
-            case .readerMode: view.setTitle(state.isReader ? "Exit Reader Mode" : row.label)
+            case .requestDesktopSite: view.setTitle(state.isDesktopSite ? String(localized: "Request Mobile Site") : row.label)
+            case .translate: view.setTitle(state.isTranslated ? String(localized: "Show Original") : row.label)
+            case .readerMode: view.setTitle(state.isReader ? String(localized: "Exit Reader Mode") : row.label)
             default: break
             }
         }
@@ -391,7 +391,7 @@ final class PageMenuTile: UIControl {
     /// Pin shows whether the page is a favorite or pinned in a Space ("Pinned").
     func setPinned(_ pinned: Bool) {
         icon.image = Self.image(for: tile, pinned: pinned)
-        label.text = pinned ? "Pinned" : tile.label
+        label.text = pinned ? String(localized: "Pinned") : tile.label
         accessibilityLabel = label.text
         accessibilityTraits = pinned ? [.button, .selected] : .button
     }
@@ -512,7 +512,7 @@ final class PageMenuRow: UIControl {
                 button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)), for: .normal)
                 button.tintColor = Palette.glyph
                 button.accessibilityIdentifier = up ? "menu-zoom-in" : "menu-zoom-out"
-                button.accessibilityLabel = up ? "Zoom in" : "Zoom out"
+                button.accessibilityLabel = up ? String(localized: "Zoom in") : String(localized: "Zoom out")
                 button.addAction(UIAction { [weak self] _ in self?.onZoom?(up) }, for: .touchUpInside)
                 button.addAction(UIAction { [weak button] _ in
                     if let button { PressHaptics.press(button) }
@@ -546,7 +546,7 @@ final class PageMenuRow: UIControl {
         UIView.animate(withDuration: 0.25) {
             self.chevron.transform = open ? CGAffineTransform(rotationAngle: .pi / 2) : .identity
         }
-        accessibilityValue = open ? "Open" : nil
+        accessibilityValue = open ? String(localized: "Open") : nil
     }
 
     func setZoomLabel(_ text: String?) {

@@ -91,7 +91,7 @@ public struct AutoArchiveNotice: Equatable, Sendable {
 
     /// Arc's words; one tab is "1 tab", where Arc's single format says "1 tabs".
     public static func text(count: Int) -> String {
-        count == 1 ? "Auto archived 1 tab" : "Auto archived \(count) tabs"
+        count == 1 ? String(localized: "Auto archived 1 tab") : String(localized: "Auto archived \(count) tabs")
     }
 
     public mutating func archived(_ count: Int) {

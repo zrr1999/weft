@@ -8,8 +8,8 @@ enum BookmarksFileError: LocalizedError {
     case unsupported, empty
     var errorDescription: String? {
         switch self {
-        case .unsupported: return "Please select a bookmarks .html file."
-        case .empty: return "The file has no bookmarks in it. Please try another one."
+        case .unsupported: return String(localized: "Please select a bookmarks .html file.")
+        case .empty: return String(localized: "The file has no bookmarks in it. Please try another one.")
         }
     }
 }
@@ -23,8 +23,8 @@ enum BookmarksFileImporter {
         let (favorites, folders) = SafariImporter.bookmarks(html: html, barLeads: true, skip: { skipped.append($0) })
         let pinned = favorites + folders
         guard !pinned.isEmpty else { throw BookmarksFileError.empty }
-        var plan = ImportPlan(source: "Bookmarks File")
-        plan.spaces.append(ImportedSpace(title: "Bookmarks", emoji: "🔖", theme: nil, pinned: pinned, skipped: skipped))
+        var plan = ImportPlan(source: String(localized: "Bookmarks File"))
+        plan.spaces.append(ImportedSpace(title: String(localized: "Bookmarks"), emoji: "🔖", theme: nil, pinned: pinned, skipped: skipped))
         return SafariExport(plan: plan, logins: [], topSites: [])
     }
 }

@@ -265,10 +265,10 @@ final class MCPServer {
 
     private func ask(id: String, name: String, via: String) {
         guard asking[id] == nil else { return }
-        let from = via.isEmpty ? "" : " It's asking from \(via)."
-        let dialog = AppDialog(title: "Let \u{201C}\(name)\u{201D} use weft?",
-                               message: "While it runs, it can open tabs, read your pages and act in them, signed in as you.\(from) You can take this back in Settings ▸ Advanced.",
-                               actions: [DialogAction("Allow"), DialogAction("Don\u{2019}t Allow", role: .cancel)])
+        let from = via.isEmpty ? "" : String(localized: " It's asking from \(via).")
+        let dialog = AppDialog(title: String(localized: "Let \u{201C}\(name)\u{201D} use weft?"),
+                               message: String(localized: "While it runs, it can open tabs, read your pages and act in them, signed in as you.\(from) You can take this back in Settings ▸ Advanced."),
+                               actions: [DialogAction(String(localized: "Allow")), DialogAction(String(localized: "Don\u{2019}t Allow"), role: .cancel)])
         asking[id] = dialog
         let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }

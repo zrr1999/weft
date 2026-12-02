@@ -2069,6 +2069,7 @@ enum StoreTests {
         guard let folder = store.createPluginFolder(configuration, title: "Tasks", inSpace: store.focusedSpaceID) else {
             return expect(false, "a plugin folder is created")
         }
+        expect(folder.liveFolder?.plugin?.initialFolderTitle == "Tasks", "the generated name survives a language switch before the first refresh")
         let one = LiveFolderPluginItem(id: "one", url: "https://example.test/one", title: "One", subtitle: "alice", group: "team/app")
         let two = LiveFolderPluginItem(id: "two", url: "https://example.test/two", title: "Two", group: "protected/app")
         store.applyPluginResults(.init(items: [one, two], state: ["cursor": "v1"]), to: folder.id)

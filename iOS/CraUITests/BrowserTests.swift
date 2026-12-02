@@ -704,6 +704,18 @@ final class SettingsTests: BrowserTestCase {
         XCTAssertEqual(app.switches["setting-block-ads"].value as? String, "1", "the site's choice leaves the global one alone")
     }
 
+    func testSimplifiedChineseSettingsAndWebsiteTitle() {
+        launch(["-CraOpenURL", Self.page("Settings"), "-CraSearch", "NO",
+                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        waitForPage("Settings")
+        app.buttons["bar-tabs"].tap()
+        app.buttons["bar-settings"].tap()
+        XCTAssertTrue(app.buttons["setting-global-site-settings"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["settings-downloads"].label, "下载")
+        XCTAssertEqual(app.buttons["settings-archive"].label, "归档")
+        XCTAssertTrue(app.staticTexts["全局网站设置"].exists)
+    }
+
     // promise: #674
     func testAppSettingsOpensTallOnIPadAndHalfOnIPhone() {
         launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO"])
@@ -2209,6 +2221,15 @@ final class VoiceFromFieldTests: BrowserTestCase {
 }
 
 final class OnboardingTests: BrowserTestCase {
+
+    func testSimplifiedChineseOnboarding() {
+        launch(["-CraOnboarding", "YES", "-CraFakeModel", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        let next = app.buttons["onboarding-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertEqual(next.label, "下一步")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["认识你的新浏览器"].waitForExistence(timeout: 3))
+    }
 
     func testTheDemoPhoneMatchesTheScreen() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPads keep the phone mock")

@@ -7,7 +7,7 @@ import Foundation
 /// not renameable) and never told Chromium, which called its profiles "Your Chromium" or "Person n".
 public enum ProfileNames {
     /// The default profile's name until it is renamed.
-    public static let defaultName = "Default"
+    public static let defaultName = String(localized: "Default")
 
     /// The name shown for profile `id` (nil: Default).
     public static func name(of id: UUID?, profiles: [BrowserProfile], defaultProfileName: String?) -> String {
@@ -24,7 +24,7 @@ public enum ProfileNames {
     /// The default profile's name as `sidebar.json` keeps it: nil while it is the default one, so a
     /// file never renamed stays as it was.
     public static func stored(defaultProfileName typed: String) -> String? {
-        cleaned(typed).flatMap { $0 == defaultName ? nil : $0 }
+        cleaned(typed).flatMap { $0 == defaultName || $0 == "Default" ? nil : $0 }
     }
 
     /// The prefs that give a Chromium profile its name, as JSON: Chromium's ProfileImpl copies them

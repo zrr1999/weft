@@ -97,13 +97,13 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
             SidebarGlyphButton(symbol: symbol, size: size, height: size, iconSize: iconSize, help: help, colors: colors.buttonColors, action: action)
         }
         var forward: (NowPlaying.Action) -> Void = { _ in }
-        pip = button("pip", 24, 12, "Open Picture in Picture") { forward(.pictureInPicture) }
-        close = button("xmark", 24, 12, "Close Mini Player") { forward(.dismiss) }
-        back = button("globe", 28, 16, "Back to Tab") { forward(.show) }
-        leading = button("backward.end.fill", 36, 17, "Previous Track") { forward(.previous) }
-        playPause = button("pause.fill", 36, 20, "Pause") { forward(.togglePlayback) }
-        trailing = button("forward.end.fill", 36, 17, "Next Track") { forward(.next) }
-        volume = button("speaker.wave.3.fill", 28, 13, "Adjust Tab Volume") { forward(.toggleMute) }
+        pip = button("pip", 24, 12, String(localized: "Open Picture in Picture")) { forward(.pictureInPicture) }
+        close = button("xmark", 24, 12, String(localized: "Close Mini Player")) { forward(.dismiss) }
+        back = button("globe", 28, 16, String(localized: "Back to Tab")) { forward(.show) }
+        leading = button("backward.end.fill", 36, 17, String(localized: "Previous Track")) { forward(.previous) }
+        playPause = button("pause.fill", 36, 20, String(localized: "Pause")) { forward(.togglePlayback) }
+        trailing = button("forward.end.fill", 36, 17, String(localized: "Next Track")) { forward(.next) }
+        volume = button("speaker.wave.3.fill", 28, 13, String(localized: "Adjust Tab Volume")) { forward(.toggleMute) }
         fill = NowPlayingFillView(colors: colors)
         super.init(frame: .zero)
         Self.all.add(self)
@@ -211,15 +211,15 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
         restCover.fallback = m.icon
         cover.image = m.artwork
         cover.fallback = m.icon
-        back.setGlyph(m.icon.map(Self.iconImage) ?? SidebarSymbols.image("globe", size: 14, weight: .medium), help: "Back to Tab")
+        back.setGlyph(m.icon.map(Self.iconImage) ?? SidebarSymbols.image("globe", size: 14, weight: .medium), help: String(localized: "Back to Tab"))
         restCover.alphaValue = m.playing ? 1 : 0.55
         end.playing = m.playing
         if old?.playing != m.playing {
-            playPause.setSymbol(m.playing ? "pause.fill" : "play.fill", iconSize: 20, help: m.playing ? "Pause" : "Play")
+            playPause.setSymbol(m.playing ? "pause.fill" : "play.fill", iconSize: 20, help: m.playing ? String(localized: "Pause") : String(localized: "Play"))
         }
         if old.map({ $0.muted != m.muted || $0.volume != m.volume }) ?? true {
             let symbol = m.muted ? "speaker.slash.fill" : m.volume <= 0 ? "speaker.fill" : m.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"
-            volume.setSymbol(symbol, iconSize: 13, help: "Adjust Tab Volume")
+            volume.setSymbol(symbol, iconSize: 13, help: String(localized: "Adjust Tab Volume"))
         }
         if !slider.isTracking { slider.value = m.volume }
         pip.isHidden = !m.hasVideo
@@ -242,10 +242,10 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
         transport = NowPlayingIsland.transport(hasPrevious: m.hasPrevious, hasNext: m.hasNext, canSeek: NowPlayingIsland.canSeek(m.media))
         func show(_ b: SidebarGlyphButton, _ t: NowPlayingIsland.Transport, enabled: Bool) {
             switch t {
-            case .skipBack: b.setSymbol("gobackward.15", iconSize: 18, help: "Back 15 Seconds")
-            case .skipAhead: b.setSymbol("goforward.15", iconSize: 18, help: "Ahead 15 Seconds")
-            case .previousTrack: b.setSymbol("backward.end.fill", iconSize: 16, help: enabled ? "Previous Track" : "")
-            case .nextTrack: b.setSymbol("forward.end.fill", iconSize: 16, help: enabled ? "Next Track" : "")
+            case .skipBack: b.setSymbol("gobackward.15", iconSize: 18, help: String(localized: "Back 15 Seconds"))
+            case .skipAhead: b.setSymbol("goforward.15", iconSize: 18, help: String(localized: "Ahead 15 Seconds"))
+            case .previousTrack: b.setSymbol("backward.end.fill", iconSize: 16, help: enabled ? String(localized: "Previous Track") : "")
+            case .nextTrack: b.setSymbol("forward.end.fill", iconSize: 16, help: enabled ? String(localized: "Next Track") : "")
             }
             b.colors = colors.buttonColors
             b.enabled = enabled
@@ -266,7 +266,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
             scrubber.isHidden = true
             elapsed.isHidden = false
             remaining.isHidden = true
-            elapsed.stringValue = "Live"
+            elapsed.stringValue = String(localized: "Live")
         case .times(let e, let r, let fraction):
             scrubber.isHidden = false
             elapsed.isHidden = false
@@ -412,7 +412,7 @@ final class NowPlayingCoverView: NSView {
         iconLayer.contentsGravity = .resizeAspect
         iconLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer?.addSublayer(iconLayer)
-        _ = ArcTooltipAnchorView.attach(to: self, help: "Back to Tab")
+        _ = ArcTooltipAnchorView.attach(to: self, help: String(localized: "Back to Tab"))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -456,7 +456,7 @@ final class NowPlayingIslandEndButton: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.cornerRadius = 6
-        tip = ArcTooltipAnchorView.attach(to: self, help: "Play")
+        tip = ArcTooltipAnchorView.attach(to: self, help: String(localized: "Play"))
         glyph.imageScaling = .scaleNone
         addSubview(bars)
         addSubview(glyph)
@@ -491,7 +491,7 @@ final class NowPlayingIslandEndButton: NSView {
         CATransaction.setDisableActions(true)
         layer?.backgroundColor = hovering ? colors.hover.cgColor : nil
         CATransaction.commit()
-        tip?.text = playing ? "Pause" : "Play"
+        tip?.text = playing ? String(localized: "Pause") : String(localized: "Play")
         needsLayout = true
     }
 

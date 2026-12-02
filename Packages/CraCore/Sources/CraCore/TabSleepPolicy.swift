@@ -294,12 +294,12 @@ public enum TabSleepThreshold: String, Codable, CaseIterable, Identifiable {
     }
     public var label: String {
         switch self {
-        case .fifteenMinutes: return "15 minutes"
-        case .thirtyMinutes: return "30 minutes"
-        case .oneHour: return "1 hour"
-        case .twoHours: return "2 hours"
-        case .fourHours: return "4 hours"
-        case .eightHours: return "8 hours"
+        case .fifteenMinutes: return String(localized: "15 minutes")
+        case .thirtyMinutes: return String(localized: "30 minutes")
+        case .oneHour: return String(localized: "1 hour")
+        case .twoHours: return String(localized: "2 hours")
+        case .fourHours: return String(localized: "4 hours")
+        case .eightHours: return String(localized: "8 hours")
         }
     }
 }

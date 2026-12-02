@@ -144,9 +144,9 @@ extension AppLinks {
     }
 
     public static func ask(app: String, initiator: String?, rememberable: Bool, pageHost: String?) -> Ask {
-        let who = initiator.map(displayOrigin) ?? pageHost ?? "This site"
-        let always = initiator.flatMap { rememberable ? "Always allow \(displayOrigin($0)) to open links of this type in the associated app" : nil }
-        return Ask(title: "Open \(app)?", message: "\(who) wants to open this application.", alwaysAllow: always)
+        let who = initiator.map(displayOrigin) ?? pageHost ?? String(localized: "This site")
+        let always = initiator.flatMap { rememberable ? String(localized: "Always allow \(displayOrigin($0)) to open links of this type in the associated app") : nil }
+        return Ask(title: String(localized: "Open \(app)?"), message: String(localized: "\(who) wants to open this application."), alwaysAllow: always)
     }
 
     /// An origin ("https://example.com", "chrome-extension://<id>") as Chrome shows it in that dialog

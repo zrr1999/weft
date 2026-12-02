@@ -170,10 +170,10 @@ final class LiveFolderManager {
         var origins = entry.package.manifest.sessionOrigins
         if let key = entry.package.manifest.sessionSetting {
             guard let value = settings[key], var url = URLComponents(string: value), url.user == nil, url.password == nil else {
-                throw LiveFolderPluginError.invalidManifest("Missing session address")
+                throw LiveFolderPluginError.invalidManifest(String(localized: "Missing session address"))
             }
             url.path = ""; url.query = nil; url.fragment = nil
-            guard let origin = url.string else { throw LiveFolderPluginError.invalidManifest("Invalid session address") }
+            guard let origin = url.string else { throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid session address")) }
             _ = try LiveFolderSessionOrigin(origin)
             origins.append(origin)
         }
@@ -268,7 +268,7 @@ final class LiveFolderManager {
                     }
                 }
                 if let title = snapshot.folderTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !title.isEmpty, store.item(id)?.title == entry.presentation.folderTitle {
+                   !title.isEmpty, store.item(id)?.title == (configuration.initialFolderTitle ?? entry.presentation.folderTitle) {
                     store.rename(id, to: title)
                 }
             } catch {

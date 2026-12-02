@@ -72,7 +72,7 @@ final class BoostRowCell: NSView, NSTextFieldDelegate {
         detail.stringValue = b.host
         detail.textColor = ink.withAlphaComponent(0.5)
         toggle.set(on: b.enabled, tint: tint, knob: knob, ink: ink)
-        setAccessibilityLabel("\(b.name), \(b.host)\(b.enabled ? "" : ", off")")
+        setAccessibilityLabel(b.enabled ? String(localized: "\(b.name), \(b.host)") : String(localized: "\(b.name), \(b.host), off"))
         refresh()
         needsLayout = true
     }
@@ -196,7 +196,7 @@ private final class BoostSwitch: NSView {
         knob.shadowOffset = CGSize(width: 0, height: -0.5)
         setAccessibilityElement(true)
         setAccessibilityRole(.checkBox)
-        setAccessibilityLabel("Boost on")
+        setAccessibilityLabel(String(localized: "Boost on"))
     }
 
     required init?(coder: NSCoder) { fatalError() }

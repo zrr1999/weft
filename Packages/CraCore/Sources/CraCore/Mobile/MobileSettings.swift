@@ -51,8 +51,8 @@ public enum MobileSwipeToNavigate: String, Codable, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
-        case .fromAnywhere: return "From Anywhere"
-        case .fromEdges: return "From Edges"
+        case .fromAnywhere: return String(localized: "From Anywhere")
+        case .fromEdges: return String(localized: "From Edges")
         }
     }
 }
@@ -101,7 +101,7 @@ public enum MobileAppLinks: String, Codable, CaseIterable, Identifiable {
     public var label: String {
         switch self {
         case .browser: return "weft"
-        case .nativeApp: return "Native App"
+        case .nativeApp: return String(localized: "Native App")
         }
     }
 }

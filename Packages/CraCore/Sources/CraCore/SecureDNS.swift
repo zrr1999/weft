@@ -18,7 +18,7 @@ public struct SecureDNS: Equatable, Sendable {
         for template in templates.split(whereSeparator: \.isWhitespace) {
             // "{?dns}" and other RFC 6570 parts aren't valid in a URL.
             let base = template.prefix { $0 != "{" }
-            let host = URLComponents(string: String(base))?.host.flatMap { $0.isEmpty ? nil : $0.lowercased() } ?? "a custom server"
+            let host = URLComponents(string: String(base))?.host.flatMap { $0.isEmpty ? nil : $0.lowercased() } ?? String(localized: "a custom server")
             if !hosts.contains(host) { hosts.append(host) }
         }
         servers = hosts
@@ -30,8 +30,8 @@ public struct SecureDNS: Equatable, Sendable {
         case "off": return "off"
         case "": return "unset"
         default:
-            if servers.isEmpty { return "\(mode), no provider\(mode == "automatic" ? " (system resolver)" : "")" }
-            return "\(mode) via \(servers.joined(separator: ", "))"
+            if servers.isEmpty { return String(localized: "\(mode), no provider\(mode == "automatic" ? " (system resolver)" : "")") }
+            return String(localized: "\(mode) via \(servers.joined(separator: ", "))")
         }
     }
 }
@@ -43,15 +43,15 @@ extension SecureDNS {
         let to = servers.joined(separator: ", ")
         switch mode {
         case "": return ""
-        case "off": return "Hostnames are looked up in plain text by the network’s own resolver."
+        case "off": return String(localized: "Hostnames are looked up in plain text by the network’s own resolver.")
         case "secure":
-            if servers.isEmpty { return "No provider is set, so hostnames can’t be looked up. Choose one above." }
-            return "Hostnames are looked up over an encrypted connection to \(to). If it can’t be reached, pages don’t load."
+            if servers.isEmpty { return String(localized: "No provider is set, so hostnames can’t be looked up. Choose one above.") }
+            return String(localized: "Hostnames are looked up over an encrypted connection to \(to). If it can’t be reached, pages don’t load.")
         default:
             if servers.isEmpty {
-                return "System DNS uses the network’s own resolver, encrypted when it supports it. Names only a work network knows keep working."
+                return String(localized: "System DNS uses the network’s own resolver, encrypted when it supports it. Names only a work network knows keep working.")
             }
-            return "Hostnames are looked up over an encrypted connection to \(to) when it answers, else by the network’s own resolver."
+            return String(localized: "Hostnames are looked up over an encrypted connection to \(to) when it answers, else by the network’s own resolver.")
         }
     }
 }
@@ -70,11 +70,11 @@ public struct SecureDNSProvider: Hashable, Sendable, Identifiable {
     public static let all: [SecureDNSProvider] = [
         SecureDNSProvider(name: "Google Public DNS", template: "https://dns.google/dns-query{?dns}"),
         SecureDNSProvider(name: "Cloudflare", template: "https://chrome.cloudflare-dns.com/dns-query"),
-        SecureDNSProvider(name: "Cloudflare (Malware Filter)", template: "https://security.cloudflare-dns.com/dns-query"),
-        SecureDNSProvider(name: "Quad9 (Threat Blocking)", template: "https://dns.quad9.net/dns-query"),
+        SecureDNSProvider(name: String(localized: "Cloudflare (Malware Filter)"), template: "https://security.cloudflare-dns.com/dns-query"),
+        SecureDNSProvider(name: String(localized: "Quad9 (Threat Blocking)"), template: "https://dns.quad9.net/dns-query"),
         SecureDNSProvider(name: "OpenDNS", template: "https://doh.opendns.com/dns-query{?dns}"),
-        SecureDNSProvider(name: "CleanBrowsing (Family Filter)", template: "https://doh.cleanbrowsing.org/doh/family-filter{?dns}"),
-        SecureDNSProvider(name: "DNS4EU (Protective)", template: "https://protective.joindns4.eu/dns-query{?dns}"),
+        SecureDNSProvider(name: String(localized: "CleanBrowsing (Family Filter)"), template: "https://doh.cleanbrowsing.org/doh/family-filter{?dns}"),
+        SecureDNSProvider(name: String(localized: "DNS4EU (Protective)"), template: "https://protective.joindns4.eu/dns-query{?dns}"),
     ]
 }
 

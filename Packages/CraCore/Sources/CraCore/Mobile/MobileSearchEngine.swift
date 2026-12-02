@@ -66,9 +66,9 @@ public enum MobileSearchChoice: Hashable, Identifiable {
 
     public var label: String {
         switch self {
-        case .browseForMe: return "Browse for Me"
+        case .browseForMe: return String(localized: "Browse for Me")
         case .engine(let engine): return engine.label
-        case .custom: return "Custom"
+        case .custom: return String(localized: "Custom")
         }
     }
 
@@ -108,7 +108,7 @@ public struct MobileSearch: Equatable {
     /// The name on the switch and in the menu: the custom engine is named by its site.
     public var label: String {
         guard let customTemplate else { return engine.label }
-        let host = URL(string: customTemplate.replacingOccurrences(of: "%s", with: "q"))?.host ?? "Custom"
+        let host = URL(string: customTemplate.replacingOccurrences(of: "%s", with: "q"))?.host ?? String(localized: "Custom")
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 

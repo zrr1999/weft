@@ -49,10 +49,10 @@ public enum TabsMenu {
     public static let openIn = "promoteLittleWindow"
 
     /// Its name in Settings ▸ Shortcuts (Arc: "Open Little Arc or Peek in…").
-    public static let openInName = "Open Little Window or Peek in…"
+    public static let openInName = String(localized: "Open Little Window or Peek in…")
 
     /// Its title in the menu: the space the page would go to.
-    public static func openInTitle(space: String) -> String { "Open in \(space)" }
+    public static func openInTitle(space: String) -> String { String(localized: "Open in \(space)") }
 
     /// The row shows only while a Little Window or Peek with a page is in front.
     public static func showsOpenIn(littleWindowWithPage: Bool) -> Bool { littleWindowWithPage }
@@ -121,7 +121,7 @@ extension TabsMenu {
             // A Favorite comes out of Favorites with ⌘D, as a pinned tab comes out of Pinned.
             let unpins = f.selection == .pinned || f.selection == .favorite
             return RowState(enabled: tabWindow && f.selection != .none && f.window != .blank,
-                            title: unpins ? "Unpin Tab" : "Pin Tab")
+                            title: unpins ? String(localized: "Unpin Tab") : String(localized: "Pin Tab"))
         case "newFolder":
             return RowState(enabled: f.window != .blank && !f.makingSpace)
         case "nextTab", "previousTab":

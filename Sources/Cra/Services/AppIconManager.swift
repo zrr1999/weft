@@ -26,19 +26,19 @@ final class AppIconManager {
     /// by Provok (github.com/mat-up/cra-icons, MIT; sources in brand/arc-icons), then Cra's earlier alternates.
     /// Original is Gilad's, with the white border round the C like Segments (resources/AppIcon-Original.icon, PR #935).
     static let presets = [
-        Option(id: defaultID, name: "Segments"),
-        Option(id: "original", name: "Original"),
-        Option(id: "candy", name: "Candy"),
-        Option(id: "hologram", name: "Hologram"),
-        Option(id: "neon", name: "Neon"),
+        Option(id: defaultID, name: String(localized: "Segments")),
+        Option(id: "original", name: String(localized: "icon.original", defaultValue: "Original")),
+        Option(id: "candy", name: String(localized: "Candy")),
+        Option(id: "hologram", name: String(localized: "Hologram")),
+        Option(id: "neon", name: String(localized: "Neon")),
         Option(id: "fluted-glass", name: "Fluted Glass"),
-        Option(id: "schoolbook", name: "Schoolbook"),
-        Option(id: "colorful", name: "Colorful"),
-        Option(id: "canary", name: "Canary"),
+        Option(id: "schoolbook", name: String(localized: "Schoolbook")),
+        Option(id: "colorful", name: String(localized: "Colorful")),
+        Option(id: "canary", name: String(localized: "Canary")),
         Option(id: "early-birds", name: "Early Birds"),
-        Option(id: "midnight", name: "Midnight"),
-        Option(id: "mono", name: "Mono"),
-        Option(id: "violet", name: "Violet"),
+        Option(id: "midnight", name: String(localized: "Midnight")),
+        Option(id: "mono", name: String(localized: "Mono")),
+        Option(id: "violet", name: String(localized: "Violet")),
     ]
 
     // Shared with Sources/CraDockTile.

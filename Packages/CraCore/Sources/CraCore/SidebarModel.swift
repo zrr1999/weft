@@ -286,13 +286,13 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     public var displayTitle: String {
         if let t = title, !t.isEmpty { return t }
         if let tab {
-            if isEmptyTab { return "New Tab" }
+            if isEmptyTab { return String(localized: "New Tab") }
             if !tab.savedTitle.isEmpty { return tab.savedTitle }
             if let host = URL(string: tab.url)?.host { return host }
             return tab.url
         }
-        if isSplit { return "Split View" }
-        return "Untitled"
+        if isSplit { return String(localized: "Split View") }
+        return String(localized: "Untitled")
     }
 
     public static func split(parent: UUID?) -> SidebarItem {
@@ -436,7 +436,7 @@ public struct SidebarDocument: Codable, Equatable {
         let fav = SidebarItem.container(.favorites(spaceID: spaceID))
         let pinned = SidebarItem.container(.pinned(spaceID: spaceID))
         let today = SidebarItem.container(.today(spaceID: spaceID))
-        let space = Space(id: spaceID, title: "Personal", emoji: "🌱", theme: SpaceTheme.presets[0], favoritesContainerID: fav.id,
+        let space = Space(id: spaceID, title: String(localized: "Personal"), emoji: "🌱", theme: SpaceTheme.presets[0], favoritesContainerID: fav.id,
                           pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date())
         return SidebarDocument(spaceOrder: [spaceID], spaces: [space], items: [fav, pinned, today])
     }
@@ -497,12 +497,12 @@ public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable {
     }
     public var label: String {
         switch self {
-        case .twelveHours: return "12 hours"
-        case .twentyFourHours: return "24 hours"
-        case .sevenDays: return "7 days"
-        case .thirtyDays: return "30 days"
-        case .ninetyDays: return "90 days"
-        case .oneHundredEightyDays: return "180 days"
+        case .twelveHours: return String(localized: "12 hours")
+        case .twentyFourHours: return String(localized: "24 hours")
+        case .sevenDays: return String(localized: "7 days")
+        case .thirtyDays: return String(localized: "30 days")
+        case .ninetyDays: return String(localized: "90 days")
+        case .oneHundredEightyDays: return String(localized: "180 days")
         }
     }
 

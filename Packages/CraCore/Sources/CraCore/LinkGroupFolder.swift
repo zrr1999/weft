@@ -29,7 +29,7 @@ public enum LinkGroupFolder {
     public static func name(taken: Set<String>) -> String {
         var n = 1
         while taken.contains("Group \(n)") { n += 1 }
-        return "Group \(n)"
+        return String(localized: "Group \(n)")
     }
 
     /// A link group with one tab or none left goes away.

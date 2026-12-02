@@ -56,6 +56,10 @@ scripts/fetch-sparkle.sh
 source scripts/swift-sdk-args.sh
 SWIFT_ARGS+=("${SWIFT_SDK_ARGS[@]}")
 
+if [ -n "${CRA_LOCALIZATION_DIR:-}" ]; then
+  mkdir -p "$CRA_LOCALIZATION_DIR"
+  SWIFT_ARGS+=(-Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$CRA_LOCALIZATION_DIR")
+fi
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 
@@ -91,6 +95,7 @@ scripts/compile-app-icon.sh "$ICON_OUT" > /dev/null
 cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+scripts/compile-localizations.sh "$APP/Contents/Resources"
 # The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
 cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"

@@ -63,7 +63,7 @@ struct SpaceEditorView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text(existing == nil ? "New Space" : "Edit Space").font(.system(size: 16, weight: .semibold))
+            Text(existing == nil ? String(localized: "New Space") : String(localized: "Edit Space")).font(.system(size: 16, weight: .semibold))
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     preview
@@ -93,7 +93,7 @@ struct SpaceEditorView: View {
             HStack {
                 Button("Cancel") { onCancel() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(existing == nil ? "Create Space" : "Save") {
+                Button(existing == nil ? String(localized: "Create Space") : String(localized: "Save")) {
                     onSave(title.isEmpty ? "Space" : title, icon, theme, profile, trimmedProfileName, searchEngine.isEmpty ? nil : searchEngine)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -111,7 +111,7 @@ struct SpaceEditorView: View {
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
                     glyph(size: 15, color: theme.palette.textPrimary)
-                    Text(title.isEmpty ? "Space" : title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
+                    Text(title.isEmpty ? String(localized: "Space") : title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
                     Spacer(minLength: 0)
                 }
                 RoundedRectangle(cornerRadius: 6).fill(theme.palette.selectedFill).frame(height: 24)
@@ -202,12 +202,12 @@ struct SpaceEditorView: View {
 
     private var profileNote: String {
         if let existing, profile != .existing(existing.profileID) {
-            return "Each Profile has different browser data, so you might get logged out of some websites or need to re-install extensions. Open tabs in this space reload."
+            return String(localized: "Each Profile has different browser data, so you might get logged out of some websites or need to re-install extensions. Open tabs in this space reload.")
         }
         if profile == .new {
-            return "This Space will start fresh in your brand new Profile, signed out of every website."
+            return String(localized: "This Space will start fresh in your brand new Profile, signed out of every website.")
         }
-        return "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them."
+        return String(localized: "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them.")
     }
 }
 

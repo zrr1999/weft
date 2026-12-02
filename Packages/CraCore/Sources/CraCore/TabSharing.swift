@@ -1,3 +1,4 @@
+import Foundation
 /// A call sharing a tab (a page's getDisplayMedia, or casting a tab), the way Arc shows it, measured
 /// from a recording of Arc 1.173 with Google Meet (X DM, 19 Nov 2026):
 /// - the shared tab's sidebar row has a 2 pt yellow ring;
@@ -11,7 +12,7 @@ public enum TabSharing {
     /// The rings' width, on the row and on the card.
     public static let ringWidth: Double = 2
     /// Arc's tooltip on the button.
-    public static let shareInsteadHelp = "Share this tab instead"
+    public static let shareInsteadHelp = String(localized: "Share this tab instead")
     public static let shareInsteadSymbol = "rectangle.inset.filled.and.person.filled"
 
     /// What a page card's ring shows.

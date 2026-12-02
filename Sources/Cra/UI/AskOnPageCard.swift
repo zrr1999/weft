@@ -306,7 +306,7 @@ struct AskOnPageView: View {
                 }
             findControls
             if !state.inConversation {
-                iconButton("xmark", label: "Close") { controller?.onClose() }
+                iconButton("xmark", label: String(localized: "Close")) { controller?.onClose() }
             }
         }
         .padding(12).padding(.leading, 6)
@@ -327,8 +327,8 @@ struct AskOnPageView: View {
                     .lineLimit(1).truncationMode(.middle)
                     .help(countLabel).accessibilityLabel(countLabel)
                 if matches > 0 {
-                    iconButton("arrow.up", label: "Previous") { controller?.onFind(overlay.findQuery, false) }
-                    iconButton("arrow.down", label: "Next") { controller?.onFind(overlay.findQuery, true) }
+                    iconButton("arrow.up", label: String(localized: "Previous")) { controller?.onFind(overlay.findQuery, false) }
+                    iconButton("arrow.down", label: String(localized: "Next")) { controller?.onFind(overlay.findQuery, true) }
                 }
             }
             // Arc shows Ask with the field still empty (the reporter's capture); it asks once there is text.

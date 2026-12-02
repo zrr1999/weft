@@ -303,11 +303,11 @@ struct BrowseDemo: View {
     }
 
     private static let places = [
-        ("Eiffel Tower", "A must-see landmark, the Eiffel Tower offers stunning views of Paris. Visitors can explore different levels, with the summit providing the most breathtaking panorama.", "building.columns.fill"),
-        ("Louvre Museum", "Home to the Mona Lisa and countless other masterpieces, the Louvre is one of the world's largest and most visited art museums.", "paintpalette.fill"),
-        ("Sainte-Chapelle", "Known for its stunning stained glass windows, this chapel is a masterpiece of Gothic architecture on the Île de la Cité.", "sparkles"),
-        ("Château de Vincennes", "A medieval fortress located just outside Paris, offering a glimpse into France's royal past.", "shield.fill"),
-        ("Musée de l'Orangerie", "Famous for Monet's Water Lilies, this museum offers a serene art experience in the Tuileries Garden.", "leaf.fill"),
+        (String(localized: "Eiffel Tower"), String(localized: "A must-see landmark, the Eiffel Tower offers stunning views of Paris. Visitors can explore different levels, with the summit providing the most breathtaking panorama."), "building.columns.fill"),
+        (String(localized: "Louvre Museum"), String(localized: "Home to the Mona Lisa and countless other masterpieces, the Louvre is one of the world's largest and most visited art museums."), "paintpalette.fill"),
+        (String(localized: "Sainte-Chapelle"), String(localized: "Known for its stunning stained glass windows, this chapel is a masterpiece of Gothic architecture on the Île de la Cité."), "sparkles"),
+        (String(localized: "Château de Vincennes"), String(localized: "A medieval fortress located just outside Paris, offering a glimpse into France's royal past."), "shield.fill"),
+        (String(localized: "Musée de l'Orangerie"), String(localized: "Famous for Monet's Water Lilies, this museum offers a serene art experience in the Tuileries Garden."), "leaf.fill"),
     ]
 }
 
@@ -505,9 +505,9 @@ struct PinchDemo: View {
     }
 
     private static let points = [
-        ("Space Exploration and Progress", "star.circle.fill", "President Kennedy emphasized the rapid pace of technological advancement, highlighting the achievements and advancements made in a relatively short period of time."),
-        ("National Commitment to Space Exploration", "flag.circle.fill", "The speech conveyed the United States' commitment to space exploration, asserting its intention to lead the world in space exploration."),
-        ("Economic and Scientific Impact", "chart.line.uptrend.xyaxis.circle.fill", "President Kennedy discussed the economic and scientific impact of the space effort."),
+        (String(localized: "Space Exploration and Progress"), "star.circle.fill", String(localized: "President Kennedy emphasized the rapid pace of technological advancement, highlighting the achievements and advancements made in a relatively short period of time.")),
+        (String(localized: "National Commitment to Space Exploration"), "flag.circle.fill", String(localized: "The speech conveyed the United States' commitment to space exploration, asserting its intention to lead the world in space exploration.")),
+        (String(localized: "Economic and Scientific Impact"), "chart.line.uptrend.xyaxis.circle.fill", String(localized: "President Kennedy discussed the economic and scientific impact of the space effort.")),
     ]
 }
 

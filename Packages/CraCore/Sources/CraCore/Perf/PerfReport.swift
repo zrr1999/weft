@@ -266,7 +266,29 @@ public struct PerfProcessGroup: Codable, Equatable, Sendable {
 
 /// The Mac as a whole at the last sample.
 public struct PerfSystemSample: Codable, Equatable, Sendable {
-    public enum Pressure: String, Codable, Sendable { case normal, warning, critical, unknown }
+    public enum Pressure: String, Codable, Sendable {
+        case normal, warning, critical, unknown
+
+        public var label: String {
+            switch self {
+            case .normal: String(localized: "normal")
+            case .warning: String(localized: "warning")
+            case .critical: String(localized: "critical")
+            case .unknown: String(localized: "unknown")
+            }
+        }
+    }
+
+    public var thermalLabel: String {
+        switch thermalState {
+        case "nominal": String(localized: "nominal")
+        case "fair": String(localized: "fair")
+        case "serious": String(localized: "serious")
+        case "critical": String(localized: "critical")
+        case "unknown": String(localized: "unknown")
+        default: thermalState
+        }
+    }
 
     /// All cores together, 0–100.
     public var cpuPct: Double?

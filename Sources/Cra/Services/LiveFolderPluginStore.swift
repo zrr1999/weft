@@ -24,6 +24,18 @@ final class LiveFolderPluginStore {
 
     func isEnabled(_ id: String) -> Bool { !disabled.contains(id) }
 
+    private static let bundledStrings: [String: String] = {
+        guard let url = Bundle.main.url(forResource: "LiveFolderPlugins", withExtension: "strings"),
+              let data = try? Data(contentsOf: url),
+              let strings = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
+        else { return [:] }
+        return strings
+    }()
+
+    func displayText(_ text: String, for package: LiveFolderPluginPackage) -> String {
+        isBundled(package) ? Self.bundledStrings[text] ?? text : text
+    }
+
     func isBundled(_ package: LiveFolderPluginPackage) -> Bool {
         package.isInside(Bundle.main.resourceURL!)
     }
@@ -39,16 +51,16 @@ final class LiveFolderPluginStore {
     func install(_ directory: URL) async throws {
         let package = try LiveFolderPluginPackage(directory: directory)
         guard !packages.contains(where: { $0.manifest.id == package.manifest.id }) else {
-            throw LiveFolderPluginError.invalidManifest("A plugin with this ID is already installed")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "A plugin with this ID is already installed"))
         }
         guard package.manifest.legacySource == nil, package.manifest.legacyCommand == nil else {
-            throw LiveFolderPluginError.invalidManifest("Legacy migration metadata is reserved for bundled plugins")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Legacy migration metadata is reserved for bundled plugins"))
         }
         let data = try await invoke(package, method: "describe", input: Data("{}".utf8), origins: [], profile: nil)
         let presentation = try JSONDecoder().decode(LiveFolderPluginPresentation.self, from: data)
         try presentation.validate()
         guard NSImage(contentsOf: try package.resource(presentation.icon)) != nil else {
-            throw LiveFolderPluginError.invalidManifest("Invalid plugin icon")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid plugin icon"))
         }
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         let staging = Self.directory.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
@@ -60,7 +72,7 @@ final class LiveFolderPluginStore {
 
     func remove(_ package: LiveFolderPluginPackage) async throws {
         guard !isBundled(package), package.directory.deletingLastPathComponent() == Self.directory.resolvingSymlinksInPath().standardizedFileURL else {
-            throw LiveFolderPluginError.invalidManifest("Only installed user plugins can be removed")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Only installed user plugins can be removed"))
         }
         try FileManager.default.trashItem(at: package.directory, resultingItemURL: nil)
         await reload()
@@ -131,7 +143,7 @@ final class LiveFolderPluginStore {
             do {
                 if !package.isInside(builtin),
                    package.manifest.legacySource != nil || package.manifest.legacyCommand != nil {
-                    throw LiveFolderPluginError.invalidManifest("Legacy migration metadata is reserved for bundled plugins")
+                    throw LiveFolderPluginError.invalidManifest(String(localized: "Legacy migration metadata is reserved for bundled plugins"))
                 }
                 guard isEnabled(package.manifest.id) else { continue }
                 let data = try await invoke(package, method: "describe", input: Data("{}".utf8), origins: [], profile: nil)
@@ -139,7 +151,7 @@ final class LiveFolderPluginStore {
                 try presentation.validate()
                 let iconURL = try package.resource(presentation.icon)
                 guard let icon = NSImage(contentsOf: iconURL) else {
-                    throw LiveFolderPluginError.invalidManifest("Invalid plugin icon")
+                    throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid plugin icon"))
                 }
                 icon.isTemplate = true
                 loadedEntries[package.manifest.id] = Entry(package: package, presentation: presentation, icon: icon)
@@ -148,7 +160,7 @@ final class LiveFolderPluginStore {
         entries = loadedEntries
         KeyBindingRegistry.shared.setPluginActions(loadedEntries.values.sorted { $0.package.manifest.name < $1.package.manifest.name }.map { entry in
             let manifest = entry.package.manifest
-            return KeyAction(id: Self.commandID(entry), name: manifest.command?.title ?? "Add \(manifest.name) Live Folder",
+            return KeyAction(id: Self.commandID(entry), name: manifest.command.map { displayText($0.title, for: entry.package) } ?? String(localized: "Add \(manifest.name) Live Folder"),
                              section: .file, shortcuts: [], triggers: manifest.command?.triggers ?? [manifest.name])
         })
         failures = errors
@@ -160,6 +172,7 @@ final class LiveFolderPluginStore {
                 isCurrent: @escaping @MainActor @Sendable () -> Bool = { true }) async throws -> Data {
         let executable = Self.executable
         let id = package.manifest.id
+        let translations = isBundled(package) ? Self.bundledStrings : [:]
         // The helper's pipe and each session request block their thread until the answer comes (up
         // to the 30 s deadline): a queue of their own, not Swift's cooperative pool, which has a
         // thread per core and stalls every other task in Cra while they are all waiting.
@@ -167,7 +180,7 @@ final class LiveFolderPluginStore {
             Self.queue.async {
                 continuation.resume(with: Result {
                     try LiveFolderPluginProcess.invoke(executable: executable, script: package.script, method: method,
-                        input: input, origins: origins) { request in
+                        input: input, origins: origins, translations: translations) { request in
                             try Self.fetch(request, origins: origins, profile: profile, pluginID: id, isCurrent: isCurrent)
                         }
                 })
@@ -216,7 +229,7 @@ final class LiveFolderPluginStore {
             }
             return response
         }
-        throw LiveFolderPluginError.executionFailed("Too many session redirects")
+        throw LiveFolderPluginError.executionFailed(String(localized: "Too many session redirects"))
     }
 }
 
@@ -234,11 +247,11 @@ private final class PluginSessionResponse: @unchecked Sendable {
 
     func wait() throws -> LiveFolderPluginResponse {
         guard ready.wait(timeout: .now() + 40) == .success else {
-            throw LiveFolderPluginError.executionFailed("Session request timed out")
+            throw LiveFolderPluginError.executionFailed(String(localized: "Session request timed out"))
         }
         lock.lock()
         defer { lock.unlock() }
-        guard let response else { throw LiveFolderPluginError.executionFailed("Missing session response") }
+        guard let response else { throw LiveFolderPluginError.executionFailed(String(localized: "Missing session response")) }
         return response
     }
 }

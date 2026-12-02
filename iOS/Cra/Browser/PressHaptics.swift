@@ -23,7 +23,7 @@ enum PressHaptics {
         let counter = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
         counter.isAccessibilityElement = true
         counter.accessibilityIdentifier = "haptic-count"
-        counter.accessibilityLabel = "Haptics played"
+        counter.accessibilityLabel = String(localized: "Haptics played")
         counter.accessibilityValue = "\(total)"
         counter.isUserInteractionEnabled = false
         view.addSubview(counter)

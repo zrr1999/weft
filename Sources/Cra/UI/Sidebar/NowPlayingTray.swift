@@ -547,12 +547,12 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         }
         // Arc's own glyph, `pip` at 12 pt (Arc 1.173 binary); Cra's two overlapping squares didn't
         // read as Picture in Picture (#434).
-        pip = button("pip", 12, "Open Picture in Picture", .pictureInPicture)
-        close = button("xmark", 14, "Close Mini Player", .dismiss)
-        previous = button("backward.end.fill", 13.5, "Previous Track", .previous)
-        playPause = button("pause.fill", 13.5, "Pause", .togglePlayback)
-        next = button("forward.end.fill", 13.5, "Next Track", .next)
-        volume = button("speaker.wave.3.fill", 14, "Adjust Tab Volume", .toggleMute)
+        pip = button("pip", 12, String(localized: "Open Picture in Picture"), .pictureInPicture)
+        close = button("xmark", 14, String(localized: "Close Mini Player"), .dismiss)
+        previous = button("backward.end.fill", 13.5, String(localized: "Previous Track"), .previous)
+        playPause = button("pause.fill", 13.5, String(localized: "Pause"), .togglePlayback)
+        next = button("forward.end.fill", 13.5, String(localized: "Next Track"), .next)
+        volume = button("speaker.wave.3.fill", 14, String(localized: "Adjust Tab Volume"), .toggleMute)
         fill = NowPlayingFillView(colors: colors)
         super.init(frame: .zero)
         wantsLayer = true
@@ -561,7 +561,7 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         layer?.masksToBounds = true
         addSubview(fill)
         icon.onClick = { perform(.show) }
-        _ = ArcTooltipAnchorView.attach(to: icon, help: "Back to Tab")
+        _ = ArcTooltipAnchorView.attach(to: icon, help: String(localized: "Back to Tab"))
         // Arc: clicking the title row (titleRowClicked) goes back to the tab.
         titleRow.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(titleClicked)))
         slider.isHidden = true
@@ -606,12 +606,12 @@ final class NowPlayingCardView: NSView, NowPlayingCard {
         title.stringValue = m.title
         icon.image = m.icon
         if old?.playing != m.playing {
-            playPause.setSymbol(m.playing ? "pause.fill" : "play.fill", iconSize: 13.5, help: m.playing ? "Pause" : "Play")
+            playPause.setSymbol(m.playing ? "pause.fill" : "play.fill", iconSize: 13.5, help: m.playing ? String(localized: "Pause") : String(localized: "Play"))
         }
         // Arc: three waves, one wave below half volume, none at zero; a muted tab shows the slash.
         if old.map({ $0.muted != m.muted || $0.volume != m.volume }) ?? true {
             let symbol = m.muted ? "speaker.slash.fill" : m.volume <= 0 ? "speaker.fill" : m.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"
-            volume.setSymbol(symbol, iconSize: 14, help: "Adjust Tab Volume")
+            volume.setSymbol(symbol, iconSize: 14, help: String(localized: "Adjust Tab Volume"))
         }
         if !slider.isTracking { slider.value = m.volume }
         pip.isHidden = !m.hasVideo

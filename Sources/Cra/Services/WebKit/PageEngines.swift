@@ -83,12 +83,12 @@ enum PageEngines {
     /// its extensions don't run there and it signs in on its own.
     static func protectedMediaService(of browser: CraBrowser) -> String? {
         guard let page = browser as? WebKitBrowser else { return nil }
-        return page.serviceName.isEmpty ? "This site" : page.serviceName
+        return page.serviceName.isEmpty ? String(localized: "This site") : page.serviceName
     }
 
     /// What the Site Control Center's card and the dimmed extension buttons call a page that moved
     /// to WebKit for one protected video of a mixed site (the rest of YouTube is Chromium's).
-    static let switchedVideoName = "This video"
+    static let switchedVideoName = String(localized: "This video")
 
     /// The page is in WebKit's own fullscreen window, which covers Cra's (Chromium's fullscreen
     /// is Cra's window going fullscreen).
@@ -158,6 +158,6 @@ enum PageEngines {
 extension ExtensionStore {
     /// The tooltip of an extension button dimmed on a WebKit page ("Extensions don’t run on Spotify").
     nonisolated static func offOnProtectedMedia(_ service: String) -> String {
-        "Extensions don’t run on \(service == "This site" || service == PageEngines.switchedVideoName ? service.lowercased() : service)"
+        String(localized: "Extensions don’t run on \(service == "This site" || service == PageEngines.switchedVideoName ? service.lowercased() : service)")
     }
 }

@@ -16,15 +16,24 @@ public enum MobileAppIcon: String, CaseIterable, Identifiable {
     public var label: String {
         switch self {
         case .segments: return "weft"
-        case .flutedGlass: return "Fluted Glass"
-        case .earlyBirds: return "Early Birds"
-        default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        case .flutedGlass: return String(localized: "Fluted Glass")
+        case .earlyBirds: return String(localized: "Early Birds")
+        case .original: return String(localized: "icon.original", defaultValue: "Original")
+        case .midnight: return String(localized: "Midnight")
+        case .mono: return String(localized: "Mono")
+        case .violet: return String(localized: "Violet")
+        case .candy: return String(localized: "Candy")
+        case .hologram: return String(localized: "Hologram")
+        case .neon: return String(localized: "Neon")
+        case .schoolbook: return String(localized: "Schoolbook")
+        case .colorful: return String(localized: "Colorful")
+        case .canary: return String(localized: "Canary")
         }
     }
 
     /// The alternate icon's name for iOS (its set in the asset catalog, `AppIcon-<Label>`); nil is the app's own icon.
     public var alternateName: String? {
-        self == .segments ? nil : "AppIcon-" + label.replacingOccurrences(of: " ", with: "")
+        self == .segments ? nil : "AppIcon-" + rawValue.split(separator: "-").map { $0.capitalized }.joined()
     }
 
     /// The picture the picker shows.
@@ -100,35 +109,35 @@ public enum MobileOnboarding {
 
     /// Titles as Arc Search 1.49 sets them (Victor's recording), with the italic words between
     /// asterisks (Markdown, as SwiftUI's Text reads it); `plain(_:)` gives the words alone.
-    public static let welcomeTitle = "Get what you want *twice* as fast."
-    public static let meetTitle = "Meet your new favorite browser"
+    public static let welcomeTitle = String(localized: "Get what you want *twice* as fast.")
+    public static let meetTitle = String(localized: "Meet your new favorite browser")
     public static let cards = [
-        Card(title: "Protect your privacy", detail: "weft blocks all creepy trackers", symbol: "hand.raised.fill"),
-        Card(title: "Auto-archives old tabs", detail: "No more virtual dust bunnies", symbol: "archivebox.fill"),
-        Card(title: "Keep your logins", detail: "Passwords carry over from Safari", symbol: "key.fill"),
-        Card(title: "Navigate faster", detail: "Swipe anywhere to go back", symbol: "hand.point.up.left.fill"),
+        Card(title: String(localized: "Protect your privacy"), detail: String(localized: "weft blocks all creepy trackers"), symbol: "hand.raised.fill"),
+        Card(title: String(localized: "Auto-archives old tabs"), detail: String(localized: "No more virtual dust bunnies"), symbol: "archivebox.fill"),
+        Card(title: String(localized: "Keep your logins"), detail: String(localized: "Passwords carry over from Safari"), symbol: "key.fill"),
+        Card(title: String(localized: "Navigate faster"), detail: String(localized: "Swipe anywhere to go back"), symbol: "hand.point.up.left.fill"),
     ]
-    public static let browseTitle = "Let weft *search* and *summarize for you*"
+    public static let browseTitle = String(localized: "Let weft *search* and *summarize for you*")
     /// What the phone in the Browse for Me step says over its search sheet, arrow to the first chip.
-    public static let browseTryIt = "Try it!"
+    public static let browseTryIt = String(localized: "Try it!")
     /// Arc Search's sample queries, in the order of its step (the recording, 0:12).
-    public static let sampleQueries = ["things to do in paris", "vegetarian dinner ideas", "who are the beatles", "risotto vs paella",
-                                       "romantic shakespearean reply"]
-    public static let pinchTitle = "*Pinch* to summarize any web page"
-    public static let iconTitle = "Pick an icon for your *home screen*"
-    public static let blockingTitle = "Get what you need, without the noise"
-    public static let blockingSwitch = "Block Ads and Trackers"
+    public static let sampleQueries = [String(localized: "things to do in paris"), String(localized: "vegetarian dinner ideas"), String(localized: "who are the beatles"), String(localized: "risotto vs paella"),
+                                       String(localized: "romantic shakespearean reply")]
+    public static let pinchTitle = String(localized: "*Pinch* to summarize any web page")
+    public static let iconTitle = String(localized: "Pick an icon for your *home screen*")
+    public static let blockingTitle = String(localized: "Get what you need, without the noise")
+    public static let blockingSwitch = String(localized: "Block Ads and Trackers")
     /// The last step (the recording, 1:06): a pale page, the app's icon, these words, "Set as
     /// Default Browser" and "Skip".
-    public static let defaultBrowserTitle = "Never see another ad."
-    public static let defaultBrowserBody = "Make sure links from messages and other apps also open in weft, with adblock, every time."
-    public static let defaultBrowserSkip = "Skip"
+    public static let defaultBrowserTitle = String(localized: "Never see another ad.")
+    public static let defaultBrowserBody = String(localized: "Make sure links from messages and other apps also open in weft, with adblock, every time.")
+    public static let defaultBrowserSkip = String(localized: "Skip")
     /// "Set as Default Browser" brings up an inset sheet with the way there.
-    public static let howToTitle = "How to change your default browser"
-    public static let howToBody = "Set weft as your default to automatically open links from other apps."
-    public static let defaultBrowserSteps = ["1. Open weft in Settings", "2. Tap on \u{201C}Default Browser App\u{201D}", "3. Select weft"]
-    public static let howToOpen = "Open weft in Settings"
-    public static let howToLater = "Maybe later"
+    public static let howToTitle = String(localized: "How to change your default browser")
+    public static let howToBody = String(localized: "Set weft as your default to automatically open links from other apps.")
+    public static let defaultBrowserSteps = [String(localized: "1. Open weft in Settings"), String(localized: "2. Tap on \u{201C}Default Browser App\u{201D}"), String(localized: "3. Select weft")]
+    public static let howToOpen = String(localized: "Open weft in Settings")
+    public static let howToLater = String(localized: "Maybe later")
 
     /// The words of a title without its emphasis marks.
     public static func plain(_ title: String) -> String { title.replacingOccurrences(of: "*", with: "") }
@@ -137,9 +146,9 @@ public enum MobileOnboarding {
     /// (until then "Skip" sits at the top right, as in Arc Search's Pinch step).
     public static func buttonTitle(for step: Step) -> String {
         switch step {
-        case .blocking: return "Let\u{2019}s go"
-        case .defaultBrowser: return "Set as Default Browser"
-        default: return "Next"
+        case .blocking: return String(localized: "Let\u{2019}s go")
+        case .defaultBrowser: return String(localized: "Set as Default Browser")
+        default: return String(localized: "Next")
         }
     }
 

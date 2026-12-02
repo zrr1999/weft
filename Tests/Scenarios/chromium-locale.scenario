@@ -1,6 +1,6 @@
 # Chromium's language follows macOS's, as in Chrome and Arc (#167): its own pages and dialogs, and the language
 # extensions show (chrome.i18n picks their _locales by it). On the Chrome engine Chromium took the language from
-# Cra's app bundle, which carries no translations, so it stayed English whatever macOS was set to (GitHub #484).
+# Cra's then-English-only app bundle and stayed English whatever macOS was set to (GitHub #484).
 # Here macOS's language is Chinese (Simplified) for Cra alone.
 # promise: #484
 budget rss=600

@@ -757,11 +757,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// window_dialog_sheet_visible, active tabs). Little Windows go to the Library on quit,
     /// so an open one waits too.
     func autoUpdateBlocker() -> String? {
-        if DownloadHistory.shared.hasRunningDownloads { return "a download is in progress" }
-        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }) { return "a dialog is open" }
-        if !littleWindows.isEmpty { return "a Little Window is open" }
-        if PictureInPictureChrome.shared.isPlaying { return "Picture in Picture is playing" }
-        if main.isImportVisible { return "the import is open" }
+        if DownloadHistory.shared.hasRunningDownloads { return String(localized: "a download is in progress") }
+        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }) { return String(localized: "a dialog is open") }
+        if !littleWindows.isEmpty { return String(localized: "a Little Window is open") }
+        if PictureInPictureChrome.shared.isPlaying { return String(localized: "Picture in Picture is playing") }
+        if main.isImportVisible { return String(localized: "the import is open") }
         return nil
     }
 
@@ -769,17 +769,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Cra's). Also asked before Install and Relaunch restarts into an update (#272).
     func confirmQuitCancellingDownloads() -> Bool {
         CraLog.note("quit asks: downloads in progress")
-        let alert = AppDialog(title: "Downloads in progress",
-                              message: "There are downloads in progress. Closing the application will cancel them.",
-                              actions: [DialogAction("Close weft"), DialogAction("Keep browsing", role: .cancel)],
+        let alert = AppDialog(title: String(localized: "Downloads in progress"),
+                              message: String(localized: "There are downloads in progress. Closing the application will cancel them."),
+                              actions: [DialogAction(String(localized: "Close weft")), DialogAction(String(localized: "Keep browsing"), role: .cancel)],
                               icon: .application)
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func confirmQuit() -> Bool {
         CraLog.note("quit asks: Quit Cra?")
-        let alert = AppDialog(title: "Quit weft?",
-                              actions: [DialogAction("Quit"), .cancel, DialogAction("Quit, and don’t ask again", role: .secondary)],
+        let alert = AppDialog(title: String(localized: "Quit weft?"),
+                              actions: [DialogAction(String(localized: "Quit")), .cancel, DialogAction(String(localized: "Quit, and don’t ask again"), role: .secondary)],
                               icon: .application, buttonSpacing: 45.5)
         switch alert.runModal() {
         case .alertFirstButtonReturn: return true
@@ -798,11 +798,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let pages = ChromeCommandPages.order(front: main.currentBrowser, sameWindow: main.browsers.runtimes.values.map(\.browser),
                                              elsewhere: elsewhere)
         if let page = pages.first(where: { $0.runChromeCommand("IDC_TASK_MANAGER") }) {
-            CraLog.note("task manager: opened from \(page === main.currentBrowser ? "the page in front" : "another open page")")
+            CraLog.note("task manager: opened from \(page === main.currentBrowser ? String(localized: "the page in front") : String(localized: "another open page"))")
             return
         }
         CraLog.note("task manager: no page open, \"Open a Page First\"")
-        main.showToast("Open a Page First")
+        main.showToast(String(localized: "Open a Page First"))
     }
 
     func openExternalURL(_ url: String) {
@@ -813,7 +813,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if BoostInstall.isBoostLink(url) {
             main.showWindow(nil)
             if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
-            BoostInstall.offer(url, over: main.window, from: "another app")
+            BoostInstall.offer(url, over: main.window, from: String(localized: "another app"))
             return
         }
         // An easel's Open in Cra (crabrowser.app/easel): asked about first, as a boost is.
@@ -881,7 +881,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menu.addItem(.separator())
         menu.addItem(item("settings"))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit weft", action: #selector(quitFromMenuBar), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Quit weft"), action: #selector(quitFromMenuBar), keyEquivalent: "").target = self
     }
 
     /// The menu bar item's Quit, and `cra://debug?quit=1`: Cra quits for real.
@@ -1176,7 +1176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        for (title, id) in [("New Window", "newWindow"), ("New Incognito Window", "newIncognitoWindow")] {
+        for (title, id) in [(String(localized: "New Window"), "newWindow"), (String(localized: "New Incognito Window"), "newIncognitoWindow")] {
             let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
             item.representedObject = id
             item.target = self
@@ -2883,10 +2883,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
+            if let id = dict["commandBarRow"] {
+                let row = main.commandBar.result.items.firstIndex { $0.id == id }
+                let layout = row.map { main.debugCommandBarRow($0) } ?? "none"
+                CraLog.note("command bar row \(id): \(layout)")
+                return
+            }
             // commandBarPill=<n>: "command bar pill <n>: lead=… tile=… pill=<emoji> <name> gap=… height=…", the open bar's
             // n-th row as drawn: a space's row is Arc's "Focus on" with the space in a pill (CommandBarSpaceRow).
             if let n = dict["commandBarPill"].flatMap(Int.init) {
-                CraLog.note("command bar pill \(n): \(main.debugCommandBarPill(n))")
+                CraLog.note("command bar pill \(n): \(main.debugCommandBarRow(n))")
                 return
             }
             // commandBarMove=<n> (#805): the open bar's selection moved n rows, as n presses of ↓ (↑ for a negative n) do.
@@ -4183,7 +4189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // again (hold=1 leaves it up). #990: Arc's light sheet in Light mode, its dark one in Dark.
             if let label = dict["dialogLook"] {
                 guard let window = main.window else { CraLog.note("dialog look \(label): no window"); return }
-                let dialog = AppDialog(title: "Quit weft?", actions: [DialogAction("Quit"), .cancel, DialogAction("Quit, and don’t ask again", role: .secondary)],
+                let dialog = AppDialog(title: String(localized: "Quit weft?"), actions: [DialogAction(String(localized: "Quit")), .cancel, DialogAction(String(localized: "Quit, and don’t ask again"), role: .secondary)],
                                        icon: .application, buttonSpacing: 45.5)
                 dialog.present(over: window) { _ in }
                 CraLog.note("dialog look \(label): \(dialog.debugLook)")
@@ -4446,9 +4452,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func flippingTitle(_ id: String) -> String? {
         guard let main = self.main else { return nil }
         switch id {
-        case "toggleSidebar": return main.sidebarVisible ? "Hide Sidebar" : "Show Sidebar"
-        case "toggleToolbar": return store.settings.showToolbar ? "Hide Toolbar" : "Show Toolbar"
-        case "collapsePinned": return store.isPinnedCollapsed(main.focusedSpaceID) ? "Expand Pinned Tabs" : "Collapse Pinned Tabs"
+        case "toggleSidebar": return main.sidebarVisible ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar")
+        case "toggleToolbar": return store.settings.showToolbar ? String(localized: "Hide Toolbar") : String(localized: "Show Toolbar")
+        case "collapsePinned": return store.isPinnedCollapsed(main.focusedSpaceID) ? String(localized: "Expand Pinned Tabs") : String(localized: "Collapse Pinned Tabs")
         default: return nil
         }
     }
@@ -4503,22 +4509,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "toggleDeveloperMode":
             let url = keyLittleWindow.map { $0.hasPage ? $0.currentURL : nil } ?? store.selectedTab?.tab?.url
             let on = url.map { store.settings.isDeveloperMode(url: $0) } ?? false
-            item.title = on ? "Turn off Developer Mode for this Site" : "Turn on Developer Mode for this Site"
+            item.title = on ? String(localized: "Turn off Developer Mode for this Site") : String(localized: "Turn on Developer Mode for this Site")
         case "pinTab":
-            item.title = store.selectedTabID.map { store.isPinned($0) ? "Unpin Tab" : "Pin Tab" } ?? "Pin/Unpin Tab"
+            item.title = store.selectedTabID.map { store.isPinned($0) ? String(localized: "Unpin Tab") : String(localized: "Pin Tab") } ?? String(localized: "Pin/Unpin Tab")
             return !main.isBlank  // a Blank Window has no pinned section (Arc)
         case "setDefaultBrowser":
             SystemIntegration.shared.refresh()
             return !SystemIntegration.shared.isDefaultBrowser
         case "pictureInPicture":
             let browser = keyLittleWindow.map { $0.browser } ?? main.currentBrowser
-            item.title = browser?.isInPictureInPicture == true ? "Exit Picture in Picture" : "Picture in Picture"
+            item.title = browser?.isInPictureInPicture == true ? String(localized: "Exit Picture in Picture") : String(localized: "Picture in Picture")
         // Arc: Tabs ▸ "Open in <space>", there only while a Little Window or Peek is in front.
         case TabsMenu.openIn:
             let little = keyLittleWindow.flatMap { $0.hasPage ? $0 : nil }
             item.isHidden = !TabsMenu.showsOpenIn(littleWindowWithPage: little != nil)
             if let space = little?.openInSpace {
-                let title = SpaceMenuTitle.named(space.title, prefix: "Open in ")
+                let title = SpaceMenuTitle.named(space.title) { String(localized: "Open in \($0)") }
                 SpaceMenuTitle.apply(title, to: item)
                 item.image = SpaceMenuIcon.image(for: space)
             }
@@ -4884,8 +4890,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard useBoth.pageKept(action.id, pressedAt: pressedAt, now: now, offerTime: ShinyToast.visibleFor) else { return }
             CraLog.note("shortcut \(action.id): the page kept it, Use Both offers the next press")
             let keys = bindings.action(action.id)?.primary?.display ?? ""
-            let edit = ShinyToast.Action(title: "Edit the shortcut") { [weak self] in self?.showShortcutSettings(action.id) }
-            let text = "Press \(keys) again to \(action.name.trimmingCharacters(in: CharacterSet(charactersIn: "…")))"
+            let edit = ShinyToast.Action(title: String(localized: "Edit the shortcut")) { [weak self] in self?.showShortcutSettings(action.id) }
+            let text = String(localized: "Press \(keys) again to \(action.name.trimmingCharacters(in: CharacterSet(charactersIn: "…")))")
             // The page is a child window of the browser window or Little Window it shows in.
             var w = window
             while let x = w {
@@ -5060,15 +5066,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let urls = ids.compactMap { store.item($0)?.tab?.url }
             if urls.count > 1 {
                 copy(CleanURL.links(urls))
-                main.showToast("Copied item links")  // Arc's wording, lower case as in Arc
+                main.showToast(String(localized: "Copied item links"))  // Arc's wording, lower case as in Arc
             } else if let url = urls.first.map(CleanURL.withoutTrackers) {
                 copy(url)
-                main.showToast("Copied Current URL", action: .share(url))
+                main.showToast(String(localized: "Copied Current URL"), action: .share(url))
             }
         case "copyURLMarkdown":
             if let c = current, let it = store.item(c), let url = it.tab?.url {
                 copy("[\(it.displayTitle)](\(CleanURL.withoutTrackers(url)))")
-                main.showToast("Copied URL as Markdown")
+                main.showToast(String(localized: "Copied URL as Markdown"))
             }
         case "copyURLQuote": main.copyURLAsQuote()
         case "pasteAndGo":
@@ -5087,7 +5093,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let held = NSApp.currentEvent.map { $0.type == .keyDown && $0.modifierFlags.contains(.command) } ?? false
             main.openExtensions(commandHeld: held) { [bindings] e in bindings.action(for: e)?.id == "openExtensions" }
         case "manageExtensions": main.openExtensionsPage()
-        case "cast": if main.currentBrowser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { main.showToast("Nothing to Cast") }
+        case "cast": if main.currentBrowser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { main.showToast(String(localized: "Nothing to Cast")) }
         case "taskManager": openTaskManager()
         case "showArchive": main.showLibrary(.archive)
         case "clearArchive": store.clearArchive()
@@ -5108,7 +5114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             SoftwareUpdater.shared.openReleaseNotes()
         case "copyAppInfo":
             copy(appInfo())
-            main.showToast("Copied weft Info!")  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
+            main.showToast(String(localized: "Copied weft Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
         case "print": main.currentBrowser?.print()
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
@@ -5253,7 +5259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         copy(CraVersion.line(short: info?["CFBundleShortVersionString"] as? String ?? "dev",
                              build: info?["CFBundleVersion"] as? String ?? "",
                              engine: EngineVersion.label(chromium: CraCEFRuntime.chromiumVersion(), cef: CraCEFRuntime.cefVersion())))
-        settingsController?.showToast("weft version copied to clipboard", colors: ShinyToast.colors(main.focusedSpace.theme))
+        settingsController?.showToast(String(localized: "weft version copied to clipboard"), colors: ShinyToast.colors(main.focusedSpace.theme))
     }
 
     private func copy(_ s: String) {
@@ -5264,13 +5270,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func confirmDeleteSpace(_ space: Space, in window: NSWindow? = nil) {
         let window = window ?? main?.window ?? AppDialog.parentWindow
         guard store.spaceOrder.count > 1 else {
-            let a = AppDialog(title: "You need at least one space.")
+            let a = AppDialog(title: String(localized: "You need at least one space."))
             a.runModal(over: window)
             return
         }
-        let a = AppDialog(title: "Delete your “\(space.title)” Space?",
-                          message: "This will archive all the tabs and folders inside it.",
-                          actions: [DialogAction("Delete", role: .destructive), .cancel])
+        let a = AppDialog(title: String(localized: "Delete your “\(space.title)” Space?"),
+                          message: String(localized: "This will archive all the tabs and folders inside it."),
+                          actions: [DialogAction(String(localized: "Delete"), role: .destructive), .cancel])
         if a.runModal(over: window) == .alertFirstButtonReturn { store.deleteSpace(space.id) }
     }
 
@@ -5378,9 +5384,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return m
     }
 
-    private func std(_ title: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
+    private func std(_ title: String.LocalizationValue, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
                      beforePage: Bool = false) -> NSMenuItem {
-        let m = NSMenuItem(title: title, action: sel, keyEquivalent: key)
+        let m = NSMenuItem(title: String(localized: title), action: sel, keyEquivalent: key)
         m.keyEquivalentModifierMask = mods
         if beforePage { nativePageShortcuts.append(m) }
         return m
@@ -5391,7 +5397,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let menubar = NSMenu()
 
         let appMenu = NSMenu(title: "weft")
-        appMenu.addItem(withTitle: "About weft", action: #selector(showAbout), keyEquivalent: "").target = self
+        appMenu.addItem(withTitle: String(localized: "About weft"), action: #selector(showAbout), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(item("settings"))
         let setDefault = item("setDefaultBrowser")
@@ -5410,14 +5416,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menubar.addItem(submenu: appMenu, title: "weft")
 
         // Arc's File menu, its sections and rows (FileMenu, #279).
-        let file = NSMenu(title: "File")
+        let file = NSMenu(title: String(localized: "File"))
         for (i, section) in FileMenu.sections.enumerated() {
             if i > 0 { file.addItem(.separator()) }
             for id in section { file.addItem(item(id)) }
         }
         menubar.addItem(submenu: file, title: "File")
 
-        let edit = NSMenu(title: "Edit")
+        let edit = NSMenu(title: String(localized: "Edit"))
         edit.addItem(std("Undo", Selector(("undo:")), "z"))
         edit.addItem(std("Redo", Selector(("redo:")), "z", [.command, .shift]))
         edit.addItem(.separator())
@@ -5430,18 +5436,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         edit.addItem(std("Delete", #selector(NSText.delete(_:))))
         edit.addItem(std("Select All", #selector(NSText.selectAll(_:)), "a"))
         edit.addItem(.separator())
-        let find = NSMenu(title: "Find")
+        let find = NSMenu(title: String(localized: "Find"))
         for id in ["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"] { find.addItem(item(id)) }
         edit.addItem(submenu: find, title: "Find")
         menubar.addItem(submenu: edit, title: "Edit")
 
-        let view = NSMenu(title: "View")
+        let view = NSMenu(title: String(localized: "View"))
         // Arc: View ▸ Appearance ▸ "Websites, Easels, and Notes will use:" Automatic / Light / Dark.
-        let appearance = NSMenu(title: "Appearance")
-        appearance.addItem(withTitle: "Websites will use:", action: nil, keyEquivalent: "").isEnabled = false
+        let appearance = NSMenu(title: String(localized: "Appearance"))
+        appearance.addItem(withTitle: String(localized: "Websites will use:"), action: nil, keyEquivalent: "").isEnabled = false
         for a in WebsiteAppearance.allCases {
             let m = item("appearance" + a.title)
-            m.title = a.title
+            m.title = NSLocalizedString(a.title, comment: "Website appearance in the View menu")
             appearance.addItem(m)
         }
         view.addItem(submenu: appearance, title: "Appearance")
@@ -5460,7 +5466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Arc's order: Add, Close, Separate, Expand Current Split (Cra's Flip after them).
         for id in ["addSplitView", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
         view.addItem(.separator())
-        let dev = NSMenu(title: "Developer")
+        let dev = NSMenu(title: String(localized: "Developer"))
         for id in ["viewSource", "devTools", "inspectElement", "jsConsole"] { dev.addItem(item(id)) }
         dev.addItem(item("allowAppleEventsJavaScript"))
         dev.addItem(.separator())
@@ -5472,14 +5478,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         menubar.addItem(submenu: spacesMenu.makeMenu(), title: "Spaces")
 
-        let tabs = NSMenu(title: "Tabs")
+        let tabs = NSMenu(title: String(localized: "Tabs"))
         tabsMenu = tabs
         // Arc's three groups (#622); Open in <space> shows only while a Little Window or Peek is in front (#279).
         for (i, section) in TabsMenu.sections.enumerated() {
             if i > 0 { tabs.addItem(.separator()) }
             for id in section {
                 let row = item(id)
-                if id == "newFolder" { row.title = "New Folder…" }
+                if id == "newFolder" { row.title = String(localized: "New Folder…") }
                 tabs.addItem(row)
             }
         }
@@ -5493,7 +5499,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         menubar.addItem(submenu: tabs, title: "Tabs")
 
-        let archive = NSMenu(title: "Archive")
+        let archive = NSMenu(title: String(localized: "Archive"))
         archive.addItem(item("goBack")); archive.addItem(item("goForward"))
         archive.addItem(.separator())
         for id in ["viewArchive", "showArchive", "clearArchive"] { archive.addItem(item(id)) }
@@ -5502,7 +5508,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Dia: Extensions sits just before Window.
         menubar.addItem(submenu: extensionsMenu.makeMenu(), title: "Extensions")
 
-        let window = NSMenu(title: "Window")
+        let window = NSMenu(title: String(localized: "Window"))
         window.addItem(item("stayOnTop"))
         window.addItem(std("Minimize Window", #selector(NSWindow.performMiniaturize(_:)), "m", beforePage: true))
         window.addItem(std("Zoom", #selector(NSWindow.performZoom(_:))))
@@ -5515,13 +5521,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menubar.addItem(submenu: window, title: "Window")
         NSApp.windowsMenu = window
 
-        let help = NSMenu(title: "Help")
+        let help = NSMenu(title: String(localized: "Help"))
         help.addItem(withTitle: EngineVersion.label(chromium: CraCEFRuntime.chromiumVersion(), cef: CraCEFRuntime.cefVersion()), action: nil, keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(item("essentialShortcuts"))
         help.addItem(item("releaseNotes"))
-        for (title, url) in [("weft on GitHub", ShareCra.link), ("Upstream Cra Help", "https://crabrowser.app/help"),
-                             ("Upstream Cra Release Notes", "https://crabrowser.app/release-notes"), ("Support Upstream Cra…", "https://crabrowser.app/support")] {
+        for (title, url) in [(String(localized: "weft on GitHub"), ShareCra.link), (String(localized: "Upstream Cra Help"), "https://crabrowser.app/help"),
+                             (String(localized: "Upstream Cra Release Notes"), "https://crabrowser.app/release-notes"), (String(localized: "Support Upstream Cra…"), "https://crabrowser.app/support")] {
             let link = NSMenuItem(title: title, action: #selector(openHelpLink(_:)), keyEquivalent: "")
             link.target = self
             link.representedObject = SiteLinks.tagged(url, from: .helpMenu)
@@ -5529,8 +5535,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         help.addItem(.separator())
         // Arc: Help ▸ Troubleshooting.
-        let trouble = NSMenu(title: "Troubleshooting")
-        trouble.addItem(withTitle: "Export Diagnostics…", action: #selector(exportDiagnostics), keyEquivalent: "").target = self
+        let trouble = NSMenu(title: String(localized: "Troubleshooting"))
+        trouble.addItem(withTitle: String(localized: "Export Diagnostics…"), action: #selector(exportDiagnostics), keyEquivalent: "").target = self
         trouble.addItem(.separator())
         trouble.addItem(item("taskManager")); trouble.addItem(item("revealData")); trouble.addItem(item("copyAppInfo"))
         help.addItem(submenu: trouble, title: "Troubleshooting")
@@ -5567,8 +5573,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 }
 
 private extension NSMenu {
-    func addItem(submenu: NSMenu, title: String) {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    func addItem(submenu: NSMenu, title: String.LocalizationValue) {
+        let item = NSMenuItem(title: String(localized: title), action: nil, keyEquivalent: "")
         item.submenu = submenu
         addItem(item)
     }

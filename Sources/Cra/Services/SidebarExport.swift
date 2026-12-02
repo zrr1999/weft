@@ -9,12 +9,13 @@ import UniformTypeIdentifiers
 enum SidebarExport {
     @MainActor
     static func bookmarksHTML(_ store: SidebarStore, date: Date = Date()) -> String {
+        let title = escape(String(localized: "weft Spaces"))
         var out = """
         <!DOCTYPE NETSCAPE-Bookmark-file-1>
         <!-- Spaces and pinned tabs exported from weft on \(date.formatted(date: .long, time: .shortened)). -->
         <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-        <TITLE>weft Spaces</TITLE>
-        <H1>weft Spaces</H1>
+        <TITLE>\(title)</TITLE>
+        <H1>\(title)</H1>
         <DL><p>
 
         """
@@ -42,7 +43,7 @@ enum SidebarExport {
             let name = space.labeled
             folder(name, created: space.createdAt, depth: 1) {
                 if !store.tabs(under: space.favoritesContainerID).isEmpty {
-                    folder("Favorites", created: space.createdAt, depth: 2) { items(under: space.favoritesContainerID, depth: 3) }
+                    folder(String(localized: "Favorites"), created: space.createdAt, depth: 2) { items(under: space.favoritesContainerID, depth: 3) }
                 }
                 items(under: space.pinnedContainerID, depth: 2)
             }
@@ -55,9 +56,9 @@ enum SidebarExport {
     @MainActor
     static func run(_ store: SidebarStore, in window: NSWindow?) {
         let panel = NSSavePanel()
-        panel.title = "Export Spaces"
-        panel.message = "Spaces, favorites and pinned tabs, as a bookmarks file any browser can import."
-        panel.nameFieldStringValue = "weft Spaces \(Date().formatted(.iso8601.year().month().day())).html"
+        panel.title = String(localized: "Export Spaces")
+        panel.message = String(localized: "Spaces, favorites and pinned tabs, as a bookmarks file any browser can import.")
+        panel.nameFieldStringValue = String(localized: "weft Spaces \(Date().formatted(.iso8601.year().month().day())).html")
         panel.allowedContentTypes = [.html]
         panel.canCreateDirectories = true
         let html = bookmarksHTML(store)

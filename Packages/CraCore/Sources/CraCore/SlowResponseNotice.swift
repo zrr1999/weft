@@ -57,6 +57,6 @@ public struct SlowResponseNotice: Equatable, Sendable {
     /// The toast's text for the address being loaded: its host, without "www.".
     public static func message(for url: String) -> String {
         let host = URL(string: url)?.host.map(Boost.siteHost) ?? ""
-        return "Still waiting for \(host.isEmpty ? "the page" : host) to respond"
+        return host.isEmpty ? String(localized: "Still waiting for the page to respond") : String(localized: "Still waiting for \(host) to respond")
     }
 }

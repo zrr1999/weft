@@ -36,41 +36,41 @@ public enum PerfInsights {
     public static func evaluate(_ r: PerfReport) -> [PerfInsight] {
         var out: [PerfInsight] = []
         if let p = r.session.previous, p.abnormal {
-            out.append(PerfInsight(id: "previous-abnormal", severity: .warning, title: "The last session ended without quitting",
-                                   detail: "weft \(p.craVersion) crashed, was forced to quit or the Mac lost power. Its last minute is in the export."))
+            out.append(PerfInsight(id: "previous-abnormal", severity: .warning, title: String(localized: "The last session ended without quitting"),
+                                   detail: String(localized: "weft \(p.craVersion) crashed, was forced to quit or the Mac lost power. Its last minute is in the export.")))
         }
         let m = r.mainThread
         if m.longFreezes > 0 {
             out.append(PerfInsight(id: "freezes", severity: .warning,
-                                   title: "weft froze \(m.longFreezes) time\(m.longFreezes == 1 ? "" : "s") for a second or more",
-                                   detail: "The longest lasted \(Self.duration(m.longestFreezeMs))\(m.hangs > 0 ? "; \(m.hangs) went past 2 s" : "")."))
+                                   title: m.longFreezes == 1 ? String(localized: "weft froze \(m.longFreezes) time for a second or more") : String(localized: "weft froze \(m.longFreezes) times for a second or more"),
+                                   detail: String(localized: "The longest lasted \(Self.duration(m.longestFreezeMs))\(m.hangs > 0 ? String(localized: "; \(m.hangs) went past 2 s") : "").")))
         }
         let hours = max(r.session.awakeSeconds / 3600, 1.0 / 12)
         if m.freezes >= 5, Double(m.freezes) / hours >= frequentStallsPerHour {
-            out.append(PerfInsight(id: "stalls", severity: .info, title: "Frequent short stalls",
-                                   detail: "\(m.freezes) pauses of a quarter second or more since launch."))
+            out.append(PerfInsight(id: "stalls", severity: .info, title: String(localized: "Frequent short stalls"),
+                                   detail: String(localized: "\(m.freezes) pauses of a quarter second or more since launch.")))
         }
         if m.outsideFreezes > 0 {
-            let longest = m.longestPassMs > m.longestFreezeMs ? " The longest lasted \(Self.duration(m.longestPassMs))\(m.longestPassMode.map { " (\($0))" } ?? "")." : ""
+            let longest = m.longestPassMs > m.longestFreezeMs ? String(localized: " The longest lasted \(Self.duration(m.longestPassMs))\(m.longestPassMode.map { " (\($0))" } ?? "").") : ""
             out.append(PerfInsight(id: "outside-freezes", severity: .info,
-                                   title: "\(m.outsideFreezes) long pass\(m.outsideFreezes == 1 ? "" : "es") in menus, drags, alerts or start-up",
-                                   detail: "Not counted as freezes: weft was in a loop of its own on purpose.\(longest)"))
+                                   title: m.outsideFreezes == 1 ? String(localized: "\(m.outsideFreezes) long pass in menus, drags, alerts or start-up") : String(localized: "\(m.outsideFreezes) long passes in menus, drags, alerts or start-up"),
+                                   detail: String(localized: "Not counted as freezes: weft was in a loop of its own on purpose.\(longest)")))
         }
         if r.selfCost.cpuPct > selfCostBudgetPct {
             out.append(PerfInsight(id: "profiler-overhead", severity: .info,
-                                   title: "Recording costs \(String(format: "%.3f", r.selfCost.cpuPct)) % of a core",
-                                   detail: "Over its \(selfCostBudgetPct) % budget. The numbers still hold; selfCost in perf.json says which part costs it."))
+                                   title: String(localized: "Recording costs \(String(format: "%.3f", r.selfCost.cpuPct)) % of a core"),
+                                   detail: String(localized: "Over its \(selfCostBudgetPct) % budget. The numbers still hold; selfCost in perf.json says which part costs it.")))
         }
         if r.idle.samples >= idleMinSamples, r.idle.cpuPct >= idleCpuPct {
             out.append(PerfInsight(id: "idle-cpu", severity: .info,
-                                   title: "weft kept working while the Mac was idle",
-                                   detail: "\(Int(r.idle.cpuPct.rounded())) % of a core on average over \(r.idle.samples * 5 / 60) min without keyboard or mouse input. A playing video counts too."))
+                                   title: String(localized: "weft kept working while the Mac was idle"),
+                                   detail: String(localized: "\(Int(r.idle.cpuPct.rounded())) % of a core on average over \(r.idle.samples * 5 / 60) min without keyboard or mouse input. A playing video counts too.")))
         }
         let crashes = r.counters[PerfCounter.rendererTerminated.rawValue]?.values.reduce(0, +) ?? 0
         if crashes > 0 {
             out.append(PerfInsight(id: "renderer-crashes", severity: .warning,
-                                   title: "\(crashes) page\(crashes == 1 ? "" : "s") stopped (“Aw, Snap!”)",
-                                   detail: "A page's process crashed, ran out of memory or was ended."))
+                                   title: crashes == 1 ? String(localized: "\(crashes) page stopped (“Aw, Snap!”)") : String(localized: "\(crashes) pages stopped (“Aw, Snap!”)"),
+                                   detail: String(localized: "A page's process crashed, ran out of memory or was ended.")))
         }
         let runaway = r.events.filter { $0.kind == "runaway" }
         if !runaway.isEmpty {
@@ -78,44 +78,44 @@ public enum PerfInsights {
             for e in runaway { if let s = e.site, !sites.contains(s) { sites.append(s) } }
             let n = runaway.count
             out.append(PerfInsight(id: "runaway-slept", severity: .warning,
-                                   title: "weft put \(n) tab\(n == 1 ? "" : "s") to sleep that used too much memory",
-                                   detail: "\(sites.isEmpty ? "A page" : sites.joined(separator: ", ")) grew past \(PerfRunawaySleep.bytes >> 30) GB while out of sight"
-                                       + " (\(runaway.map(\.detail).joined(separator: ", "))). It loads again when you open it."
-                                       + " Exporting diagnostics and sending them helps find out why."))
+                                   title: n == 1 ? String(localized: "weft put \(n) tab to sleep that used too much memory") : String(localized: "weft put \(n) tabs to sleep that used too much memory"),
+                                   detail: String(localized: "\(sites.isEmpty ? String(localized: "A page") : sites.joined(separator: ", ")) grew past \(PerfRunawaySleep.bytes >> 30) GB while out of sight")
+                                       + String(localized: " (\(runaway.map(\.detail).joined(separator: ", "))). It loads again when you open it.")
+                                       + String(localized: " Exporting diagnostics and sending them helps find out why.")))
         }
         let unresponsive = r.counters[PerfCounter.rendererUnresponsive.rawValue]?.values.reduce(0, +) ?? 0
         if unresponsive > 0 {
-            out.append(PerfInsight(id: "unresponsive", severity: .warning, title: "\(unresponsive) page\(unresponsive == 1 ? "" : "s") stopped responding",
-                                   detail: "Chromium asked whether to wait or close the page."))
+            out.append(PerfInsight(id: "unresponsive", severity: .warning, title: unresponsive == 1 ? String(localized: "\(unresponsive) page stopped responding") : String(localized: "\(unresponsive) pages stopped responding"),
+                                   detail: String(localized: "Chromium asked whether to wait or close the page.")))
         }
         if let s = r.system {
             if s.memoryPressure == .warning || s.memoryPressure == .critical {
-                out.append(PerfInsight(id: "memory-pressure", severity: .warning, title: "The Mac is short of memory",
-                                       detail: "macOS reports \(s.memoryPressure.rawValue) memory pressure; pages may reload and everything slows down."))
+                out.append(PerfInsight(id: "memory-pressure", severity: .warning, title: String(localized: "The Mac is short of memory"),
+                                       detail: String(localized: "macOS reports \(s.memoryPressure.label) memory pressure; pages may reload and everything slows down.")))
             }
-            if s.thermalState == "serious" || s.thermalState == "critical" {
-                out.append(PerfInsight(id: "thermal", severity: .info, title: "The Mac is running hot",
-                                       detail: "macOS slows the processor down until it cools."))
+            if s.thermalLabel == "serious" || s.thermalLabel == "critical" {
+                out.append(PerfInsight(id: "thermal", severity: .info, title: String(localized: "The Mac is running hot"),
+                                       detail: String(localized: "macOS slows the processor down until it cools.")))
             }
             if s.lowPowerMode {
-                out.append(PerfInsight(id: "low-power", severity: .info, title: "Low Power Mode is on", detail: "Video and scrolling may be less smooth."))
+                out.append(PerfInsight(id: "low-power", severity: .info, title: String(localized: "Low Power Mode is on"), detail: String(localized: "Video and scrolling may be less smooth.")))
             }
         }
         if let free = r.storage.freeDiskBytes ?? r.system?.freeDiskBytes, free < lowDiskBytes {
-            out.append(PerfInsight(id: "low-disk", severity: .warning, title: "The disk is almost full",
-                                   detail: "\(bytes(free)) free. Chromium's caches and swap need room."))
+            out.append(PerfInsight(id: "low-disk", severity: .warning, title: String(localized: "The disk is almost full"),
+                                   detail: String(localized: "\(bytes(free)) free. Chromium's caches and swap need room.")))
         }
         let footprint = r.processes.reduce(Int64(0)) { $0 + $1.footprintBytes }
         if footprint >= largeFootprintBytes {
             let slept = r.tabs.latest?.slept ?? 0
-            out.append(PerfInsight(id: "footprint", severity: .info, title: "weft uses \(bytes(footprint)) of memory",
-                                   detail: slept > 0 ? "Tab sleeping has \(slept) tab\(slept == 1 ? "" : "s") asleep." : "Pages you haven't looked at in a while (4 hours unless you change it) close, and reload when you open them. Settings ▸ Tabs ▸ Tab Cleanup can close them sooner, or when the Mac is short of memory."))
+            out.append(PerfInsight(id: "footprint", severity: .info, title: String(localized: "weft uses \(bytes(footprint)) of memory"),
+                                   detail: slept > 0 ? slept == 1 ? String(localized: "Tab sleeping has \(slept) tab asleep.") : String(localized: "Tab sleeping has \(slept) tabs asleep.") : String(localized: "Pages you haven't looked at in a while (4 hours unless you change it) close, and reload when you open them. Settings ▸ Tabs ▸ Tab Cleanup can close them sooner, or when the Mac is short of memory.")))
         }
         return out
     }
 
     public static func duration(_ ms: Double) -> String {
-        ms >= 1000 ? String(format: "%.1f s", ms / 1000) : "\(Int(ms.rounded())) ms"
+        ms >= 1000 ? String(format: "%.1f s", ms / 1000) : String(localized: "\(Int(ms.rounded())) ms")
     }
 
     public static func bytes(_ n: Int64) -> String {
@@ -130,34 +130,34 @@ public enum PerfSummary {
     public static func text(_ r: PerfReport) -> String {
         let m = r.mainThread
         var lines = [
-            "weft \(r.session.craVersion), Chromium \(r.session.chromiumVersion), launch \(r.session.launch), up \(Int(r.session.uptimeSeconds / 60)) min",
-            "Main thread: \(m.freezes) freezes ≥250 ms (\(m.longFreezes) ≥1 s, \(m.hangs) ≥2 s), longest freeze \(PerfInsights.duration(m.longestFreezeMs)); "
-                + "longest pass \(PerfInsights.duration(m.longestPassMs))\(m.longestPassMode.map { " (\($0))" } ?? ""), "
-                + "\(m.outsideFreezes) outside freezes (menus, drags, alerts, start-up); p99 pass \(PerfInsights.duration(m.passes.percentile(0.99)))",
+            String(localized: "weft \(r.session.craVersion), Chromium \(r.session.chromiumVersion), launch \(r.session.launch), up \(Int(r.session.uptimeSeconds / 60)) min"),
+            String(localized: "Main thread: \(m.freezes) freezes ≥250 ms (\(m.longFreezes) ≥1 s, \(m.hangs) ≥2 s), longest freeze \(PerfInsights.duration(m.longestFreezeMs)); ")
+                + String(localized: "longest pass \(PerfInsights.duration(m.longestPassMs))\(m.longestPassMode.map { " (\($0))" } ?? ""), ")
+                + String(localized: "\(m.outsideFreezes) outside freezes (menus, drags, alerts, start-up); p99 pass \(PerfInsights.duration(m.passes.percentile(0.99)))"),
         ]
         if let s = m.slowPass {
-            lines.append("Slow pass sampled: \(PerfInsights.duration(s.endedMs ?? s.stalledMs)) (\(s.mode)), top: \(s.stack.first?.trimmingCharacters(in: .whitespaces) ?? s.stackNote ?? "no stack")")
+            lines.append(String(localized: "Slow pass sampled: \(PerfInsights.duration(s.endedMs ?? s.stalledMs)) (\(s.mode)), top: \(s.stack.first?.trimmingCharacters(in: .whitespaces) ?? s.stackNote ?? String(localized: "no stack"))"))
         }
-        if let p = r.session.previous { lines.append("Previous session: \(p.abnormal ? "ended without quitting" : "quit normally") (weft \(p.craVersion))") }
+        if let p = r.session.previous { lines.append(String(localized: "Previous session: \(p.abnormal ? String(localized: "ended without quitting") : String(localized: "quit normally")) (weft \(p.craVersion))")) }
         for g in r.processes where g.count > 0 {
-            lines.append("\(g.kind.rawValue) ×\(g.count): \(String(format: "%.1f", g.cpuPct)) % CPU, \(PerfInsights.bytes(g.footprintBytes))")
+            lines.append(String(localized: "\(g.kind.rawValue) ×\(g.count): \(String(format: "%.1f", g.cpuPct)) % CPU, \(PerfInsights.bytes(g.footprintBytes))"))
         }
         if let s = r.system {
-            lines.append("Mac: \(s.cpuPct.map { String(format: "%.0f", $0) + " % CPU" } ?? "CPU n/a"), memory \(s.memoryPressure.rawValue), thermal \(s.thermalState)\(s.lowPowerMode ? ", Low Power Mode" : "")")
+            lines.append(String(localized: "Mac: \(s.cpuPct.map { String(format: "%.0f", $0) + String(localized: " % CPU") } ?? String(localized: "CPU n/a")), memory \(s.memoryPressure.label), thermal \(s.thermalLabel)\(s.lowPowerMode ? String(localized: ", Low Power Mode") : "")"))
         }
         if let t = r.tabs.latest {
-            lines.append("Tabs: \(t.tabs), \(t.live) loaded, \(t.slept) asleep, \(t.windows) window\(t.windows == 1 ? "" : "s")")
+            lines.append(t.windows == 1 ? String(localized: "Tabs: \(t.tabs), \(t.live) loaded, \(t.slept) asleep, \(t.windows) window") : String(localized: "Tabs: \(t.tabs), \(t.live) loaded, \(t.slept) asleep, \(t.windows) windows"))
         }
-        for (key, metric) in [("tab switch", PerfMetric.tabSwitch), ("page create", .pageCreate), ("page load", .pageLoad)] {
+        for (key, metric) in [(String(localized: "tab switch"), PerfMetric.tabSwitch), (String(localized: "page create"), .pageCreate), (String(localized: "page load"), .pageLoad)] {
             if let h = r.timings[metric.rawValue], h.count > 0 {
-                lines.append("\(key): median \(PerfInsights.duration(h.percentile(0.5))), p95 \(PerfInsights.duration(h.percentile(0.95))) (\(h.count))")
+                lines.append(String(localized: "\(key): median \(PerfInsights.duration(h.percentile(0.5))), p95 \(PerfInsights.duration(h.percentile(0.95))) (\(h.count))"))
             }
         }
-        if r.tabs.longTasks > 0 { lines.append("Page long tasks: \(r.tabs.longTasks), \(PerfInsights.duration(r.tabs.longTaskMs)) in all") }
-        if r.tabs.longFrames > 0 { lines.append("Page long frames: \(r.tabs.longFrames), longest \(PerfInsights.duration(r.tabs.longestFrameMs))") }
-        if r.tabs.videoFrames > 0 { lines.append("Video: \(r.tabs.droppedVideoFrames) of \(r.tabs.videoFrames) frames dropped") }
-        if r.idle.samples > 0 { lines.append("Idle: \(String(format: "%.1f", r.idle.cpuPct)) % CPU over \(r.idle.samples * 5 / 60) min") }
-        lines.append("Recording: \(String(format: "%.3f", r.selfCost.cpuPct)) % of a core")
+        if r.tabs.longTasks > 0 { lines.append(String(localized: "Page long tasks: \(r.tabs.longTasks), \(PerfInsights.duration(r.tabs.longTaskMs)) in all")) }
+        if r.tabs.longFrames > 0 { lines.append(String(localized: "Page long frames: \(r.tabs.longFrames), longest \(PerfInsights.duration(r.tabs.longestFrameMs))")) }
+        if r.tabs.videoFrames > 0 { lines.append(String(localized: "Video: \(r.tabs.droppedVideoFrames) of \(r.tabs.videoFrames) frames dropped")) }
+        if r.idle.samples > 0 { lines.append(String(localized: "Idle: \(String(format: "%.1f", r.idle.cpuPct)) % CPU over \(r.idle.samples * 5 / 60) min")) }
+        lines.append(String(localized: "Recording: \(String(format: "%.3f", r.selfCost.cpuPct)) % of a core"))
         for (counter, keys) in r.counters.sorted(by: { $0.key < $1.key }) where !keys.isEmpty {
             lines.append("\(counter): " + keys.sorted { $0.key < $1.key }.map { "\($0.key) ×\($0.value)" }.joined(separator: ", "))
         }

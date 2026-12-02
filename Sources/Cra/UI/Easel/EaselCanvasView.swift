@@ -294,7 +294,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         title.alignment = .center
         title.font = Self.font(document.titleStyle, size: document.titleSize ?? 34, title: true)
         title.textColor = .white
-        title.placeholderString = "Untitled Easel"
+        title.placeholderString = String(localized: "Untitled Easel")
         title.delegate = self
         title.onFocus = { [weak self] in self?.selected = nil; self?.titlePicked = true }
         addSubview(title)
@@ -348,7 +348,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     private func point(_ e: NSEvent) -> Easel.Point { let p = convert(e.locationInWindow, from: nil); return .init(p.x, p.y) }
 
     /// A change, undoable as `name` (Arc's undo labels: Move, Delete, Paste…).
-    private func commit(_ name: String = "Change", record: Bool = true, _ change: (inout Easel) -> Void) {
+    private func commit(_ name: String = String(localized: "Change"), record: Bool = true, _ change: (inout Easel) -> Void) {
         let before = document
         change(&document)
         guard document != before else { return }
@@ -611,7 +611,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             }
         case .text:
             let item = Easel.Item(kind: .text("", size: 18), frame: .init(x: p.x, y: p.y - 12, width: 240, height: 26))
-            commit("Add Text") { $0.items.append(item) }
+            commit(String(localized: "Add Text")) { $0.items.append(item) }
             addTextField(for: item)
             selected = item.id
             window?.makeFirstResponder(texts[item.id])
@@ -695,11 +695,11 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
                 window?.invalidateCursorRects(for: self)
             }
         case .freehand:
-            if stroke.count > 1, let item = Easel.freehand(stroke) { commit("Draw") { $0.items.append(item) }; selected = nil }
+            if stroke.count > 1, let item = Easel.freehand(stroke) { commit(String(localized: "Draw")) { $0.items.append(item) }; selected = nil }
         default:
             // A drag draws the box it spans; a click places Arc's 200 pt rectangle or ellipse.
             if let start = dragStart, let item = Easel.shape(tool, from: start, to: point(event)) {
-                commit("Draw") { $0.items.append(item) }
+                commit(String(localized: "Draw")) { $0.items.append(item) }
                 selected = item.id
                 onToolDone()
             }
@@ -749,7 +749,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     /// A capture sent here from a page (the capture menu's row for this easel): on the canvas at
     /// once, picked, and in view.
     func insert(_ item: Easel.Item) {
-        commit("Add Capture") { $0.items.append(item) }
+        commit(String(localized: "Add Capture")) { $0.items.append(item) }
         selected = item.id
         scrollToVisible(rect(item.frame).insetBy(dx: -40, dy: -40))
     }
@@ -759,7 +759,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         guard !ids.isEmpty else { return }
         for id in ids { texts.removeValue(forKey: id)?.removeFromSuperview() }
         picked = []
-        commit("Delete") { $0.items.removeAll { ids.contains($0.id) } }
+        commit(String(localized: "Delete")) { $0.items.removeAll { ids.contains($0.id) } }
     }
 
     /// Edit ▸ Select All (⌘A) on the canvas: every item (#580).
@@ -798,42 +798,42 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         menu.autoenablesItems = false
         let id = item.id
         let group = picked.count > 1 && picked.contains(id) ? picked : [id]
-        add(menu, "Bring to Front", enabled: !document.isFront(group)) { [weak self] in self?.commit("Bring to Front") { $0.bringToFront(group) } }
-        add(menu, "Send to Back", enabled: !document.isBack(group)) { [weak self] in self?.commit("Send to Back") { $0.sendToBack(group) } }
-        add(menu, "Delete") { [weak self] in self?.deleteSelected() }
+        add(menu, String(localized: "Bring to Front"), enabled: !document.isFront(group)) { [weak self] in self?.commit(String(localized: "Bring to Front")) { $0.bringToFront(group) } }
+        add(menu, String(localized: "Send to Back"), enabled: !document.isBack(group)) { [weak self] in self?.commit(String(localized: "Send to Back")) { $0.sendToBack(group) } }
+        add(menu, String(localized: "Delete")) { [weak self] in self?.deleteSelected() }
         menu.addItem(.separator())
-        add(menu, "Cut", key: "x") { [weak self] in self?.cut(nil) }
-        add(menu, "Copy", key: "c") { [weak self] in self?.copy(nil) }
-        add(menu, "Paste", key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
+        add(menu, String(localized: "Cut"), key: "x") { [weak self] in self?.cut(nil) }
+        add(menu, String(localized: "Copy"), key: "c") { [weak self] in self?.copy(nil) }
+        add(menu, String(localized: "Paste"), key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
         menu.addItem(.separator())
-        add(menu, "Duplicate") { [weak self] in self?.duplicateSelected() }
+        add(menu, String(localized: "Duplicate")) { [weak self] in self?.duplicateSelected() }
         var extra: [() -> Void] = []
         guard group.count == 1 else { return menu }
         switch item.kind {
         case .capture(let c):
             if c.canGoLive {
                 if c.live == true {
-                    extra.append { self.add(menu, "Show Screenshot") { [weak self] in self?.setLive(false, for: id) } }
+                    extra.append { self.add(menu, String(localized: "Show Screenshot")) { [weak self] in self?.setLive(false, for: id) } }
                 } else {
-                    extra.append { self.add(menu, "Show Live Website") { [weak self] in self?.confirmLive(id) } }
+                    extra.append { self.add(menu, String(localized: "Show Live Website")) { [weak self] in self?.confirmLive(id) } }
                 }
             }
             extra.append {
-                self.add(menu, "Copy Capture URL") {
+                self.add(menu, String(localized: "Copy Capture URL")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(c.url, forType: .string)
                 }
             }
         case .image:
-            extra.append { self.add(menu, item.altText == nil ? "Add Alt Text…" : "Edit Alt Text…") { [weak self] in self?.editAltText(id) } }
+            extra.append { self.add(menu, item.altText == nil ? String(localized: "Add Alt Text…") : String(localized: "Edit Alt Text…")) { [weak self] in self?.editAltText(id) } }
         default:
             break
         }
         if Easel.canBeThumbnail(item.kind) {
             if document.thumbnail == id {
-                extra.append { self.add(menu, "Reset to Default Thumbnail") { [weak self] in self?.commit("Reset Thumbnail") { $0.thumbnail = nil } } }
+                extra.append { self.add(menu, String(localized: "Reset to Default Thumbnail")) { [weak self] in self?.commit(String(localized: "Reset Thumbnail")) { $0.thumbnail = nil } } }
             } else {
-                extra.append { self.add(menu, "Set as Easel Thumbnail") { [weak self] in self?.commit("Set Thumbnail") { $0.thumbnail = id } } }
+                extra.append { self.add(menu, String(localized: "Set as Easel Thumbnail")) { [weak self] in self?.commit(String(localized: "Set Thumbnail")) { $0.thumbnail = id } } }
             }
         }
         if !extra.isEmpty {
@@ -852,22 +852,22 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func canvasMenu(at p: NSPoint) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        add(menu, "Paste", key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
+        add(menu, String(localized: "Paste"), key: "v", enabled: canPaste) { [weak self] in self?.paste(nil) }
         menu.addItem(.separator())
         let palettes = NSMenu()
         let current: Easel.Palette = document.palette == .chill ? .chill : .vibrant
         for palette in Easel.Palette.menu {
             let row = EaselMenuItem(title: palette.title) { [weak self] in
-                self?.commit("Change Palette") { $0.palette = palette == .vibrant ? nil : palette }
+                self?.commit(String(localized: "Change Palette")) { $0.palette = palette == .vibrant ? nil : palette }
             }
             row.state = current == palette ? .on : .off
             palettes.addItem(row)
         }
-        let paletteRow = NSMenuItem(title: "Color Palette", action: nil, keyEquivalent: "")
+        let paletteRow = NSMenuItem(title: String(localized: "Color Palette"), action: nil, keyEquivalent: "")
         paletteRow.submenu = palettes
         menu.addItem(paletteRow)
         menu.addItem(.separator())
-        let guidesRow = EaselMenuItem(title: "Use Alignment Guides") { Self.usesGuides.toggle() }
+        let guidesRow = EaselMenuItem(title: String(localized: "Use Alignment Guides")) { Self.usesGuides.toggle() }
         guidesRow.state = Self.usesGuides ? .on : .off
         menu.addItem(guidesRow)
         return menu
@@ -875,17 +875,17 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
 
     static func shadeName(_ shade: Easel.Shade) -> String {
         switch shade {
-        case .black: "Black"
-        case .gray: "Gray"
-        case .white: "White"
-        case .pink: "Pink"
-        case .red: "Red"
-        case .yellow: "Yellow"
-        case .lightGreen: "Light Green"
-        case .darkGreen: "Dark Green"
-        case .lightBlue: "Light Blue"
-        case .darkBlue: "Dark Blue"
-        case .purple: "Purple"
+        case .black: String(localized: "Black")
+        case .gray: String(localized: "Gray")
+        case .white: String(localized: "White")
+        case .pink: String(localized: "Pink")
+        case .red: String(localized: "Red")
+        case .yellow: String(localized: "Yellow")
+        case .lightGreen: String(localized: "Light Green")
+        case .darkGreen: String(localized: "Dark Green")
+        case .lightBlue: String(localized: "Light Blue")
+        case .darkBlue: String(localized: "Dark Blue")
+        case .purple: String(localized: "Purple")
         }
     }
 
@@ -904,10 +904,10 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func confirmLive(_ id: UUID) {
         guard !UserDefaults.standard.bool(forKey: Self.liveToldKey), let window else { setLive(true, for: id); return }
         let alert = NSAlert()
-        alert.messageText = "Replace this screenshot with the live website?"
-        alert.informativeText = "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu."
-        alert.addButton(withTitle: "Show Live Website")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Replace this screenshot with the live website?")
+        alert.informativeText = String(localized: "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu.")
+        alert.addButton(withTitle: String(localized: "Show Live Website"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             UserDefaults.standard.set(true, forKey: Self.liveToldKey)
@@ -919,18 +919,18 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func editAltText(_ id: UUID) {
         guard let window, let i = document.items.firstIndex(where: { $0.id == id }) else { return }
         let alert = NSAlert()
-        alert.messageText = "Alt Text"
-        alert.informativeText = "Describe this image for people who can't see it."
+        alert.messageText = String(localized: "Alt Text")
+        alert.informativeText = String(localized: "Describe this image for people who can't see it.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.stringValue = document.items[i].altText ?? ""
         alert.accessoryView = field
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
             let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.commit("Edit Alt Text") { $0.items[i].altText = text.isEmpty ? nil : text }
+            self.commit(String(localized: "Edit Alt Text")) { $0.items[i].altText = text.isEmpty ? nil : text }
         }
     }
 
@@ -957,10 +957,10 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         let y = 220.0
         for (tool, a, b) in [(Easel.Tool.rectangle, Easel.Point(120, y), Easel.Point(300, y + 120)), (.ellipse, .init(340, y), .init(500, y + 120)),
                              (.arrow, .init(540, y + 120), .init(700, y))] {
-            if let item = Easel.Item.drawn(tool, from: a, to: b) { commit("Draw") { $0.items.append(item) } }
+            if let item = Easel.Item.drawn(tool, from: a, to: b) { commit(String(localized: "Draw")) { $0.items.append(item) } }
         }
         let wave = (0...20).map { Easel.Point(740 + Double($0) * 8, y + 60 + sin(Double($0) / 2) * 40) }
-        if let item = Easel.freehand(wave) { commit("Draw") { $0.items.append(item) } }
+        if let item = Easel.freehand(wave) { commit(String(localized: "Draw")) { $0.items.append(item) } }
     }
 
     // MARK: Live captures
@@ -1043,7 +1043,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func setLive(_ live: Bool, for id: UUID) {
         guard let i = document.items.firstIndex(where: { $0.id == id }), case .capture(var c) = document.items[i].kind else { return }
         c.live = live ? true : nil
-        commit(live ? "Show Live Website" : "Show Screenshot") { $0.items[i].kind = .capture(c) }
+        commit(live ? String(localized: "Show Live Website") : String(localized: "Show Screenshot")) { $0.items[i].kind = .capture(c) }
     }
 
     // MARK: Copy and paste (Arc's object menu: Cut, Copy, Paste, Duplicate)
@@ -1125,7 +1125,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             }
             pasted.append(copy)
         }
-        commit("Paste") { $0.items.append(contentsOf: pasted) }
+        commit(String(localized: "Paste")) { $0.items.append(contentsOf: pasted) }
         for item in pasted { if case .text = item.kind { addTextField(for: item) } }
         picked = pasted.map(\.id)
     }
@@ -1149,7 +1149,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             }
             return copy
         }
-        commit("Duplicate") { $0.items.append(contentsOf: copies) }
+        commit(String(localized: "Duplicate")) { $0.items.append(contentsOf: copies) }
         for copy in copies { if case .text = copy.kind { addTextField(for: copy) } }
         picked = copies.map(\.id)
     }
@@ -1176,7 +1176,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         let item = Easel.Item(kind: .image(file: name), frame: .init(x: center.x - size.width / 2, y: center.y - size.height / 2,
                                                                      width: size.width, height: size.height))
         images[name] = image
-        commit("Add Image") { $0.items.append(item) }
+        commit(String(localized: "Add Image")) { $0.items.append(item) }
         selected = item.id
     }
 
@@ -1188,7 +1188,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         let center = point ?? NSPoint(x: visible.midX, y: visible.midY)
         let item = Easel.Item(kind: .link(Easel.Link(url: url, title: title)),
                               frame: .init(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
-        commit("Add Link") { $0.items.append(item) }
+        commit(String(localized: "Add Link")) { $0.items.append(item) }
         selected = item.id
         let easel = document.id
         EaselHooks.fetchLink?(url) { [weak self] meta, picture, icon in
@@ -1271,7 +1271,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func setShade(_ shade: Easel.Shade) {
         let ids = picked
         guard !ids.isEmpty else { return }
-        commit("Change Color") {
+        commit(String(localized: "Change Color")) {
             for i in $0.items.indices where ids.contains($0.items[i].id) { $0.items[i].shade = shade; $0.items[i].color = nil }
         }
         for item in document.items where ids.contains(item.id) { texts[item.id]?.textColor = textColor(of: item) }
@@ -1288,8 +1288,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func debugTextColor(_ name: String) -> String {
         func firstText() -> Easel.Item? { document.items.first { if case .text = $0.kind { return true } else { return false } } }
         if firstText() == nil {
-            let text = Easel.Item(kind: .text("Colour me", size: 24), frame: .init(x: 120, y: 420, width: 240, height: 40))
-            commit("Text") { $0.items.append(text) }
+            let text = Easel.Item(kind: .text(String(localized: "Colour me"), size: 24), frame: .init(x: 120, y: 420, width: 240, height: 40))
+            commit(String(localized: "Text")) { $0.items.append(text) }
             addTextField(for: text)
         }
         guard let item = firstText() else { return "no text" }
@@ -1320,12 +1320,12 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
 
     private func cycleSelectedStyle() {
         if titlePicked {
-            commit("Change Font") { $0.titleStyle = ($0.titleStyle ?? .standard).next }
+            commit(String(localized: "Change Font")) { $0.titleStyle = ($0.titleStyle ?? .standard).next }
             title.font = Self.font(document.titleStyle, size: document.titleSize ?? 34, title: true)
             return
         }
         guard let id = selected, let i = document.items.firstIndex(where: { $0.id == id }), case .text(_, let size) = document.items[i].kind else { return }
-        commit("Change Font") { $0.items[i].style = ($0.items[i].style ?? .standard).next }
+        commit(String(localized: "Change Font")) { $0.items[i].style = ($0.items[i].style ?? .standard).next }
         texts[id]?.font = Self.font(document.items[i].style, size: size, title: false)
         refitText(id, record: false)
     }
@@ -1333,7 +1333,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     private func resizeSelectedText(by step: Double) {
         if titlePicked {
             let new = min(96, max(14, (document.titleSize ?? 34) + step))
-            commit("Change Text Size") { $0.titleSize = new }
+            commit(String(localized: "Change Text Size")) { $0.titleSize = new }
             title.font = Self.font(document.titleStyle, size: new, title: true)
             return
         }
@@ -1341,7 +1341,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
               case .text(let string, let size) = document.items[i].kind else { return }
         let new = min(96, max(10, size + step))
         let frame = fittedTextFrame(document.items[i], string: string, size: new)
-        commit("Change Text Size") {
+        commit(String(localized: "Change Text Size")) {
             $0.items[i].kind = .text(string, size: new)
             $0.items[i].frame = frame
         }
@@ -1360,7 +1360,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         f.focusRingType = .none
         f.font = Self.font(item.style, size: size, title: false)
         f.textColor = textColor(of: item)
-        f.placeholderString = "Type something"
+        f.placeholderString = String(localized: "Type something")
         // Several lines that wrap in the box, as Arc's (#580).
         f.usesSingleLineMode = false
         f.cell?.wraps = true
@@ -1404,7 +1404,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     func controlTextDidChange(_ obj: Notification) {
         guard let f = obj.object as? NSTextField else { return }
         if f === title {
-            commit(record: false) { $0.title = f.stringValue.isEmpty ? "Untitled Easel" : f.stringValue }
+            commit(record: false) { $0.title = f.stringValue.isEmpty ? String(localized: "Untitled Easel") : f.stringValue }
             return
         }
         guard let id = f.identifier.flatMap({ UUID(uuidString: $0.rawValue) }),
@@ -1529,7 +1529,7 @@ final class EaselToolbar: NSView {
         .rectangle: "square", .arrow: "arrow.up.right", .freehand: "scribble",
     ]
     private static let names: [Easel.Tool: String] = [
-        .pointer: "Select", .image: "Image", .text: "Text", .ellipse: "Ellipse", .rectangle: "Rectangle", .arrow: "Arrow", .freehand: "Draw",
+        .pointer: "Select", .image: "Image", .text: String(localized: "Text"), .ellipse: String(localized: "Ellipse"), .rectangle: String(localized: "Rectangle"), .arrow: String(localized: "Arrow"), .freehand: String(localized: "Draw"),
     ]
     // Measured on a gold space: bar #100D00 (backgroundExtra), picked #716328, glyphs #FAEEC2.
     private static let bar = NSColor(srgbRed: 0.06, green: 0.05, blue: 0.0, alpha: 0.96)
@@ -1565,7 +1565,7 @@ final class EaselToolbar: NSView {
             let symbol: String, name: String?
             switch item {
             case .tool(let t): (symbol, name) = (Self.symbols[t] ?? "circle", Self.names[t])
-            case .duplicate: (symbol, name) = ("square.on.square", "Duplicate")
+            case .duplicate: (symbol, name) = ("square.on.square", String(localized: "Duplicate"))
             }
             if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: name)?.withSymbolConfiguration(config) {
                 img.draw(in: NSRect(x: r.midX - img.size.width / 2, y: r.midY - img.size.height / 2, width: img.size.width, height: img.size.height))
@@ -1619,7 +1619,7 @@ final class EaselToolbar: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .toolbar }
-    override func accessibilityLabel() -> String? { "Easel tools" }
+    override func accessibilityLabel() -> String? { String(localized: "Easel tools") }
 }
 
 extension NSColor {

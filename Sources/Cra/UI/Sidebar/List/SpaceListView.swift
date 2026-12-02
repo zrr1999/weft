@@ -354,7 +354,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             d.dimmed = drop.draggedID == id || (picks.count > 1 && picks.contains(drop.draggedID) && picks.contains(id))
             switch drop.target {
             case .into(let t)? where t == id:
-                d.badge = store.item(id)?.isFolder == true ? .init(symbol: "folder", label: "Move to Folder") : .init(symbol: "rectangle.split.3x1", label: "Add to Split")
+                d.badge = store.item(id)?.isFolder == true ? .init(symbol: "folder", label: String(localized: "Move to Folder")) : .init(symbol: "rectangle.split.3x1", label: String(localized: "Add to Split"))
             case .split(let t, let leading)? where t == id:
                 d.combine = .split(leading: leading)
                 d.combineDragged = drop.draggedID
@@ -367,7 +367,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             var row = Row(key: .item(item.id), kind: .newTab, decor: decor(item.id), itemID: item.id, parent: parent, index: index, depth: depth)
             if item.isTabGroup {
                 // Arc lists a group's tabs under its header without an indent.
-                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? "Untitled"))
+                row.eager = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? String(localized: "Untitled")))
                 row.kind = .groupHeader
                 out.append(row)
                 for (index, c) in SidebarChildOrder.listed(item.children, lookup: store.item) {
@@ -424,7 +424,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             case .folder:
                 let glyph = palette.folderColors(item.folderIcon)
                 return .folder(FolderRowModel(
-                    id: item.id, depth: row.depth, title: item.title ?? "Folder", renameText: item.title ?? "",
+                    id: item.id, depth: row.depth, title: item.title ?? String(localized: "Folder"), renameText: item.title ?? "",
                     editing: renaming == item.id, expanded: row.expanded, peeked: row.folderPeeks, live: item.isLiveFolder,
                     tint: NSColor(glyph.tint), fill: NSColor(glyph.fill), back: NSColor(glyph.back),
                     tabCount: row.folderTabCount,
@@ -437,7 +437,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
                 let (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
-                    ? (NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: "Easel"), false) : icon(tab.iconKey)
+                    ? (NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: String(localized: "Easel")), false) : icon(tab.iconKey)
                 if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.
@@ -479,7 +479,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 return .split(SplitRowModel(
                     id: item.id, depth: row.depth, today: !row.pinned,
                     // Arc offers "2 Tabs" to a split with no name yet.
-                    title: item.title, renameText: item.title ?? "\(cells.count) Tabs", editing: renaming == item.id,
+                    title: item.title, renameText: item.title ?? String(localized: "\(cells.count) Tabs"), editing: renaming == item.id,
                     selected: selected, highlighted: selected && !placeholder,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
@@ -1883,7 +1883,7 @@ final class SpaceListDocument: NSView {
     /// background drag, which the floating sidebar's panel can't use (it would tear off the panel).
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    private var press = WindowDragGesture(source: "sidebar empty space")
+    private var press = WindowDragGesture(source: String(localized: "sidebar empty space"))
     override func mouseDown(with event: NSEvent) {
         guard event.clickCount == 2, let list else { return press.begin(event) }
         _ = press.finish()

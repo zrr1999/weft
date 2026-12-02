@@ -72,6 +72,13 @@ enum ExtensionStateTests {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             try Data(contents.utf8).write(to: dir.appendingPathComponent("messages.json"))
         }
+        try messages("zh_CN", #"{"extDescription":{"message":"安全管理密码。"}}"#)
+        for language in ["zh-Hans", "zh-Hans-CN", "zh-CN"] {
+            check(ExtensionImporter.localized("__MSG_extDescription__", manifest: manifest, folder: localizedFolder,
+                                              interfaceLanguage: language) == "安全管理密码。", "use the extension's Chinese description")
+            check(ExtensionImporter.localized("__MSG_appDesc__", manifest: manifest, folder: localizedFolder,
+                                              interfaceLanguage: language) == "Texte prüfen – überall.", "fallback for a missing key")
+        }
         func description(_ value: String, folder: URL? = nil) -> String {
             var input = manifest
             input["description"] = value

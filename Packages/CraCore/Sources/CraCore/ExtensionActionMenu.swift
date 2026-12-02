@@ -29,12 +29,12 @@ public enum ExtensionActionMenu {
             switch self {
             case .name(let name, _): name
             case .separator, .ownItems, .siteAccess: ""
-            case .options: "Options"
-            case .remove: "Remove from weft"
-            case .unpin: "Unpin"
-            case .manage: "Manage Extension"
-            case .webPermissions: "View Web Permissions"
-            case .icon: "Icon"
+            case .options: String(localized: "Options")
+            case .remove: String(localized: "Remove from weft")
+            case .unpin: String(localized: "Unpin")
+            case .manage: String(localized: "Manage Extension")
+            case .webPermissions: String(localized: "View Web Permissions")
+            case .icon: String(localized: "Icon")
             }
         }
     }

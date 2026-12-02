@@ -12,9 +12,9 @@ public enum MediaLibrary {
 
         public var title: String {
             switch self {
-            case .documents: "Documents"
-            case .desktop: "Desktop"
-            case .screenshots: "Screenshots"
+            case .documents: String(localized: "Documents")
+            case .desktop: String(localized: "Desktop")
+            case .screenshots: String(localized: "Screenshots")
             case .downloads: "Downloads"
             }
         }
@@ -57,11 +57,11 @@ public enum MediaLibrary {
 
         public func title(isVideo: Bool) -> String {
             switch self {
-            case .copy: return isVideo ? "Copy Video" : "Copy Image"
-            case .sendMessage: return "Send via iMessage"
+            case .copy: return isVideo ? String(localized: "Copy Video") : String(localized: "Copy Image")
+            case .sendMessage: return String(localized: "Send via iMessage")
             case .airDrop: return "AirDrop"
-            case .showInFinder: return "Show in Finder"
-            case .hide: return "Hide from weft"
+            case .showInFinder: return String(localized: "Show in Finder")
+            case .hide: return String(localized: "Hide from weft")
             }
         }
 

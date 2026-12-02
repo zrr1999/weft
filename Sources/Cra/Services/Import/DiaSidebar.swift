@@ -137,7 +137,7 @@ enum DiaSidebar {
                 }
                 return [ImportedItem(customTitle: custom, pageTitle: p["title"] as? String ?? "", url: url, createdAt: created)]
             case "group":
-                let title = groups[id]?["title"] as? String ?? "Folder"
+                let title = groups[id]?["title"] as? String ?? String(localized: "Folder")
                 return [ImportedItem(customTitle: title, pageTitle: title, url: nil, isFolder: true,
                                      children: kids.flatMap { items($0, created: created) }, createdAt: created)]
             default:
@@ -152,7 +152,7 @@ enum DiaSidebar {
 
         return db.rows("SELECT id, title, theme FROM spaces ORDER BY creation_date").map { row in
             let id = row["id"] as? String ?? ""
-            var space = ImportedSpace(title: row["title"] as? String ?? "Space", emoji: "🗂️", theme: theme(row["theme"] as? String))
+            var space = ImportedSpace(title: row["title"] as? String ?? String(localized: "Space"), emoji: "🗂️", theme: theme(row["theme"] as? String))
             refused = []
             space.favorites = contents(of: "favorites", in: id)
             space.skipped = refused.map { var s = $0; s.kind = .favorites; return s }

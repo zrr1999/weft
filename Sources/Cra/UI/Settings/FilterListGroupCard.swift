@@ -8,7 +8,7 @@ struct FilterListGroupCard<Rows: View>: View {
     @ViewBuilder let rows: () -> Rows
 
     var body: some View {
-        let summary = "\(selected) of \(total) selected"
+        let summary = String(localized: "\(selected) of \(total) selected")
         SettingsFeatureCard {
             Button { isExpanded.toggle() } label: {
                 SettingsCardRow {
@@ -22,7 +22,7 @@ struct FilterListGroupCard<Rows: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
-            .accessibilityValue(isExpanded ? "Expanded, " + summary : "Collapsed, " + summary)
+            .accessibilityValue(isExpanded ? String(localized: "Expanded, ") + summary : String(localized: "Collapsed, ") + summary)
             if isExpanded { rows() }
         }
     }

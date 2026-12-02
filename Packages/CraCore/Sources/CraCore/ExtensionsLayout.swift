@@ -79,6 +79,6 @@ public enum ExtensionsLayout {
     /// The line under a shared extension: whose data it uses, when one profile's.
     public static func homeLine(_ id: String, shares: SharedExtensions, names: [String: String]) -> String? {
         guard let home = shares.home(of: id) else { return nil }
-        return "Settings and sign-in from \(names[home] ?? home)"
+        return String(localized: "Settings and sign-in from \(names[home] ?? home)")
     }
 }

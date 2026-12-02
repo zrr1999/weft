@@ -2284,6 +2284,7 @@ final class SidebarStore {
         let folder = createFolder(named: title, in: space.pinnedContainerID, index: 0)
         var live = LiveFolderData()
         live.plugin = configuration
+        live.plugin?.initialFolderTitle = title
         live.source = legacySource.flatMap(LiveFolderSource.init(rawValue:)) ?? .plugin
         items[folder.id]?.liveFolder = live
         touch()
