@@ -1,29 +1,29 @@
 const presentation = {
     folderTitle: "Jira Issues",
-    menuTitle: "Issues",
+    menuTitle: cra.localize("Issues"),
     icon: "icon.svg",
     filters: [
-        {id: "assigned", title: "Assigned to Me", enabledByDefault: true},
-        {id: "reported", title: "Reported by Me", enabledByDefault: false},
-        {id: "watching", title: "Watched by Me", enabledByDefault: false},
-        {id: "todo", title: "To Do", enabledByDefault: true},
-        {id: "inProgress", title: "In Progress", enabledByDefault: true}
+        {id: "assigned", title: cra.localize("Assigned to Me"), enabledByDefault: true},
+        {id: "reported", title: cra.localize("Reported by Me"), enabledByDefault: false},
+        {id: "watching", title: cra.localize("Watched by Me"), enabledByDefault: false},
+        {id: "todo", title: cra.localize("To Do"), enabledByDefault: true},
+        {id: "inProgress", title: cra.localize("In Progress"), enabledByDefault: true}
     ],
-    groups: {title: "Projects", description: "Projects with issues matching your filters."},
+    groups: {title: cra.localize("Projects"), description: cra.localize("Projects with issues matching your filters.")},
     setup: {
         key: "server",
-        title: "Add a Jira Live Folder",
-        message: "Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile.",
+        title: cra.localize("Add a Jira Live Folder"),
+        message: cra.localize("Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile."),
         placeholder: "https://example.atlassian.net",
         defaultValue: "",
-        invalidTitle: "That isn’t a Jira address",
-        invalidMessage: "Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com."
+        invalidTitle: cra.localize("That isn’t a Jira address"),
+        invalidMessage: cra.localize("Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com.")
     },
     statusMessages: {
-        notSignedIn: "Not signed in to Jira",
-        rateLimited: "Jira rate limit exceeded",
-        unexpectedPage: "Could not load Jira issues. Check the server address and your access permissions.",
-        network: "Failed to update: Jira can’t be reached"
+        notSignedIn: cra.localize("Not signed in to Jira"),
+        rateLimited: cra.localize("Jira rate limit exceeded"),
+        unexpectedPage: cra.localize("Could not load Jira issues. Check the server address and your access permissions."),
+        network: cra.localize("Failed to update: Jira can’t be reached")
     }
 };
 
@@ -128,9 +128,9 @@ return {
     signIn(input) {
         const server = serverOf(input.settings);
         return {
-            title: "Sign In to Jira…", url: server + "/login.jsp", warning: "Sign back in to Jira.",
-            emptyText: "No Jira issues match your filters",
-            failureText: "We’re having trouble connecting to Jira; click here to open your issues.",
+            title: cra.localize("Sign In to Jira…"), url: server + "/login.jsp", warning: cra.localize("Sign back in to Jira."),
+            emptyText: cra.localize("No Jira issues match your filters"),
+            failureText: cra.localize("We’re having trouble connecting to Jira; click here to open your issues."),
             failureURL: server + "/issues/",
             instanceLabel: "Jira (" + server.replace(/^https?:\/\//, "") + ")",
             detailLabel: server.replace(/^https?:\/\//, "")

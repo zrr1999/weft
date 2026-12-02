@@ -60,8 +60,8 @@ public enum BoostZap {
 
     // MARK: The confirm popover
 
-    public static let zapThis = "Zap this"
-    public static let zapRelated = "Zap all related elements"
+    public static let zapThis = String(localized: "Zap this")
+    public static let zapRelated = String(localized: "Zap all related elements")
     public static let cancel = "Cancel"
 
     // MARK: Colours (sRGB 0–255; the theme's own come from the space)

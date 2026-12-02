@@ -9,7 +9,7 @@ import Foundation
 public enum LinkMatchStyle: String, Codable, CaseIterable, Identifiable {
     case equals, contains
     public var id: String { rawValue }
-    public var label: String { self == .equals ? "Is equal to" : "Contains" }
+    public var label: String { self == .equals ? String(localized: "Is equal to") : String(localized: "Contains") }
 }
 
 /// Arc's LinkDestination is `space(ProfileDestination)` or `littleArc(ProfileDestination)`

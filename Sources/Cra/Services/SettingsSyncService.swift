@@ -72,7 +72,7 @@ final class SettingsSyncService {
     /// The bundle a Use That Sidebar could not apply: not asked about again, so its error shows until a new one comes.
     private var failedChoice: SyncManifest?
 
-    static let newerCraError = "Your other Mac syncs with a newer version of weft. Update weft on this Mac to keep syncing."
+    static let newerCraError = String(localized: "Your other Mac syncs with a newer version of weft. Update weft on this Mac to keep syncing.")
 
     /// Reads keybindings.json again after a bundle wrote it (KeyBindingRegistry.reloadOverrides).
     var keybindingsChanged: @MainActor () -> Void = {}
@@ -252,7 +252,7 @@ final class SettingsSyncService {
         iCloudContainer = nil
         guard case .iCloud? = location else { return }
         stopWatching()
-        error = "Sign in to iCloud in System Settings to keep syncing."
+        error = String(localized: "Sign in to iCloud in System Settings to keep syncing.")
     }
 
     /// A hash of what names the Mac (`SettingsSync.deviceSeed`), so the sync folder never holds the hardware UUID itself.
@@ -279,7 +279,7 @@ final class SettingsSyncService {
 
     /// The user turned on iCloud sync.
     func enableICloud() -> Outcome {
-        guard let container = iCloudContainer else { return .failed("iCloud is not available on this Mac.") }
+        guard let container = iCloudContainer else { return .failed(String(localized: "iCloud is not available on this Mac.")) }
         return enable(.iCloud, at: Self.bundleFolder(inContainer: container))
     }
 
@@ -292,7 +292,7 @@ final class SettingsSyncService {
     /// before anything is written; when iCloud has not downloaded it yet, the question waits.
     private func enable(_ newLocation: Location, at target: URL) -> Outcome {
         do { try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true) } catch {
-            return .failed("The folder could not be made: \(error.localizedDescription)")
+            return .failed(String(localized: "The folder could not be made: \(error.localizedDescription)"))
         }
         stopWatching()
         location = newLocation
@@ -473,7 +473,7 @@ final class SettingsSyncService {
             }
             // No download is coming: this Mac's sidebar, settings and shortcuts go up whole, and
             // the other Mac applies them like any later bundle.
-            CraLog.note("sync: the folder held \(lacking ? "a bundle with a file gone" : "files from different writes") for \(Int(clock.now.timeIntervalSince(since ?? clock.now))) s; this Mac's bundle written again")
+            CraLog.note("sync: the folder held \(lacking ? String(localized: "a bundle with a file gone") : String(localized: "files from different writes")) for \(Int(clock.now.timeIntervalSince(since ?? clock.now))) s; this Mac's bundle written again")
             mixWait.reset()
             awaitingDownload = false
             gone = true
@@ -555,17 +555,17 @@ final class SettingsSyncService {
     func importBundle(from picked: URL, done: @escaping @MainActor (String?) -> Void) {
         let done = answering(done)
         lookHashed(at: Self.bundleFolder(in: picked)) { [self] found in
-            guard case .bundle(let manifest, let bundle) = found else { return done("The folder holds no weft settings.") }
+            guard case .bundle(let manifest, let bundle) = found else { return done(String(localized: "The folder holds no weft settings.")) }
             do {
                 transferPictures(try picturesLacking(manifest, bundle, base: nil)) { [self] result in
                     take(result)
-                    if let failed = result.failed { return done("Not imported: \(failed)") }
+                    if let failed = result.failed { return done(String(localized: "Not imported: \(failed)")) }
                     do {
                         try apply(manifest, bundle, merge: false, remember: false, retry: nil)
                         done(nil)
-                    } catch { done("Not imported: \(error.localizedDescription)") }
+                    } catch { done(String(localized: "Not imported: \(error.localizedDescription)")) }
                 }
-            } catch { done("Not imported: \(error.localizedDescription)") }
+            } catch { done(String(localized: "Not imported: \(error.localizedDescription)")) }
         }
     }
 
@@ -799,9 +799,9 @@ final class SettingsSyncService {
     /// What Settings says while an easel file, or the easel folder, that this Mac can't read holds its bundle back.
     private static func unreadableEasels(_ easels: LocalEasels) -> String {
         if easels.unlisted {
-            return "weft can't read the \(SettingsSync.easelsName) folder in its data folder, so sync waits and your other Mac keeps its easels."
+            return String(localized: "weft can't read the \(SettingsSync.easelsName) folder in its data folder, so sync waits and your other Mac keeps its easels.")
         }
-        return "weft can't read the easel file \(easels.unreadable.sorted().joined(separator: ", ")), so sync waits and your other Mac keeps its copy of that easel."
+        return String(localized: "weft can't read the easel file \(easels.unreadable.sorted().joined(separator: ", ")), so sync waits and your other Mac keeps its copy of that easel.")
     }
 
     /// Where a bundle path under `Easels/` is on this Mac.
@@ -909,7 +909,7 @@ final class SettingsSyncService {
     }
 
     private func notWritten(_ reason: String) {
-        error = "The sync folder could not be written: \(reason)"
+        error = String(localized: "The sync folder could not be written: \(reason)")
         CraLog.fault("sync bundle not written: \(reason)")
     }
 
@@ -1208,7 +1208,7 @@ final class SettingsSyncService {
                 // Import copied them: one lacking now went from this Mac since.
                 let names = copies.compactMap { if case .take(_, _, let target, _) = $0 { target.lastPathComponent } else { nil } }
                 throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey:
-                    "The picture \(names.joined(separator: ", ")) went from this Mac while weft imported it. Import again to copy it."])
+                    String(localized: "The picture \(names.joined(separator: ", ")) went from this Mac while weft imported it. Import again to copy it.")])
             }
             // Applied again once they are copied.
             picturesOffMain(copies) { [weak self] failed in
@@ -1278,13 +1278,13 @@ final class SettingsSyncService {
     /// manifest, so this is its next bundle on the way, not a failure. Import says so, as nothing writes an export.
     struct BundleChanged: LocalizedError {
         let path: String
-        var errorDescription: String? { "\(path) changed while weft read it. Try again." }
+        var errorDescription: String? { String(localized: "\(path) changed while weft read it. Try again.") }
     }
 
     /// Settings shows why this Mac stopped syncing: an easel it could not save. The next look tries again; a bundle
     /// Use That Sidebar couldn't apply is not asked about again.
     private func easelsNotSaved(_ manifest: SyncManifest, _ reason: String) {
-        error = "Easels from \(manifest.device) could not be saved on this Mac: \(reason)"
+        error = String(localized: "Easels from \(manifest.device) could not be saved on this Mac: \(reason)")
         if !hasSynced { failedChoice = manifest }
         CraLog.fault("sync: \(manifest.device)'s easels not applied, tried again at the next look: \(reason)")
     }
@@ -1455,7 +1455,7 @@ final class SettingsSyncService {
                         do { try SettingsSyncService.coordinatedWrite(data, to: path, in: folder) } catch {
                             // A link or a file a peer put on its way, or a full disk: the write fails, and a later one tries again.
                             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey:
-                                "The picture \(picture.lastPathComponent) could not be written: \(error.localizedDescription)"])
+                                String(localized: "The picture \(picture.lastPathComponent) could not be written: \(error.localizedDescription)")])
                         }
                         written(folder.appendingPathComponent(path), hash: here.hash)
                         result.sent[path] = here.hash

@@ -11,6 +11,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Sources/Cra/App/KeyBindings.swift Sources/Cra/Services/KeyboardLayoutCharacters.swift \
   Sources/Cra/Services/Persistence.swift Sources/Cra/Services/CraLog.swift \
   Tests/KeyBindingsTests.swift -o "$TEST_DIR/key-binding-tests"
+scripts/compile-localizations.sh "$TEST_DIR" resources/Localizable.xcstrings
 mkdir -p "$TEST_DIR/data"
-CRA_DATA_DIR="$TEST_DIR/data" "$TEST_DIR/key-binding-tests"
+CRA_DATA_DIR="$TEST_DIR/data" "$TEST_DIR/key-binding-tests" "$TEST_DIR"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/key-binding-tests" "$CRA_TEST_KEEP/"

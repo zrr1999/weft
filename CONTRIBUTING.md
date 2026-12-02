@@ -22,9 +22,12 @@ you can send. Code is welcome too, within the few rules below.
   search queries go to the search engine as a normal search would), shown only when Apple
   Intelligence is turned on. On the iPhone: Browse for Me and Summarize, shown on every iPhone
   that can run Apple Intelligence and asking to turn it on when it's off.
-- **English only, for now.** Like Arc, the interface isn't translated: keeping every
-  language in step with a UI that changes most days is more than one maintainer can carry.
-  Web pages and Chromium's own dialogs already follow the system language.
+- **Simplified Chinese ships first-class.** Simplified Chinese (`zh-Hans`) is our highest
+  localization priority. Include and review its translation in the same pull request as every
+  new or changed user-facing string, on Mac and iPhone, including widgets, extensions,
+  accessibility labels and bundled plugins. English is also supported and is the development
+  and fallback language. The interface follows the system’s per-app language setting. See the
+  [String Catalog workflow](docs/development.md#interface-localization).
 - **No account, and nothing shared without asking.** Everything stays on the user's Mac. The
   one exception is opt-in: anonymous usage stats and crash reports, off until the user turns
   them on ([docs/sharing.md](docs/sharing.md)). A feature doesn't add to what they send.
@@ -51,9 +54,8 @@ new feature fits when:
   off, like Tidy Tabs.
 - **It stays out of the way.** People who never use it don't see new settings, badges or
   prompts.
-- **One person can keep it working.** Cra has one maintainer and a UI that changes most
-  days, which counts against anything that needs constant upkeep (it's why translations are
-  "not now").
+- **One person can keep it working.** Prefer features whose ongoing maintenance fits the
+  project, including the work to keep the supported languages current.
 
 What feels out of place: anything that needs a sign-in or a server, AI that sends pages
 away, a second design language, or a feature that's mostly settings.

@@ -1,3 +1,4 @@
+import Foundation
 /// What the software updater has to say (Arc's SidebarBanner `updateAvailable`), and when that
 /// goes into a toast. The banner sits in the sidebar, so a window with its sidebar hidden would
 /// never show it (X DM 8 Nov 2026: "if I'm using the sidebar in the hidden, I may not even notice
@@ -27,23 +28,23 @@ public enum UpdateNotice: Equatable, Sendable {
     /// Arc's banner title, also the toast's text.
     public var title: String {
         switch self {
-        case .ready: "An update is ready!"
-        case .available: "New weft Version Available"
+        case .ready: String(localized: "An update is ready!")
+        case .available: String(localized: "New weft Version Available")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .ready: "Click to restart"
-        case .available(let version): "weft \(version)"
+        case .ready: String(localized: "Click to restart")
+        case .available(let version): String(localized: "weft \(version)")
         }
     }
 
     /// The toast's button: what clicking the banner does.
     public var button: String {
         switch self {
-        case .ready: "Restart"
-        case .available: "Update"
+        case .ready: String(localized: "Restart")
+        case .available: String(localized: "Update")
         }
     }
 

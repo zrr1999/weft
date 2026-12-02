@@ -5,8 +5,8 @@ import Foundation
 /// press sets every feature the same way.
 public enum MaxMasterSwitch {
     public static func title(_ features: [Bool]) -> String {
-        if !features.isEmpty, features.allSatisfy({ $0 }) { return "Turn Off Max" }
-        return features.contains(true) ? "Turn On All" : "Turn On Max"
+        if !features.isEmpty, features.allSatisfy({ $0 }) { return String(localized: "Turn Off Max") }
+        return features.contains(true) ? String(localized: "Turn On All") : String(localized: "Turn On Max")
     }
 
     /// What every feature becomes when the button is pressed.

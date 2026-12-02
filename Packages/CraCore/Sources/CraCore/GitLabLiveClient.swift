@@ -22,7 +22,7 @@ public enum GitLabLiveClient {
     }
 
     /// A new folder's name, as Arc names its GitHub folder "Pull Requests".
-    public static let folderTitle = "Merge Requests"
+    public static let folderTitle = String(localized: "Merge Requests")
 
     /// The instance as the Live Folders menu names it: "gitlab.com", "git.example.com:8443/gitlab".
     public static func serverLabel(_ server: String) -> String {

@@ -4,30 +4,30 @@ import CoreText
 extension FolderSymbol {
     var title: String {
         switch self {
-        case .star: return "Star"
-        case .bookmark: return "Bookmark"
-        case .heart: return "Heart"
-        case .bolt: return "Lightning"
-        case .triangle: return "Triangle"
-        case .asterisk: return "Asterisk"
-        case .bell: return "Bell"
-        case .lightbulb: return "Lightbulb"
-        case .chat: return "Chat"
-        case .people: return "People"
-        case .tools: return "Tools"
-        case .egg: return "Egg"
-        case .circle: return "Circle"
-        case .moon: return "Moon"
-        case .planet: return "Planet"
-        case .leaf: return "Leaf"
-        case .cloud: return "Cloud"
-        case .paw: return "Paw"
-        case .cutlery: return "Cutlery"
-        case .airplane: return "Airplane"
-        case .music: return "Music"
-        case .video: return "Video"
-        case .code: return "Code"
-        case .skull: return "Skull"
+        case .star: return String(localized: "Star")
+        case .bookmark: return String(localized: "Bookmark")
+        case .heart: return String(localized: "Heart")
+        case .bolt: return String(localized: "Lightning")
+        case .triangle: return String(localized: "Triangle")
+        case .asterisk: return String(localized: "Asterisk")
+        case .bell: return String(localized: "Bell")
+        case .lightbulb: return String(localized: "Lightbulb")
+        case .chat: return String(localized: "Chat")
+        case .people: return String(localized: "People")
+        case .tools: return String(localized: "Tools")
+        case .egg: return String(localized: "Egg")
+        case .circle: return String(localized: "Circle")
+        case .moon: return String(localized: "Moon")
+        case .planet: return String(localized: "Planet")
+        case .leaf: return String(localized: "Leaf")
+        case .cloud: return String(localized: "Cloud")
+        case .paw: return String(localized: "Paw")
+        case .cutlery: return String(localized: "Cutlery")
+        case .airplane: return String(localized: "Airplane")
+        case .music: return String(localized: "Music")
+        case .video: return String(localized: "Video")
+        case .code: return String(localized: "Code")
+        case .skull: return String(localized: "Skull")
         }
     }
 

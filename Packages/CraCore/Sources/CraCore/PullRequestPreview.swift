@@ -155,12 +155,15 @@ public enum PullRequestPreview {
     }
 
     private static func age(seconds: TimeInterval) -> String {
-        if seconds < 60 { return "just now" }
-        if seconds >= 86400 && seconds < 172800 { return "yesterday" }
-        let units: [(TimeInterval, String)] = [(31536000, "year"), (2592000, "month"), (604800, "week"),
-                                              (86400, "day"), (3600, "hour"), (60, "minute")]
+        if seconds < 60 { return String(localized: "just now") }
+        if seconds >= 86400 && seconds < 172800 { return String(localized: "yesterday") }
+        let units: [(TimeInterval, Calendar.Component)] = [(31536000, .year), (2592000, .month), (604800, .weekOfMonth),
+                                                           (86400, .day), (3600, .hour), (60, .minute)]
         let (duration, unit) = units.first { seconds >= $0.0 }!
-        let count = Int(seconds / duration)
-        return "\(count) \(unit)\(count == 1 ? "" : "s") ago"
+        var components = DateComponents()
+        components.setValue(-Int(seconds / duration), for: unit)
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = .weftInterface
+        return formatter.localizedString(from: components)
     }
 }

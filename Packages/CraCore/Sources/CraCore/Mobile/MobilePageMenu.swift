@@ -13,10 +13,10 @@ public enum MobilePageMenu {
 
         public var label: String {
             switch self {
-            case .findOnPage: return "Find on Page"
-            case .summarize: return "Summarize"
-            case .pin: return "Pin"
-            case .share: return "Share"
+            case .findOnPage: return String(localized: "Find on Page")
+            case .summarize: return String(localized: "Summarize")
+            case .pin: return String(localized: "Pin")
+            case .share: return String(localized: "Share")
             }
         }
     }
@@ -26,12 +26,12 @@ public enum MobilePageMenu {
 
         public var label: String {
             switch self {
-            case .displayOptions: return "Display Options"
-            case .translate: return "Translate"
-            case .readerMode: return "Reader Mode"
-            case .pageZoom: return "Page Zoom"
-            case .requestDesktopSite: return "Request Desktop Site"
-            case .siteSettings: return "Site Settings"
+            case .displayOptions: return String(localized: "Display Options")
+            case .translate: return String(localized: "Translate")
+            case .readerMode: return String(localized: "Reader Mode")
+            case .pageZoom: return String(localized: "Page Zoom")
+            case .requestDesktopSite: return String(localized: "Request Desktop Site")
+            case .siteSettings: return String(localized: "Site Settings")
             }
         }
     }
@@ -139,9 +139,9 @@ public enum MobilePageMenu {
     /// when nothing was blocked.
     public static func scrubbedLabel(_ count: Int) -> (text: String, number: String)? {
         guard count > 0 else { return nil }
-        return ("weft scrubbed \(count) tracker\(count == 1 ? "" : "s")", "\(count)")
+        return (count == 1 ? String(localized: "weft scrubbed \(count) tracker") : String(localized: "weft scrubbed \(count) trackers"), "\(count)")
     }
 
     /// The footer card's second line: a tap reloads the page without blockers.
-    public static let restoreHint = "Problems? Tap to restore original page"
+    public static let restoreHint = String(localized: "Problems? Tap to restore original page")
 }

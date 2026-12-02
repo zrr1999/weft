@@ -19,15 +19,15 @@ enum SpaceMenuTitle {
     static let maximumDisplayedNameLength = 24
     static let maximumDisplayedNameWidth: CGFloat = 260
 
-    static func plain(_ title: String) -> Value { named(title) }
+    static func plain(_ title: String) -> Value { named(title) { $0 } }
 
-    static func named(_ name: String, prefix: String = "", suffix: String = "") -> Value {
-        let fullTitle = prefix + name + suffix
+    static func named(_ name: String, format: (String) -> String) -> Value {
+        let fullTitle = format(name)
         guard name.count > maximumDisplayedNameLength || width(name) > maximumDisplayedNameWidth else {
             return Value(title: fullTitle, fullTitle: fullTitle, displayedName: name)
         }
         let displayedName = clipped(name)
-        return Value(title: prefix + displayedName + suffix, fullTitle: fullTitle, displayedName: displayedName)
+        return Value(title: format(displayedName), fullTitle: fullTitle, displayedName: displayedName)
     }
 
     static func apply(_ value: Value, to item: NSMenuItem) {

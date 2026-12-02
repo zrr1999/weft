@@ -17,9 +17,9 @@ public enum BackgroundTabToast {
     public static func text(sidebarVisible: Bool, tabSpace: UUID?, shownSpace: UUID, tabSpaceTitle: String?) -> String? {
         guard !sidebarVisible else { return nil }
         if let tabSpace, tabSpace != shownSpace, let title = tabSpaceTitle, !title.isEmpty {
-            return "New Tab Created in \(title)"
+            return String(localized: "New Tab Created in \(title)")
         }
-        return "New Tab Created"
+        return String(localized: "New Tab Created")
     }
 
     /// What a click on the toast opens (#543, gxcodes): the toast is a button in Arc, its

@@ -236,13 +236,13 @@ private final class MediaPreviewPanel: NSView {
     private let backdrop = CALayer()
     private let wash = CALayer()
     private let header = NSView()
-    private let closeButton = HeaderButton(symbol: "xmark", label: "Close")
-    private let backButton = HeaderButton(symbol: "chevron.left", label: "Previous")
-    private let forwardButton = HeaderButton(symbol: "chevron.right", label: "Next")
+    private let closeButton = HeaderButton(symbol: "xmark", label: String(localized: "Close"))
+    private let backButton = HeaderButton(symbol: "chevron.left", label: String(localized: "Previous"))
+    private let forwardButton = HeaderButton(symbol: "chevron.right", label: String(localized: "Next"))
     private let name = NSTextField(labelWithString: "")
     private let age = NSTextField(labelWithString: "")
-    private let moreButton = HeaderButton(symbol: "ellipsis", label: "More", filled: true)
-    private let openButton = HeaderButton(symbol: "arrow.up.right", label: "Open in Preview", title: "Open in Preview", filled: true)
+    private let moreButton = HeaderButton(symbol: "ellipsis", label: String(localized: "More"), filled: true)
+    private let openButton = HeaderButton(symbol: "arrow.up.right", label: String(localized: "Open in Preview"), title: String(localized: "Open in Preview"), filled: true)
     private let picture = NSImageView()
     private var player: AVPlayerView?
     private var mediaSize = NSSize(width: 4, height: 3)
@@ -290,8 +290,8 @@ private final class MediaPreviewPanel: NSView {
         backButton.isEnabled = canBack
         forwardButton.isEnabled = canForward
         let url = URL(fileURLWithPath: file.path)
-        let app = NSWorkspace.shared.urlForApplication(toOpen: url).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? "Preview"
-        openButton.setTitle("Open in \(app)")
+        let app = NSWorkspace.shared.urlForApplication(toOpen: url).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? String(localized: "Preview")
+        openButton.setTitle(String(localized: "Open in \(app)"))
         stop()
         let ext = url.pathExtension.lowercased()
         isVideo = ["mov", "mp4", "m4v"].contains(ext)

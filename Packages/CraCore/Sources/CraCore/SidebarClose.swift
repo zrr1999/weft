@@ -29,7 +29,7 @@ public enum SidebarClose {
     public static func tab(pinned: Bool, current: Bool, navigatedAway: Bool, peeked: Bool) -> Button {
         let keep = pinned && (current || navigatedAway || peeked)
         return Button(action: keep ? .keep : .archive,
-                      help: (keep ? "Close and Keep Pinned" : "Archive this tab") + (current ? " (⌘W)" : ""))
+                      help: (keep ? String(localized: "Close and Keep Pinned") : String(localized: "Archive this tab")) + (current ? " (⌘W)" : ""))
     }
 
     /// Where a split row's buttons go: a pinned split, or a Today split in the background, has
@@ -41,10 +41,10 @@ public enum SidebarClose {
     }
 
     public static func split(pinned: Bool, current: Bool) -> SplitButtons {
-        if !pinned && current { return .perPane(Button(action: .archive, help: "Archive this item")) }
+        if !pinned && current { return .perPane(Button(action: .archive, help: String(localized: "Archive this item"))) }
         let keep = pinned && current
         return .row(Button(action: keep ? .keep : .archive,
-                           help: (keep ? "Close this item" : "Archive this item") + (current ? " (⌘W)" : "")))
+                           help: (keep ? String(localized: "Close this item") : String(localized: "Archive this item")) + (current ? " (⌘W)" : "")))
     }
 
     /// ⌘W on the open tab, or on every picked tab when it is one of them: if any is a Today tab

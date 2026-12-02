@@ -14,6 +14,7 @@ enum KeyBindingsTests {
     @MainActor
     static func main() {
         recordedShortcuts()
+        localizedCommandNames()
         let registry = KeyBindingRegistry.shared
         let builtIn = registry.actions.count
         let github = KeyAction(id: "newGitHubLiveFolder", name: "New GitHub Live Folder", section: .file, shortcuts: [], triggers: ["github"])
@@ -52,6 +53,22 @@ enum KeyBindingsTests {
 
         print("Key bindings: \(checks) checks, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func localizedCommandNames() {
+        guard let chinese = Bundle(path: CommandLine.arguments[1] + "/zh-Hans.lproj"),
+              let english = Bundle(path: CommandLine.arguments[1] + "/en.lproj") else {
+            expect(false, "both app language resources exist")
+            return
+        }
+        let command = KeyAction(id: "viewHistory", name: "View History", section: .archive,
+                                shortcuts: [Shortcut("y", .command)], triggers: ["history"])
+        let translated = command.localized(in: chinese)
+        expect(translated.name == "查看历史记录", "the command shows its Chinese title")
+        expect(translated.englishName == command.name && translated.triggers == command.triggers, "English searches still find it")
+        expect(translated.id == command.id && translated.shortcuts == command.shortcuts, "saved bindings keep working")
+        expect(command.localized(in: english) == command, "the English command keeps its original name")
+        expect(String(localized: "Go to Tab \(7)", bundle: chinese) == "前往第 7 个标签页", "numbered commands keep their tab number")
     }
 
     // promise: #905

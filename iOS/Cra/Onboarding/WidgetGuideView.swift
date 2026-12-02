@@ -37,7 +37,7 @@ struct WidgetGuideView: View {
             .transition(.opacity)
             Spacer(minLength: 20)
             Button(action: next) {
-                Text(step == 0 ? "Add Widget" : step == 1 ? "Next" : "Done!")
+                Text(step == 0 ? String(localized: "Add Widget") : step == 1 ? String(localized: "Next") : String(localized: "Done!"))
                     .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 52)
                     .background(Self.button, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

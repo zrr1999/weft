@@ -1,7 +1,12 @@
-# Every alternate still reaches the Dock under its saved ID. The scenario selects
-# each weft palette without writing the installed user’s preference.
+# A saved icon survives switching the interface to Chinese. Each alternate reaches the Dock under its original ID.
 home
+arg -AppleLanguages
+arg (zh-Hans)
+arg -appIcon
+arg early-birds
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://debug?dockTile=restored
+expect-log dock tile restored: .* given=early-birds$
 cra://debug?appIcon=original
 cra://debug?dockTile=original
 expect-log dock tile original: .* given=original$
@@ -29,6 +34,17 @@ expect-log dock tile canary: .* given=canary$
 cra://debug?appIcon=early-birds
 cra://debug?dockTile=early-birds
 expect-log dock tile early-birds: .* given=early-birds$
+cra://debug?appIcon=midnight
+cra://debug?dockTile=midnight
+expect-log dock tile midnight: .* given=midnight$
+cra://debug?appIcon=mono
+cra://debug?dockTile=mono
+expect-log dock tile mono: .* given=mono$
+cra://debug?appIcon=violet
+cra://debug?dockTile=violet
+expect-log dock tile violet: .* given=violet$
 cra://debug?appIcon=segments
+cra://debug?dockTile=default
+expect-log dock tile default: .* given=none$
 cra://debug?bundleIcon=end
 expect-log bundle icon end: custom=0 file=0

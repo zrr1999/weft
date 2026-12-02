@@ -11,7 +11,7 @@ import Foundation
 /// Cra gives the window a space of its own that no space list shows (`Space.standaloneWindowID`).
 public enum BlankWindow {
     /// The sidebar header, Arc's words.
-    public static let title = "This Window"
+    public static let title = String(localized: "This Window")
 
     /// Arc's theme-less window: grey-violet while macOS is dark, lavender-white while it is light
     /// (Arc follows the system). Fitted on window captures (inactive): dark, Arc's sidebar is #313246

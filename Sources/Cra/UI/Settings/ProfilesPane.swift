@@ -53,15 +53,15 @@ struct ProfilesPane: View {
             Spacer(minLength: 0)
             Rectangle().fill(Color.settingsHairline).frame(height: 1)
             HStack(spacing: 0) {
-                barButton("plus", help: "Create Profile…") { actions.newProfile() }
+                barButton("plus", help: String(localized: "Create Profile…")) { actions.newProfile() }
                 barDivider
-                barButton("minus", help: current == nil ? "The default Profile cannot be deleted." : "Delete “\(name)”…") {
+                barButton("minus", help: current == nil ? String(localized: "The default Profile cannot be deleted.") : String(localized: "Delete “\(name)”…")) {
                     if let p = store.profile(current) { delete(p) }
                 }
                 .disabled(current == nil || !store.spaces(usingProfile: current).isEmpty)
                 barDivider
                 // Arc renames every profile, its default one too (#666).
-                barButton("rectangle.and.pencil.and.ellipsis", help: "Rename “\(name)”…") { rename(current) }
+                barButton("rectangle.and.pencil.and.ellipsis", help: String(localized: "Rename “\(name)”…")) { rename(current) }
                 Spacer(minLength: 0)
             }
             .frame(height: 33)
@@ -78,7 +78,7 @@ struct ProfilesPane: View {
             HStack {
                 Text(name).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(count == 1 ? "1 Space" : "\(count) Spaces").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("\(count) Spaces").font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
@@ -146,7 +146,7 @@ struct ProfilesPane: View {
             }
             .padding(.top, 9)
 
-            SettingsHeader("Your Data and Settings").padding(.top, 14)
+            SettingsHeader(String(localized: "Your Data and Settings")).padding(.top, 14)
             SettingsCard {
                 ForEach(Array(Self.dataPages.enumerated()), id: \.offset) { i, page in
                     if i > 0 { SettingsCardDivider() }
@@ -166,11 +166,11 @@ struct ProfilesPane: View {
 
     /// Arc's five rows, in its order, with the Chromium page each opens and the colour of its tile.
     static let dataPages: [(title: String, symbol: String, color: Color, url: String)] = [
-        ("Privacy and Security", "lock.fill", Color(.sRGB, red: 0.20, green: 0.45, blue: 0.95), "chrome://settings/privacy"),
-        ("Passwords", "key.fill", Color(.sRGB, red: 0.30, green: 0.72, blue: 0.35), "chrome://password-manager/passwords"),
-        ("Credit Cards", "creditcard.and.123", Color(.sRGB, red: 0.90, green: 0.75, blue: 0.20), "chrome://settings/payments"),
-        ("Notifications", "bell.fill", Color(.sRGB, red: 0.92, green: 0.55, blue: 0.25), "chrome://settings/content/notifications"),
-        ("Clear Browsing Data", "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
+        (String(localized: "Privacy and Security"), "lock.fill", Color(.sRGB, red: 0.20, green: 0.45, blue: 0.95), "chrome://settings/privacy"),
+        (String(localized: "Passwords"), "key.fill", Color(.sRGB, red: 0.30, green: 0.72, blue: 0.35), "chrome://password-manager/passwords"),
+        (String(localized: "Credit Cards"), "creditcard.and.123", Color(.sRGB, red: 0.90, green: 0.75, blue: 0.20), "chrome://settings/payments"),
+        (String(localized: "Notifications"), "bell.fill", Color(.sRGB, red: 0.92, green: 0.55, blue: 0.25), "chrome://settings/content/notifications"),
+        (String(localized: "Clear Browsing Data"), "trash.fill", Color(.sRGB, red: 0.90, green: 0.28, blue: 0.30), BrowsingDataClear.pageURL),
     ]
 
     private func dataRow(_ page: (title: String, symbol: String, color: Color, url: String), profileID: UUID?) -> some View {
@@ -207,8 +207,8 @@ struct ProfilesPane: View {
                     panel.canChooseFiles = false
                     panel.canCreateDirectories = true
                     panel.directoryURL = folder
-                    panel.prompt = "Select"
-                    panel.message = "Choose where \(name) saves downloaded files."
+                    panel.prompt = String(localized: "Select")
+                    panel.message = String(localized: "Choose where \(name) saves downloaded files.")
                     guard panel.runModal() == .OK, let url = panel.url else { return }
                     l.folder = url.standardizedFileURL.path == DownloadDestinations.downloadsFolder.standardizedFileURL.path ? nil : url.path
                     l.askWhereToSave = false
@@ -245,14 +245,14 @@ struct ProfilesPane: View {
         return SettingsCardRow {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Website languages").font(.system(size: 13))
-                Text(summary.isEmpty ? "Chromium’s default languages" : summary)
+                Text(summary.isEmpty ? String(localized: "Chromium’s default languages") : summary)
                     .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                     .help(summary)
             }
         } trailing: {
             Button("Change…") { actions.openProfilePage(BrowserLanguages.settingsPage, profileID) }
                 .disabled(!hasSpace)
-                .help(hasSpace ? "Open Chromium’s language settings for this Profile." : "Set this Profile on a Space first.")
+                .help(hasSpace ? String(localized: "Open Chromium’s language settings for this Profile.") : String(localized: "Set this Profile on a Space first."))
         }
     }
 
@@ -274,7 +274,7 @@ struct ProfilesPane: View {
         } trailing: {
             Toggle("Check spelling while typing", isOn: on).toggleStyle(.arcSwitch).labelsHidden()
                 .disabled(!hasSpace)
-                .help(hasSpace ? "" : "Set this Profile on a Space first.")
+                .help(hasSpace ? "" : String(localized: "Set this Profile on a Space first."))
         }
     }
 
@@ -292,9 +292,9 @@ struct ProfilesPane: View {
 
     private func rename(_ id: UUID?) {
         guard let window = AppDialog.parentWindow else { return }
-        let dialog = AppDialog(title: "Rename your Profile",
-                               message: "This won’t affect the names of any of the Spaces associated with this Profile.",
-                               actions: [DialogAction("Save"), .cancel], input: store.profileName(id), placeholder: "Profile name", requiresInput: true,
+        let dialog = AppDialog(title: String(localized: "Rename your Profile"),
+                               message: String(localized: "This won’t affect the names of any of the Spaces associated with this Profile."),
+                               actions: [DialogAction(String(localized: "Save")), .cancel], input: store.profileName(id), placeholder: String(localized: "Profile name"), requiresInput: true,
                                icon: .none, width: 496, buttonSpacing: 30, buttonOutset: 0)
         dialog.present(over: window) { response in
             guard response == .alertFirstButtonReturn, let name = dialog.input else { return }
@@ -304,9 +304,9 @@ struct ProfilesPane: View {
 
     private func delete(_ profile: BrowserProfile) {
         guard let window = AppDialog.parentWindow else { return }
-        let dialog = AppDialog(title: "Delete “\(profile.name)”?",
-                               message: "Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it.",
-                               actions: [DialogAction("Delete Profile", role: .destructive), .cancel])
+        let dialog = AppDialog(title: String(localized: "Delete “\(profile.name)”?"),
+                               message: String(localized: "Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
+                               actions: [DialogAction(String(localized: "Delete Profile"), role: .destructive), .cancel])
         dialog.present(over: window) { response in
             if response == .alertFirstButtonReturn { store.deleteProfile(profile.id) }
         }

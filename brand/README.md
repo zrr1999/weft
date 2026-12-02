@@ -6,7 +6,7 @@ The editable drawing is [weft-mark.svg](../resources/brand/weft-mark.svg). The m
 
 To regenerate the icons on macOS with Xcode and librsvg installed, run `scripts/make-app-icons.py`. It exports the README icon, the monochrome mark, the Icon Composer sources, the Dock previews, the legacy ICNS and the iPhone catalogs. Application builds use the checked-in assets. [View the macOS icon picker](../docs/screenshots/weft-icons.png).
 
-The welcome screen and installer share the [woven paper artwork](../resources/brand/weft-weave.jpg). Run `swift scripts/make-dmg-background.swift` to render it with the installation instruction and arrow at Finder’s window size.
+The welcome screen and installer share the [woven paper artwork](../resources/brand/weft-weave.jpg). Finder displays a single background image, with the Simplified Chinese instruction above the English one. Packaging renders both lines from [Installer.xcstrings](../resources/dmg/Installer.xcstrings). Run `swift scripts/make-dmg-background.swift` to preview the result in `build/dmg/background.png`.
 
 <details>
 <summary>ImageGen brief for the paper artwork</summary>

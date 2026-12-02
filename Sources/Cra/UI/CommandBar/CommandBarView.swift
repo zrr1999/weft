@@ -41,7 +41,7 @@ final class CommandBarView: NSView {
     /// cra://debug?commandBarIcon (#755): the n-th row's favicon as it is drawn.
     func debugRowIcon(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugIcon : "none" }
     /// cra://debug?commandBarPill: the n-th row's space pill as it is drawn (CommandBarSpaceRow).
-    func debugRowPill(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugPill : "none" }
+    func debugRowLayout(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none" }
     /// cra://debug?commandBarShown (#805): the rows in view, as drawn: listed, first in view, and each row
     /// showing inside the clip, top down.
     var debugShown: String {
@@ -92,7 +92,7 @@ final class CommandBarView: NSView {
         info.contentTintColor = .secondaryLabelColor
         info.onPress = { [weak controller] in controller?.showNotice() }
         closeTile.image = SidebarSymbols.image("xmark", size: 11, weight: .semibold)
-        closeTile.label = "Close"
+        closeTile.label = String(localized: "Close")
         closeTile.wantsLayer = true
         closeTile.layer?.cornerRadius = LittleCard.closeRadius
         closeTile.layer?.cornerCurve = .continuous
@@ -113,7 +113,7 @@ final class CommandBarView: NSView {
         keycap.wantsLayer = true
         keycap.layer?.cornerRadius = 6
         keycap.layer?.cornerCurve = .continuous
-        keycapLabel.stringValue = "Tab"
+        keycapLabel.stringValue = String(localized: "Tab")
         keycap.addSubview(keycapLabel)
         list.wantsLayer = true
         list.layer?.masksToBounds = true
@@ -671,9 +671,12 @@ final class CommandBarRowView: NSView {
     /// cra://debug?commandBarIcon (#755): "tile=<0|1> tinted=<0|1>", whether the favicon sits on the white tile
     /// and is drawn in the row's colour.
     /// cra://debug?commandBarPill: "lead=<title> tile=<0|1> pill=<emoji> <name> gap=<pt> height=<pt>", or "pill=-".
-    var debugPill: String {
+    var debugLayout: String {
         let tile = iconBox.isHidden || icon.isHidden ? 0 : 1
-        guard !pill.isHidden else { return "lead=\(label.stringValue) tile=\(tile) pill=-" }
+        guard !pill.isHidden else {
+            let fits = label.intrinsicContentSize.width <= label.bounds.width
+            return "lead=\(label.stringValue) tile=\(tile) pill=- fits=\(fits ? 1 : 0)"
+        }
         let titleEnd = label.frame.minX + SidebarText.inset + ceil(label.attributedStringValue.size().width)
         return "lead=\(label.stringValue) tile=\(tile) pill=\(pillEmoji.stringValue) \(pillName.stringValue) gap=\(pill.frame.minX - titleEnd) height=\(pill.frame.height)"
     }
@@ -745,7 +748,7 @@ final class CommandBarRowView: NSView {
         let isTab = s.tabID != nil
         if isTab {
             trailing.font = .systemFont(ofSize: size, weight: .semibold)
-            trailing.stringValue = otherSpace ?? "Switch to Tab"
+            trailing.stringValue = otherSpace ?? String(localized: "Switch to Tab")
         } else {
             trailing.font = .systemFont(ofSize: 13, weight: .medium)
             // A space's emoji goes in its pill.
@@ -857,14 +860,14 @@ final class CommandBarDeleteTile: NSImageView {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
     }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { "Delete Suggestion" }
+    override func accessibilityLabel() -> String? { String(localized: "Delete Suggestion") }
     override func accessibilityPerformPress() -> Bool { onPress(); return true }
 }
 
 /// The info badge: a click (or an accessibility press) runs `onPress`, as the bar's rows do.
 private final class CommandBarBadge: NSImageView {
     var onPress: () -> Void = {}
-    var label = "About search suggestions"
+    var label = String(localized: "About search suggestions")
 
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
@@ -891,8 +894,8 @@ private final class SearchSuggestionsBannerView: NSView {
     private let title = NSTextField.sidebarLabel(size: 13, weight: .bold)
     private let subtitle = NSTextField.sidebarLabel(size: 12, weight: .regular)
     private let link = NoticeLinkLabel()
-    private let settings = NoticeButton(title: "Search Settings…")
-    private let dismiss = NoticeButton(title: "Dismiss")
+    private let settings = NoticeButton(title: String(localized: "Search Settings…"))
+    private let dismiss = NoticeButton(title: String(localized: "Dismiss"))
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -901,12 +904,12 @@ private final class SearchSuggestionsBannerView: NSView {
         icon.image = SidebarSymbols.image("info.circle", size: 13, weight: .regular)
         icon.imageScaling = .scaleNone
         icon.contentTintColor = NSColor(white: 115 / 255, alpha: 1)
-        title.stringValue = "We talk to your search engine to help us suggest results."
+        title.stringValue = String(localized: "We talk to your search engine to help us suggest results.")
         title.textColor = NSColor(white: 237 / 255, alpha: 1)
         let ink = NSColor(white: 126 / 255, alpha: 1), font = NSFont.systemFont(ofSize: 12)
         let text = NSMutableAttributedString(string: Self.lead, attributes: [.font: font, .foregroundColor: ink])
-        text.append(NSAttributedString(string: "here", attributes: [.font: font, .foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]))
-        text.append(NSAttributedString(string: ".", attributes: [.font: font, .foregroundColor: ink]))
+        text.append(NSAttributedString(string: Self.linkText, attributes: [.font: font, .foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]))
+        text.append(NSAttributedString(string: String(localized: "."), attributes: [.font: font, .foregroundColor: ink]))
         subtitle.attributedStringValue = text
         link.onClick = { [weak self] in self?.onLearnMore() }
         settings.onClick = { [weak self] in self?.onSettings() }
@@ -925,7 +928,8 @@ private final class SearchSuggestionsBannerView: NSView {
         for b in [settings, dismiss] { b.set(fill: CommandBarView.ink(tones.noticeButtonFill), outline: CommandBarView.ink(tones.noticeButtonOutline)) }
     }
 
-    private static let lead = "Learn more about your data on weft "
+    private static let lead = String(localized: "Learn more about your data on weft ")
+    private static let linkText = String(localized: "here")
 
     func debugPress(_ name: String) -> Bool {
         switch name {
@@ -952,7 +956,7 @@ private final class SearchSuggestionsBannerView: NSView {
         // The click target over "here".
         let font = NSFont.systemFont(ofSize: 12)
         let lead = ceil((Self.lead as NSString).size(withAttributes: [.font: font]).width)
-        let here = ceil(("here" as NSString).size(withAttributes: [.font: font]).width)
+        let here = ceil((Self.linkText as NSString).size(withAttributes: [.font: font]).width)
         link.frame = NSRect(x: x + SidebarText.inset + lead - 1, y: subtitle.frame.minY, width: here + 2, height: sh)
     }
 }

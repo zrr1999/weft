@@ -73,7 +73,7 @@ public enum MobileLoadFailure {
     /// WebKit's 103, CannotUseRestrictedPort, with WebKit's own description (WebErrors.cpp
     /// `blockedError`). It covers an address of only zeros as well as a restricted port.
     public static let restrictedPortCode = 103
-    public static let restrictedPortMessage = "Not allowed to use restricted network port"
+    public static let restrictedPortMessage = String(localized: "Not allowed to use restricted network port")
 
     /// The ports WebKit never connects to: WTF/wtf/URL.cpp `portAllowed`, the Fetch spec's list
     /// with port 0 and Apple's additions.
@@ -104,7 +104,7 @@ public enum MobileLoadFailure {
         committed == "about:blank" && webKitRefuses(requested)
     }
 
-    public static let heading = "This page couldn’t load"
+    public static let heading = String(localized: "This page couldn’t load")
 
     /// The error page, shown at the failing address so Reload tries it again.
     public static func page(host: String, message: String) -> String {
@@ -116,7 +116,7 @@ public enum MobileLoadFailure {
         <title>\(esc(host))</title>
         <style>body{font:17px -apple-system,system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;color:CanvasText;background:Canvas}
         div{max-width:520px;padding:24px}h1{font-size:22px;font-weight:600;margin:0 0 8px}p{opacity:.7;margin:0}</style>
-        <div><h1>\(heading)</h1><p>\(esc(host)): \(esc(message))</p></div>
+        <div><h1>\(esc(heading))</h1><p>\(esc(host)): \(esc(message))</p></div>
         """
     }
 }

@@ -2802,7 +2802,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// sheet blocked the whole window until it was answered.
     private func askPermission(_ request: PermissionRequest) {
         let alert = PermissionPopover(title: PermissionPrompt.message(origin: request.origin, kinds: request.kinds),
-                                      actions: [DialogAction("Allow"), DialogAction("Not Now", role: .cancel)],
+                                      actions: [DialogAction(String(localized: "Allow")), DialogAction(String(localized: "Not Now"), role: .cancel)],
                                       question: PermissionPrompt.question(origin: request.origin, kinds: request.kinds),
                                       symbol: PermissionPrompt.symbol(kinds: request.kinds))
         guard let window = container.window else { request.completion(false); return }

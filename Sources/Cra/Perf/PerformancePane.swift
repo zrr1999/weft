@@ -12,12 +12,22 @@ struct PerformancePane: View {
     @State private var report: PerfReport?
     @State private var copied = false
 
-    enum Section: String, CaseIterable { case overview = "Overview", events = "Events", export = "Export" }
+    enum Section: CaseIterable {
+        case overview, events, export
+
+        var title: String {
+            switch self {
+            case .overview: String(localized: "Overview")
+            case .events: String(localized: "Events")
+            case .export: String(localized: "Export")
+            }
+        }
+    }
 
     var body: some View {
         @Bindable var store = store
         SettingsCardPane {
-            Picker("", selection: $section) { ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("", selection: $section) { ForEach(Section.allCases, id: \.self) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 16)
@@ -43,15 +53,15 @@ struct PerformancePane: View {
 
     @ViewBuilder private func overview(_ recording: Binding<Bool>) -> some View {
         SettingsFeatureCard {
-            SettingsToggleRow("Record performance",
-                              detail: "weft measures itself on this Mac: freezes, CPU and memory per process, tab timings.",
+            SettingsToggleRow(String(localized: "Record performance"),
+                              detail: String(localized: "weft measures itself on this Mac: freezes, CPU and memory per process, tab timings."),
                               isOn: recording)
         }
-        SettingsFootnote("Nothing leaves the Mac unless you export it with Help ▸ Export Diagnostics.")
+        SettingsFootnote(String(localized: "Nothing leaves the Mac unless you export it with Help ▸ Export Diagnostics."))
 
         if let r = report {
             if !r.insights.isEmpty {
-                SettingsHeader("Findings").padding(.top, 20)
+                SettingsHeader(String(localized: "Findings")).padding(.top, 20)
                 SettingsCard {
                     ForEach(Array(r.insights.enumerated()), id: \.element.id) { i, insight in
                         if i > 0 { SettingsCardDivider() }
@@ -70,25 +80,25 @@ struct PerformancePane: View {
                 }
             }
             let m = r.mainThread
-            card("Main thread", [
-                ("Stalls of ¼ s or more", "\(m.freezes)"),
-                ("Freezes of 1 s or more", "\(m.longFreezes)"),
-                ("Longest freeze", m.longestFreezeMs > 0 ? PerfInsights.duration(m.longestFreezeMs) : "–"),
-                ("In menus, drags, alerts, start-up", "\(m.outsideFreezes)"),
-                ("Longest pass", m.longestPassMs > 0 ? PerfInsights.duration(m.longestPassMs) + (m.longestPassMode.map { " (\($0))" } ?? "") : "–"),
-                ("Typical pass (99 %)", PerfInsights.duration(m.passes.percentile(0.99))),
+            card(String(localized: "Main thread"), [
+                (String(localized: "Stalls of ¼ s or more"), "\(m.freezes)"),
+                (String(localized: "Freezes of 1 s or more"), "\(m.longFreezes)"),
+                (String(localized: "Longest freeze"), m.longestFreezeMs > 0 ? PerfInsights.duration(m.longestFreezeMs) : "–"),
+                (String(localized: "In menus, drags, alerts, start-up"), "\(m.outsideFreezes)"),
+                (String(localized: "Longest pass"), m.longestPassMs > 0 ? PerfInsights.duration(m.longestPassMs) + (m.longestPassMode.map { " (\($0))" } ?? "") : "–"),
+                (String(localized: "Typical pass (99 %)"), PerfInsights.duration(m.passes.percentile(0.99))),
             ])
-            card("Processes", r.processes.filter { $0.count > 0 }.map { g in
+            card(String(localized: "Processes"), r.processes.filter { $0.count > 0 }.map { g in
                 (g.kind.label + (g.count > 1 ? " ×\(g.count)" : ""),
-                 g.available ? "\(String(format: "%.1f", g.cpuPct)) % CPU · \(PerfInsights.bytes(g.footprintBytes))" : "not available")
+                 g.available ? String(localized: "\(String(format: "%.1f", g.cpuPct)) % CPU · \(PerfInsights.bytes(g.footprintBytes))") : String(localized: "not available"))
             })
             if let s = r.system {
                 card("Mac", [
-                    ("CPU, all cores", s.cpuPct.map { "\(Int($0.rounded())) %" } ?? "–"),
-                    ("Memory pressure", s.memoryPressure.rawValue.capitalized),
-                    ("Temperature", s.thermalState.capitalized),
-                    ("Low Power Mode", s.lowPowerMode ? "On" : "Off"),
-                    ("Free disk", s.freeDiskBytes.map(PerfInsights.bytes) ?? "–"),
+                    (String(localized: "CPU, all cores"), s.cpuPct.map { "\(Int($0.rounded())) %" } ?? "–"),
+                    (String(localized: "Memory pressure"), s.memoryPressure.label.capitalized),
+                    (String(localized: "Temperature"), s.thermalLabel.capitalized),
+                    (String(localized: "Low Power Mode"), s.lowPowerMode ? "On" : "Off"),
+                    (String(localized: "Free disk"), s.freeDiskBytes.map(PerfInsights.bytes) ?? "–"),
                 ])
             }
             card("Tabs", tabRows(r))
@@ -96,7 +106,7 @@ struct PerformancePane: View {
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .padding(.leading, 8).padding(.top, 12)
         } else if !recording.wrappedValue {
-            SettingsFootnote("Recording is off: no samples, no timers, nothing written. Files already recorded stay until you clear them.")
+            SettingsFootnote(String(localized: "Recording is off: no samples, no timers, nothing written. Files already recorded stay until you clear them."))
                 .padding(.top, 12)
         } else {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.top, 24)
@@ -105,14 +115,14 @@ struct PerformancePane: View {
 
     private func tabRows(_ r: PerfReport) -> [(String, String)] {
         var rows: [(String, String)] = []
-        if let t = r.tabs.latest { rows.append(("Tabs", "\(t.tabs) · \(t.live) loaded · \(t.slept) asleep")) }
-        for (title, metric) in [("Tab switch", PerfMetric.tabSwitch), ("New page", .pageCreate), ("Page load", .pageLoad), ("Waking a slept tab", .tabWake)] {
+        if let t = r.tabs.latest { rows.append(("Tabs", String(localized: "\(t.tabs) · \(t.live) loaded · \(t.slept) asleep"))) }
+        for (title, metric) in [(String(localized: "Tab switch"), PerfMetric.tabSwitch), (String(localized: "New page"), .pageCreate), (String(localized: "Page load"), .pageLoad), (String(localized: "Waking a slept tab"), .tabWake)] {
             guard let h = r.timings[metric.rawValue], h.count > 0 else { continue }
-            rows.append((title, "\(PerfInsights.duration(h.percentile(0.5))) typical · \(PerfInsights.duration(h.percentile(0.95))) slow"))
+            rows.append((title, String(localized: "\(PerfInsights.duration(h.percentile(0.5))) typical · \(PerfInsights.duration(h.percentile(0.95))) slow")))
         }
-        if r.tabs.longTasks > 0 { rows.append(("Busy page (long tasks)", "\(r.tabs.longTasks) · \(PerfInsights.duration(r.tabs.longTaskMs))")) }
-        if r.tabs.longFrames > 0 { rows.append(("Late frames", "\(r.tabs.longFrames) · longest \(PerfInsights.duration(r.tabs.longestFrameMs))")) }
-        if r.tabs.videoFrames > 0 { rows.append(("Video frames dropped", "\(r.tabs.droppedVideoFrames) of \(r.tabs.videoFrames)")) }
+        if r.tabs.longTasks > 0 { rows.append((String(localized: "Busy page (long tasks)"), "\(r.tabs.longTasks) · \(PerfInsights.duration(r.tabs.longTaskMs))")) }
+        if r.tabs.longFrames > 0 { rows.append((String(localized: "Late frames"), String(localized: "\(r.tabs.longFrames) · longest \(PerfInsights.duration(r.tabs.longestFrameMs))"))) }
+        if r.tabs.videoFrames > 0 { rows.append((String(localized: "Video frames dropped"), String(localized: "\(r.tabs.droppedVideoFrames) of \(r.tabs.videoFrames)"))) }
         return rows
     }
 
@@ -137,7 +147,7 @@ struct PerformancePane: View {
     @ViewBuilder private var events: some View {
         let list = report.map(Self.timeline) ?? []
         if list.isEmpty {
-            SettingsFootnote(report == nil ? "Recording is off." : "Nothing has happened this session: no stalls, crashed pages or failed loads.")
+            SettingsFootnote(report == nil ? String(localized: "Recording is off.") : String(localized: "Nothing has happened this session: no stalls, crashed pages or failed loads."))
         } else {
             SettingsCard {
                 ForEach(Array(list.prefix(100).enumerated()), id: \.offset) { i, e in
@@ -166,11 +176,11 @@ struct PerformancePane: View {
         func time(_ at: Double) -> String { f.string(from: r.session.startedAt.addingTimeInterval(at)) }
         var rows = r.mainThread.recent.map { s in
             Row(at: s.at, time: time(s.at),
-                title: "\(s.freeze ? (s.kind == .stall ? "Stall" : "Freeze") : "Busy \(s.mode) loop") \(PerfInsights.duration(s.ms))",
-                detail: ([s.site].compactMap { $0 } + (s.marks.isEmpty ? [] : ["after " + s.marks.joined(separator: " → ")])).joined(separator: " · "))
+                title: "\(s.freeze ? (s.kind == .stall ? String(localized: "Stall") : String(localized: "Freeze")) : String(localized: "Busy \(s.mode) loop")) \(PerfInsights.duration(s.ms))",
+                detail: ([s.site].compactMap { $0 } + (s.marks.isEmpty ? [] : [String(localized: "after ") + s.marks.joined(separator: " → ")])).joined(separator: " · "))
         }
         rows += r.events.filter { $0.kind != "freeze" && $0.kind != "hang" }.map { e in
-            Row(at: e.at, time: time(e.at), title: e.kind == "renderer" ? "Page process \(e.detail)" : "Load failed (\(e.detail))",
+            Row(at: e.at, time: time(e.at), title: e.kind == "renderer" ? String(localized: "Page process \(e.detail)") : String(localized: "Load failed (\(e.detail))"),
                 detail: e.site ?? "")
         }
         return rows.sorted { $0.at > $1.at }
@@ -186,10 +196,10 @@ struct PerformancePane: View {
                 Toggle("Hide site names", isOn: hideSites).toggleStyle(.arcSwitch).labelsHidden()
             }
         }
-        SettingsFootnote("Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as weft's logs always have.")
+        SettingsFootnote(String(localized: "Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as weft's logs always have."))
         HStack(spacing: 8) {
             Button("Export Diagnostics…") { actions.exportDiagnostics() }
-            Button(copied ? "Copied" : "Copy Summary") {
+            Button(copied ? String(localized: "Copied") : String(localized: "Copy Summary")) {
                 guard let r = report else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(PerfSummary.text(r), forType: .string)
@@ -200,14 +210,14 @@ struct PerformancePane: View {
             Button("Clear…") { confirmClear() }
         }
         .padding(.top, 16)
-        SettingsFootnote("Copy Summary never names a site. The recording lives in \(AppPaths.file("Perf").path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) and stays under 2 MB.")
+        SettingsFootnote(String(localized: "Copy Summary never names a site. The recording lives in \(AppPaths.file("Perf").path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) and stays under 2 MB."))
             .padding(.top, 4)
     }
 
     private func confirmClear() {
-        let alert = AppDialog(title: "Clear the performance recording?",
-                              message: "This session's numbers, the last 24 hours and saved freezes are deleted.",
-                              actions: [DialogAction("Clear", role: .destructive), .cancel])
+        let alert = AppDialog(title: String(localized: "Clear the performance recording?"),
+                              message: String(localized: "This session's numbers, the last 24 hours and saved freezes are deleted."),
+                              actions: [DialogAction(String(localized: "Clear"), role: .destructive), .cancel])
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         PerfRecorder.clear()
         report = nil
@@ -220,8 +230,8 @@ private extension PerfProcessKind {
         case .browser: return "weft"
         case .renderer: return "Pages"
         case .gpu: return "GPU"
-        case .utility: return "Network, storage, audio"
-        case .other: return "Other"
+        case .utility: return String(localized: "Network, storage, audio")
+        case .other: return String(localized: "Other")
         }
     }
 }

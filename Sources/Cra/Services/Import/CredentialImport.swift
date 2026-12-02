@@ -71,9 +71,9 @@ enum CredentialImportError: LocalizedError {
     case primaryPassword(String)
     var errorDescription: String? {
         switch self {
-        case .keychainDenied(let s): return "macOS did not unlock \(s)'s data."
-        case .unreadable(let s): return "Could not read \(s)'s passwords and cookies."
-        case .primaryPassword(let s): return "\(s) is protected by a primary password; turn it off in \(s) to import passwords."
+        case .keychainDenied(let s): return String(localized: "macOS did not unlock \(s)'s data.")
+        case .unreadable(let s): return String(localized: "Could not read \(s)'s passwords and cookies.")
+        case .primaryPassword(let s): return String(localized: "\(s) is protected by a primary password; turn it off in \(s) to import passwords.")
         }
     }
 }

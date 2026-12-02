@@ -204,7 +204,7 @@ struct SpacesView: View {
                 label(row, palette: palette, icon: FolderGlyph(open: open, front: palette.folderFront, back: palette.folderBack, edge: palette.folderEdge))
             }
             .buttonStyle(.plain)
-            .accessibilityValue(open ? "Open" : "Closed")
+            .accessibilityValue(open ? String(localized: "Open") : String(localized: "Closed"))
             .accessibilityIdentifier("space-folder-\(row.title)")
         case .tab(let url):
             Button { model.open(url) } label: {

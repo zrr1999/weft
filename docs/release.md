@@ -170,8 +170,7 @@ which writes the Finder layout directly, so it needs no Finder scripting and run
 It installs a pinned dmgbuild into `build/dmgbuild-venv` on first use.
 
 - `resources/dmg/settings.py`: window, icon size and positions, volume icon.
-- `resources/dmg/background.png`: 1600×800 px at 144 dpi. Regenerate it with
-  `swift scripts/make-dmg-background.swift` after changing `resources/brand/weft-weave.jpg` or the Finder layout.
+- Packaging renders the 1600×800 px Finder background from `resources/brand/weft-weave.jpg` and the Simplified Chinese and English instructions in `resources/dmg/Installer.xcstrings`. Run `swift scripts/make-dmg-background.swift` to preview it in `build/dmg/background.png`.
 
 ## What the signing covers
 

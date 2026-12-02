@@ -29,6 +29,16 @@ struct LiveFolderPluginProcessTests {
         do { _ = try invoke("while(true) {}", timeout: 0.2); fatalError("Infinite loop succeeded") }
         catch is LiveFolderPluginError {}
         precondition(Date().timeIntervalSince(start) < 3)
+        let table = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
+        let chinese = try PropertyListDecoder().decode([String: String].self, from: table)
+        let rss = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/rss"))
+        let signIn = try LiveFolderPluginProcess.invoke(executable: executable, script: rss.script, method: "signIn",
+            input: Data(#"{"state":{"feedTitle":"Open Feed…","feedURL":"https://example.test/rss"}}"#.utf8),
+            origins: [], translations: chinese) { _ in fatalError("Sign-in requested a session") }
+        let labels = try JSONDecoder().decode([String: String].self, from: signIn)
+        precondition(labels["title"] == "打开订阅源…" && labels["warning"] == "请登录以访问此订阅源。")
+        precondition(labels["instanceLabel"] == "Open Feed…" && labels["url"] == "https://example.test/rss")
+
         let gitlab = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/gitlab"))
         let description = try LiveFolderPluginProcess.invoke(executable: executable, script: gitlab.script, method: "describe",
             input: Data("{}".utf8), origins: [], fetch: { _ in fatalError("Description requested a session") })

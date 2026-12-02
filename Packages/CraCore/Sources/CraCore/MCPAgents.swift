@@ -40,7 +40,7 @@ public enum MCPAgents {
                      "zed": "Zed", "goose": "Goose"]
         let trimmed = String(clientName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         if let name = known[trimmed.lowercased()] { return name }
-        return trimmed.isEmpty ? "An agent" : trimmed
+        return trimmed.isEmpty ? String(localized: "An agent") : trimmed
     }
 
 }

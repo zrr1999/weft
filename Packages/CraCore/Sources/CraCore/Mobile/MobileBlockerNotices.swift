@@ -16,12 +16,12 @@ public enum MobileBlockerNotices {
     /// "Cra just blocked 14 trackers": the text, and the number Arc Search draws in blue.
     public static func tipTitle(_ count: Int) -> (text: String, number: String) {
         let number = String(max(count, 0))
-        return ("weft just blocked \(number) \(count == 1 ? "tracker" : "trackers")", number)
+        return (count == 1 ? String(localized: "weft just blocked 1 tracker") : String(localized: "weft just blocked \(number) trackers"), number)
     }
 
     /// Before and after the ⌃ glyph (drawn as the bar's chevron).
-    public static let tipDetail = (before: "See more and change block settings in the", after: "menu")
-    public static let tipTab = "TIP"
+    public static let tipDetail = (before: String(localized: "See more and change block settings in the"), after: String(localized: "menu"))
+    public static let tipTab = String(localized: "TIP")
 
     /// Measured on the recording (3 px per point, 440 pt wide): 20 pt in from the sides, 92 pt
     /// tall, its bottom 4 pt into the bar; the tab 66 × 22 pt, 5 pt above the card.
@@ -34,10 +34,10 @@ public enum MobileBlockerNotices {
 
     // MARK: The pill after the page was restored
 
-    public static let fixQuestion = "Did it fix the issue?"
+    public static let fixQuestion = String(localized: "Did it fix the issue?")
 
     /// The pill's answer to a thumbs-up: the site keeps no blockers from now on.
-    public static func disabledLabel(site: String) -> String { "Blockers disabled for \(site)" }
+    public static func disabledLabel(site: String) -> String { String(localized: "Blockers disabled for \(site)") }
 
     /// 48 pt tall with 17 pt corners, centred on the bar's + (the recording: 254 pt with the
     /// question and its two 33 pt thumbs, 280 pt with "Blockers disabled for google.com").

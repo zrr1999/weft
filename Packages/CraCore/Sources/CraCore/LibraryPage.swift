@@ -6,12 +6,12 @@ public enum LibraryPage: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .media: "Media"
-        case .downloads: "Downloads"
-        case .easels: "Easels"
-        case .spaces: "Spaces"
-        case .boosts: "Boosts"
-        case .archive: "Archived Tabs"
+        case .media: String(localized: "Media")
+        case .downloads: String(localized: "Downloads")
+        case .easels: String(localized: "Easels")
+        case .spaces: String(localized: "Spaces")
+        case .boosts: String(localized: "Boosts")
+        case .archive: String(localized: "Archived Tabs")
         }
     }
     public var symbol: String {
@@ -37,11 +37,11 @@ public enum LibraryPage: String, CaseIterable, Sendable {
     }
     public var searchPrompt: String {
         switch self {
-        case .media: "Search Media…"
-        case .downloads: "Search Downloads…"
-        case .easels: "Search Easels…"
-        case .boosts: "Search Boosts…"
-        default: "Search Archive…"
+        case .media: String(localized: "Search Media…")
+        case .downloads: String(localized: "Search Downloads…")
+        case .easels: String(localized: "Search Easels…")
+        case .boosts: String(localized: "Search Boosts…")
+        default: String(localized: "Search Archive…")
         }
     }
 

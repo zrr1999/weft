@@ -184,7 +184,7 @@ class BannerCard: NSView {
         layer?.addSublayer(backdrop)
         close.image = SidebarSymbols.image("xmark", size: 10, weight: .medium)
         close.imageScaling = .scaleNone
-        _ = ArcTooltipAnchorView.attach(to: close, help: "Dismiss")
+        _ = ArcTooltipAnchorView.attach(to: close, help: String(localized: "Dismiss"))
         addSubview(close)
     }
 
@@ -452,10 +452,10 @@ final class UpdatedCard: BannerCard {
     private let rows: [BannerRow]
 
     init() {
-        rows = [BannerRow(symbol: "heart", text: "What’s new") { SoftwareUpdater.shared.openReleaseNotes() },
-                BannerRow(symbol: "gift", text: "Sponsor upstream Cra") { SoftwareUpdater.shared.openSponsors() }]
+        rows = [BannerRow(symbol: "heart", text: String(localized: "What’s new")) { SoftwareUpdater.shared.openReleaseNotes() },
+                BannerRow(symbol: "gift", text: String(localized: "Sponsor upstream Cra")) { SoftwareUpdater.shared.openSponsors() }]
         super.init(frame: .zero)
-        title.stringValue = "weft updated!"
+        title.stringValue = String(localized: "weft updated!")
         // Arc's ✕ here is larger and lighter than the ready card's hover one.
         close.image = SidebarSymbols.image("xmark", size: 12, weight: .regular)
         addSubview(title)
@@ -537,19 +537,19 @@ final class SharingCard: BannerCard {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         app.store.settings.answerSharingPrompt(share: share)
         CraLog.note("sharing: the sidebar card was answered, \(share ? "share" : "not now")")
-        if share { app.main.showToast("Thanks! Usage stats are on") }
+        if share { app.main.showToast(String(localized: "Thanks! Usage stats are on")) }
     }
 
     init() {
-        rows = [BannerRow(symbol: "chart.bar", text: "Share usage stats") { SharingCard.answer(share: true) },
-                BannerRow(symbol: "lock", text: "What’s sent") {
+        rows = [BannerRow(symbol: "chart.bar", text: String(localized: "Share usage stats")) { SharingCard.answer(share: true) },
+                BannerRow(symbol: "lock", text: String(localized: "What’s sent")) {
                     guard let app = NSApp.delegate as? AppDelegate else { return }
                     app.store.createTab(url: SiteLinks.tagged("https://crabrowser.app/privacy", from: .sharingCard), select: true)
                     app.main.showWindow(nil)
                 }]
         super.init(frame: .zero)
-        title.stringValue = "Help improve weft"
-        subtitle.stringValue = "Anonymous, never the sites you visit"
+        title.stringValue = String(localized: "Help improve weft")
+        subtitle.stringValue = String(localized: "Anonymous, never the sites you visit")
         subtitle.lineBreakMode = .byTruncatingTail
         close.image = SidebarSymbols.image("xmark", size: 12, weight: .regular)
         addSubview(title)

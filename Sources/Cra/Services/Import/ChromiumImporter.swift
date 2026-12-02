@@ -65,7 +65,7 @@ enum ChromiumImporter {
             space.historyFolder = p.id
             var skipped: [ImportSkip] = []
             let bm = bookmarks(profile: p.dir, skip: { skipped.append($0) })
-            space.pinned = bm.bar + (bm.other.isEmpty ? [] : [ImportedItem(customTitle: "Other Bookmarks", pageTitle: "Other Bookmarks", url: nil, isFolder: true, children: bm.other)])
+            space.pinned = bm.bar + (bm.other.isEmpty ? [] : [ImportedItem(customTitle: String(localized: "Other Bookmarks"), pageTitle: String(localized: "Other Bookmarks"), url: nil, isFolder: true, children: bm.other)])
             space.today = openTabs(profile: p.dir, skip: { skipped.append($0) })
             space.skipped = skipped
             if !space.pinned.isEmpty || !space.today.isEmpty { plan.spaces.append(space) } else { plan.skipped += skipped }
@@ -127,7 +127,7 @@ enum ChromiumImporter {
                 > (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast) ?? .distantPast }
         let file = candidates.first ?? dir.appendingPathComponent("Current Session")
         guard let data = try? Data(contentsOf: file) else {
-            if FileManager.default.fileExists(atPath: file.path) { skip(.unreadable("Open tabs", file: file.path)) }
+            if FileManager.default.fileExists(atPath: file.path) { skip(.unreadable(String(localized: "Open tabs"), file: file.path)) }
             return []
         }
         return parseSession(data, file: file.path, skip: skip)

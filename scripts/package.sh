@@ -21,6 +21,7 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 # DMG: dmgbuild writes the Finder layout (background, icon positions, hidden
 # chrome) into .DS_Store directly, so no Finder scripting and it works on CI.
 # Layout in resources/dmg/settings.py.
+swift scripts/make-dmg-background.swift
 VENV="build/dmgbuild-venv"
 if [ ! -x "$VENV/bin/dmgbuild" ]; then
   python3 -m venv "$VENV"

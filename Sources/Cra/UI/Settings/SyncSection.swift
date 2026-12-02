@@ -17,24 +17,24 @@ struct SyncSection: View {
                 Button("Replace It with This Mac’s") { sync.useLocal() }
                 Button("Cancel", role: .cancel) { sync.disable() }
             } message: {
-                if let found = sync.pendingChoice { Text(Self.describe(found) + " Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
+                if let found = sync.pendingChoice { Text(Self.describe(found) + String(localized: " Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
             }
             .alert("Import these settings?", isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
                 Button("Import") {
-                    if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? "Settings imported." } }
+                    if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? String(localized: "Settings imported.") } }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                if let (_, s) = importing { Text(Self.describe(s) + " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.") }
+                if let (_, s) = importing { Text(Self.describe(s) + String(localized: " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
             }
     }
 
     @ViewBuilder private var content: some View {
-        SettingsHeader("Sync")
+        SettingsHeader(String(localized: "Sync"))
         SettingsFeatureCard {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
-                                   ? "Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account."
+                                   ? String(localized: "Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account.")
                                    : iCloudUnavailableReason,
                                trailing: {
                 Toggle(SettingsTab.syncSwitch, isOn: Binding(get: { sync.location == .iCloud }, set: { on in on ? enableICloud() : sync.disable() }))
@@ -69,7 +69,7 @@ struct SyncSection: View {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text("Also on " + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(String(localized: "Also on ") + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -83,23 +83,23 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? "Spaces, pinned tabs, favorites, folders, easels, settings and shortcuts sync. Logins, cookies, history and extensions stay on each Mac.")
+        SettingsFootnote(notice ?? String(localized: "Spaces, pinned tabs, favorites, folders, easels, settings and shortcuts sync. Logins, cookies, history and extensions stay on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
 
     private var iCloudUnavailableReason: String {
         FileManager.default.ubiquityIdentityToken == nil
-            ? "Sign in to iCloud in System Settings to sync this way."
-            : "This build of weft cannot use iCloud. The signed release can."
+            ? String(localized: "Sign in to iCloud in System Settings to sync this way.")
+            : String(localized: "This build of weft cannot use iCloud. The signed release can.")
     }
 
     private var status: String {
         if let error = sync.error { return error }
-        if sync.awaitingDownload { return "Waiting for iCloud to download your other Mac’s sidebar…" }
-        if sync.pendingChoice != nil { return "Waiting for your choice" }
-        guard let date = sync.lastSync else { return "Not synced yet" }
-        return "Synced " + Self.relative.localizedString(for: date, relativeTo: Date())
+        if sync.awaitingDownload { return String(localized: "Waiting for iCloud to download your other Mac’s sidebar…") }
+        if sync.pendingChoice != nil { return String(localized: "Waiting for your choice") }
+        guard let date = sync.lastSync else { return String(localized: "Not synced yet") }
+        return String(localized: "Synced ") + Self.relative.localizedString(for: date, relativeTo: Date())
     }
 
     private static let relative: RelativeDateTimeFormatter = {
@@ -110,7 +110,9 @@ struct SyncSection: View {
 
     private static func describe(_ s: SyncBundleSummary) -> String {
         let when = s.writtenAt.formatted(date: .abbreviated, time: .shortened)
-        return "\(s.device) saved \(s.spaces) \(s.spaces == 1 ? "space" : "spaces") and \(s.tabs) \(s.tabs == 1 ? "tab" : "tabs") on \(when)."
+        let spaces = s.spaces == 1 ? String(localized: "1 space") : String(localized: "\(s.spaces) spaces")
+        let tabs = s.tabs == 1 ? String(localized: "1 tab") : String(localized: "\(s.tabs) tabs")
+        return String(localized: "\(s.device) saved \(spaces) and \(tabs) on \(when).")
     }
 
     private func enableICloud() {
@@ -130,23 +132,23 @@ struct SyncSection: View {
     }
 
     private func chooseFolder() {
-        let panel = folderPanel(prompt: "Sync Here", message: "Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. weft keeps its files in a “Cra” folder inside it.")
+        let panel = folderPanel(prompt: String(localized: "Sync Here"), message: String(localized: "Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. weft keeps its files in a “Cra” folder inside it."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
         notice = nil
         if case .failed(let reason) = sync.enable(folder: url) { notice = reason }
     }
 
     private func exportBundle() {
-        let panel = folderPanel(prompt: "Export", message: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels.")
+        let panel = folderPanel(prompt: String(localized: "Export"), message: String(localized: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        sync.export(to: url) { notice = $0.map { "Not exported: \($0)" } ?? "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra." }
+        sync.export(to: url) { notice = $0.map { String(localized: "Not exported: \($0)") } ?? String(localized: "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra.") }
     }
 
     private func importBundle() {
-        let panel = folderPanel(prompt: "Import", message: "Choose the folder that holds the exported “Cra” folder, or that folder itself.")
+        let panel = folderPanel(prompt: String(localized: "Import"), message: String(localized: "Choose the folder that holds the exported “Cra” folder, or that folder itself."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
         sync.summary(ofBundleIn: url) { summary in
-            if let summary { importing = (url, summary) } else { notice = "The folder holds no weft settings." }
+            if let summary { importing = (url, summary) } else { notice = String(localized: "The folder holds no weft settings.") }
         }
     }
 }

@@ -88,7 +88,7 @@ enum FirefoxImporter {
         }
         func items(_ guid: String) -> [ImportedItem] { idByGUID[guid].map { (children[$0] ?? []).compactMap(convert) } ?? [] }
         var out = items("toolbar_____")
-        for (guid, name) in [("menu________", "Bookmarks Menu"), ("unfiled_____", "Other Bookmarks")] {
+        for (guid, name) in [("menu________", String(localized: "Bookmarks Menu")), ("unfiled_____", String(localized: "Other Bookmarks"))] {
             let kids = items(guid)
             if !kids.isEmpty { out.append(ImportedItem(customTitle: name, pageTitle: name, url: nil, isFolder: true, children: kids)) }
         }
@@ -104,7 +104,7 @@ enum FirefoxImporter {
         guard let (file, data) = candidates.lazy.compactMap({ f in (try? Data(contentsOf: f)).map { (f, $0) } }).first else { return [] }
         guard let json = mozLz4(data),
               let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else {
-            skip(.unreadable("Open tabs", file: file.path))
+            skip(.unreadable(String(localized: "Open tabs"), file: file.path))
             return []
         }
         var out: [ImportedItem] = []

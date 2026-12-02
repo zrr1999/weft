@@ -168,11 +168,11 @@ final class SharingService {
         asking = true
         let quit = reports.contains { CrashReports.isAppQuit($0.name) }
         let dialog = AppDialog(
-            title: quit ? "weft quit unexpectedly" : "Part of weft stopped unexpectedly",
-            message: (reports.count == 1 ? "Send the crash report to help fix it?" : "Send the \(reports.count) crash reports to help fix it?")
-                + " It shows what weft was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac.",
-            actions: [DialogAction("Send"), DialogAction("Show Report", role: .secondary), DialogAction("Don’t Send", role: .cancel)],
-            suppressionTitle: "Always send crash reports", icon: .application)
+            title: quit ? String(localized: "weft quit unexpectedly") : String(localized: "Part of weft stopped unexpectedly"),
+            message: (reports.count == 1 ? String(localized: "Send the crash report to help fix it?") : String(localized: "Send the \(reports.count) crash reports to help fix it?"))
+                + String(localized: " It shows what weft was doing when it crashed. It never holds the sites you visit, and nothing that identifies you or this Mac."),
+            actions: [DialogAction(String(localized: "Send")), DialogAction(String(localized: "Show Report"), role: .secondary), DialogAction(String(localized: "Don’t Send"), role: .cancel)],
+            suppressionTitle: String(localized: "Always send crash reports"), icon: .application)
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }
             switch response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue {
@@ -195,7 +195,7 @@ final class SharingService {
     }
 
     /// The exact text that would be sent, opened in TextEdit.
-    func show(_ reports: [Data], name: String = "weft Crash Report") {
+    func show(_ reports: [Data], name: String = String(localized: "weft Crash Report")) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Cra Sharing", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name + ".txt")
@@ -208,7 +208,7 @@ final class SharingService {
     /// Settings ▸ Privacy ▸ "Show What’s Sent": the next usage report, exactly.
     func showStats() {
         guard let stats = currentStats() else { return }
-        show([stats.json()], name: "weft Usage Stats")
+        show([stats.json()], name: String(localized: "weft Usage Stats"))
     }
 
     // MARK: - Network

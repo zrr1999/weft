@@ -18,7 +18,7 @@ enum ZenImporter {
             let icon = s["icon"] as? String ?? ""
             // Zen's icon is an emoji or a chrome://…svg path.
             let emoji = icon.isEmpty || icon.contains("/") ? "🗂️" : icon
-            return ImportedSpace(title: (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Space", emoji: emoji,
+            return ImportedSpace(title: (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Space"), emoji: emoji,
                                  theme: theme(s["theme"] as? [String: Any]))
         }
         if spaces.isEmpty { spaces = [ImportedSpace(title: "Zen", emoji: "🗂️", theme: nil)] }

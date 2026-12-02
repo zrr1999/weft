@@ -24,7 +24,7 @@ final class VoiceOverlayView: UIView {
         face.lineCap = .round
         layer.addSublayer(face)
 
-        greeting.text = "Hi! How can I help?"
+        greeting.text = String(localized: "Hi! How can I help?")
         greeting.font = .systemFont(ofSize: 22, weight: .semibold)
         greeting.textColor = .white
         greeting.textAlignment = .center

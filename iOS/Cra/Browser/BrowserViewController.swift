@@ -415,7 +415,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         barReveal.addTarget(self, action: #selector(revealBar), for: .touchUpInside)
         barReveal.isHidden = true
         barReveal.accessibilityIdentifier = "bar-reveal"
-        barReveal.accessibilityLabel = "Show Bottom Bar"
+        barReveal.accessibilityLabel = String(localized: "Show Bottom Bar")
         view.addSubview(bar)
         menuDim.frame = view.bounds
         menuDim.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -495,7 +495,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system != .main, BrowseForMe.isAvailable, shownPage != nil, !isSearching else { return }
-        let browse = UIAction(title: "Browse for Me", image: UIImage(systemName: "sparkles")) { [weak self] _ in
+        let browse = UIAction(title: String(localized: "Browse for Me"), image: UIImage(systemName: "sparkles")) { [weak self] _ in
             self?.browseForSelection()
         }
         builder.insertSibling(UIMenu(options: .displayInline, children: [browse]), afterMenu: .standardEdit)
@@ -2142,7 +2142,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// A finished download says so in a capsule above the bar; a tap opens the file.
     func downloadFinished(_ item: MobileDownloads.Item) {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        announce("Downloaded \(item.name)", symbol: "arrow.down.circle.fill", id: "download-toast") { [weak self] in
+        announce(String(localized: "Downloaded \(item.name)"), symbol: "arrow.down.circle.fill", id: "download-toast") { [weak self] in
             guard let self else { return }
             DownloadManager.shared.open(item, from: self.topPresenter)
         }

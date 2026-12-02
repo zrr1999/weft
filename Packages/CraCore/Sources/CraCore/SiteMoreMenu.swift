@@ -1,3 +1,5 @@
+import Foundation
+
 /// The rows of the site menu's "…" (the address bar's site button, then "…"), in groups between separators.
 /// Arc 1.172.2's rows and order, with Cra's "Clear Site Data" after Arc's two clearing rows (#853): the
 /// page's whole origin (storage, IndexedDB, service workers and cookies) in one click.
@@ -12,7 +14,18 @@ public enum SiteMoreMenu {
         case addExtension = "Add Extension…"
         case allSiteSettings = "All Site Settings"
 
-        public var title: String { rawValue }
+        public var title: String {
+            switch self {
+            case .clearCache: String(localized: "Clear Cache")
+            case .clearCookies: String(localized: "Clear Cookies")
+            case .clearSiteData: String(localized: "Clear Site Data")
+            case .manageBoosts: String(localized: "Manage Boosts…")
+            case .newBoost: String(localized: "New Boost…")
+            case .manageExtensions: String(localized: "Manage Extensions…")
+            case .addExtension: String(localized: "Add Extension…")
+            case .allSiteSettings: String(localized: "All Site Settings")
+            }
+        }
     }
 
     public static let groups: [[Row]] = [

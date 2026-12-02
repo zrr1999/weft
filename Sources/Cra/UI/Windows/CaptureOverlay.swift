@@ -906,8 +906,8 @@ final class CaptureBubble: NSView {
     static let size = CGSize(width: 354, height: 65)
     static let bottomInset: CGFloat = 36.5
     static let cornerRadius: CGFloat = 17
-    static let clickText = "Click or drag to capture a portion of this page"
-    static let dragText = "Drag to capture a portion of this page"
+    static let clickText = String(localized: "Click or drag to capture a portion of this page")
+    static let dragText = String(localized: "Drag to capture a portion of this page")
 
     private let glowPink = CAGradientLayer()
     private let glowBlue = CAGradientLayer()
@@ -1047,11 +1047,11 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = font
         field.textColor = colors.text
-        field.placeholderAttributedString = NSAttributedString(string: "Send To…", attributes: [.font: font, .foregroundColor: colors.prompt])
+        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Send To…"), attributes: [.font: font, .foregroundColor: colors.prompt])
         field.cell?.usesSingleLineMode = true
         field.cell?.lineBreakMode = .byTruncatingTail
         field.delegate = self
-        field.setAccessibilityLabel("Send To")
+        field.setAccessibilityLabel(String(localized: "Send To"))
         let fh = ceil(field.intrinsicContentSize.height)
         field.frame = NSRect(x: 8, y: ((m.fieldHeight - fh) / 2).rounded(), width: fieldBox.frame.width - 16, height: fh)
         fieldBox.addSubview(field)

@@ -50,25 +50,25 @@ public struct LiveFolderPluginPresentation: Codable, Equatable {
         guard !folderTitle.isEmpty, !menuTitle.isEmpty, !icon.isEmpty,
               Set(filters.map(\.id)).count == filters.count,
               filters.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty }) else {
-            throw LiveFolderPluginError.invalidManifest("Invalid folder presentation")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid folder presentation"))
         }
         if let optionGroups {
             guard Set(optionGroups.map(\.id)).count == optionGroups.count else {
-                throw LiveFolderPluginError.invalidManifest("Duplicate option group ID")
+                throw LiveFolderPluginError.invalidManifest(String(localized: "Duplicate option group ID"))
             }
             for group in optionGroups {
                 guard !group.id.isEmpty, !group.title.isEmpty, !group.choices.isEmpty,
                       Set(group.choices.map(\.id)).count == group.choices.count,
                       group.choices.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty }) else {
-                    throw LiveFolderPluginError.invalidManifest("Invalid option group")
+                    throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid option group"))
                 }
             }
         }
         if let defaultRefreshInterval, (!defaultRefreshInterval.isFinite || defaultRefreshInterval <= 0) {
-            throw LiveFolderPluginError.invalidManifest("Invalid default refresh interval")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid default refresh interval"))
         }
         if let refreshIntervals, refreshIntervals.contains(where: { !$0.isFinite || $0 <= 0 }) {
-            throw LiveFolderPluginError.invalidManifest("Invalid refresh interval")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid refresh interval"))
         }
     }
 }
@@ -166,7 +166,7 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
               ["https", "http"].contains(components.scheme?.lowercased() ?? ""),
               let host = components.host, !host.isEmpty,
               components.user == nil, components.password == nil else {
-            throw LiveFolderPluginError.invalidManifest("Invalid folder item")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid folder item"))
         }
     }
 }
@@ -200,7 +200,7 @@ public struct LiveFolderPluginSnapshot: Codable, Equatable {
         guard items.count <= 10_000, actions.count <= 100,
               Set(items.map(\.id)).count == items.count,
               Set(items.map(\.url)).count == items.count else {
-            throw LiveFolderPluginError.invalidManifest("Invalid or duplicate folder items")
+            throw LiveFolderPluginError.invalidManifest(String(localized: "Invalid or duplicate folder items"))
         }
         for item in items { try item.validate() }
         for action in actions {

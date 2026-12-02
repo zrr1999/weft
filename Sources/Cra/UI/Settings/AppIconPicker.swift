@@ -14,12 +14,12 @@ struct IconPane: View {
             SettingsCard {
                 ForEach(Array(AppIconManager.presets.enumerated()), id: \.element.id) { i, option in
                     if i > 0 { divider }
-                    IconRow(name: option.name, image: icons.image(for: option.id), selected: icons.selectedID == option.id) {
+                    IconRow(name: option.label, image: icons.image(for: option.id), selected: icons.selectedID == option.id) {
                         icons.select(option.id)
                     } trailing: { EmptyView() }
                 }
                 divider
-                IconRow(name: "Your own icon", image: icons.customImage, selected: icons.selectedID == AppIconManager.customID) {
+                IconRow(name: String(localized: "Your own icon"), image: icons.customImage, selected: icons.selectedID == AppIconManager.customID) {
                     if icons.customImage == nil { chooseImage() } else { icons.select(AppIconManager.customID) }
                 } trailing: {
                     if icons.customImage != nil {
@@ -33,7 +33,7 @@ struct IconPane: View {
                     return true
                 }
             }
-            SettingsFootnote("Pick any image or drop one on “Your own icon”. It’s sized to match the other icons in the Dock, and a photo or a logo on a background fills the rounded tile. The Dock keeps the icon after weft quits.")
+            SettingsFootnote(String(localized: "Pick any image or drop one on “Your own icon”. It’s sized to match the other icons in the Dock, and a photo or a logo on a background fills the rounded tile. The Dock keeps the icon after weft quits."))
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
         }
     }
@@ -45,8 +45,8 @@ struct IconPane: View {
     private func chooseImage() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.message = "Choose an image for weft’s icon"
-        panel.prompt = "Use as Icon"
+        panel.message = String(localized: "Choose an image for weft’s icon")
+        panel.prompt = String(localized: "Use as Icon")
         let done: (NSApplication.ModalResponse) -> Void = { response in
             if response == .OK, let url = panel.url { use(url) }
         }
@@ -58,7 +58,7 @@ struct IconPane: View {
             try icons.setCustom(from: url)
             error = nil
         } catch {
-            self.error = "“\(url.lastPathComponent)” isn’t an image weft can read."
+            self.error = String(localized: "“\(url.lastPathComponent)” isn’t an image weft can read.")
         }
     }
 }

@@ -51,7 +51,7 @@ enum PhiImporter {
     static func plan(store: URL) throws -> ImportPlan {
         guard let db = SQLiteSnapshot(copying: store) else { throw ImportError.notFound("Phi") }
         guard !db.columns(of: "ZSPACEMODEL").isEmpty, !db.columns(of: "ZTABDATAMODEL").isEmpty else {
-            throw ImportError.unreadable("Phi's spaces")
+            throw ImportError.unreadable(String(localized: "Phi's spaces"))
         }
         var plan = ImportPlan(source: "Phi")
         let rows = db.rows("SELECT * FROM ZTABDATAMODEL")
@@ -97,7 +97,7 @@ enum PhiImporter {
                 let created = (r["ZCREATEDDATE"] as? Double).map { Date(timeIntervalSinceReferenceDate: $0) } ?? Date()
                 switch int(r["ZTYPE"]) {
                 case 3:
-                    let title = text(r["ZTITLE"]) ?? "Folder"
+                    let title = text(r["ZTITLE"]) ?? String(localized: "Folder")
                     let kids = ordered(children[int(r["Z_PK"])] ?? []).flatMap(convert)
                     return [ImportedItem(customTitle: title, pageTitle: title, url: nil, isFolder: true, children: kids, createdAt: created)]
                 case 2:

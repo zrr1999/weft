@@ -13,7 +13,7 @@ weft began with Victor Kildahl’s Cra browser. See the
 and the [contributors to the initial import](CONTRIBUTORS.md).
 
 <p align="center">
-  <img src="docs/screenshots/weft-welcome.jpg" alt="weft’s Mac welcome screen with its woven W and paper ribbon artwork" width="760">
+  <img src="docs/screenshots/weft-welcome.jpg" alt="weft’s Mac welcome screen in Simplified Chinese, with its woven W and paper ribbons" width="760">
 </p>
 
 Arc ends on 22 December 2026. weft keeps the parts of it worth keeping: spaces, pinned tabs
@@ -27,6 +27,9 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 ## Install
 
 The Mac app requires Apple silicon and macOS 14 or later.
+简体中文是 weft 优先支持的界面语言。Mac 和 iPhone 的新功能同步提供中文和英文，可在系统设置中为 weft 单独选择语言。[查看中文命令栏](docs/screenshots/weft-zh-hans-command-bar.png)
+
+New features ship in Simplified Chinese and English on Mac and iPhone. Choose your preferred language for weft in system settings.
 
 Build weft locally on macOS or for iPhone using the [build instructions](#build-from-source).
 

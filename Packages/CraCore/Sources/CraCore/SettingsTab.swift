@@ -13,7 +13,7 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
 
     /// The switch on the first tab that turns Sync on. The iPhone's "Turn on Sync on your Mac" names it
     /// by this name, so the two can't drift apart (GitHub #897).
-    public static let syncSwitch = "Sync with iCloud"
+    public static let syncSwitch = String(localized: "Sync with iCloud")
 
     /// The tab Settings opens on, as Arc's always opens on its first.
     public static var first: SettingsTab { allCases[0] }
@@ -26,15 +26,15 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     public func title(fullName: String) -> String {
         switch self {
         case .sync: return fullName.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? "weft"
-        case .general: return "General"
-        case .profiles: return "Profiles"
+        case .general: return String(localized: "General")
+        case .profiles: return String(localized: "Profiles")
         case .max: return "Max"
-        case .links: return "Links"
-        case .shortcuts: return "Shortcuts"
-        case .icon: return "Icon"
-        case .advanced: return "Advanced"
-        case .privacy: return "Privacy"
-        case .extensions: return "Extensions"
+        case .links: return String(localized: "Links")
+        case .shortcuts: return String(localized: "Shortcuts")
+        case .icon: return String(localized: "Icon")
+        case .advanced: return String(localized: "Advanced")
+        case .privacy: return String(localized: "Privacy")
+        case .extensions: return String(localized: "Extensions")
         }
     }
 

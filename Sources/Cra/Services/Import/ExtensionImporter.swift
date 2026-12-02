@@ -119,11 +119,15 @@ enum ExtensionImporter {
         return value.hasPrefix("__MSG_") && value.hasSuffix("__") ? "" : value
     }
 
-    /// Resolves `__MSG_key__` from the extension's default locale.
-    static func localized(_ value: String, manifest: [String: Any], folder: URL) -> String {
+    /// Prefer the extension’s own Simplified Chinese messages, falling back per key.
+    static func localized(_ value: String, manifest: [String: Any], folder: URL,
+                          interfaceLanguage: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
         guard value.hasPrefix("__MSG_"), value.hasSuffix("__") else { return value }
         let key = String(value.dropFirst(6).dropLast(2)).lowercased()
-        let locales = [manifest["default_locale"] as? String, "en", "en_US"].compactMap { $0 }
+        let language = Locale.Language(identifier: interfaceLanguage)
+        let chinese = language.languageCode == .chinese && language.script?.identifier == "Hans"
+        let preferred = chinese ? ["zh_CN", "zh_Hans", "zh"] : []
+        let locales = preferred + [manifest["default_locale"] as? String, "en", "en_US"].compactMap { $0 }
         for locale in locales {
             let url = folder.appendingPathComponent("_locales/\(locale)/messages.json")
             guard let data = try? Data(contentsOf: url),

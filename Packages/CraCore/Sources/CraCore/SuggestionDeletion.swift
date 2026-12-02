@@ -8,7 +8,7 @@ public enum SuggestionDeletion {
     private static let historyPrefix = "hist:"
 
     /// What Arc's ✕ shows in its tooltip, its shortcut as key caps.
-    public static let tooltip = "Delete Suggestion (⌥⌘⌫)"
+    public static let tooltip = String(localized: "Delete Suggestion (⌥⌘⌫)")
 
     /// The page a row deletes: a visited page's row ("hist:<address>"). Nothing else in the bar is deleted: tabs,
     /// archived tabs, the typed text, the search engine's suggestions, popular sites and commands.

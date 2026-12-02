@@ -3,6 +3,15 @@
 import Cocoa
 
 let W: CGFloat = 800, H: CGFloat = 400, scale: CGFloat = 2
+let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let tables = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { try? FileManager.default.removeItem(at: tables) }
+let compiler = Process()
+compiler.executableURL = root.appendingPathComponent("scripts/compile-localizations.sh")
+compiler.arguments = [tables.path, root.appendingPathComponent("resources/dmg/Installer.xcstrings").path]
+try compiler.run()
+compiler.waitUntilExit()
+precondition(compiler.terminationStatus == 0, "Could not compile the installer instructions")
 
 let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(W * scale), pixelsHigh: Int(H * scale),
                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -10,23 +19,24 @@ let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(W * scale), pi
 rep.size = NSSize(width: W, height: H)  // points, so the PNG is written at 144 dpi
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-let art = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("resources/brand/weft-weave.jpg")
+let art = root.appendingPathComponent("resources/brand/weft-weave.jpg")
 guard let backdrop = NSImage(contentsOf: art) else { fatalError("Missing installer artwork at \(art.path)") }
 backdrop.draw(in: NSRect(x: 0, y: 0, width: W, height: H))
 
-let size: CGFloat = 17
-let ink = NSColor.white, grey = NSColor.white.withAlphaComponent(0.82)
-let regular = NSFont.systemFont(ofSize: size, weight: .regular)
-let bold = NSFont.systemFont(ofSize: size, weight: .semibold)
-let line = NSMutableAttributedString()
-for (text, strong) in [("To install, drag ", false), ("weft", true), (" to ", false), ("Applications", true)] {
-    line.append(NSAttributedString(string: text, attributes: [
-        .font: strong ? bold : regular, .foregroundColor: strong ? ink : grey, .kern: -0.1,
-    ]))
+// Finder uses one background image for every language.
+let ink = NSColor.white
+let rows: [(String, CGFloat, NSFont, NSColor)] = [
+    ("zh-Hans", 42, .systemFont(ofSize: 17, weight: .semibold), ink),
+    ("en", 66, .systemFont(ofSize: 15), ink.withAlphaComponent(0.86)),
+]
+for (language, centerY, font, color) in rows {
+    let bundle = Bundle(url: tables.appendingPathComponent("\(language).lproj"))!
+    let instruction = bundle.localizedString(forKey: "install.instruction", value: nil, table: "Installer")
+    precondition(instruction != "install.instruction", "Missing \(language) installer instruction")
+    let line = NSAttributedString(string: instruction, attributes: [.font: font, .foregroundColor: color])
+    let size = line.size()
+    line.draw(at: NSPoint(x: (W - size.width) / 2, y: H - centerY - size.height / 2))
 }
-let textSize = line.size()
-line.draw(at: NSPoint(x: (W - textSize.width) / 2, y: H - 53 - textSize.height / 2))
 
 // Chevrons: three, fading in toward Applications, centred between the icons.
 let chevronY = H - 193, step: CGFloat = 16.5, half: CGFloat = 10
@@ -44,7 +54,7 @@ for (i, alpha) in [0.22, 0.5, 1.0].enumerated() {
 }
 
 NSGraphicsContext.restoreGraphicsState()
-let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "resources/dmg/background.png")
+let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "build/dmg/background.png")
 try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
 try rep.representation(using: .png, properties: [:])!.write(to: out)
 print("Wrote \(out.path)")

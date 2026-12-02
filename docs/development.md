@@ -34,6 +34,35 @@ through Chromium's commits) or stable is newer; a release needs every fix.
 (`scripts/build-cef.sh`, `scripts/cef-patches`, published by `scripts/publish-cef.sh`) into `vendor/cef`, and
 `Sources/CraCEF/CraCEF.mm` is the bridge.
 
+## Interface localization
+
+Edit the Apple String Catalogs in Xcode. Mac, iPhone, the widget and the share extension
+use `resources/Localizable.xcstrings`. The Mac’s bundled plugins use
+`resources/LiveFolderPlugins.xcstrings`. Each app has its own `InfoPlist.xcstrings`
+for system prompts. Siri phrases belong in `iOS/Cra/Resources/AppShortcuts.xcstrings`.
+
+Write complete English source messages and supply reviewed Simplified Chinese in the same
+change. Use SwiftUI localizable literals, `String(localized:)` for native control labels,
+and the catalog’s **Vary by Plural** for counts. Interpolate the count as a number.
+Keep command IDs, user-entered names and website content separate from interface text.
+Xcode extracts Swift literals. Keep Mac-only and dynamically looked-up entries in the
+shared catalog marked **Manually Managed** so an iOS build can’t mark them stale.
+To import keys emitted by the Mac build, run the native catalog sync from the repository root.
+
+```sh
+CRA_LOCALIZATION_DIR="$PWD/build/mac-strings" scripts/build.sh debug
+find build/mac-strings -name '*.stringsdata' -exec xcrun xcstringstool sync \
+  resources/Localizable.xcstrings --skip-marking-strings-stale --stringsdata {} +
+```
+
+Run `python3 -I scripts/check-localization.py` to check translations and format arguments.
+Both Apple builds also check the compiler’s extracted keys and the resources in each product.
+On Mac, `scripts/scenario.sh simplified-chinese` exercises the Chinese interface and keyboard
+shortcuts. `scripts/scenario.sh simplified-chinese-expanded` checks the command with Xcode’s
+double-length pseudolanguage. The iPhone UI tests cover onboarding and Settings. Apple’s
+[String Catalog guide](https://developer.apple.com/documentation/xcode/localizing-and-varying-text-with-a-string-catalog)
+describes the editor and plural variations.
+
 ## Layout
 
 - `Sources/Cra` — the app: `App` (delegate, key bindings), `Services` (sidebar store,

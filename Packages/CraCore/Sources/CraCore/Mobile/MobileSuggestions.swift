@@ -63,7 +63,7 @@ public enum MobileSuggestions {
             }
         }.map { _, entry in
             Site(title: MobileSpaces.tabTitle(item: entry.item, tab: entry.tab), url: entry.tab.url,
-                 place: Place(prefix: entry.pinned ? "Pinned in " : "Today in ", space: entry.space))
+                 place: Place(prefix: entry.pinned ? String(localized: "Pinned in ") : String(localized: "Today in "), space: entry.space))
         }
     }
 

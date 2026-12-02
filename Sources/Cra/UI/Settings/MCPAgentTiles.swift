@@ -111,17 +111,17 @@ private struct MCPAgentTile: View {
         case .current: Label("Added", systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(.green)
         case .outdated: Text("Update").foregroundStyle(Color.accentColor)
         case .unreadable: Text("Can’t edit its settings").foregroundStyle(.red)
-        case .absent: Text(installed ? (agent.detail.isEmpty ? "Add" : agent.detail) : "Not on this Mac").foregroundStyle(.secondary)
+        case .absent: Text(installed ? (agent.detail.isEmpty ? String(localized: "Add") : agent.detail) : String(localized: "Not on this Mac")).foregroundStyle(.secondary)
         }
     }
 
     private func help(_ state: MCPEntryState, installed: Bool) -> String {
-        if !installed { return "weft didn’t find \(agent.name) on this Mac." }
+        if !installed { return String(localized: "weft didn’t find \(agent.name) on this Mac.") }
         switch state {
-        case .current: return "weft is in \(agent.name)’s MCP settings."
-        case .outdated: return "\(agent.name) has weft at another location. Click to point it at this weft."
-        case .unreadable: return "\(agent.name)’s settings file isn’t one weft can change safely. Copy the configuration and add it by hand."
-        case .absent: return "Add weft to \(agent.name)’s MCP settings."
+        case .current: return String(localized: "weft is in \(agent.name)’s MCP settings.")
+        case .outdated: return String(localized: "\(agent.name) has weft at another location. Click to point it at this weft.")
+        case .unreadable: return String(localized: "\(agent.name)’s settings file isn’t one weft can change safely. Copy the configuration and add it by hand.")
+        case .absent: return String(localized: "Add weft to \(agent.name)’s MCP settings.")
         }
     }
 }

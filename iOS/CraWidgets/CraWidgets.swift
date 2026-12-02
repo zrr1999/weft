@@ -142,8 +142,8 @@ struct SearchWidgetView: View {
                 .frame(width: width - height * 0.36 + height * 0.2)
                 .position(x: height * 0.36 + (width - height * 0.36 + height * 0.2) / 2, y: height * 0.27)
                 HStack(spacing: height * 0.07) {
-                    Link(destination: WidgetLink.voice) { roundButton("mic.fill", label: "Voice", size: CGSize(width: (width - height * 0.5) / 2, height: height * 0.22)) }
-                    Link(destination: WidgetLink.spaces) { roundButton("desktopcomputer", label: "Spaces", size: CGSize(width: (width - height * 0.5) / 2, height: height * 0.22)) }
+                    Link(destination: WidgetLink.voice) { roundButton("mic.fill", label: String(localized: "Voice"), size: CGSize(width: (width - height * 0.5) / 2, height: height * 0.22)) }
+                    Link(destination: WidgetLink.spaces) { roundButton("desktopcomputer", label: String(localized: "Spaces"), size: CGSize(width: (width - height * 0.5) / 2, height: height * 0.22)) }
                 }
                 .position(x: width / 2, y: height * 0.77)
             }

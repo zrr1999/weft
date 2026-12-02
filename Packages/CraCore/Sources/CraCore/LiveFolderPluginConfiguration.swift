@@ -27,6 +27,8 @@ public struct LiveFolderPluginConfiguration: Codable, Equatable {
     public var emptyText: String?
     public var failureText: String?
     public var failureURL: String?
+    /// The initial name as written to the sidebar, so a later language change does not hide a feed's own title.
+    public var initialFolderTitle: String?
     public var instanceLabel: String?
     public var detailLabel: String?
 

@@ -90,7 +90,7 @@ extension MainWindowController {
                 guard let self, self.captureRequest?.id == request else { return }
                 let failed = { [weak self] in
                     NSLog("Cra: capture failed: %@", error ?? "no data")
-                    self?.showCaptureToast("Capture Failed", in: peek)
+                    self?.showCaptureToast(String(localized: "Capture Failed"), in: peek)
                 }
                 // No picture: the capture ends now, so another can start straight away.
                 guard let shot else {

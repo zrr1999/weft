@@ -115,16 +115,16 @@ private struct DefaultBrowserStep: View {
             VStack(alignment: .leading, spacing: 8) {
                 SelectableRow(c: c, checked: system.isDefaultBrowser || model.setAsDefault, disabled: system.isDefaultBrowser,
                               toggle: { model.setAsDefault.toggle() }) {
-                    RowTitle(title: "Set weft as default browser",
-                             caption: system.isDefaultBrowser ? "weft already opens your links" : "Open links and web pages in weft by default", c: c)
+                    RowTitle(title: String(localized: "Set weft as default browser"),
+                             caption: system.isDefaultBrowser ? String(localized: "weft already opens your links") : String(localized: "Open links and web pages in weft by default"), c: c)
                 }
                 SelectableRow(c: c, checked: system.isInDock || model.addToDock, disabled: system.isInDock,
                               toggle: { model.addToDock.toggle() }) {
-                    RowTitle(title: "Add weft to Dock",
-                             caption: system.isInDock ? "weft is already in your Dock" : "Quick access to weft whenever you need it", c: c)
+                    RowTitle(title: String(localized: "Add weft to Dock"),
+                             caption: system.isInDock ? String(localized: "weft is already in your Dock") : String(localized: "Quick access to weft whenever you need it"), c: c)
                 }
                 SelectableRow(c: c, checked: model.launchAtLogin, toggle: { model.launchAtLogin.toggle() }) {
-                    RowTitle(title: "Open weft at login", caption: "Automatically open weft when you sign in", c: c)
+                    RowTitle(title: String(localized: "Open weft at login"), caption: String(localized: "Automatically open weft when you sign in"), c: c)
                 }
             }
             .frame(width: ImportMetrics.columnWidth)
@@ -135,9 +135,9 @@ private struct DefaultBrowserStep: View {
                     .offset(y: ImportMetrics.buttonTop - 28)
             }
             HStack(spacing: 6) {
-                SecondaryButton(title: "Skip", c: c) { model.continueFromDefaultBrowser(applying: false) }
+                SecondaryButton(title: String(localized: "Skip"), c: c) { model.continueFromDefaultBrowser(applying: false) }
                     .frame(width: 146)
-                PrimaryButton(title: system.isPromptingDefault ? "Confirm in the macOS dialog" : "Continue",
+                PrimaryButton(title: system.isPromptingDefault ? String(localized: "Confirm in the macOS dialog") : String(localized: "Continue"),
                               c: c, enabled: !model.applyingSystemOptions, width: 290) { model.continueFromDefaultBrowser() }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -151,8 +151,8 @@ private struct SourceStep: View {
     let c: ImportColors
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: "Import now to get connected",
-                       subtitle: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you.", c: c)
+            StepHeader(title: String(localized: "Import now to get connected"),
+                       subtitle: String(localized: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you."), c: c)
             let cols = [GridItem(.fixed(ImportMetrics.card.width), spacing: ImportMetrics.gap),
                         GridItem(.fixed(ImportMetrics.card.width))]
             // Three rows of cards fit; more browsers scroll under a soft edge.
@@ -180,13 +180,13 @@ private struct SourceStep: View {
                     .offset(y: ImportMetrics.buttonTop - 28)
             }
             // A browser macOS keeps from Cra turns Continue into the way to Full Disk Access.
-            let title = model.needsFullDiskAccess ? "Open Full Disk Access" : "Continue"
+            let title = model.needsFullDiskAccess ? String(localized: "Open Full Disk Access") : String(localized: "Continue")
             let enabled = model.needsFullDiskAccess || model.canContinueFromSource
             let action = { model.needsFullDiskAccess ? model.openFullDiskAccessSettings() : model.continueFromSource() }
             if model.firstRun {
                 // Dia's onboarding offers "skip the importing process" beside Continue.
                 HStack(spacing: 6) {
-                    SecondaryButton(title: "Skip", c: c) { model.skipImport() }.frame(width: 146)
+                    SecondaryButton(title: String(localized: "Skip"), c: c) { model.skipImport() }.frame(width: 146)
                     PrimaryButton(title: title, c: c, enabled: enabled, width: 290, action: action)
                 }
                 .frame(width: ImportMetrics.columnWidth + 2)
@@ -207,9 +207,9 @@ private struct SpacesStep: View {
         let name = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
-            StepHeader(title: "Select spaces to import",
-                       subtitle: model.source?.kind == .bookmarksFile ? "Your bookmarks come over as one space, with their folders."
-                           : "We'll import your \(name) spaces, tabs, and folders to weft.", c: c)
+            StepHeader(title: String(localized: "Select spaces to import"),
+                       subtitle: model.source?.kind == .bookmarksFile ? String(localized: "Your bookmarks come over as one space, with their folders.")
+                           : String(localized: "We'll import your \(name) spaces, tabs, and folders to weft."), c: c)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array((plan?.spaces ?? []).enumerated()), id: \.offset) { i, sp in
@@ -222,7 +222,7 @@ private struct SpacesStep: View {
                                 else { Text(sp.emoji).font(.system(size: 18)) }
                             }
                             .frame(width: 24)
-                            RowTitle(title: sp.title, caption: "\(sp.itemCount) tab\(sp.itemCount == 1 ? "" : "s")", c: c)
+                            RowTitle(title: sp.title, caption: sp.itemCount == 1 ? String(localized: "\(sp.itemCount) tab") : String(localized: "\(sp.itemCount) tabs"), c: c)
                         }
                     }
                     if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || model.includeSettings {
@@ -232,19 +232,19 @@ private struct SpacesStep: View {
                         if !plan.favorites.isEmpty {
                             SelectableRow(c: c, checked: model.includeFavorites, toggle: { model.includeFavorites.toggle() }) {
                                 RowSymbol(name: "star.fill", c: c)
-                                RowTitle(title: "Favorites", caption: "\(plan.favorites.count) in your current space", c: c)
+                                RowTitle(title: String(localized: "Favorites"), caption: String(localized: "\(plan.favorites.count) in your current space"), c: c)
                             }
                         }
                         if !plan.archive.isEmpty {
                             SelectableRow(c: c, checked: model.includeArchive, toggle: { model.includeArchive.toggle() }) {
                                 RowSymbol(name: "archivebox.fill", c: c)
-                                RowTitle(title: "Archived Tabs", caption: "\(plan.archive.count) tabs", c: c)
+                                RowTitle(title: String(localized: "Archived Tabs"), caption: String(localized: "\(plan.archive.count) tabs"), c: c)
                             }
                         }
                         if !plan.settings.isEmpty {
                             SelectableRow(c: c, checked: model.includeSettings, toggle: { model.includeSettings.toggle() }) {
                                 RowSymbol(name: "gearshape.fill", c: c)
-                                RowTitle(title: "Settings", caption: plan.settings.linkRoutes.isEmpty ? "Auto-archive, sidebar width and toolbar" : "Auto-archive, toolbar and Air Traffic Control", c: c)
+                                RowTitle(title: String(localized: "Settings"), caption: plan.settings.linkRoutes.isEmpty ? String(localized: "Auto-archive, sidebar width and toolbar") : String(localized: "Auto-archive, toolbar and Air Traffic Control"), c: c)
                             }
                         }
                     }
@@ -255,7 +255,7 @@ private struct SpacesStep: View {
             .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + 12)
             .mask(ScrollFade())
             .offset(y: ImportMetrics.listTop - 8)
-            PrimaryButton(title: "Continue", c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
+            PrimaryButton(title: String(localized: "Continue"), c: c, enabled: model.hasAnythingSelected) { model.continueFromSpaces() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
     }
@@ -267,8 +267,8 @@ private struct ExtensionsStep: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.spaces) }
-            StepHeader(title: "Import your extensions",
-                       subtitle: "Pick your essentials. You can always add more extensions later as you settle in with weft.", c: c)
+            StepHeader(title: String(localized: "Import your extensions"),
+                       subtitle: String(localized: "Pick your essentials. You can always add more extensions later as you settle in with weft."), c: c)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(model.extensions) { e in
@@ -278,8 +278,8 @@ private struct ExtensionsStep: View {
                         SelectableRow(c: c, checked: model.selectedExtensions.contains(e.id), toggle: { model.toggleExtension(e.id) }) {
                             ExtensionIcon(image: e.icon, size: 24, c: c)
                             RowTitle(title: e.name,
-                                     caption: installed ? "Already in weft · \(e.version)"
-                                        : (e.isEnabled ? e.version + profiles : "Turned off in \(model.source?.rawValue ?? "Arc")"),
+                                     caption: installed ? String(localized: "Already in weft · \(e.version)")
+                                        : (e.isEnabled ? e.version + profiles : String(localized: "Turned off in \(model.source?.rawValue ?? "Arc")")),
                                      c: c)
                         }
                     }
@@ -291,9 +291,9 @@ private struct ExtensionsStep: View {
             .mask(ScrollFade())
             .offset(y: ImportMetrics.listTop - 8)
             HStack(spacing: 6) {
-                SecondaryButton(title: "Skip", c: c) { model.startImport(withExtensions: false) }
+                SecondaryButton(title: String(localized: "Skip"), c: c) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
-                PrimaryButton(title: model.selectedExtensions.isEmpty ? "Continue" : "Import \(model.selectedExtensions.count) Extension\(model.selectedExtensions.count == 1 ? "" : "s")",
+                PrimaryButton(title: model.selectedExtensions.isEmpty ? String(localized: "Continue") : model.selectedExtensions.count == 1 ? String(localized: "Import \(model.selectedExtensions.count) Extension") : String(localized: "Import \(model.selectedExtensions.count) Extensions"),
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -306,8 +306,9 @@ private struct ProgressStep: View {
     let model: ImportFlowModel
     let c: ImportColors
     var body: some View {
+        let source = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
-            Text("\(model.finished ? "Imported" : "Importing") from \(model.source?.rawValue ?? "Arc")")
+            Text(model.finished ? String(localized: "Imported from \(source)") : String(localized: "Importing from \(source)"))
                 .font(.system(size: 29, weight: .regular, design: .serif))
                 .tracking(-0.6)
                 .foregroundStyle(c.title)
@@ -315,7 +316,7 @@ private struct ProgressStep: View {
                 .offset(y: ImportMetrics.titleTop)
             HStack(spacing: 8) {
                 if !model.finished { ProgressView().controlSize(.small) }
-                Text(model.finished ? (model.failures.isEmpty ? "Everything is in place." : "Some import steps failed:") : "Hold on while we fetch your data")
+                Text(model.finished ? (model.failures.isEmpty ? String(localized: "Everything is in place.") : String(localized: "Some import steps failed:")) : String(localized: "Hold on while we fetch your data"))
                     .font(.system(size: 15)).foregroundStyle(model.finished ? c.body : c.loading)
             }
             .frame(height: 22)
@@ -346,7 +347,7 @@ private struct ProgressStep: View {
             }
             .frame(width: ImportMetrics.columnWidth, alignment: .topLeading)
             .offset(y: ImportMetrics.listTop - 8)
-            PrimaryButton(title: model.needsRelaunch && !model.firstRun && !model.credentialsAttempted ? "Restart weft" : "Continue",
+            PrimaryButton(title: model.needsRelaunch && !model.firstRun && !model.credentialsAttempted ? String(localized: "Restart weft") : String(localized: "Continue"),
                           c: c, enabled: model.finished) { model.continueFromProgress() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
@@ -396,14 +397,14 @@ private struct BrowserCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 // One line, a little smaller if it must: 80 pt beside the dot broke "Bookmarks File" mid-word, and
                 // "Bookmarks" alone ran into the dot (#928).
-                Text(isBookmarksFile ? "Bookmarks" : source.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(c.title)
+                Text(isBookmarksFile ? String(localized: "Bookmarks") : source.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(c.title)
                     .lineLimit(1).minimumScaleFactor(0.85)
                     .frame(maxWidth: isBookmarksFile ? 72 : nil, alignment: .leading)
                     .opacity(available ? 1 : 0.45)
                 if isBookmarksFile && available {
                     Text("An HTML file").font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if !available {
-                    Text(source.isInstalled ? "Nothing to import" : "Not on this Mac")
+                    Text(source.isInstalled ? String(localized: "Nothing to import") : String(localized: "Not on this Mac"))
                         .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if blocked {
                     Text("Needs Full Disk Access").font(.system(size: 11)).foregroundStyle(c.body)
@@ -429,7 +430,7 @@ private struct BrowserCard: View {
         .onHover { hover = $0 }
         .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(available ? source.rawValue : "\(source.rawValue), \(source.isInstalled ? "nothing to import" : "not on this Mac")")
+        .accessibilityLabel(available ? source.rawValue : "\(source.rawValue), \(source.isInstalled ? String(localized: "nothing to import") : String(localized: "not on this Mac"))")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
     }

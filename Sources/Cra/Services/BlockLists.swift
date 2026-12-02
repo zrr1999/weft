@@ -254,8 +254,8 @@ final class BlockLists {
             if count > DesktopNetworkRules.dynamicRuleLimit {
                 let prior = (try? Data(contentsOf: Self.acceptedURL)).flatMap { try? JSONDecoder().decode(AcceptedFilters.self, from: $0) }
                 active = prior ?? AcceptedFilters(domains: base, hiding: [], rules: [])
-                let kept = prior == nil ? "Only the selected built-in lists are active." : "Your previous filters remain active."
-                notice = "Selection needs \(count) network rules. Chromium allows \(DesktopNetworkRules.dynamicRuleLimit). " + kept
+                let kept = prior == nil ? String(localized: "Only the selected built-in lists are active.") : String(localized: "Your previous filters remain active.")
+                notice = String(localized: "Selection needs \(count) network rules. Chromium allows \(DesktopNetworkRules.dynamicRuleLimit). ") + kept
             }
             let limitNotice = notice
             let personalRules = BlockListCount(user, networkRules: useNetwork).applied
@@ -307,12 +307,12 @@ final class BlockLists {
                     Self.setNativeDomains(domains)
                     Self.chromiumOwnsDomains = false
                     DispatchQueue.main.async { [self] in
-                        if publishedKey == key { networkFailure = "Couldn’t save the network filters on this Mac." }
+                        if publishedKey == key { networkFailure = String(localized: "Couldn’t save the network filters on this Mac.") }
                     }
                 }
             }
             CraLog.note("block lists: \(domains.count) domains, \(lists.count) added \(lists.count == 1 ? "list" : "lists")"
-                + (usage.map { ", \($0.rules) rules in use from \($0.lists)" } ?? "")
+                + (usage.map { String(localized: ", \($0.rules) rules in use from \($0.lists)") } ?? "")
                 + ", \(pageRuleCounts.0) scriptlets, \(pageRuleCounts.1) procedural")
         }
     }
@@ -360,7 +360,7 @@ final class BlockLists {
                 Self.setNativeDomains(fallback)
                 Self.chromiumOwnsDomains = false
             }
-            networkFailure = "Chromium couldn’t apply these network filters. The domain blocker is active. Try fewer lists and update again."
+            networkFailure = String(localized: "Chromium couldn’t apply these network filters. The domain blocker is active. Try fewer lists and update again.")
         }
     }
 
@@ -425,11 +425,11 @@ enum BlockListError: Error {
 
     var message: String {
         switch self {
-        case .network: return "Couldn’t reach the list. weft tries again later."
-        case .status(let code): return "The server answered \(code). weft tries again later."
-        case .unreadable: return "weft couldn’t read the file."
-        case .tooBig: return "The list is bigger than 64 MB."
-        case .noDomains: return "weft found no supported domain, network or element-hiding rules in this list."
+        case .network: return String(localized: "Couldn’t reach the list. weft tries again later.")
+        case .status(let code): return String(localized: "The server answered \(code). weft tries again later.")
+        case .unreadable: return String(localized: "weft couldn’t read the file.")
+        case .tooBig: return String(localized: "The list is bigger than 64 MB.")
+        case .noDomains: return String(localized: "weft found no supported domain, network or element-hiding rules in this list.")
         }
     }
 }

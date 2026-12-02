@@ -15,5 +15,6 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Packages/CraCore/Sources/CraCore/LiveFolderPluginConfiguration.swift \
   Packages/CraCore/Sources/CraCore/LiveFolderModel.swift Packages/CraCore/Sources/CraCore/GitLabLiveClient.swift \
   Tests/LiveFolderPluginProcessTests.swift Tests/LiveFolderProviderTests.swift -o "$TEST_DIR/plugin-tests"
-"$TEST_DIR/plugin-tests" "$TEST_DIR/CraPluginHost"
+scripts/compile-localizations.sh "$TEST_DIR" resources/LiveFolderPlugins.xcstrings
+"$TEST_DIR/plugin-tests" "$TEST_DIR/CraPluginHost" "$TEST_DIR/zh-Hans.lproj/LiveFolderPlugins.strings"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/plugin-tests" "$CRA_TEST_KEEP/"

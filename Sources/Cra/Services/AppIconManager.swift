@@ -14,28 +14,12 @@ import UniformTypeIdentifiers
 final class AppIconManager {
     static let shared = AppIconManager()
 
-    struct Option: Identifiable, Equatable {
-        let id: String
-        let name: String
-    }
-
-    static let defaultID = "segments"
+    static let defaultID = MobileAppIcon.segments.id
     static let customID = "custom"
-    /// Preset IDs are also stored by the Dock tile plug-in.
-    static let presets = [
-        Option(id: defaultID, name: "weft"),
-        Option(id: "original", name: "Original"),
-        Option(id: "candy", name: "Candy"),
-        Option(id: "hologram", name: "Hologram"),
-        Option(id: "neon", name: "Neon"),
-        Option(id: "fluted-glass", name: "Fluted Glass"),
-        Option(id: "schoolbook", name: "Schoolbook"),
-        Option(id: "colorful", name: "Colorful"),
-        Option(id: "canary", name: "Canary"),
-        Option(id: "early-birds", name: "Early Birds"),
-        Option(id: "midnight", name: "Midnight"),
-        Option(id: "mono", name: "Mono"),
-        Option(id: "violet", name: "Violet"),
+    /// The Dock tile plug-in reads these IDs. The Mac picker keeps its own display order.
+    static let presets: [MobileAppIcon] = [
+        .segments, .original, .candy, .hologram, .neon, .flutedGlass, .schoolbook,
+        .colorful, .canary, .earlyBirds, .midnight, .mono, .violet,
     ]
 
     // Shared with Sources/CraDockTile.

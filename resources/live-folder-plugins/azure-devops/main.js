@@ -1,26 +1,26 @@
 const presentation = {
     folderTitle: "Pull Requests",
-    menuTitle: "Pull Requests",
+    menuTitle: cra.localize("Pull Requests"),
     icon: "icon.svg",
     filters: [
-        {id: "authored", title: "My Pull Requests", enabledByDefault: true},
-        {id: "review", title: "Review Requests", enabledByDefault: true}
+        {id: "authored", title: cra.localize("My Pull Requests"), enabledByDefault: true},
+        {id: "review", title: cra.localize("Review Requests"), enabledByDefault: true}
     ],
-    groups: {title: "Repositories", description: "Repositories with active pull requests."},
+    groups: {title: cra.localize("Repositories"), description: cra.localize("Repositories with active pull requests.")},
     setup: {
         key: "server",
-        title: "Add an Azure DevOps Live Folder",
-        message: "Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile.",
+        title: cra.localize("Add an Azure DevOps Live Folder"),
+        message: cra.localize("Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile."),
         placeholder: "https://dev.azure.com/example",
         defaultValue: "",
-        invalidTitle: "That isn’t an Azure DevOps address",
-        invalidMessage: "Use the address you open Azure DevOps at, like https://dev.azure.com/example."
+        invalidTitle: cra.localize("That isn’t an Azure DevOps address"),
+        invalidMessage: cra.localize("Use the address you open Azure DevOps at, like https://dev.azure.com/example.")
     },
     statusMessages: {
-        notSignedIn: "Not signed in to Azure DevOps",
-        rateLimited: "Azure DevOps rate limit exceeded",
-        unexpectedPage: "Could not load pull requests. Check the organization’s address and your access.",
-        network: "Failed to update: Azure DevOps can’t be reached"
+        notSignedIn: cra.localize("Not signed in to Azure DevOps"),
+        rateLimited: cra.localize("Azure DevOps rate limit exceeded"),
+        unexpectedPage: cra.localize("Could not load pull requests. Check the organization’s address and your access."),
+        network: cra.localize("Failed to update: Azure DevOps can’t be reached")
     }
 };
 
@@ -120,9 +120,9 @@ return {
     signIn(input) {
         const server = serverOf(input.settings);
         return {
-            title: "Sign In to Azure DevOps…", url: server, warning: "Sign back in to Azure DevOps.",
-            emptyText: "Pull requests from you and your team will show up here automatically",
-            failureText: "We’re having trouble connecting to Azure DevOps; click here to see your Pull Requests.",
+            title: cra.localize("Sign In to Azure DevOps…"), url: server, warning: cra.localize("Sign back in to Azure DevOps."),
+            emptyText: cra.localize("Pull requests from you and your team will show up here automatically"),
+            failureText: cra.localize("We’re having trouble connecting to Azure DevOps; click here to see your Pull Requests."),
             failureURL: server + "/_pulls",
             instanceLabel: "Azure DevOps (" + label(server) + ")",
             detailLabel: label(server)
