@@ -22,54 +22,49 @@ APP="$DERIVED/Build/Products/Debug-iphonesimulator/weft.app"
 BUNDLE_ID="dk.kildahl.cra"
 
 device() {
-  python3 -I - "$SIM_NAME" "${CRA_IOS_DOWNLOAD_RUNTIME:-0}" <<'PY'
-import json
-import subprocess
-import sys
-
-name, download = sys.argv[1:]
-simctl = ["xcrun", "simctl"]
-type_prefix = "com.apple.CoreSimulator.SimDeviceType."
-default_type = type_prefix + "iPhone-17"
-
-for attempt in range(2 if download == "1" else 1):
-    inventory = json.loads(subprocess.check_output([*simctl, "list", "--json"]))
-    device_type = default_type
-    if "iPad" in name:
-        ipad = next((t for t in inventory["devicetypes"] if t["name"].startswith("iPad Pro 11-inch")), None)
-        if ipad is None:
-            sys.exit("No iPad Pro 11-inch simulator device type found")
-        device_type = ipad["identifier"]
-    runtimes = [r for r in inventory["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
-    for runtime in runtimes:
-        for device in inventory["devices"].get(runtime["identifier"], []):
-            # A caller can explicitly name an existing Duo or iPad, but CI needs the regular iPhone.
-            if device["isAvailable"] and device["name"] == name and (
-                name != "Cra iPhone 17" or device["deviceTypeIdentifier"] == device_type
-            ):
-                print(f"Using {device['deviceTypeIdentifier']} on {runtime['identifier']} ({runtime['buildversion']}): "
-                      f"{device['udid']}", file=sys.stderr)
-                print(device["udid"])
-                sys.exit(0)
-
-    compatible = [
-        r for r in runtimes
-        if any(t["identifier"] == device_type for t in r.get("supportedDeviceTypes", []))
-    ]
-    if compatible:
-        runtime = max(compatible, key=lambda r: tuple(map(int, r["version"].split("."))))
-        udid = subprocess.check_output([*simctl, "create", name, device_type, runtime["identifier"]], text=True).strip()
-        print(f"Created {device_type} on {runtime['identifier']} ({runtime['buildversion']}): {udid}", file=sys.stderr)
-        print(udid)
-        sys.exit(0)
-
-    if download == "1" and attempt == 0:
-        subprocess.run(["xcodebuild", "-downloadPlatform", "iOS", "-architectureVariant", "arm64"],
-                       stdout=sys.stderr, check=True)
-
-available = ", ".join(r["identifier"] for r in runtimes) or "none"
-sys.exit(f"No available iOS runtime supports {device_type}. Available runtimes: {available}")
-PY
+  local result action type runtime build udid download="${CRA_IOS_DOWNLOAD_RUNTIME:-0}"
+  while true; do
+    # A newer iOS runtime can be specific to another iPhone model (e.g. Duo).
+    result="$(xcrun simctl list --json | jq -r --arg name "$SIM_NAME" '
+      (if $name | contains("iPad") then
+         first(.devicetypes[] | select(.name | startswith("iPad Pro 11-inch")) | .identifier)
+         // error("No iPad Pro 11-inch simulator device type found")
+       else "com.apple.CoreSimulator.SimDeviceType.iPhone-17" end) as $type
+      | [.runtimes[] | select(.platform == "iOS" and .isAvailable)] as $runtimes
+      | (
+          first($runtimes[] as $runtime | .devices[$runtime.identifier][]?
+            | select(.isAvailable and .name == $name)
+            | select($name != "Cra iPhone 17" or .deviceTypeIdentifier == $type)
+            | ["Using", .deviceTypeIdentifier, $runtime.identifier, $runtime.buildversion, .udid])
+          // ($runtimes
+            | map(select(any(.supportedDeviceTypes[]?; .identifier == $type)))
+            | max_by(.version | split(".") | map(tonumber))
+            | select(. != null)
+            | ["Created", $type, .identifier, .buildversion])
+          // ["Missing", $type, ($runtimes | map(.identifier) | join(", ") | if . == "" then "none" else . end)]
+        ) | @tsv
+    ')" || return
+    IFS=$'\t' read -r action type runtime build udid <<< "$result"
+    if [ "$action" = Missing ]; then
+      if [ "$download" != "1" ]; then
+        printf 'No available iOS runtime supports %s. Available runtimes: %s\n' "$type" "$runtime" >&2
+        return 1
+      fi
+      xcodebuild -downloadPlatform iOS -architectureVariant arm64 >&2 || return
+      download=0
+      continue
+    fi
+    if [ "$action" = Created ]; then
+      udid="$(xcrun simctl create "$SIM_NAME" "$type" "$runtime")" || return
+    fi
+    if [ -z "$udid" ]; then
+      echo "No simulator selection returned a device ID" >&2
+      return 1
+    fi
+    printf '%s %s on %s (%s): %s\n' "$action" "$type" "$runtime" "$build" "$udid" >&2
+    printf '%s\n' "$udid"
+    return
+  done
 }
 
 boot() {
