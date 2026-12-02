@@ -714,6 +714,13 @@ final class SettingsTests: BrowserTestCase {
         XCTAssertEqual(app.buttons["settings-downloads"].label, "下载")
         XCTAssertEqual(app.buttons["settings-archive"].label, "归档")
         XCTAssertTrue(app.staticTexts["全局网站设置"].exists)
+
+        let iconRow = app.buttons["setting-app-icon"]
+        scrollUntilHittable(iconRow)
+        iconRow.tap()
+        XCTAssertTrue(app.buttons["icon-segments"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["icon-segments"].label, "weft")
+        XCTAssertEqual(app.buttons["icon-midnight"].label, "午夜")
     }
 
     // promise: #674
@@ -2995,10 +3002,7 @@ final class AppIconDockTests: BrowserTestCase {
         XCTAssertTrue(last.exists && sheet.contains(last.frame), "the last icon never scrolled into the picker \(sheet)")
     }
 
-    /// Arc's icon set with Cra's C (Provok's, in the Mac's Settings ▸ Icon since 23 Nov 2026) is on the iPhone too,
-    /// asked for on X by Chanan Krivisky: the App Icon picker shows all of it after Cra's own four, and picking one
-    /// changes the app's icon. The picker marks what iOS reports, so after a relaunch Candy is still the one marked.
-    /// The grid is lazy, so it scrolls to an icon before looking for it.
+    /// Picking an alternate palette survives relaunch. The lazy grid scrolls each icon into view first.
     func testArcIconSetChangesTheAppIcon() {
         launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraShortcut", "change-icon"])
         XCTAssertTrue(app.navigationBars["App Icon"].waitForExistence(timeout: 5))

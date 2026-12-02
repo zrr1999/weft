@@ -3,7 +3,7 @@ import Security
 import Observation
 import UniformTypeIdentifiers
 
-/// The app icon picked in Settings ▸ General: the bundled Segments icon, one of the
+/// The app icon picked in Settings ▸ General: the bundled weft icon, one of the
 /// alternates in resources/app-icons, or an image of the user's own. Arc does the same
 /// (AppIconClient + a Dock tile plug-in): the running app swaps
 /// `NSApp.applicationIconImage`, and CraDockTile keeps the choice in the Dock after Cra
@@ -14,31 +14,12 @@ import UniformTypeIdentifiers
 final class AppIconManager {
     static let shared = AppIconManager()
 
-    struct Option: Identifiable, Equatable {
-        let id: String
-        let name: String
-    }
-
-    static let defaultID = "segments"
+    static let defaultID = MobileAppIcon.segments.id
     static let customID = "custom"
-    /// Segments, then Arc's own icon set in Arc's order (its AppIcon cases: original, candy, hologram, neon,
-    /// flutedGlass, schoolbook, colorful, and the canary and Early Birds channel icons), redrawn around Cra's C
-    /// by Provok (github.com/mat-up/cra-icons, MIT; sources in brand/arc-icons), then Cra's earlier alternates.
-    /// Original is Gilad's, with the white border round the C like Segments (resources/AppIcon-Original.icon, PR #935).
-    static let presets = [
-        Option(id: defaultID, name: String(localized: "Segments")),
-        Option(id: "original", name: String(localized: "icon.original", defaultValue: "Original")),
-        Option(id: "candy", name: String(localized: "Candy")),
-        Option(id: "hologram", name: String(localized: "Hologram")),
-        Option(id: "neon", name: String(localized: "Neon")),
-        Option(id: "fluted-glass", name: "Fluted Glass"),
-        Option(id: "schoolbook", name: String(localized: "Schoolbook")),
-        Option(id: "colorful", name: String(localized: "Colorful")),
-        Option(id: "canary", name: String(localized: "Canary")),
-        Option(id: "early-birds", name: "Early Birds"),
-        Option(id: "midnight", name: String(localized: "Midnight")),
-        Option(id: "mono", name: String(localized: "Mono")),
-        Option(id: "violet", name: String(localized: "Violet")),
+    /// The Dock tile plug-in reads these IDs. The Mac picker keeps its own display order.
+    static let presets: [MobileAppIcon] = [
+        .segments, .original, .candy, .hologram, .neon, .flutedGlass, .schoolbook,
+        .colorful, .canary, .earlyBirds, .midnight, .mono, .violet,
     ]
 
     // Shared with Sources/CraDockTile.

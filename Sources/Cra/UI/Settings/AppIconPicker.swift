@@ -14,7 +14,7 @@ struct IconPane: View {
             SettingsCard {
                 ForEach(Array(AppIconManager.presets.enumerated()), id: \.element.id) { i, option in
                     if i > 0 { divider }
-                    IconRow(name: option.name, image: icons.image(for: option.id), selected: icons.selectedID == option.id) {
+                    IconRow(name: option.label, image: icons.image(for: option.id), selected: icons.selectedID == option.id) {
                         icons.select(option.id)
                     } trailing: { EmptyView() }
                 }

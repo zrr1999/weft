@@ -2,7 +2,7 @@
 #   dmgbuild -s resources/dmg/settings.py -D app=build/weft.app weft build/dist/weft.dmg
 # The window mirrors Dia's installer: 800x400 pt, no chrome, 212 pt icons with the
 # app on the left and Applications on the right of the chevron drawn into
-# background.png (regenerate it with scripts/make-dmg-background.swift).
+# background.png, rendered by package.sh from the artwork and Installer.xcstrings.
 # Paths are relative to the repository root, where package.sh runs it.
 import os.path
 
@@ -14,7 +14,7 @@ files = [app]
 symlinks = {"Applications": "/Applications"}
 # The volume icon is the app's own .icns, which actool renders from resources/AppIcon.icon (scripts/build.sh).
 icon = os.path.join(app, "Contents", "Resources", "AppIcon.icns")
-background = "resources/dmg/background.png"
+background = "build/dmg/background.png"
 
 window_rect = ((110, 110), (800, 400))
 default_view = "icon-view"

@@ -18264,17 +18264,6 @@
         }
       }
     },
-    "Segments" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分段"
-          }
-        }
-      }
-    },
     "Select" : {
       "extractionState" : "manual",
       "localizations" : {

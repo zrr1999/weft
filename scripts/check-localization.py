@@ -111,8 +111,10 @@ def swift_keys(directory):
             continue
         for table, items in document["tables"].items():
             if table in {"Localizable", "AppShortcuts"}:
-                entries.extend((table, item["key"], f"{source.name}:{item['location']['startingLine']}")
-                               for item in items)
+                for item in items:
+                    line = item.get("location", {}).get("startingLine")
+                    origin = f"{source.name}:{line}" if line is not None else source.name
+                    entries.append((table, item["key"], origin))
     if not entries:
         raise ValueError(f"{directory}: no app localization keys emitted by Swift")
     return entries
@@ -147,6 +149,7 @@ def main():
     mac = ROOT / "resources"
     ios = ROOT / "iOS/Cra/Resources"
     catalogs = {"Localizable": mac / "Localizable.xcstrings",
+                "Installer": mac / "dmg/Installer.xcstrings",
                 "LiveFolderPlugins": mac / "LiveFolderPlugins.xcstrings",
                 "AppShortcuts": ios / "AppShortcuts.xcstrings",
                 "iOS InfoPlist": ios / "InfoPlist.xcstrings",

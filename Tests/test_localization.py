@@ -37,6 +37,16 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "substitution tokens"):
             self.read("Search with ${applicationName}", {"stringUnit": {"state": "translated", "value": "搜索"}})
 
+    def test_release_app_intent_parameters_are_checked_without_source_locations(self):
+        entries = [{"key": "Search for", "comment": ""},
+                   {"key": "Question", "location": {"startingLine": 12}}]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "AppShortcuts.stringsdata"
+            path.write_text(json.dumps({"source": "AppShortcuts.swift", "tables": {"Localizable": entries}}))
+            self.assertEqual(localization.swift_keys(path.parent),
+                             [("Localizable", "Search for", "AppShortcuts.swift"),
+                              ("Localizable", "Question", "AppShortcuts.swift:12")])
+
 
 if __name__ == "__main__":
     unittest.main()

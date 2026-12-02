@@ -123,14 +123,10 @@ private struct MemberCardColumn: View {
     }
 }
 
-/// The card itself, 240 × 360 pt like Arc's: a cream card, a picture of Cra's mark on the app icon's sand, the
-/// member's name and nickname, the stamps, and a foot with the date they joined.
+/// The shareable membership card uses the same W as the app and its onboarding.
 struct MemberCardFace: View {
     static let size = CGSize(width: 240, height: 360)
     static let cream = Color(.sRGB, red: 1, green: 0.99, blue: 0.92)
-    static let blue = Color(.sRGB, red: 0x3f / 255, green: 0x6d / 255, blue: 0xf5 / 255)
-    static let coral = Color(.sRGB, red: 0xf0 / 255, green: 0x57 / 255, blue: 0x4f / 255)
-    static let green = Color(.sRGB, red: 0x4f / 255, green: 0xbe / 255, blue: 0x7e / 255)
 
     let card: MemberCard
 
@@ -178,17 +174,13 @@ struct MemberCardFace: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Arc's card shows a gradient with a wavy bite out of it, the cream showing through. Cra's bite is its own mark:
-    /// the C's four ribbons, large and cropped by the right and bottom edges, each cut 72 % through the member's
-    /// gradient so they overlap like the mark's translucent segments (Victor picked this, variant D, 12 Nov 2026).
     private var art: some View {
         LinearGradient(colors: [theme.light, theme.deep], startPoint: .topLeading, endPoint: .bottomTrailing)
-            .mask {
-                ZStack {
-                    Rectangle()
-                    SegmentedC().blendMode(.destinationOut)
-                }
-                .compositingGroup()
+            .overlay {
+                BrandMark(size: 176, mono: true)
+                    .colorInvert()
+                    .opacity(0.88)
+                    .accessibilityHidden(true)
             }
             .frame(height: 192)
             .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
@@ -197,8 +189,7 @@ struct MemberCardFace: View {
     var theme: MemberCardTheme { MemberCardTheme.all[card.theme % MemberCardTheme.all.count] }
 }
 
-/// A member's colours: the gradient behind the C, from its light corner to its deep one, and the deep one for the
-/// name and the ink. Pairs of Cra's mark colours (brand/README.md), the light end a tint of the deep one's neighbour.
+/// The member's name and stamps use the dark ink of their card.
 struct MemberCardTheme {
     let light: Color
     let deep: Color
@@ -207,44 +198,12 @@ struct MemberCardTheme {
         Color(.sRGB, red: Double(hex >> 16 & 0xff) / 255, green: Double(hex >> 8 & 0xff) / 255, blue: Double(hex & 0xff) / 255)
     }
 
-    /// Coral, blue, green, sunset: MemberCard.themeCount of them.
     static let all = [
-        MemberCardTheme(light: rgb(0xf7c2a6), deep: rgb(0xe23d2e)),
-        MemberCardTheme(light: rgb(0xb9cbff), deep: rgb(0x2f5be8)),
-        MemberCardTheme(light: rgb(0xd3efb9), deep: rgb(0x23945a)),
-        MemberCardTheme(light: rgb(0xfbe3a0), deep: rgb(0xe8692a)),
+        MemberCardTheme(light: rgb(0x84cbb7), deep: rgb(0x185958)),
+        MemberCardTheme(light: rgb(0xc3d6fa), deep: rgb(0x394967)),
+        MemberCardTheme(light: rgb(0xe9bf89), deep: rgb(0x794729)),
+        MemberCardTheme(light: rgb(0xd5bddf), deep: rgb(0x5e4067)),
     ]
-}
-
-/// Cra's C as the mark draws it (brand/cra-segments.svg): four round-capped ribbons on one circle, the opening on the
-/// right. Here very large, its centre right of and below the middle, and the ribbons overlapping by 10°.
-private struct SegmentedC: View {
-    static let center = CGPoint(x: 0.72, y: 0.70)
-    static let radius: CGFloat = 0.50, width: CGFloat = 0.27
-    static let opening = 38.0, overlap = 10.0, cut = 0.72
-
-    var body: some View {
-        GeometryReader { g in
-            let span = (360 - 2 * Self.opening + 3 * Self.overlap) / 4
-            ZStack {
-                ForEach(0..<4, id: \.self) { i in
-                    let start = Self.opening + Double(i) * (span - Self.overlap)
-                    Ribbon(start: start, end: start + span)
-                        .stroke(.black.opacity(Self.cut), style: StrokeStyle(lineWidth: g.size.height * Self.width, lineCap: .round))
-                }
-            }
-        }
-    }
-
-    private struct Ribbon: Shape {
-        let start: Double, end: Double
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            p.addArc(center: CGPoint(x: rect.minX + rect.width * SegmentedC.center.x, y: rect.minY + rect.height * SegmentedC.center.y),
-                     radius: rect.height * SegmentedC.radius, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
-            return p
-        }
-    }
 }
 
 /// A round stamp in the style of Arc's anniversary stamps: two rings and what it stands for in the middle.
@@ -323,7 +282,7 @@ struct ShareCraSheet: View {
 
     private static let background = Color(.sRGB, red: 0.11, green: 0.11, blue: 0.12)
     private static let ticket = Color(.sRGB, red: 0.13, green: 0.19, blue: 0.2)
-    private static let green = MemberCardFace.green
+    private static let green = Color(.sRGB, red: 0.09, green: 0.48, blue: 0.43)
 
     var body: some View {
         VStack(spacing: 0) {

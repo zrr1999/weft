@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the empty home screen (no tab open) shows: Cra's logo, which spins when flicked, over a field of dots that
+/// What the empty home screen (no tab open) shows: the weft mark, which spins when flicked, over a field of dots that
 /// ripple under a finger (`MobileRipples`, PR #708) on a near-black backdrop (near-white in light mode), "Tap to
 /// search" over the pill and the bar's buttons floating without their slab. Until 25 Nov 2026 the dots were
 /// App Settings ▸ Rippling Dots and Arc Search's lavender gradient was the default; Victor made the dots the

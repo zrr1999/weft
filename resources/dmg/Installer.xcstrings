@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "install.instruction" : {
+      "comment" : "Shown above the app and the Applications folder in the Finder disk image.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To install, drag weft to Applications."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 weft 拖到“应用程序”文件夹即可安装。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

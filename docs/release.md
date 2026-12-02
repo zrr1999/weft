@@ -10,7 +10,7 @@ Everything is scripted; the only manual part is obtaining the certificate once.
 
 1. **Apple Developer Program** membership for the account that will sign.
 1. **Xcode 27**, on the Mac that builds a release and on the runners (`runs-on: xcode-27`). Cra's icon
-   (`resources/AppIcon.icon`, Gilad's Icon Composer icon) uses macOS 27 features only Xcode 27's actool and
+   (`resources/AppIcon.icon`, the layered weft mark) uses macOS 27 features only Xcode 27's actool and
    ictool read; `scripts/compile-app-icon.sh` stops a release (`CRA_RELEASE=1`) on an older Xcode. Day-to-day
    builds on Xcode 26 still work, with the icon flattened and a warning.
 2. **Developer ID Application certificate.** In Xcode → Settings → Accounts → Manage
@@ -170,8 +170,7 @@ which writes the Finder layout directly, so it needs no Finder scripting and run
 It installs a pinned dmgbuild into `build/dmgbuild-venv` on first use.
 
 - `resources/dmg/settings.py`: window, icon size and positions, volume icon.
-- `resources/dmg/background.png`: 1600×800 px at 144 dpi. Regenerate it with
-  `swift scripts/make-dmg-background.swift` after changing the brand colours or the layout.
+- Packaging renders the 1600×800 px Finder background from `resources/brand/weft-weave.jpg` and the Simplified Chinese and English instructions in `resources/dmg/Installer.xcstrings`. Run `swift scripts/make-dmg-background.swift` to preview it in `build/dmg/background.png`.
 
 ## What the signing covers
 

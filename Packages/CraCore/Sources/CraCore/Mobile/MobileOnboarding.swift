@@ -1,10 +1,8 @@
 import Foundation
 
-/// The iPhone app's icons: the Mac app's, in its order (Settings ▸ Icon, AppIconManager.presets): Segments, Arc's
-/// own icon set redrawn around Cra's C by Provok (brand/arc-icons) with Gilad's Original, then Cra's earlier alternates.
+/// The shared weft icon family. The Mac stores the raw ID and iOS stores the alternate asset name.
 public enum MobileAppIcon: String, CaseIterable, Identifiable {
-    // Cra's own four first: the sheet is one row that scrolls sideways, and the icons onboarding offered stay in
-    // reach without scrolling. Arc's set follows in the Mac's order.
+    // The four onboarding choices come first in the settings sheet.
     case segments, midnight, mono, violet
     case original, candy, hologram, neon
     case flutedGlass = "fluted-glass"
@@ -15,7 +13,7 @@ public enum MobileAppIcon: String, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
-        case .segments: return "weft"
+        case .segments: return String(localized: "weft")
         case .flutedGlass: return String(localized: "Fluted Glass")
         case .earlyBirds: return String(localized: "Early Birds")
         case .original: return String(localized: "icon.original", defaultValue: "Original")
@@ -39,7 +37,7 @@ public enum MobileAppIcon: String, CaseIterable, Identifiable {
     /// The picture the picker shows.
     public var previewName: String { (alternateName ?? "AppIcon") + "-Preview" }
 
-    /// Onboarding's icon step keeps Arc Search's two-by-two grid: Cra's own four. Settings ▸ App Icon and the
+    /// Onboarding's icon step keeps Arc Search's two-by-two grid: the first four presets. Settings ▸ App Icon and the
     /// App Icon sheet offer every icon.
     public static let onboardingChoices: [MobileAppIcon] = [.segments, .midnight, .mono, .violet]
 

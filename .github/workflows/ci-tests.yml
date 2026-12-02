@@ -121,8 +121,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test installer and embedded binary architectures
-        run: python3 Tests/test_macos_architecture.py
+      - name: Test installer artwork and embedded binary architectures
+        run: |
+          python3 Tests/test_macos_architecture.py
+          swift scripts/make-dmg-background.swift
 
       - name: Cache the engine
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -139,12 +141,13 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
           scripts/check-app-arch.sh "$APP"
 
-      - name: Test Simplified Chinese menus, shortcuts and expanded text
+      - name: Test Simplified Chinese menus, shortcuts, app icons and expanded text
         env:
           CRA_BUDGETS: report  # Performance budgets are calibrated for release builds.
         run: |
           scripts/scenario.sh simplified-chinese
           scripts/scenario.sh simplified-chinese-expanded
+          scripts/scenario.sh app-icon-arc-set
 
       - name: Keep the app icon
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

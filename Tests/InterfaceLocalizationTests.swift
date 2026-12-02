@@ -20,9 +20,15 @@ struct InterfaceLocalizationTests {
         precondition(DownloadRow.bytes(1) == (chinese ? "1字节" : "1 byte"))
         let detail = DownloadRow.libraryDetail(kind: nil, whereFroms: ["https://example.test/video"])
         precondition(detail == (chinese ? "来自 example.test 的下载" : "Download from example.test"))
+        let iconLabels = chinese
+            ? ["weft", "午夜", "单色", "紫罗兰", "经典", "糖果", "全息", "霓虹", "压花玻璃", "课本", "缤纷", "金丝雀", "晨鸟"]
+            : ["weft", "Midnight", "Mono", "Violet", "Original", "Candy", "Hologram", "Neon", "Fluted Glass", "Schoolbook", "Colorful", "Canary", "Early Birds"]
+        precondition(MobileAppIcon.allCases.map(\.label) == iconLabels)
+        for icon in MobileAppIcon.allCases {
+            precondition(MobileAppIcon(alternateName: icon.alternateName) == icon)
+        }
         precondition(MobileAppIcon.flutedGlass.alternateName == "AppIcon-FlutedGlass")
         precondition(MobileAppIcon.flutedGlass.previewName == "AppIcon-FlutedGlass-Preview")
-        precondition(MobileAppIcon.original.label == (chinese ? "经典" : "Original"))
         let profile = BrowserProfile(id: UUID(), name: "Settings")
         precondition(profile.directoryName == "Profile \(profile.id.uuidString)")
         precondition(ProfileNames.name(of: profile.id, profiles: [profile], defaultProfileName: nil) == "Settings")

@@ -1,10 +1,5 @@
 {
-  "images" : [
-    { "filename" : "cra-mark.png", "idiom" : "universal", "scale" : "1x" },
-    { "filename" : "cra-mark@2x.png", "idiom" : "universal", "scale" : "2x" }
-  ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
-  }
+  "images" : [ { "filename" : "weft-mark.svg", "idiom" : "universal" } ],
+  "info" : { "author" : "xcode", "version" : 1 },
+  "properties" : { "preserves-vector-representation" : true }
 }

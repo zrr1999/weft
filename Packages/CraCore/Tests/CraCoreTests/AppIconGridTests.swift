@@ -3,10 +3,7 @@ import Foundation
 import ImageIO
 import Testing
 
-/// The .icns Cra.app is bundled with (its icon on macOS 14 and 15, the Alerts helper's and the DMG's) sits on Apple's icon
-/// grid: the tile 824 of 1024 px, centred, with a transparent margin, like the Dock's other icons (EzraNz on #739,
-/// 0.1.57). Since Gilad's Icon Composer icon became Cra's (27 Nov), actool renders it from resources/AppIcon.icon
-/// (scripts/compile-app-icon.sh, as scripts/build.sh does); macOS 26 and later draw the catalog (AppIconCatalogTests).
+/// The Dock, the Alerts helper and the installer use the same centered 824-pixel tile on Apple's 1024-pixel grid.
 struct AppIconGridTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/739")) func theBundledIconSitsOnApplesGrid() throws {
         let root = URL(fileURLWithPath: #filePath)
@@ -50,9 +47,8 @@ struct AppIconGridTests {
         #expect(box.width >= 400, "the tile is \(box.width) px wide")
     }
 
-    /// Original's tile in Settings ▸ Icon, and the picture the Dock is given when it's picked, is Gilad's bordered icon
-    /// (resources/AppIcon-Original.icon, PR #935) rendered by scripts/render-app-icon-preview.sh on the grid: 412 of 512 px.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/935")) func theOriginalTileIsGiladsOnTheGrid() throws {
+    /// Original uses the same 412-pixel Dock grid as the default tile.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/935")) func theOriginalTileSitsOnTheDockGrid() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
