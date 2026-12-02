@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
-  <path id="fold" fill="#307872" d="M2 16h10l8.2 20.6-4.9 12.3z M30.9 30.6l5-12.4 7.3 18.4-4.9 12.3z"/>
-  <path id="ribbon" fill="#16a58f" d="M16.9 49.5 30.3 16H40L26.6 49.5z M39.8 49.5l5.9-14.8h9.7l-5.9 14.8z"/>
-  <path id="shuttle" fill="#d5984e" d="M46.6 32.5 53.2 16h9.7l-6.6 16.5z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64"><path id="fold" fill="#307872" d="M2 16h10l8.2 20.6-4.9 12.3z M30.9 30.6l5-12.4 7.3 18.4-4.9 12.3z"/><path id="ribbon" fill="#16a58f" d="M16.9 49.5 30.3 16H40L26.6 49.5z M39.8 49.5l5.9-14.8h9.7l-5.9 14.8z"/><path id="shuttle" fill="#d5984e" d="M46.6 32.5 53.2 16h9.7l-6.6 16.5z"/></svg>
