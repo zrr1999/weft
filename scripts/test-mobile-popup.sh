@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-mobile-popup-tests.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
+python3 -I iOS/Tests/test_popup_server.py
 python3 - "$TEST_DIR/MobilePopupContractTests.swift" <<'PY'
 from pathlib import Path
 import re

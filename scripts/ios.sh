@@ -11,7 +11,7 @@
 #   scripts/ios.sh open               # show the Simulator window
 #
 # CRA_IOS_SIM names the simulator (default "Cra iPhone 17"); it is created on the newest
-# installed iOS runtime when missing. Xcode needs the iOS platform that matches its SDK:
+# compatible iOS runtime when missing. Xcode needs the iOS platform that matches its SDK:
 # `xcodebuild -downloadPlatform iOS` fetches it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,19 +22,49 @@ APP="$DERIVED/Build/Products/Debug-iphonesimulator/weft.app"
 BUNDLE_ID="dk.kildahl.cra"
 
 device() {
-  local udid
-  udid="$(xcrun simctl list devices available | awk -v name="$SIM_NAME" -F '[()]' 'index($0, name " (") { print $2; exit }')"
-  if [ -z "$udid" ]; then
-    local runtime type
-    runtime="$(xcrun simctl list runtimes | awk '/^iOS/ { id = $NF } END { print id }')"
-    type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPhone 17 \(/ { print $2; exit }')"
-    [ -n "$type" ] || type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPhone/ { id = $2 } END { print id }')"
-    if [[ "$SIM_NAME" == *iPad* ]]; then
-      type="$(xcrun simctl list devicetypes | awk -F '[()]' '/^iPad Pro 11-inch/ { print $(NF-1); exit }')"
+  local result action type runtime build udid download="${CRA_IOS_DOWNLOAD_RUNTIME:-0}"
+  while true; do
+    # A newer iOS runtime can be specific to another iPhone model (e.g. Duo).
+    result="$(xcrun simctl list --json | jq -r --arg name "$SIM_NAME" '
+      (if $name | contains("iPad") then
+         first(.devicetypes[] | select(.name | startswith("iPad Pro 11-inch")) | .identifier)
+         // error("No iPad Pro 11-inch simulator device type found")
+       else "com.apple.CoreSimulator.SimDeviceType.iPhone-17" end) as $type
+      | [.runtimes[] | select(.platform == "iOS" and .isAvailable)] as $runtimes
+      | (
+          first($runtimes[] as $runtime | .devices[$runtime.identifier][]?
+            | select(.isAvailable and .name == $name)
+            | select($name != "Cra iPhone 17" or .deviceTypeIdentifier == $type)
+            | ["Using", .deviceTypeIdentifier, $runtime.identifier, $runtime.buildversion, .udid])
+          // ($runtimes
+            | map(select(any(.supportedDeviceTypes[]?; .identifier == $type)))
+            | max_by(.version | split(".") | map(tonumber))
+            | select(. != null)
+            | ["Created", $type, .identifier, .buildversion])
+          // ["Missing", $type, ($runtimes | map(.identifier) | join(", ") | if . == "" then "none" else . end)]
+        ) | @tsv
+    ')" || return
+    IFS=$'\t' read -r action type runtime build udid <<< "$result"
+    if [ "$action" = Missing ]; then
+      if [ "$download" != "1" ]; then
+        printf 'No available iOS runtime supports %s. Available runtimes: %s\n' "$type" "$runtime" >&2
+        return 1
+      fi
+      xcodebuild -downloadPlatform iOS -architectureVariant arm64 >&2 || return
+      download=0
+      continue
     fi
-    udid="$(xcrun simctl create "$SIM_NAME" "$type" "$runtime")"
-  fi
-  echo "$udid"
+    if [ "$action" = Created ]; then
+      udid="$(xcrun simctl create "$SIM_NAME" "$type" "$runtime")" || return
+    fi
+    if [ -z "$udid" ]; then
+      echo "No simulator selection returned a device ID" >&2
+      return 1
+    fi
+    printf '%s %s on %s (%s): %s\n' "$action" "$type" "$runtime" "$build" "$udid" >&2
+    printf '%s\n' "$udid"
+    return
+  done
 }
 
 boot() {
@@ -88,7 +118,9 @@ case "$command" in
     server=$!
     trap 'kill "$server" 2>/dev/null || true; rm -f "$server_log"; rm -rf "$tls_dir"' EXIT
     base=""
-    for _ in $(seq 100); do
+    # A cold runner can take time to schedule Python after the first simulator boot.
+    deadline=$((SECONDS + 60))
+    while (( SECONDS < deadline )); do
       base="$(sed -n 's#^Popup fixtures: \(http://[^/]*\)/source$#\1#p' "$server_log")"
       [ -z "$base" ] || break
       kill -0 "$server" 2>/dev/null || break

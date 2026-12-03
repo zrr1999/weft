@@ -15,6 +15,7 @@ import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import parse_qs, urlsplit
 
 
@@ -36,6 +37,13 @@ def triangle_png(size=64, rgb=(230, 30, 30)):
     """The top-left half in `rgb`, the rest see-through: an icon with a shape of its own."""
     return png(size, 6, [b''.join(bytes(rgb) + b'\xff' if x + y < size else b'\x00' * 4 for x in range(size))
                          for y in range(size)])
+
+
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer looks up the host name during bind. Our URLs use the numeric loopback address.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class PopupHandler(BaseHTTPRequestHandler):
@@ -265,13 +273,13 @@ if __name__ == '__main__':
     parser.add_argument('--tls-key', help="that certificate's private key (PEM)")
     parser.add_argument('--tls-port', type=int, default=18766)
     options = parser.parse_args()
+    server = LoopbackHTTPServer(('127.0.0.1', options.port), PopupHandler)
     if options.tls_cert:
-        secure = ThreadingHTTPServer(('127.0.0.1', options.tls_port), PopupHandler)
+        secure = LoopbackHTTPServer(('127.0.0.1', options.tls_port), PopupHandler)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(options.tls_cert, options.tls_key)
         secure.socket = context.wrap_socket(secure.socket, server_side=True)
         threading.Thread(target=secure.serve_forever, daemon=True).start()
         print(f'Untrusted fixtures: https://127.0.0.1:{secure.server_port}/untrusted', flush=True)
-    server = ThreadingHTTPServer(('127.0.0.1', options.port), PopupHandler)
     print(f'Popup fixtures: http://127.0.0.1:{server.server_port}/source', flush=True)
     server.serve_forever()
