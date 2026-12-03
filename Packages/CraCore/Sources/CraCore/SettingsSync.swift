@@ -51,6 +51,16 @@ public struct SyncManifest: Codable, Equatable {
         self.phonePins = phonePins.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.key.uuidString, $0.value) }) }
     }
 
+    /// A legacy Mac may remember just one intermediate sidebar write. Every such ID still names
+    /// the same boards until a board-capable writer publishes its own index and ancestry.
+    public mutating func carryBoardIndex(from previous: SyncManifest) {
+        guard let boards = previous.easels else { return }
+        easels = boards
+        var seen = Set<UUID>()
+        let parents = [previous.id].compactMap { $0 } + (previous.easelParentIDs ?? [])
+        easelParentIDs = parents.filter { seen.insert($0).inserted }
+    }
+
     /// `autoArchived` by id.
     public var autoArchivedTabs: [UUID: Date] {
         var out: [UUID: Date] = [:]
@@ -257,7 +267,7 @@ public struct SyncBundleSummary: Equatable {
 
     public init(manifest: SyncManifest, document: SidebarDocument) {
         self.init(device: manifest.device, writtenAt: manifest.writtenAt, spaces: document.spaces.count,
-                  tabs: document.items.filter { $0.tab != nil }.count)
+                  tabs: document.items.filter { $0.isTab && $0.restorableBrowserItem != nil }.count)
     }
 }
 

@@ -382,6 +382,13 @@ struct MobileNewTabDrawerTests {
 }
 
 struct MobileSuggestionsTests {
+    @Test(arguments: ["cra-easel:old-demo", "EASEL://B0DBD037-EB71-44ED-94D5-2C9E91419A09"])
+    func retiredBoardLinksStayOutOfSearch(link: String) {
+        #expect(MobileSuggestions.rows(typed: link, completions: ["suggested"]).isEmpty)
+        #expect(MobileSuggestions.destination(forTyped: link, engine: .google) == nil)
+        #expect(MobileSearch.google.suggestURL(link) == nil)
+    }
+
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/650")) func syncedSpaceSitesKeepTheirPlaceAndPhoneWins() {
         var a = SidebarDocument.fresh()
         var b = SidebarDocument.fresh()
@@ -1818,7 +1825,7 @@ struct MobileSpacesTests {
          "data": {"container": {"_0": {"favorites": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F2", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "children": ["00000000-0000-0000-0000-0000000000B1", "00000000-0000-0000-0000-0000000000B2", "00000000-0000-0000-0000-0000000000B4",
-                      "00000000-0000-0000-0000-0000000000E1", "00000000-0000-0000-0000-0000000000C1", "00000000-0000-0000-0000-0000000000B6"],
+                      "00000000-0000-0000-0000-0000000000EA", "00000000-0000-0000-0000-0000000000E1", "00000000-0000-0000-0000-0000000000C1", "00000000-0000-0000-0000-0000000000B6"],
          "data": {"container": {"_0": {"pinned": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F3", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "children": ["00000000-0000-0000-0000-0000000000D1", "00000000-0000-0000-0000-0000000000E2"],
@@ -1843,6 +1850,9 @@ struct MobileSpacesTests {
          "pluginFolder": {"source": "linear", "plugin": {"id": "linear", "settings": {"team": "CRA"}}, "hiddenItems": [],
                           "lastFetch": "2026-11-17T09:30:00Z", "lastError": "quotaExceeded"},
          "data": {"folder": {}}},
+        {"id": "00000000-0000-0000-0000-0000000000EA", "parentID": "00000000-0000-0000-0000-0000000000F2",
+         "title": "My old board", "children": [], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
+         "data": {"tab": {"_0": {"url": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedURL": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedTitle": "My old board", "muted": false}}}},
         {"id": "00000000-0000-0000-0000-0000000000E1", "parentID": "00000000-0000-0000-0000-0000000000F2", "title": "Sketches",
          "children": ["00000000-0000-0000-0000-0000000000E3"], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "data": {"easel": {"_0": {"canvasID": "00000000-0000-0000-0000-0000000000E9"}}}},
@@ -3159,7 +3169,7 @@ struct MobileSideInsetsTests {
 struct MobileTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/900"))
     func filePathsStaySearchesOnTheIPhone() {
-        #expect(MobileSuggestions.destination(forTyped: "/Users/me/a.html", engine: .google).hasPrefix("https://www.google.com/search?q="))
+        #expect(MobileSuggestions.destination(forTyped: "/Users/me/a.html", engine: .google)?.hasPrefix("https://www.google.com/search?q=") == true)
         #expect(MobileSuggestions.rows(typed: "/Users/me/a.html", completions: []).first?.kind == .search)
     }
 }

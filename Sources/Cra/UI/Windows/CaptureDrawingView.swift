@@ -26,7 +26,7 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
             needsDisplay = true; placeSizePill(); window?.invalidateCursorRects(for: self)
         }
     }
-    /// The one picked item, when only one is: it alone shows corner handles, the size pill and a live page.
+    /// The one picked item, when only one is: it alone shows corner handles and the text-size control.
     private var selected: UUID? {
         get { picked.count == 1 ? picked[0] : nil }
         set { picked = newValue.map { [$0] } ?? [] }
@@ -56,9 +56,12 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
     private var dragBefore: CaptureDrawing?
     /// Arc's alignment guides while an item moves.
     private var guides: [CaptureDrawing.Guide] = []
-    static let guidesKey = "easelAlignmentGuides"
+    private static let guidesKey = "captureAlignmentGuides"
     static var usesGuides: Bool {
-        get { UserDefaults.standard.object(forKey: guidesKey) as? Bool ?? true }
+        get {
+            let defaults = UserDefaults.standard
+            return defaults.object(forKey: guidesKey) as? Bool ?? defaults.object(forKey: "easelAlignmentGuides") as? Bool ?? true
+        }
         set { UserDefaults.standard.set(newValue, forKey: guidesKey) }
     }
     /// The canvas is dark: Arc's palette swaps black and white.
@@ -127,7 +130,7 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         needsDisplay = true
     }
 
-    /// The drawing as it was or will be again (Undo, Redo): text boxes, pictures and live pages follow.
+    /// The drawing as it was or will be again (Undo, Redo): text boxes and pictures follow.
     private func show(_ drawing: CaptureDrawing) {
         document = drawing
         let ids = Set(drawing.items.map(\.id))
@@ -235,7 +238,7 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
     private func draw(_ item: CaptureDrawing.Item) {
         let color = color(of: item)
         let r = rect(item.frame)
-        // Arc's shapes (DrawingShapeView, its export viewer's renderShape): filled at 75 % and stroked
+        // Arc's shapes: filled at 75 % and stroked
         // 2.5 pt in the same colour, round joins and caps.
         func paint(_ p: NSBezierPath, fill: Bool) {
             if fill { color.withAlphaComponent(CaptureDrawing.shapeFillOpacity).setFill(); p.fill() }
@@ -251,7 +254,7 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         case .ellipse:
             paint(NSBezierPath(ovalIn: r), fill: true)
         case .arrow(let a, let b):
-            // Arc's CGPath+CaptureDrawing arrow: two flares at the tip, 45° off the line, min(32, 0.3 × length) long.
+            // Arc's arrow: two flares at the tip, 45° off the line, min(32, 0.3 × length) long.
             let p = NSBezierPath()
             p.move(to: NSPoint(x: a.x, y: a.y)); p.line(to: NSPoint(x: b.x, y: b.y))
             let dx = a.x - b.x, dy = a.y - b.y, length = max(hypot(dx, dy), 1)
@@ -448,7 +451,7 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         picked = document.items.map(\.id)
     }
 
-    // MARK: Menus (Arc's DrawingObjectMenuProvider and DrawingCanvasMenuProvider)
+    // MARK: Object and canvas menus
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let p = point(event)
@@ -515,32 +518,6 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         return menu
     }
 
-    static func shadeName(_ shade: CaptureDrawing.Shade) -> String {
-        switch shade {
-        case .black: String(localized: "Black")
-        case .gray: String(localized: "Gray")
-        case .white: String(localized: "White")
-        case .pink: String(localized: "Pink")
-        case .red: String(localized: "Red")
-        case .yellow: String(localized: "Yellow")
-        case .lightGreen: String(localized: "Light Green")
-        case .darkGreen: String(localized: "Dark Green")
-        case .lightBlue: String(localized: "Light Blue")
-        case .darkBlue: String(localized: "Dark Blue")
-        case .purple: String(localized: "Purple")
-        }
-    }
-
-    static func swatch(_ color: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 12, height: 12), flipped: false) { r in
-            color.setFill()
-            NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill()
-            NSColor(white: 0.5, alpha: 0.5).setStroke()
-            NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).stroke()
-            return true
-        }
-    }
-
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(undo(_:)): return history.canUndo
@@ -551,7 +528,6 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         default: return true
         }
     }
-
 
     // MARK: Copy and paste (Arc's object menu: Cut, Copy, Paste, Duplicate)
 
@@ -566,11 +542,15 @@ final class DrawingSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation 
         guard let data = try? JSONEncoder().encode(DrawingClip(source: document.id, items: items, pictures: pictures)) else { return }
         let pb = pasteboard
         pb.clearContents()
-        // Cra's own type for pasting on an drawing, and what other apps can take (for one item).
+        // The editor reads the whole selection. Other apps can paste a single image or text box.
         var other: [NSPasteboard.PasteboardType: Data] = [:]
         if items.count == 1 {
             switch item.kind {
-            case .image(let key): other[.tiff] = pictures[key]
+            case .image(let key):
+                if let tiff = pictures[key] {
+                    other[.tiff] = tiff
+                    other[.png] = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                }
             case .text(let s, _): other[.string] = Data(s.utf8)
             default: break
             }

@@ -47,7 +47,7 @@ struct DrawingObjectsTests {
         #expect(c.id != a.id && c.frame.x == 20 && c.kind == .arrow(from: .init(20, 20), to: .init(30, 30)))
     }
 
-    @Test func undoAndRedoStepThroughWholeEasels() {
+    @Test func undoAndRedoStepThroughWholeDrawings() {
         var h = DrawingHistory()
         var e = CaptureDrawing()
         #expect(!h.canUndo && h.undo(e) == nil)

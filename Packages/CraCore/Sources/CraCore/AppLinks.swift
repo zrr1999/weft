@@ -25,7 +25,7 @@ public enum AppLinks {
     /// The rest of Chrome's kDeniedSchemes (external_protocol_handler.cc), plus private browser schemes, including retired board addresses.
     static let refusedSchemes: Set<String> = [
         "afp", "disk", "disks", "hcp", "ie.http", "login", "mk", "ms-help", "nntp", "res", "shell",
-        "vbscript", "vnd.ms.radio", "cra", "easel", "cra-easel",
+        "vbscript", "vnd.ms.radio", "cra",
     ]
     /// Chrome's kAllowedSchemes.
     static let openedSchemes: Set<String> = ["mailto", "news", "snews"]
@@ -77,6 +77,15 @@ public enum AppLinks {
         url.isEmpty || url == "about:blank" || url.hasPrefix("about:blank#") || url.hasPrefix("about:blank?")
     }
 
+    private static let retiredEaselSchemes: Set<String> = ["easel", "cra-easel"]
+
+    /// Old board shares carry their contents in the address itself.
+    public static func isRetiredEaselURL(_ url: String) -> Bool {
+        let start = url.drop(while: { $0.isWhitespace }).prefix(10)
+        guard let colon = start.firstIndex(of: ":") else { return false }
+        return retiredEaselSchemes.contains(start[..<colon].lowercased())
+    }
+
     /// What `url` is for a link or window.open that wants a new tab, or a WebKit page's own
     /// navigation to a scheme WebKit doesn't load.
     public static func kind(of url: String) -> Kind {
@@ -87,7 +96,7 @@ public enum AppLinks {
               scheme.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) }) else { return .page }
         // navigator.registerProtocolHandler's own schemes go to the page that registered them.
         if scheme.hasPrefix("web+") || pageSchemes.contains(scheme) { return .page }
-        if refusedSchemes.contains(scheme) { return .refused }
+        if refusedSchemes.contains(scheme) || retiredEaselSchemes.contains(scheme) { return .refused }
         return openedSchemes.contains(scheme) ? .opens : .asksFirst
     }
 }

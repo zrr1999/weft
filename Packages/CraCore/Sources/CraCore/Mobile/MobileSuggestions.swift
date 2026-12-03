@@ -78,7 +78,7 @@ public enum MobileSuggestions {
     public static func rows(typed: String, completions: [String], sites: [Site] = [],
                             limit: Int = MobileSearchSheet.visibleRows) -> [Row] {
         let query = typed.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return [] }
+        guard !query.isEmpty, !AppLinks.isRetiredEaselURL(query) else { return [] }
         let matches = siteMatches(typed: query, in: sites)
         let shown = Array((matches.byHost + matches.byTitle).prefix(min(maxSiteRows, max(0, limit - 1))))
         let siteRows = shown.map { Row(kind: .site(url: $0.url), text: title(of: $0), place: $0.place) }
@@ -193,7 +193,7 @@ public enum MobileSuggestions {
     }
 
     /// Where a row goes: the address itself, or the engine's results for the text.
-    public static func destination(for row: Row, engine: MobileSearch, browsesForMe: Bool = false) -> String {
+    public static func destination(for row: Row, engine: MobileSearch, browsesForMe: Bool = false) -> String? {
         if case .site(let url) = row.kind { return url }
         return destination(forTyped: row.text, engine: engine, kind: row.kind, browsesForMe: browsesForMe)
     }
@@ -202,8 +202,9 @@ public enum MobileSuggestions {
     /// `browsesForMe`: Browse for Me is the search engine (and the device can run it), so a
     /// search becomes a Browse for Me tab; an address still opens.
     public static func destination(forTyped typed: String, engine: MobileSearch, kind: Row.Kind? = nil,
-                                   browsesForMe: Bool = false) -> String {
+                                   browsesForMe: Bool = false) -> String? {
         let query = typed.trimmingCharacters(in: .whitespaces)
+        guard !AppLinks.isRetiredEaselURL(query) else { return nil }
         let isAddress = kind.map { $0 == .address } ?? TypedURL.looksLikeURL(query, filePaths: false)
         if isAddress { return TypedURL.fromInput(query) }
         return browsesForMe ? MobileBrowseForMe.tabAddress(query: query) : engine.searchURL(query)

@@ -728,10 +728,10 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
         voice = nil
         voiceOverlay = nil
         overlay.disappear()
-        guard searching, !heard.isEmpty else { return }
+        guard searching, !heard.isEmpty, let address = searchDestination(heard) else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         incognitoSearch = voiceIsIncognito
-        open(searchDestination(heard))
+        open(address)
     }
 
     // MARK: Holding the up arrow

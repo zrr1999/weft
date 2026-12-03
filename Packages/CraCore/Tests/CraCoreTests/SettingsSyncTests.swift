@@ -9,6 +9,24 @@ struct SettingsSyncTests {
         SyncManifest(version: version, device: device, deviceID: "id-\(device)", writtenAt: t0.addingTimeInterval(at), files: ["sidebar.json": "a"])
     }
 
+    @Test func aSplitForgetsItsRetiredBoardPane() throws {
+        var doc = SidebarDocument.fresh()
+        var split = SidebarItem.split(parent: doc.spaces[0].pinnedContainerID)
+        let board = SidebarItem.tab("easel://\(UUID())", parent: split.id)
+        let pages = ["https://example.org/a", "https://example.org/b"].map { SidebarItem.tab($0, parent: split.id) }
+        split.children = [board.id] + pages.map(\.id)
+        var layout = SplitData()
+        layout.focusTabID = board.id
+        layout.widthFactors = [board.id: 0.2, pages[0].id: 0.3, pages[1].id: 0.5]
+        split.data = .split(layout)
+        doc.items += [split, board] + pages
+        #expect(doc.removeRetiredEaselTabs() == [board.id])
+        let restored = try #require(doc.items.first { $0.id == split.id })
+        #expect(restored.children == pages.map(\.id))
+        #expect(restored.split?.focusTabID == pages[0].id)
+        #expect(restored.split?.widthFactors == [pages[0].id: 0.3, pages[1].id: 0.5])
+    }
+
     @Test func manifestRoundTrips() throws {
         let m = SyncManifest(device: "Studio", deviceID: "id-Studio", writtenAt: t0, files: ["sidebar.json": "abc", "settings.json": "def"])
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601

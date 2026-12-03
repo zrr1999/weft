@@ -1,9 +1,8 @@
 import AppKit
 
-/// Arc's image editor for a capture (Capture ▸ Edit, `DrawingUI.ModalImageEditor`; #851), measured live on Arc 1.174:
+/// Arc's image editor for a capture (Capture ▸ Edit; #851), measured live on Arc 1.174:
 /// the page goes dark under a black veil and the capture shows in a card in the middle, a point per pixel, with
-/// CaptureDrawing's seven tools at its bottom left (CaptureEditorLayout). Shapes, arrows, text, pictures and drawing go on it
-/// as on an drawing. A click on the dark page around the card puts the drawing into the capture and closes the editor;
+/// seven annotation tools at its bottom left (CaptureEditorLayout). A click on the dark page around the card applies the drawing and closes the editor;
 /// Escape leaves it open, as in Arc.
 @MainActor
 final class CaptureEditorView: NSView, CaptureEditing {

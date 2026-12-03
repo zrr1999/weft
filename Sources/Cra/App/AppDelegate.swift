@@ -796,6 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func openExternalURL(_ url: String) {
+        guard !AppLinks.isRetiredEaselURL(url) else { return }
         // A link from another app soon after starting on a new tab: its tab is what the window
         // shows, so the bar that was waiting for a new tab goes.
         if store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil { m.commandBar.close() }
@@ -1309,9 +1310,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             perform(String(u.path.dropFirst()))
         case "navigate":
             // Load a URL in the focused tab / split pane (scripting).
-            if let url = q("url") { main.loadInSelectedTab(url) }
+            if let url = q("url"), !AppLinks.isRetiredEaselURL(url) { main.loadInSelectedTab(url) }
         case "open":
-            guard let url = q("url") else { break }
+            guard let url = q("url"), !AppLinks.isRetiredEaselURL(url) else { break }
             // As for a link from another app (openExternalURL): its tab is what the window shows, so the bar
             // that was waiting for a new tab goes. CEF's new page window took the bar's key and closed it anyway.
             if !background, !little, store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil {

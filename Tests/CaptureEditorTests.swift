@@ -94,7 +94,12 @@ enum CaptureEditorTests {
         destination.duplicateSelected()
         precondition(destination.document.items.count == 2)
         destination.copy(nil)
-        precondition(board.data(forType: .tiff) != nil, "a duplicated image remains usable in other apps")
+        guard let tiff = board.data(forType: .tiff), let source = NSBitmapImageRep(data: tiff),
+              let png = board.data(forType: .png), png.starts(with: [137, 80, 78, 71]),
+              let bitmap = NSBitmapImageRep(data: png) else {
+            preconditionFailure("a receiver that requests public.png can read the copied image")
+        }
+        precondition(bitmap.pixelsWide == source.pixelsWide && bitmap.pixelsHigh == source.pixelsHigh)
     }
 
     // promise: #580

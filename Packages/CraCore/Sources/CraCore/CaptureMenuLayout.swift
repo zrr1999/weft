@@ -35,7 +35,7 @@ public enum CaptureMenuLayout {
         return [actions, again].filter { !$0.isEmpty }
     }
 
-    /// Whether the "Send To…" field, holding the keyboard, keeps a ⌘ key for its text (select all,
+    /// Whether the filter field, holding the keyboard, keeps a ⌘ key for its text (select all,
     /// paste, cut, undo and ⇧⌘Z redo) rather than the key ending the capture as other ⌘ keys do.
     public static func fieldKeeps(commandKey: String) -> Bool {
         ["a", "v", "x", "z"].contains(commandKey.lowercased())
@@ -69,9 +69,9 @@ public struct CaptureMenuTones: Equatable, Sendable {
     public var text: Ink
     public var icon: Ink
     public var divider: Ink
-    /// The "Send To…" field's box.
+    /// The filter field's box.
     public var field: Ink
-    /// Its "Send To…" prompt.
+    /// Its filter prompt.
     public var prompt: Ink
     /// The row the pointer or the arrow keys are on, and its title.
     public var hover: Ink

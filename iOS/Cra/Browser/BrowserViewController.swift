@@ -1312,7 +1312,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// Where a typed or spoken search goes: an address opens, a search goes to the engine or makes
     /// a Browse for Me page.
-    func searchDestination(_ typed: String) -> String {
+    func searchDestination(_ typed: String) -> String? {
         MobileSuggestions.destination(forTyped: typed, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe)
     }
 
@@ -1322,13 +1322,15 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     }
 
     func searchSheet(_ sheet: SearchSheet, didSubmit text: String) {
+        guard let address = searchDestination(text) else { return }
         noteSearched()
-        go(searchDestination(text))
+        go(address)
     }
 
     func searchSheet(_ sheet: SearchSheet, didPick row: MobileSuggestions.Row) {
+        guard let address = MobileSuggestions.destination(for: row, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe) else { return }
         noteSearched()
-        go(MobileSuggestions.destination(for: row, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe))
+        go(address)
     }
 
     func searchSheet(_ sheet: SearchSheet, didPickRecentTab row: MobileRecentTabs.Row) {
@@ -1950,7 +1952,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         case .search(let query):
             if let query, !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 incognitoSearch = false
-                open(searchDestination(query))
+                if let address = searchDestination(query) { open(address) }
             } else {
                 setSearching(true, incognito: false)
             }

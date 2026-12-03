@@ -1,12 +1,11 @@
 import Foundation
 
-/// Resizing a picked item on an CaptureDrawing, as Arc 1.174.1 does (DrawingUI's AspectRatioControlPoints and FrameControlPoint
-/// with its ExtendedDragArea; measured 22 Nov 2026, #680, docs/arc-reverse-engineering.md "CaptureDrawing resize handles"):
+/// Resizing a screenshot annotation as measured in Arc 1.174.1 (#680):
 /// four corner dots on everything that resizes and none on the edges. A picture keeps its proportions with the
 /// opposite corner fixed. A rectangle or ellipse follows the pointer freely, by a corner or anywhere along an edge
 /// (that side only). A text box takes its width from a corner or its left or right edge, the opposite side fixed,
 /// and is always as tall as its text: its top and bottom edges show Arc's up-down cursor and move nothing.
-/// Arrows, strokes and link cards don't resize.
+/// Arrows and strokes keep their size.
 extension CaptureDrawing {
     public enum Corner: CaseIterable, Sendable {
         case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left

@@ -352,6 +352,7 @@ final class CommandBarController {
     }
 
     private func committed() -> (Suggestion?, String)? {
+        guard !AppLinks.isRetiredEaselURL(query) else { return nil }
         // The selected row's tab closed while the arrows held the list: the row leaves, and Return runs nothing.
         if arrowed, result.items.indices.contains(selectedIndex), isGone(result.items[selectedIndex]) {
             dropGoneRows()

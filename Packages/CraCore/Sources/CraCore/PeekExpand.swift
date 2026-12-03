@@ -13,7 +13,7 @@ public enum PeekExpand: Equatable, Sendable {
     case sourceTab
 
     /// `commandClick`: ⌘ was held on the click. `hasSourceTab`: the Peek came from a tab that is
-    /// still there (an easel's Peek, from the Library, has none).
+    /// still there.
     public static func target(commandClick: Bool, hasSourceTab: Bool, settings: AppSettings) -> PeekExpand {
         commandClick && hasSourceTab && settings.peekExpandInSourceTab ? .sourceTab : .newTab
     }

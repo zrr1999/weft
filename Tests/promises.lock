@@ -941,7 +941,7 @@
 #464   Tests/Scenarios/sidebar-right.scenario  95d3b89abc54
 #465   Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::aNewerMacsSidebarStillReads  725af8cb73f4
 #465   Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::theMacsSavedSidebarReads  b95aa727ca6e
-#465   iOS/CraUITests/BrowserTests.swift::testTheMacsSyncedFileShowsItsSpaces  d0b7ab023210
+#465   iOS/CraUITests/BrowserTests.swift::testTheMacsSyncedFileShowsItsSpaces  bdf23a420e4b
 #466   Tests/Scenarios/page-menu-shows.scenario  c85711765757
 #467   Packages/CraCore/Tests/CraCoreTests/RecentTabOrderTests.swift::aSecondTapAcrossSpacesGoesBack  e155ddc97ee6
 #467   Tests/Scenarios/tab-switcher-all-spaces.scenario  b5befa94ecac
@@ -1716,7 +1716,7 @@
 #741   Packages/CraCore/Tests/CraCoreTests/PictureInPictureFrontTests.swift::theBrowserWindowCountsOnceCraIsUsedOrLeft  7d7edcaea787
 #741   Tests/Scenarios/pip-pinch-background.scenario  084e598d743f
 #742   Packages/CraCore/Tests/CraCoreTests/ImportedAddressTests.swift::keeps  d12bf4d6cfe2
-#742   Packages/CraCore/Tests/CraCoreTests/ImportedAddressTests.swift::leavesOut  029e2c535e51
+#742   Packages/CraCore/Tests/CraCoreTests/ImportedAddressTests.swift::leavesOut  00815d2e3862
 #742   Tests/StoreTests.swift::arcKeepsAnyAddress  202443ef7702
 #742   Tests/StoreTests.swift::firefoxImport  fb99d70755bf
 #742   Tests/StoreTests.swift::safariImport  e648939d04ea
@@ -2023,7 +2023,7 @@
 #899   Packages/CraCore/Tests/CraCoreTests/DownloadListTests.swift::incognitoDownloadsAreNeverSaved  820772f70163
 #899   Packages/CraCore/Tests/CraCoreTests/DownloadListTests.swift::incognitoDownloadsStayInIncognitoWindows  0f2318080ad7
 #899   Tests/Scenarios/download-incognito-stays.scenario  48bd18230ba8
-#900   Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::filePathsStaySearchesOnTheIPhone  276578e52b48
+#900   Packages/CraCore/Tests/CraCoreTests/MobileTests.swift::filePathsStaySearchesOnTheIPhone  28488596583e
 #900   Packages/CraCore/Tests/CraCoreTests/SidebarAddressEditTests.swift::aFilePathLoadsInTheSidebarAddressField  989f6ad3bdd7
 #900   Packages/CraCore/Tests/CraCoreTests/SidebarLinkDropTests.swift::droppedPathTextIsSearchedNotOpened  ed27248650df
 #900   Packages/CraCore/Tests/CraCoreTests/TypedURLTests.swift::filePathsAreAddresses  552c070881d6
@@ -2077,7 +2077,7 @@
 #939   Packages/CraCore/Tests/CraCoreTests/MobilePageZoomTests.swift::aPinchZoomsAPageThatForbidsIt  693ff765019b
 #939   iOS/CraUITests/PageGestureTests.swift::testAPinchZoomsAPageThatForbidsZooming  36bc8956ffcd
 #942   Packages/CraCore/Tests/CraCoreTests/IgnoreCacheRefreshTests.swift::ignoringTheCacheSticksToTheSite  e5f4b17ec9de
-#942   Packages/CraCore/Tests/CraCoreTests/LibrarySwipeTests.swift::anIncognitoWindowSwipesIntoAThreePageLibrary  d30ff0e29dd5
+#942   Packages/CraCore/Tests/CraCoreTests/LibrarySwipeTests.swift::anIncognitoWindowSwipesIntoItsMediaAndDownloads  060e5660404c
 #942   Packages/CraCore/Tests/CraCoreTests/LibrarySwipeTests.swift::theLibrarySwipeGivesNoTick  30e6a91c91fe
 #942   Packages/CraCore/Tests/CraCoreTests/LibrarySwipeTests.swift::theRailFlexesPastTheLibrary  532331991664
 #942   Packages/CraCore/Tests/CraCoreTests/LibrarySwipeTests.swift::theSpacesContentFadesUnderTheLibrary  2474c72e784a

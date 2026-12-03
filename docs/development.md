@@ -108,8 +108,9 @@ Mac that has one of them (`sync-history.json`, the last eight written or applied
 merges the bundle with what changed here since the newest it has (`SidebarMerge` in CraCore: a tab closed on either Mac stays
 closed, a tab opened on either is on both, an item both changed takes the other Mac's) and writes
 the merge back. A bundle from an older Cra, or from one too far back, is applied whole. Existing Easels files stay in place. When a Mac
-updates an existing bundle, it retains the older client's board index and ancestry in the manifest.
-New exports contain only the sidebar, settings, shortcuts and their manifest.
+updates an existing bundle, it carries the board index and adds one snapshot ID to its ancestry. An offline
+older Mac can then merge edits from any sidebar snapshot it saw. The next write by a board-capable Mac
+replaces that ancestry with its own. Fresh exports contain only the sidebar, settings, shortcuts and their manifest.
 
 The iPhone pins into a Space without writing the bundle: each phone keeps its own `phone-pins-<device>.json` in the
 folder, requests to pin or unpin (`PhonePins` in CraCore, #829). A Mac whose sidebar holds the folder's latest carries

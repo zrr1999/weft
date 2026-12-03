@@ -1,15 +1,13 @@
 import Foundation
 
-/// What Arc 1.172 puts on an CaptureDrawing besides pictures, text and plain shapes (its DrawingObject.Content:
-/// image, text, richText, shape, webCard, browser, link; read from Arc's Swift metadata and its
-/// ARC_EaselUI.bundle export viewer, 11 Nov 2026), and the colours it draws them in.
+/// Colours and stacking order for screenshot annotations, as measured in Arc 1.172.
 extension CaptureDrawing {
-    /// Arc's DrawingColor: eleven colours, each drawn from the drawing's palette.
+    /// Eleven colours, each drawn from the drawing's palette.
     public enum Shade: String, Codable, CaseIterable, Sendable {
         case black, gray, white, pink, red, yellow, lightGreen, darkGreen, lightBlue, darkBlue, purple
     }
 
-    /// Arc's DrawingPalette, picked on the canvas's menu (Color Palette ▸ Vibrant, Chill; Arc 1.172.2
+    /// The palette picked on the canvas's menu (Color Palette ▸ Vibrant, Chill; Arc 1.172.2
     /// starts on Vibrant). Arc's enum also has `theme`, which its menu doesn't offer; Cra reads it
     /// as Vibrant.
     public enum Palette: String, Codable, CaseIterable, Sendable {
@@ -25,8 +23,8 @@ extension CaptureDrawing {
         public static let menu: [Palette] = [.vibrant, .chill]
     }
 
-    /// A shade as #RRGGBB in `palette` (Arc's ARCClients_BaseAssets colour sets Chill.CaptureDrawing* and
-    /// Vibrant.CaptureDrawing*; nil is Vibrant). Black and white swap in the dark, as Arc's assets do.
+    /// A shade as #RRGGBB in `palette` (Arc's ARCClients_BaseAssets colour sets Chill.Easel* and
+    /// Vibrant.Easel*; nil is Vibrant). Black and white swap in the dark, as Arc's assets do.
     public static func hex(_ shade: Shade, palette: Palette?, dark: Bool) -> String {
         let vibrant = palette != .chill
         switch shade {

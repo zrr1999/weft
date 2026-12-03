@@ -582,9 +582,8 @@ final class SettingsSyncService {
                                     phonePins: state.phonePinsHandled.isEmpty ? nil : state.phonePinsHandled)
         // An older peer uses this index to sync its boards. Carry the destination's references without touching their files.
         if let data = Self.coordinatedRead(SettingsSync.manifestName, in: folder),
-           let previous = try? Self.decoder.decode(SyncManifest.self, from: data), let boards = previous.easels {
-            manifest.easels = boards
-            manifest.easelParentIDs = Array(([previous.id].compactMap { $0 } + (previous.easelParentIDs ?? [])).prefix(SyncHistory.limit))
+           let previous = try? Self.decoder.decode(SyncManifest.self, from: data) {
+            manifest.carryBoardIndex(from: previous)
         }
         try Self.coordinatedWrite(try Self.encoder.encode(manifest), to: SettingsSync.manifestName, in: folder)
         removeInterruptedWrites(in: folder)

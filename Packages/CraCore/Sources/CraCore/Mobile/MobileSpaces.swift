@@ -102,7 +102,9 @@ public enum MobileSpaces {
     public static func document(from data: Data) -> SidebarDocument? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode(SyncedDocument.self, from: data))?.document
+        guard var document = (try? decoder.decode(SyncedDocument.self, from: data))?.document else { return nil }
+        document.removeRetiredEaselTabs()
+        return document
     }
 
     /// `SidebarDocument` read one item and one Space at a time. Phone only: the Mac keeps reading

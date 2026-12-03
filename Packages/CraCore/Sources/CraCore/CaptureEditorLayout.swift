@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Arc's image editor for a capture (Capture ▸ Edit, `DrawingUI.ModalImageEditor`; Arc 1.174 measured live on
+/// Arc's image editor for a capture (Capture ▸ Edit; Arc 1.174 measured live on
 /// 26 Nov 2026 at 2x, #851): the page goes dark under a black veil, the capture shows in a card in the middle, a
 /// point per pixel, with CaptureDrawing's seven tools (no Duplicate) at its bottom left. What is drawn on it goes into the
 /// capture when a click lands on the dark page around the card; Escape leaves the editor open.

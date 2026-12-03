@@ -4840,6 +4840,7 @@ enum StoreTests {
         syncKeepsATabSeenOnTheOtherMac()
         syncKeepsATabSeenHereThatTheOtherMacArchivedFirst()
         retiredEaselsStayInExistingBundles()
+        oldBoardTabsLeaveWebPagesRestorable()
         syncWritesThroughACraLinkTheUserMade()
         syncWritesThroughACraLinkSetUpOnAnOlderCra()
         bundleReadWaitsOnNoFIFOSwappedInAfterItsCheck()
@@ -5678,6 +5679,34 @@ enum StoreTests {
     }
 
     @MainActor
+    private static func oldBoardTabsLeaveWebPagesRestorable() {
+        let clock = ManualScheduler()
+        let old = SidebarStore(clock: clock)
+        let space = old.focusedSpaceID
+        let url = "easel://\(UUID().uuidString)"
+        let web = old.createTab(url: url, pinned: true)
+        let originalHome = old.createTab(url: "https://example.org/pin", pinned: true)
+        old.updateTab(originalHome.id, url: url)
+        old.updateTab(web.id, url: "https://example.org/current")
+        let closed = old.createTab(url: "https://example.org/closed")
+        old.archiveTab(closed.id, reason: .manual)
+        let oldClosed = old.createTab(url: url)
+        old.archiveTab(oldClosed.id, reason: .manual)
+        let selected = old.createTab(url: url, select: true)
+        let child = old.createTab(url: "https://example.org/child", select: false, referrer: selected.id)
+        old.saveAll()
+        let restored = SidebarStore(clock: clock)
+        expect(restored.item(selected.id) == nil && restored.window().selectedTabPerSpace[space] == nil, "a previously selected board never reopens as a browser tab")
+        expect(old.item(child.id)?.tab?.activeTabBeforeCreationID == selected.id && restored.item(child.id)?.tab?.activeTabBeforeCreationID == nil, "surviving pages forget the retired selection")
+        expect(restored.item(child.id)?.tab?.referrerID == nil, "Back skips the retired opener")
+        expect(restored.reopenLastArchived()?.id == closed.id && !restored.archive.contains { $0.id == oldClosed.id }, "Reopen Closed Tab reaches the next web page")
+        restored.replace(document: old.document)
+        expect(restored.item(selected.id) == nil && !restored.document.forSync().items.contains { $0.children.contains(selected.id) }, "old synced rows disappear from the next export")
+        expect(restored.item(originalHome.id)?.tab?.url == "https://example.org/pin", "a real pinned home survives a retired current address")
+        expect(restored.item(web.id)?.tab?.savedURL == "https://example.org/current", "a real current page survives a retired home")
+    }
+
+    @MainActor
     private static func retiredEaselsStayInExistingBundles() {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -5696,6 +5725,9 @@ enum StoreTests {
             try original.write(to: bundle.appendingPathComponent(board))
             var old = try JSONSerialization.jsonObject(with: Data(contentsOf: index)) as! [String: Any]
             let entries = [board: "old board hash", image: "unavailable picture"]
+            let source = old["id"] as! String
+            let ancestor = UUID().uuidString
+            old["easelParentIDs"] = [ancestor]
             old["easels"] = entries
             try JSONSerialization.data(withJSONObject: old).write(to: index)
             expect(sync.summary(ofBundleIn: shared) != nil && sync.importBundle(from: shared), "a missing retired image leaves the sidebar importable")
@@ -5707,6 +5739,26 @@ enum StoreTests {
             expect(next["easels"] as? [String: String] == entries, "the old client keeps its shared index")
             expect((next["easelParentIDs"] as? [String])?.first == old["id"] as? String, "the old client can find its merge base")
             expect((try? Data(contentsOf: bundle.appendingPathComponent(board))) == original, "existing boards stay byte-for-byte intact")
+            let peer = SettingsSyncService(store: store, clock: clock, device: "Other Mac", deviceID: "other")
+            var latest = next
+            let firstForward = next["id"] as! String  // The only bundle a newly connected old Mac may have seen.
+            for turn in 0..<(2 * SyncHistory.limit) {
+                store.settings.httpsOnly.toggle()
+                let last = latest["id"] as! String
+                try (turn.isMultiple(of: 2) ? peer : sync).export(to: shared)
+                latest = try JSONSerialization.jsonObject(with: Data(contentsOf: index)) as! [String: Any]
+                let parents = latest["easelParentIDs"] as? [String] ?? []
+                expect(Set([source, ancestor, firstForward, last]).isSubset(of: Set(parents)), "offline board edits retain a known merge base through repeated sidebar writes")
+                expect(Set(parents).count == parents.count, "forwarding a board snapshot lists each ancestor once")
+            }
+            let newSource = UUID().uuidString
+            old["id"] = newSource
+            old["easelParentIDs"] = [source]
+            old["easels"] = [String: String]()
+            try JSONSerialization.data(withJSONObject: old).write(to: index)
+            try sync.export(to: shared)
+            let afterDeletion = try JSONSerialization.jsonObject(with: Data(contentsOf: index)) as! [String: Any]
+            expect(afterDeletion["easels"] as? [String: String] == [:] && afterDeletion["easelParentIDs"] as? [String] == [newSource, source], "an old Mac's new board snapshot replaces the forwarded index and its history")
             let fresh = dir.appendingPathComponent("Fresh")
             try sync.export(to: fresh)
             let files = try FileManager.default.contentsOfDirectory(atPath: fresh.appendingPathComponent(SettingsSync.folderName).path)
@@ -5767,7 +5819,7 @@ enum StoreTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let path = SettingsSync.settingsName, file = dir.appendingPathComponent(path)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Data("an easel".utf8).write(to: file)
+        try? Data("settings".utf8).write(to: file)
         let read = SettingsSyncService.coordinatedRead(path, in: dir) {
             try? FileManager.default.removeItem(at: file)
             _ = mkfifo(file.path, 0o644)

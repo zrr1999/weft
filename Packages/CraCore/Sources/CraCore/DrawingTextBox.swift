@@ -1,6 +1,6 @@
 import Foundation
 
-/// How big a text box on an CaptureDrawing is, and what Return does in one (GitHub #580). Arc's drawing text is
+/// How big a text box in a screenshot is, and what Return does in one (GitHub #580). Arc's drawing text is
 /// several lines that wrap inside the box (its export renders `white-space: pre-wrap`). Cra's box was
 /// one line 240 pt wide whatever was typed: a longer text was cut off, and Return ended the typing.
 /// Now the box widens with its longest line up to `textMaxWidth`, wraps past that, and grows down a
@@ -34,7 +34,7 @@ extension CaptureDrawing {
     }
 }
 
-/// What a key that ends a line does while a text box on an CaptureDrawing is being typed in (#580).
+/// What a key that ends a line does while a text box in a screenshot is being typed in (#580).
 public enum DrawingTextKey: Equatable, Sendable {
     /// A new line in the text.
     case newline

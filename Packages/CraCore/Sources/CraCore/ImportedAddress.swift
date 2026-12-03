@@ -22,7 +22,7 @@ public enum ImportedAddress {
         let u = url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if AppLinks.isBlank(u) || u == "about:newtab" || u == "about:home" { return .neverATab }
         if u.hasPrefix("blob:") || u.hasPrefix("place:") { return .listed(.onlyInItsBrowser) }
-        if u.hasPrefix("cra:") { return .listed(.craAddress) }
+        if u.hasPrefix("cra:") || AppLinks.isRetiredEaselURL(u) { return .listed(.craAddress) }
         guard let slashes = u.range(of: "://"), !["http", "https"].contains(u[..<slashes.lowerBound]) else { return nil }
         // A browser's new tab page: chrome://newtab/, opera://startpage, chrome://vivaldi-webui/startpage.
         let rest = u[slashes.upperBound...], host = rest.prefix { !"/?#".contains($0) }

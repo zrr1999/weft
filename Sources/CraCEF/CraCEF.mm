@@ -1319,6 +1319,11 @@ private:
     IMPLEMENT_REFCOUNTING(CraBlockedRequestHandler);
 };
 
+// CEF supplies canonical URLs with a lowercase scheme.
+static bool IsRetiredEaselURL(const std::string& url) {
+    return url.compare(0, 6, "easel:") == 0 || url.compare(0, 10, "cra-easel:") == 0;
+}
+
 // Stops third-party requests to listed ad and tracker domains (CraContentBlocker.h):
 // a frame is cancelled, anything else fails (CraBlockedRequestHandler).
 // Runs on the IO thread; stateless, the list and the switch are global atomics.
@@ -1350,9 +1355,9 @@ public:
 
     void OnProtocolExecution(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request,
                              bool& allow_os_execution) override {
-        // cra:// is Cra's own scripting scheme; a page must not drive it.
-        std::string url = request->GetURL().ToString();
-        allow_os_execution = external_ && url.compare(0, 4, "cra:") != 0;
+        // Keep private browser commands and retired board URLs out of Launch Services.
+        const std::string url = request->GetURL().ToString();
+        allow_os_execution = external_ && url.compare(0, 4, "cra:") != 0 && !IsRetiredEaselURL(url);
     }
 
 private:
@@ -1914,6 +1919,7 @@ public:
         // The boost gallery's Open in Cra (cra-boost:) in a same-tab link: Cra asks about the boost
         // itself (BoostInstall) instead of Chrome's "Open Cra?" handing it to whichever Cra macOS picks.
         std::string target = request->GetURL().ToString();
+        if (IsRetiredEaselURL(target)) return true;
         if (g_appLinkHandler && target.compare(0, 10, "cra-boost:") == 0) {
             g_appLinkHandler(o, NSStringFromCef(request->GetURL()), user_gesture && !is_redirect);
             return true;

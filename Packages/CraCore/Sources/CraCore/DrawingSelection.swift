@@ -1,6 +1,6 @@
 import Foundation
 
-/// Picking several items on an CaptureDrawing (#580). Arc's CaptureDrawing picks one item at a time; Cra picks the way
+/// Picking several annotations (#580). Selection follows the way
 /// the rest of the Mac does (Victor, 20 Nov 2026): ⌘- or ⇧-click adds an item or takes it out, and a
 /// drag from empty canvas draws a box that picks every item it touches. The group then moves, snaps,
 /// layers, copies, duplicates, deletes and takes a colour together.

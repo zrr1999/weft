@@ -231,9 +231,6 @@ in this sweep (Essential Shortcuts window, Library pages).
 - Window dragging from the top of webpages (Victor's choice, 7 Nov: on, as in Arc).
 - AppleScript, Arc's dictionary (Victor's choice, 7 Nov: like Arc, JavaScript off by default).
 - Settings ▸ Privacy ▸ Block cookie banners (Arc's "Block Cookie Banners", off by default).
-- Easels, first version: File ▸ New Easel (⌃⇧E) opens a canvas in the tab (EaselBrowser, a page
-  engine of its own like WebKitBrowser, so sidebar.json is unchanged: the tab's address is
-  easel://<id>, the drawing Easels/<id>.json); Library ▸ Easels and Window ▸ View Easels….
 
 > The Easels, capture-menu and toolbar measurements below describe Arc and the earlier Cra implementation. Weft retains the screenshot annotation tools.
 
@@ -565,6 +562,8 @@ intensity slider dragged end to end (CraCore `SpaceStyleControls`; the app's `Wa
   Calendar API through the page's own signed-in client), every 5 minutes and on hover when older than a minute.
 
 ## Library, measured (Arc 1.172.1, Victor's Arc, 8 Nov 2026)
+
+The Easels page and its interactions below are historical measurements of Arc and earlier Cra versions.
 
 - Media preview (MediaPreviewWindow): a pick doesn't leave the Library; a panel 199 pt in from the
   window's sides and 133 pt from top and bottom (1728 × 1084 pt window) grows out of the thumbnail in

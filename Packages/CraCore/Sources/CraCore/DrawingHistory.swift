@@ -1,8 +1,6 @@
 import Foundation
 
-/// Undo and Redo on an CaptureDrawing (Arc's DrawingEditManager: "Undo label for moving an object", "…for
-/// updating an object", "…for single item deletion"). Each step keeps the whole drawing as it was;
-/// typing in one text box and a drag are one step each, however many changes they made.
+/// Each undo step keeps the previous drawing. Typing in a text box or dragging an item makes one step.
 public struct DrawingHistory: Sendable {
     public private(set) var undos: [(drawing: CaptureDrawing, name: String)] = []
     public private(set) var redos: [(drawing: CaptureDrawing, name: String)] = []
