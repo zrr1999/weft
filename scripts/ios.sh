@@ -6,8 +6,8 @@
 #   scripts/ios.sh run [args…]        # build, install, launch; args go to the app
 #                                     # (-CraDataDir fresh, -CraOpenURL https://example.com)
 #   scripts/ios.sh shot <file.png>    # screenshot of the simulator
-#   scripts/ios.sh test [only…]       # the UI tests (iOS/CraUITests); `only` as CraUITests/Class/test.
-#                                     # Their screenshots land in build/ios/test-screens
+#   scripts/ios.sh test [--no-fixtures] [only…]  # UI tests as CraUITests/Class/test. Omit the loopback
+#                                     # server for offline tests. Screenshots land in build/ios/test-screens.
 #   scripts/ios.sh open               # show the Simulator window
 #
 # CRA_IOS_SIM names the simulator (default "Cra iPhone 17"); it is created on the newest
@@ -101,36 +101,39 @@ case "$command" in
     echo "$1"
     ;;
   test)
+    if [[ "${1:-}" == --no-fixtures ]]; then
+      shift
+    else
+      # PopupTests posts forms to a local fixture server (a data: page can't take a POST). It
+      # takes a free port, so parallel runs don't collide; the simulator shares the Mac's loopback.
+      # CertificateTests reach it over HTTPS with a certificate made for this run, which nothing trusts.
+      tls_dir="$(mktemp -d "${TMPDIR:-/tmp}/cra-untrusted-tls.XXXXXX")"
+      server_log="$tls_dir/server.log"
+      trap 'rm -rf "$tls_dir"' EXIT
+      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=cra.localhost" \
+        -addext "subjectAltName=DNS:cra.localhost,IP:127.0.0.1" -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
+      python3 -I iOS/Tests/popup_server.py --port 0 --tls-port 0 \
+        --tls-cert "$tls_dir/cert.pem" --tls-key "$tls_dir/key.pem" > "$server_log" 2>&1 &
+      server=$!
+      trap 'kill "$server" 2>/dev/null || true; rm -rf "$tls_dir"' EXIT
+      base=""
+      deadline=$((SECONDS + 60))
+      while (( SECONDS < deadline )); do
+        base="$(sed -n 's#^Popup fixtures: \(http://[^/]*\)/source$#\1#p' "$server_log")"
+        [ -z "$base" ] || break
+        kill -0 "$server" 2>/dev/null || break
+        sleep 0.1
+      done
+      [ -n "$base" ] || { cat "$server_log" >&2; echo "popup fixture server didn't start" >&2; exit 1; }
+      # xcodebuild hands TEST_RUNNER_-prefixed variables to the UI test runner, without the prefix.
+      export TEST_RUNNER_CRA_POPUP_TEST_BASE_URL="$base"
+      TEST_RUNNER_CRA_UNTRUSTED_TEST_URL="$(sed -n 's#^Untrusted fixtures: \(https://.*\)$#\1#p' "$server_log")"
+      export TEST_RUNNER_CRA_UNTRUSTED_TEST_URL
+    fi
     boot "$UDID"
     only=()
     for name in "$@"; do only+=("-only-testing:$name"); done
     rm -rf "$DERIVED/test.xcresult" "$DERIVED/test-screens"
-    # PopupTests posts forms to a local fixture server (a data: page can't take a POST). It
-    # takes a free port, so parallel runs don't collide; the simulator shares the Mac's loopback.
-    # CertificateTests reach it over HTTPS with a certificate made for this run, which nothing trusts.
-    server_log="$(mktemp "${TMPDIR:-/tmp}/cra-popup-server.XXXXXX")"
-    tls_dir="$(mktemp -d "${TMPDIR:-/tmp}/cra-untrusted-tls.XXXXXX")"
-    trap 'rm -rf "$tls_dir"' EXIT
-    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=cra.localhost" \
-      -addext "subjectAltName=DNS:cra.localhost,IP:127.0.0.1" -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
-    python3 -I iOS/Tests/popup_server.py --port 0 --tls-port 0 \
-      --tls-cert "$tls_dir/cert.pem" --tls-key "$tls_dir/key.pem" > "$server_log" 2>&1 &
-    server=$!
-    trap 'kill "$server" 2>/dev/null || true; rm -f "$server_log"; rm -rf "$tls_dir"' EXIT
-    base=""
-    # A cold runner can take time to schedule Python after the first simulator boot.
-    deadline=$((SECONDS + 60))
-    while (( SECONDS < deadline )); do
-      base="$(sed -n 's#^Popup fixtures: \(http://[^/]*\)/source$#\1#p' "$server_log")"
-      [ -z "$base" ] || break
-      kill -0 "$server" 2>/dev/null || break
-      sleep 0.1
-    done
-    [ -n "$base" ] || { cat "$server_log" >&2; echo "popup fixture server didn't start" >&2; exit 1; }
-    # xcodebuild hands TEST_RUNNER_-prefixed variables to the UI test runner, without the prefix.
-    export TEST_RUNNER_CRA_POPUP_TEST_BASE_URL="$base"
-    TEST_RUNNER_CRA_UNTRUSTED_TEST_URL="$(sed -n 's#^Untrusted fixtures: \(https://.*\)$#\1#p' "$server_log")"
-    export TEST_RUNNER_CRA_UNTRUSTED_TEST_URL
     # One simulator: parallel testing clones it per worker, which loads the Mac and has left a
     # run waiting for a runner that never launched.
     test_status=0
