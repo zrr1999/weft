@@ -10,7 +10,7 @@ mkdir -p build/fuzz
 xcrun swiftc -swift-version 5 -parse-as-library -sanitize=address -g \
   Packages/WeftCore/Sources/WeftCore/*.swift Packages/WeftCore/Sources/WeftCore/Perf/*.swift Sources/Weft/Perf/Perf.swift \
   Sources/Weft/Services/Import/*.swift \
-  Sources/Weft/Services/SidebarStore.swift Sources/Weft/Services/SidebarIntegrity.swift Sources/Weft/Services/Persistence.swift \
+  Sources/Weft/Services/SidebarStore.swift Sources/Weft/Services/SpaceHistory.swift Sources/Weft/Services/SidebarIntegrity.swift Sources/Weft/Services/Persistence.swift \
   Sources/Weft/Services/FaviconCache.swift \
   Sources/Weft/Services/SafeStorage.swift Sources/Weft/App/EngineFramework.swift Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Scheduler.swift \
   Tests/FuzzTests.swift -o "$TEST_DIR/fuzz"

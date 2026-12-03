@@ -956,7 +956,7 @@
 #471   Packages/WeftCore/Tests/WeftCoreTests/SpacesMenuCompositionTests.swift::navigationContainsEveryRealSpaceInOrder  8685c1bac8c8
 #471   Tests/Scenarios/spaces-menu-keys.scenario  e087db38ffcf
 #471   Tests/Scenarios/spaces-menu-long-name.scenario  eef7b5f5f8c9
-#471   Tests/Scenarios/spaces-menu-rows.scenario  3f28658e3c64
+#471   Tests/Scenarios/spaces-menu-rows.scenario  b863ea9da337
 #472   Tests/Scenarios/space-switch-chrome-hidden.scenario  5e5a854f7bee
 #476   Tests/Scenarios/engine-host-closes-profile-stays.scenario  eebe4582e017
 #478   Packages/WeftCore/Tests/WeftCoreTests/BoostTests.swift::theDarkHueIsTheSmallHandle  8643a1494974
