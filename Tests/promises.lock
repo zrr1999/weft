@@ -2229,6 +2229,12 @@
 #1025  Tests/Scenarios/command-bar-release-notes.scenario  57e75d64c2e4
 #1026  Packages/CraCore/Tests/CraCoreTests/PeekBrowserWindowActionsTests.swift::aPeekHandsTheRecentTabSwitcherToItsWindow  49df8aae0cc9
 #1026  Tests/Scenarios/peek-ctrl-tab.scenario  9f6f0dd06231
+#1077  Tests/Scenarios/favorites-grid-closed-windows.scenario  d61f0d96fce6
+#1113  Packages/CraCore/Tests/CraCoreTests/SplitCopyPageTests.swift::nothingLiveToHandOver  aad37bd0bfb4
+#1113  Packages/CraCore/Tests/CraCoreTests/SplitCopyPageTests.swift::pictureInPictureStaysWithItsTab  9610fc54cade
+#1113  Packages/CraCore/Tests/CraCoreTests/SplitCopyPageTests.swift::theCopyTakesThePinnedTabsLivePage  9603bac58753
+#1113  Tests/BrowserManagerLifecycleTests.swift::splitCopySleepsPinnedTabCase  146bbde8d9cb
+#1113  Tests/Scenarios/split-pinned-keeps-page.scenario  b9a986eaeab4
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::aFrameWithoutATapDoesNothing  ddb0de68baae
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::aTappedLinkToAnotherAppsAddressOpensThatApp  4c21b7b69b3b
 crash-1086-external-schemes Packages/CraCore/Tests/CraCoreTests/MobileExternalLinksTests.swift::theAppsOwnAddressesStay  6d4433526f85

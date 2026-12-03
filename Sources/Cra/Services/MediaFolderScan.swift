@@ -8,6 +8,7 @@ import Foundation
 /// scripts/test-policies.sh runs it on a folder of its own.
 enum MediaFolderScan {
     static func newest(in folders: [URL], query: String, hidden: Set<String> = [], limit: Int = 500) -> [MediaLibrary.File] {
+        let nameOffset = MemoryLayout<dirent>.offset(of: \.d_name)!
         var newest = MediaLibrary.Newest(query: query, hidden: hidden, limit: limit)
         var read = Set<String>()
         for dir in folders {
@@ -22,9 +23,10 @@ enum MediaFolderScan {
             while let entry = readdir(d) {
                 let type = entry.pointee.d_type
                 guard type == DT_REG || type == DT_UNKNOWN else { continue }
-                let name = withUnsafeBytes(of: entry.pointee.d_name) {
-                    String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
-                }
+                // readdir returns variable-length records. Copying the d_name tuple can read past the record.
+                let nameLength = Int(entry.pointee.d_namlen)
+                let nameBytes = UnsafeRawPointer(entry).advanced(by: nameOffset)
+                let name = String(decoding: UnsafeRawBufferPointer(start: nameBytes, count: nameLength), as: UTF8.self)
                 guard !name.hasPrefix(".") else { continue }
                 // `wants` reads the name through NSString: without a pool of its own a million names stay until the end.
                 autoreleasepool {
