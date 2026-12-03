@@ -538,6 +538,19 @@ struct MobileSuggestionsTests {
 }
 
 struct MobileTabsTests {
+    @Test func aBoardPreviouslyOpenedFromTheMacStaysOutOfPhoneTabsAndFavorites() throws {
+        let board = MobileTab(url: "easel://\(UUID())", lastActive: .distantPast)
+        let page = MobileTab(url: "https://example.org/easel:notes", lastActive: .distantPast)
+        let old = MobileTabsDocument(tabs: [page, board], selected: board.id, archived: [board, page])
+        let loaded = try JSONDecoder().decode(MobileTabsDocument.self, from: JSONEncoder().encode(old))
+        #expect(loaded.tabs == [page] && loaded.selected == nil && loaded.archived == [page])
+
+        var favorites = MobileFavorites()
+        favorites.sites = [.init(url: board.url, title: "Board"), .init(url: page.url, title: "Site")]
+        let restored = try JSONDecoder().decode(MobileFavorites.self, from: JSONEncoder().encode(favorites))
+        #expect(restored.sites.map(\.url) == [page.url])
+    }
+
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     static func tab(_ name: String, hoursAgo: Double, incognito: Bool = false) -> MobileTab {

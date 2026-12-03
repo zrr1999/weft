@@ -222,6 +222,22 @@ final class SearchTests: BrowserTestCase {
         keep("launch")
     }
 
+    func testThePhoneOmitsABoardAlreadyOpenedFromTheMac() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let page = MobileTab(url: Self.page("Kept"), title: "Kept", lastActive: Date())
+        let board = MobileTab(url: "easel://\(UUID())", title: "Old Board", lastActive: Date())
+        let old = MobileTabsDocument(tabs: [page, board], selected: page.id)
+        try JSONEncoder().encode(old).write(to: dir.appendingPathComponent("tabs.json"))
+        app.launchArguments = ["-CraDataDir", dir.path, "-CraSearch", "NO"]
+        app.launch()
+        waitForPage("Kept")
+        app.buttons["bar-tabs"].tap()
+        XCTAssertTrue(app.buttons["tab-card-0"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab-card-1"].exists)
+    }
+
     func testRetiredBoardShareStaysInTheSearchField() {
         launch(["-CraFakeSuggestions", "YES"])
         let field = app.textFields["search-field"]

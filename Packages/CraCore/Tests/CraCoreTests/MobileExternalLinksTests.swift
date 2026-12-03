@@ -4,6 +4,12 @@ import Testing
 /// Addresses the iPhone app's web view can't load itself (mailto:, tel:, an app's own scheme): they
 /// go to the app that handles them, as in Safari.
 struct MobileExternalLinksTests {
+    @Test(arguments: ["easel://D769B80F-BC7D-458B-A1EC-5D02B430CAD1", "cra-easel:old-demo"])
+    func retiredBoardAddressesLeaveThePageInPlace(_ address: String) {
+        #expect(MobileExternalLinks.answer(address: address, isMainFrame: true, isUserGesture: true) == .stay)
+        #expect(MobileExternalLinks.answer(address: address, isMainFrame: true, isUserGesture: false) == .stay)
+    }
+
     /// Regression in TestFlight 1086: the app only handed universal links to other apps, so a
     /// mailto: or tel: link went to WebKit, which failed it with -1002 "unsupported URL", and
     /// #568's error page then replaced the page. Every scheme WebKit can't load now goes out.
