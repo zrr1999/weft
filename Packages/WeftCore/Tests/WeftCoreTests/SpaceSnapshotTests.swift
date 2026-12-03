@@ -3,6 +3,25 @@ import Foundation
 import Testing
 
 struct SpaceSnapshotTests {
+    @Test func previewKeepsSidebarOrderAndShowsOnlySectionsWithContents() throws {
+        let doc = SidebarDocument.fresh(), space = doc.spaces[0]
+        var items = Dictionary(uniqueKeysWithValues: doc.items.map { ($0.id, $0) })
+        let empty = try #require(SpaceSnapshot(space: space, selection: nil, item: { items[$0] }))
+        #expect(empty.preview.rows.isEmpty)
+        var split = SidebarItem.split(parent: space.pinnedContainerID)
+        let left = SidebarItem.tab("https://example.org/left", parent: split.id)
+        let right = SidebarItem.tab("https://example.org/right", parent: split.id)
+        let folder = SidebarItem.folder("Read later", parent: space.pinnedContainerID)
+        split.children = [left.id, right.id]
+        for row in [split, left, right, folder] { items[row.id] = row }
+        items[space.pinnedContainerID]?.children = [folder.id, split.id]
+        let saved = try #require(SpaceSnapshot(space: space, selection: right.id, item: { items[$0] }))
+        let preview = saved.preview
+        #expect(preview.rows.map(\.item.id) == [space.pinnedContainerID, folder.id, split.id, left.id, right.id])
+        #expect(preview.rows.map(\.depth) == [0, 0, 0, 1, 1])
+        #expect(preview.tabCount == 2 && preview.splitCount == 1)
+    }
+
     @Test func eachVisibleSpaceUsesTheSelectionOfTheWindowShowingIt() {
         let home = UUID(), work = UUID(), a = UUID(), b = UUID()
         let first = WindowSession(focusedSpaceID: home, selectedTabPerSpace: [home: a, work: a])

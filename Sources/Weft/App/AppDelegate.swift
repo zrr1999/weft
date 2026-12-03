@@ -1669,6 +1669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     // The ⌘T bar, while it is open, has the keyboard; target=find sends it to the find bar's panel.
                     // target=popup: an extension's popup has the keyboard, as after a click in it (#727).
                     let target = dict["target"] == "popup" ? ExtensionPopupWindow.keyboardWindow
+                        : dict["target"] == "sheet" ? w.attachedSheet
                         : dict["target"] == "find" ? main.debugFindPanel
                         : dict["target"] == "littleFind" ? littleWindows.last?.finder.debugPanel : main.openCommandPanel
                     // source=keyboard: typed on the keyboard (source process 0), not posted by an app as a mouse driver does (#714).
@@ -4086,7 +4087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 if action == "restore" { panel.confirm() }
                 else if action == "cancel" { panel.cancelOperation(nil) }
-                else { WeftLog.note("space recovery \(action): tabs=\(panel.previewTabCount ?? -1)") }
+                else { WeftLog.note("space recovery \(action): tabs=\(panel.preview?.tabCount ?? -1) splits=\(panel.preview?.splitCount ?? -1)") }
                 return
             }
             // browserWindows=<label>: each browser window's kind, space, tabs (URLs), open tab and frame (#219, #220),
