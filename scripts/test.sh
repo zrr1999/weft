@@ -74,6 +74,7 @@ if [ "${1:-}" != core ]; then
   suite "Content blocker" scripts/test-content-blocker.sh
   suite "WebKit stores" scripts/test-webkit-stores.sh
   suite "Update channels" scripts/test-update-channels.sh
+  suite "Release update signature" scripts/test-update-signature.sh
   suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh

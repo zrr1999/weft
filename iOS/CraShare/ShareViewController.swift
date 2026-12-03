@@ -21,7 +21,7 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
     private var spaces: [MobileShareInbox.MacSpace] = []
 
     private var inboxFolder: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MobileShareInbox.appGroup)
+        FileManager.default.weftShareInbox
     }
 
     override func viewDidLoad() {

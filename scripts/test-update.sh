@@ -8,7 +8,7 @@
 #                                     without mouse or keyboard input
 #   scripts/test-update.sh again      reopen the old version without rebuilding
 #   scripts/test-update.sh stop       quit CraTest and stop the feed server
-# Signing the update uses the "cra" key in the login keychain (see docs/release.md).
+# Signing the update uses the "weft" key in the login keychain (see docs/release.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -60,9 +60,9 @@ IDLE=""
 if [ "$MODE" != again ] || [ ! -d "$DIR/old.app" ]; then
   echo "Building Cra 0.0.1 (old) and 0.0.2 (new)…"
   mkdir -p "$DIR"
-  CRA_VERSION=0.0.1 CRA_BUILD=1000 scripts/build.sh debug > "$DIR/build.log" 2>&1
+  CRA_RELEASE=1 CRA_VERSION=0.0.1 CRA_BUILD=1000 scripts/build.sh debug > "$DIR/build.log" 2>&1
   rm -rf "$DIR/old.app" && ditto build/weft.app "$DIR/old.app"
-  CRA_VERSION=0.0.2 CRA_BUILD=1001 scripts/build.sh debug >> "$DIR/build.log" 2>&1
+  CRA_RELEASE=1 CRA_VERSION=0.0.2 CRA_BUILD=1001 scripts/build.sh debug >> "$DIR/build.log" 2>&1
   make_copy build/weft.app "$DIR/new"
   rm -rf "$DIR/feed" && mkdir -p "$DIR/feed"
   ditto -c -k --keepParent "$DIR/new/CraTest.app" "$DIR/feed/Cra.zip"

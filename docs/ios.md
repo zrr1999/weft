@@ -25,8 +25,9 @@ The app shares CraCore with the Mac app (search engines, typed-address rules, co
 rules, the sidebar model for synced Spaces). CraCore therefore also builds for iOS 17; the two
 pieces that start child processes are Mac-only.
 
-The bundle identifier is `dk.kildahl.cra`, the Mac app's, so both can use the iCloud container
-`iCloud.dk.kildahl.cra`.
+The simulator builds as `local.weft.browser`. For devices, set the Xcode build settings
+`WEFT_BUNDLE_ID`, `WEFT_APP_GROUP` and `WEFT_ICLOUD_CONTAINER` to identifiers registered
+to your team. Select the iCloud Documents container also granted to your Mac build.
 
 ## Build and run
 
@@ -100,11 +101,15 @@ Summarize) used a cloud service that ends on 23 November 2026.
 
 ## TestFlight
 
-`scripts/ios-testflight.sh` archives a Release build signed for team 673A7J2J54 and uploads it
+Set `APPLE_TEAM_ID` and `CRA_BUNDLE_ID`. The script derives the group and iCloud container
+from the bundle ID unless `WEFT_APP_GROUP` or `WEFT_ICLOUD_CONTAINER` is set. Uploads
+using the API key also take the fork's numeric App Store Connect record in `CRA_ASC_APP_ID`.
+
+`scripts/ios-testflight.sh` archives a Release build signed by the configured Apple team and uploads it
 to App Store Connect; the build number is the commit count. It signs with the Apple ID in
 Xcode ▸ Settings ▸ Accounts, or with an App Store Connect API key given as `ASC_KEY_PATH`,
 `ASC_KEY_ID` and `ASC_ISSUER_ID` (the .p8 stays in `~/.appstoreconnect/private_keys`, never in
-the repo). The app record for `dk.kildahl.cra` has to exist in App Store Connect before the
+the repo). The app record for the fork has to exist in App Store Connect before the
 first upload. Builds are for iPhone and iPad (`TARGETED_DEVICE_FAMILY = 1,2`); `CRA_IOS_SIM="Cra iPad" scripts/ios.sh test …` runs the UI tests on an iPad simulator.
 Create other iPads (13-inch, mini) by hand with `xcrun simctl create "<name>" <type id>`; names must not contain parentheses.
 
@@ -223,7 +228,7 @@ Locked test bodies and `Tests/promises.lock` stay unchanged.
 
 ## App Store
 
-Cra for iPhone is on the App Store (app 6834101298, "Cra Browser"): 0.1.0 (build 1265) was
+The upstream Cra for iPhone is on the App Store (app 6834101298, "Cra Browser"): 0.1.0 (build 1265) was
 released on 23 November 2026. Every upload goes to TestFlight first; an App Store version takes
 one of those builds. Once a version is released, Apple takes no more builds with its number, so
 the next submission starts by raising `MARKETING_VERSION` in `iOS/Cra.xcodeproj` (all eight
@@ -233,7 +238,7 @@ listing, screenshots and age rating of the last one; only the release notes are 
 ## Share extension
 
 `iOS/CraShare` is "Cra" in other apps' share sheets. Done writes the link into
-`share-inbox.json` in the App Group `group.dk.kildahl.cra` (`MobileShareInbox`, a coordinated
+`share-inbox.json` in the App Group configured in `WEFT_APP_GROUP` (`MobileShareInbox`, a coordinated
 read-change-write); the app takes it each time it becomes active (`SharedLinks.swift`). A test
 can put a link in the inbox as the extension would with `-CraFakeShare <url>` (and
 `-CraFakeShareTo favorites`). Signing registers the App Group through the API key, like the

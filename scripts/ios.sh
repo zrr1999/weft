@@ -19,7 +19,6 @@ cd "$(dirname "$0")/.."
 SIM_NAME="${CRA_IOS_SIM:-Cra iPhone 17}"
 DERIVED="build/ios"
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/weft.app"
-BUNDLE_ID="dk.kildahl.cra"
 
 device() {
   local udid
@@ -61,6 +60,7 @@ case "$command" in
   run)
     build "$UDID"
     boot "$UDID"
+    BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
     xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
     xcrun simctl install "$UDID" "$APP"
     xcrun simctl launch "$UDID" "$BUNDLE_ID" "$@"

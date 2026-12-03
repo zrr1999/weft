@@ -83,7 +83,7 @@ enum SyncedSidebar {
     private static func keepSpacesForTheShareSheet(_ document: SidebarDocument) {
         let spaces = MobileSpaces.spaces(in: document).map { MobileShareInbox.MacSpace(id: $0.id, title: $0.title, emoji: $0.emoji, symbol: $0.symbol) }
         DispatchQueue.global(qos: .utility).async {
-            guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MobileShareInbox.appGroup) else { return }
+            guard let folder = FileManager.default.weftShareInbox else { return }
             MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.macSpaces = spaces }
         }
     }

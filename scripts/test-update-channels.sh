@@ -42,7 +42,7 @@ expect() {
 <key>CFBundleVersion</key><string>$2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>SUFeedURL</key><string>http://127.0.0.1:$PORT/$3</string>
-<key>SUPublicEDKey</key><string>$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' resources/Info.plist)</string>
+<key>SUPublicEDKey</key><string>11qYAYdk9J5UhIhLjXMmdSja3Q7uFyPapiMlrwIaa24=</string>
 <key>SUEnableAutomaticChecks</key><false/>
 </dict></plist>
 PLIST

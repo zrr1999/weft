@@ -2489,6 +2489,25 @@ struct MobileShareInboxTests {
         #expect(inbox.items.count == MobileShareInbox.limit && inbox.items.first?.url == "https://e.example/5")
     }
 
+    @Test func aShareSavedOfflineSurvivesReopeningAndIsTakenOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let space = UUID()
+        let url = "https://example.com/offline"
+        MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in
+            inbox.save(url: url, title: "Offline", to: .space(space), at: Date())
+        }
+        for _ in 0..<2 {
+            let offline = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { $0.spaceID == nil } }
+            #expect(offline?.isEmpty == true)
+        }
+        let online = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { _ in true } }
+        #expect(online?.map(\.url) == [url])
+        #expect(online?.first?.spaceID == space)
+        let nextLaunch = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { _ in true } }
+        #expect(nextLaunch?.isEmpty == true)
+    }
+
     /// The extension writes, the app takes: one file in the shared folder, read back whole.
     @Test func theFileCarriesLinksFromTheExtensionToTheApp() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inbox-\(UUID().uuidString)")

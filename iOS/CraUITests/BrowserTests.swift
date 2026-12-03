@@ -2826,6 +2826,38 @@ final class ShareExtensionTests: BrowserTestCase {
         XCTAssertTrue(app.buttons["space-tab-Shared page"].waitForExistence(timeout: 5), "pinned in the Space")
     }
 
+    func testASharedPinWaitsForTheMacSidebarAcrossLaunches() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = "https://saved.invalid/" + UUID().uuidString
+        let args = ["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraSyncDir", folder.path]
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        func requests() throws -> [PhonePins.Request] {
+            let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            return try files.filter { PhonePins.isFileName($0.lastPathComponent) }
+                .flatMap { try decoder.decode(PhonePins.self, from: Data(contentsOf: $0)).requests }
+                .filter { $0.url == url }
+        }
+        launch(args + ["-CraFakeShare", url, "-CraFakeShareTo", "space:00000000-0000-0000-0000-00000000000A"])
+        waitForPage("First")
+        XCTAssertTrue(try requests().isEmpty)
+        app.terminate()
+        try Data(SpacesTests.macSidebar.utf8).write(to: folder.appendingPathComponent("sidebar.json"))
+        launch(args)
+        waitForPage("First")
+        for _ in 0..<30 {
+            if try !requests().isEmpty { break }
+            usleep(200_000)
+        }
+        let saved = try XCTUnwrap(requests().first)
+        app.terminate()
+        launch(args)
+        waitForPage("First")
+        XCTAssertEqual(try requests().map(\.id), [saved.id])
+    }
+
     /// One saved for Favorites shows under the empty search field.
     func testALinkSavedForFavoritesShowsUnderTheSearchField() {
         launch(["-CraFakeShare", "https://saved.invalid/page", "-CraFakeShareTo", "favorites"])
