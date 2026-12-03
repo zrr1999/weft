@@ -4,7 +4,7 @@ pace 0.4
 seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
 cra://open?url=${PAGE}?n=original
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?cdp=Runtime.evaluate&params={"expression":"window.weftDraft='unsaved text'","returnByValue":true}
+cra://debug?cdp=Runtime.evaluate&params={"expression":"document.querySelector('input').value='unsaved text'","returnByValue":true}
 cra://debug?menuRows=Spaces&label=versions
 expect-log menu rows versions: .*Open Space in Synced Window\|Save Space Version\|Restore Space Version…
 cra://debug?menuPress=Spaces/Open%20Space%20in%20Synced%20Window
@@ -13,7 +13,7 @@ cra://debug?browserWindows=mirrored
 expect-log browser windows mirrored: count=2
 expect-log browser windows mirrored: .*open=.*n=original page=1 .*commandBar=0 .*active=1
 expect-log browser windows mirrored: .*open=.*n=original page=0 .*commandBar=0 .*active=0
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'mirrored draft: '+window.weftDraft","returnByValue":true}
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'mirrored draft: '+document.querySelector('input').value","returnByValue":true}
 expect-log Cra cdp Runtime\.evaluate → .*mirrored draft: unsaved text
 cra://debug?menuPress=Spaces/Save%20Space%20Version
 cra://open?url=${PAGE}?n=later
