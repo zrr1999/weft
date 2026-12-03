@@ -3,12 +3,11 @@ import Foundation
 import IOKit
 import Observation
 
-/// Settings ▸ General ▸ Sync: the sidebar, the settings, the shortcut overrides and the easels kept
-/// the same on the user's Macs, through iCloud (the app's iCloud Documents container) or through
+/// Syncs the sidebar, settings and shortcut overrides between Macs
+/// through iCloud (the app's iCloud Documents container) or through
 /// a folder a file provider syncs (Dropbox, OneDrive or a similar service). Cra writes a bundle
 /// into a `Cra` folder there when something changed here and applies a bundle another Mac
-/// wrote when it is newer (SettingsSync in CraCore decides). Easels go in its `Easels` folder as in
-/// the data folder, each JSON with the pictures its cards show, and apply with the rest or not at all.
+/// wrote when it is newer (SettingsSync in CraCore decides).
 /// No server of Cra's own: iCloud or the provider moves the files. Logins, cookies, history and the
 /// Chromium profile stay on each Mac.
 @MainActor
@@ -69,21 +68,11 @@ final class SettingsSyncService {
     private(set) var folderState: SyncFolderState?
     /// How long the folder has held files from different writes (#378).
     private var mixWait = SyncMixWait()
-    /// The bundle a Use That Sidebar could not apply: not asked about again, so its error shows until a new one comes.
-    private var failedChoice: SyncManifest?
 
     static let newerCraError = String(localized: "Your other Mac syncs with a newer version of weft. Update weft on this Mac to keep syncing.")
 
     /// Reads keybindings.json again after a bundle wrote it (KeyBindingRegistry.reloadOverrides).
     var keybindingsChanged: @MainActor () -> Void = {}
-    /// An easel open in a tab changes on its canvas, which is up to 0.4 s ahead of its file: `change` gets
-    /// the canvas's easel and returns what it becomes, nil when the other Mac deleted it. False: no tab has it open.
-    var changeOpenEasel: @MainActor (UUID, (Easel) -> Easel?) -> Bool = { _, _ in false }
-    /// Runs between a look that found a whole bundle and its apply: a test changes the folder there, as the other Mac
-    /// writing its next bundle can.
-    var lookedAtBundle: @MainActor () -> Void = {}
-    /// Library ▸ Easels lists the easels again after a bundle changed them; `removed` are the ones it deleted.
-    var easelsChanged: @MainActor (_ removed: Set<UUID>) -> Void = { _ in }
 
     /// How often the folder is looked at besides when a watcher fires: a provider may change
     /// a file without a directory event, and the timer is what a test host drives.
@@ -103,19 +92,6 @@ final class SettingsSyncService {
     var downloadStatus: (URL) -> URLUbiquitousItemDownloadingStatus? = { url in
         (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus
     }
-    /// Runs picture reads, hashes and copies off the main thread and hands what they did back on it (#4). A test runs
-    /// them when it chooses.
-    var runPictures: @MainActor (PictureWork, @escaping @MainActor @Sendable (PictureWork.Result) -> Void) -> Void = { work, done in
-        Task.detached(priority: .utility) {
-            let result = work.run()
-            await MainActor.run { done(result) }
-        }
-    }
-    /// The picture task running, one at a time: a look waits for it, and it looks again when done.
-    private var picturesRunning: UUID?
-    /// Files a picture task couldn't read, by path, with the time their attributes changed: read again once a write or
-    /// a permission fix changes it.
-    private var unreadableFiles: [String: Date] = [:]
     private let store: SidebarStore
     private let clock: Scheduler
     private let stateFile = JSONStore<State>("sync.json")
@@ -128,15 +104,12 @@ final class SettingsSyncService {
     private var iCloudContainer: URL?
     private var poller: ScheduledWork?
     private var watcher: DispatchSourceFileSystemObject?
-    private var easelWatcher: DispatchSourceFileSystemObject?
     private var metadataQuery: NSMetadataQuery?
     private var identityObserver: NSObjectProtocol?
     private var queryObservers: [NSObjectProtocol] = []
     private var watcherDebounce: ScheduledWork?
     /// A change here, written `SettingsSync.writeSoonDelay` after the last one (#598).
     private var writeSoon: ScheduledWork?
-    /// Use That Sidebar again once the other Mac's next bundle has landed (BundleChanged).
-    private var useRemoteSoon: ScheduledWork?
     /// The bundle last written or applied, without last-active times: a change to those alone waits
     /// for the 30-second look. Kept as values and compared with ==, never encoded: at 5,000 tabs an
     /// encode of the sidebar is a 2 MB main-thread job (#615).
@@ -145,16 +118,10 @@ final class SettingsSyncService {
         var document: SidebarDocument
         var settings: AppSettings
         var keybindings: Data
-        var easels: [String: String]
-        var pictures: Set<String>
     }
-    /// This Mac's easel folder: `<id>.json` and the pictures in `<id>/`.
-    private let easelFolder: URL
 
-    init(store: SidebarStore, clock: Scheduler, device: String? = nil, deviceID: String? = nil, hardware: (uuid: String, user: UInt32)? = nil,
-         easels: URL = AppPaths.file(SettingsSync.easelsName)) {
+    init(store: SidebarStore, clock: Scheduler, device: String? = nil, deviceID: String? = nil, hardware: (uuid: String, user: UInt32)? = nil) {
         self.store = store
-        easelFolder = easels
         self.clock = clock
         waitsForFolderOffMain = clock is LiveScheduler
         // CRA_SYNC_DEVICE names a test instance (two on one Mac share a computer name and hardware).
@@ -177,8 +144,7 @@ final class SettingsSyncService {
         store.onChange.append { [weak self] in self?.changedHere() }
     }
 
-    /// The sidebar, the settings or an easel changed: a look (and a write) a few seconds after the last change,
-    /// if more changed than when tabs were last active (#598). The store and the watcher on the easel folder call it.
+    /// Debounce sidebar and settings edits. A change to last-active times alone waits for the next poll.
     func changedHere() {
         guard isEnabled, folder != nil else { return }
         writeSoon?.cancel()
@@ -192,17 +158,16 @@ final class SettingsSyncService {
             poll { [weak self] in
                 guard let self else { return }
                 // The look wrote nothing and waits for nothing: the folder already has this (a write sets it itself).
-                if state.lastWritten?.id == before, !awaitingDownload, pendingChoice == nil, error == nil, picturesRunning == nil { writtenShape = shape }
+                if state.lastWritten?.id == before, !awaitingDownload, pendingChoice == nil, error == nil { writtenShape = shape }
             }
         }
     }
 
     /// This Mac's bundle without last-active times.
-    private func currentShape() -> Shape { shape(of: localBundle(), easels: localEasels()) }
+    private func currentShape() -> Shape { shape(of: localBundle()) }
 
-    private func shape(of bundle: Bundle, easels: LocalEasels) -> Shape {
-        Shape(document: bundle.document.withoutActivity(), settings: bundle.settings, keybindings: bundle.keybindings, easels: easels.files,
-              pictures: easels.pictures)
+    private func shape(of bundle: Bundle) -> Shape {
+        Shape(document: bundle.document.withoutActivity(), settings: bundle.settings, keybindings: bundle.keybindings)
     }
 
     /// Sync is on and past the first question. A later bundle that iCloud is still downloading
@@ -304,11 +269,8 @@ final class SettingsSyncService {
         historyFile.saveNow(history)
         error = nil
         pendingChoice = nil
-        failedChoice = nil
         awaitingDownload = false
         mixWait.reset()
-        // A picture task for the folder before hands back nothing.
-        picturesRunning = nil
         stateFile.saveNow(state)
         switch look(at: target) {
         case .bundle(let manifest, let bundle) where !isOwn(manifest):
@@ -318,12 +280,6 @@ final class SettingsSyncService {
             awaitingDownload = true
             startWatching()
             return .downloading
-        case .hashing(let pictures):
-            // Asked once they are hashed, as after a download.
-            awaitingDownload = true
-            startWatching()
-            picturesOffMain(pictures) { [weak self] _ in self?.poll() }
-            return pendingChoice.map { .bundleFound($0) } ?? .downloading
         case .mixed(let files, let wroteManifest, let lacking):
             // Waited for like a download; a mix that stays put is written over by a later look,
             // here only by the Mac that wrote it: this one hasn't been asked which sidebar to keep.
@@ -346,20 +302,8 @@ final class SettingsSyncService {
     func useRemote() {
         pendingChoice = nil
         guard let folder else { return }
-        // The look that asked hashed the pictures: one that changed since is hashed on a picture task, then this runs again.
         switch look(at: folder) {
-        case .hashing(let pictures):
-            picturesOffMain(pictures) { [weak self] _ in self?.useRemote() }
-        case .bundle(let manifest, let bundle):
-            do { try apply(manifest, bundle, merge: false, retry: { [weak self] in self?.useRemote() }) } catch is BundleChanged {
-                // The other Mac is writing its next bundle: used once it has landed.
-                useRemoteSoon = clock.after(SettingsSync.writeSoonDelay) { [weak self] in
-                    self?.useRemoteSoon = nil
-                    self?.useRemote()
-                }
-            } catch {
-                easelsNotSaved(manifest, error.localizedDescription)
-            }
+        case .bundle(let manifest, let bundle): apply(manifest, bundle, merge: false)
         case .newer: error = Self.newerCraError
         default: writeBundle()
         }
@@ -379,10 +323,7 @@ final class SettingsSyncService {
         location = nil
         folder = nil
         pendingChoice = nil
-        failedChoice = nil
         awaitingDownload = false
-        picturesRunning = nil
-        unreadableFiles = [:]
         error = nil
         // The phone's handled requests stay: sync turned on again must not pin what was unpinned here since.
         state = State(devices: state.devices, phonePins: state.phonePins)
@@ -391,9 +332,6 @@ final class SettingsSyncService {
         historyFile.saveNow(history)
         local = nil
         lastDecoded = nil
-        localEaselsMade = nil
-        fileHashes = [:]
-        folderEasels = [:]
     }
 
     /// Writes sync.json and sync-history.json now when a save waits out its delay: a test relaunches from what is on disk.
@@ -408,8 +346,7 @@ final class SettingsSyncService {
     /// a whole bundle again (#378), unless it hasn't synced here yet and the manifest is another
     /// Mac's; a newer Cra's bundle is never written over.
     func poll(then done: (@MainActor () -> Void)? = nil) {
-        // A picture task running looks again when it is done: never a second one.
-        guard let folder, pendingChoice == nil, picturesRunning == nil else { done?(); return }
+        guard let folder, pendingChoice == nil else { done?(); return }
         guard waitsForFolderOffMain else { pollNow(folder); done?(); return }
         if let done { afterFolderWait.append(done) }
         guard waitingForFolder == nil else { return }
@@ -421,7 +358,7 @@ final class SettingsSyncService {
                 waitingForFolder = nil
                 let waiting = afterFolderWait
                 afterFolderWait = []
-                if self.folder == folder, pendingChoice == nil, picturesRunning == nil { pollNow(folder) }
+                if self.folder == folder, pendingChoice == nil { pollNow(folder) }
                 waiting.forEach { $0() }
             }
         }
@@ -453,17 +390,13 @@ final class SettingsSyncService {
         var gone = false
         let found = look(at: folder)
         switch found {
-        case .mixed, .hashing: break
+        case .mixed: break
         default: mixWait.reset()
         }
         if case .newer = found {} else if error == Self.newerCraError { error = nil }
         switch found {
         case .downloading:
             awaitingDownload = true
-            return
-        case .hashing(let pictures):
-            awaitingDownload = true
-            picturesOffMain(pictures) { [weak self] _ in self?.poll() }
             return
         case .mixed(let files, let wroteManifest, let lacking):
             let since = mixWait.since
@@ -484,23 +417,14 @@ final class SettingsSyncService {
             return
         case .bundle(let manifest, let bundle):
             awaitingDownload = false
-            lookedAtBundle()
             if !hasSynced {
                 // The bundle sync was turned on against has arrived: now the user picks.
                 if !isOwn(manifest) {
-                    if manifest != failedChoice { pendingChoice = SyncBundleSummary(manifest: manifest, document: bundle.document) }
+                    pendingChoice = SyncBundleSummary(manifest: manifest, document: bundle.document)
                     return
                 }
             } else if !isOwn(manifest), SettingsSync.shouldApply(remote: manifest, lastApplied: state.lastApplied, deviceID: deviceID) {
-                // A later bundle, also one iCloud delivered in parts: applied with no question.
-                do { guard try apply(manifest, bundle, retry: { [weak self] in self?.poll() }) else { return } } catch let changed as BundleChanged {
-                    // Its manifest comes last and the watcher looks again then.
-                    CraLog.note("sync: \(manifest.device)'s next bundle is on its way (\(changed.path)); looked at again when it lands")
-                    return
-                } catch {
-                    easelsNotSaved(manifest, error.localizedDescription)
-                    return
-                }
+                apply(manifest, bundle)
             }
             // The iPhone's pins, once this Mac's sidebar holds the other Mac's latest: a request handled here goes up
             // in this Mac's next manifest, now if the folder's doesn't list it yet.
@@ -510,82 +434,24 @@ final class SettingsSyncService {
             gone = true
             awaitingDownload = false
         }
-        if gone || localHashes() != state.lastWritten?.files || !localEasels().matches(state.lastWritten?.easels) { writeBundle() }
+        if gone || localHashes() != state.lastWritten?.files { writeBundle() }
     }
 
     // MARK: Export and import (the same bundle, in a folder the user picks)
-    // Their pictures are read and copied on picture tasks beside sync's, and Settings gets the answer when they are done.
 
-    /// Export…, its summary or Import… runs: Settings turns Export… and Import… off until it answers.
-    private(set) var transferring = false
-
-    /// `done` gets nil when exported, else why not.
-    func export(to picked: URL, done: @escaping @MainActor (String?) -> Void) {
-        let done = answering(done)
-        let target = Self.bundleFolder(in: picked)
-        do {
-            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-            // One snapshot of the sidebar, settings, shortcuts and easels: an easel made or deleted during the copy goes
-            // with its rows.
-            let files = try localFiles().files, easels = localEasels()
-            guard !easels.holds else { return done(Self.unreadableEasels(easels)) }
-            let (pictures, copies) = try sendPictures(easels, to: target)
-            // Export's task leaves sync's knowledge of the pictures as it is.
-            transferPictures(copies) { [self] result in
-                if let failed = result.failed { return done(failed) }
-                // Every easel listed, with the pictures the folder held then or the copy sent: one gone from this Mac since
-                // stays out, as sync leaves out a picture it lacks.
-                do {
-                    _ = try write(files, easels: easels, pictures: pictures.merging(result.sent) { a, _ in a }, to: target)
-                    done(nil)
-                } catch { done(error.localizedDescription) }
-            }
-        } catch { done(error.localizedDescription) }
+    func export(to picked: URL) throws {
+        _ = try write(localFiles().files, to: Self.bundleFolder(in: picked))
     }
 
-    func summary(ofBundleIn picked: URL, done: @escaping @MainActor (SyncBundleSummary?) -> Void) {
-        let done = answering(done)
-        lookHashed(at: Self.bundleFolder(in: picked)) { found in
-            guard case .bundle(let manifest, let bundle) = found else { return done(nil) }
-            done(SyncBundleSummary(manifest: manifest, document: bundle.document))
-        }
+    func summary(ofBundleIn picked: URL) -> SyncBundleSummary? {
+        guard case .bundle(let manifest, let bundle) = look(at: Self.bundleFolder(in: picked)) else { return nil }
+        return SyncBundleSummary(manifest: manifest, document: bundle.document)
     }
 
-    /// `done` gets nil when imported, else what Settings says.
-    func importBundle(from picked: URL, done: @escaping @MainActor (String?) -> Void) {
-        let done = answering(done)
-        lookHashed(at: Self.bundleFolder(in: picked)) { [self] found in
-            guard case .bundle(let manifest, let bundle) = found else { return done(String(localized: "The folder holds no weft settings.")) }
-            do {
-                transferPictures(try picturesLacking(manifest, bundle, base: nil)) { [self] result in
-                    take(result)
-                    if let failed = result.failed { return done(String(localized: "Not imported: \(failed)")) }
-                    do {
-                        try apply(manifest, bundle, merge: false, remember: false, retry: nil)
-                        done(nil)
-                    } catch { done(String(localized: "Not imported: \(error.localizedDescription)")) }
-                }
-            } catch { done(String(localized: "Not imported: \(error.localizedDescription)")) }
-        }
-    }
-
-    /// Turns Export… and Import… off until `done` answers.
-    private func answering<Answer>(_ done: @escaping @MainActor (Answer) -> Void) -> @MainActor (Answer) -> Void {
-        transferring = true
-        return { [weak self] answer in
-            self?.transferring = false
-            done(answer)
-        }
-    }
-
-    /// A picked folder as `look` finds it, with its pictures hashed on picture tasks first.
-    private func lookHashed(at folder: URL, then: @escaping @MainActor (Look) -> Void) {
-        let found = look(at: folder)
-        guard case .hashing(let pictures) = found else { return then(found) }
-        transferPictures(pictures) { [self] result in
-            take(result)
-            lookHashed(at: folder, then: then)
-        }
+    func importBundle(from picked: URL) -> Bool {
+        guard case .bundle(let manifest, let bundle) = look(at: Self.bundleFolder(in: picked)) else { return false }
+        apply(manifest, bundle, merge: false, remember: false)
+        return true
     }
 
     /// `<picked>/Cra`, or `picked` itself when the user pointed at the Cra folder.
@@ -595,14 +461,10 @@ final class SettingsSyncService {
 
     // MARK: Bundles
 
-    /// A bundle as read. `easels` are the folder's, by id (nil: an older Cra's bundle, its easels unknown),
-    /// and `folder` is where it was read; this Mac's own easels are `localEasels()`.
     private struct Bundle {
         var document: SidebarDocument
         var settings: AppSettings
         var keybindings: Data
-        var easels: [UUID: Easel]? = nil
-        var folder: URL? = nil
     }
 
     private enum Look {
@@ -613,8 +475,6 @@ final class SettingsSyncService {
         /// Mac wrote that manifest.
         case mixed([String: String], wroteManifest: Bool, lacking: Bool)
         case newer
-        /// Pictures not hashed here yet: a picture task hashes them, then the folder is looked at again.
-        case hashing([PictureWork.Step])
         case bundle(SyncManifest, Bundle)
     }
 
@@ -685,224 +545,23 @@ final class SettingsSyncService {
         (try? localFiles())?.hashes
     }
 
-    /// This Mac's easels: each JSON by bundle path with its hash, the pictures their cards show that are here, and the
-    /// easels decoded. Listed again only when the folder changed: every save or removal renames in it (#615).
-    private struct LocalEasels {
-        /// The folder's date when listed; nil lists it again at the next look.
-        var folderModified: Date?
-        var files: [String: String] = [:]
-        /// The pictures' bundle paths. A picture never changes under its name, so a write hashes it off the main thread.
-        var pictures: Set<String> = []
-        var easels: [UUID: Easel] = [:]
-        /// Each easel's JSON as hashed: what a write sends, also when the file changed since.
-        var json: [UUID: Data] = [:]
-        /// Easel files this Mac can't read and has no sent copy of, which another Mac may have: a bundle without
-        /// them would delete them there, so none is written.
-        var unreadable: Set<String> = []
-        /// The folder is there and couldn't be listed (SettingsSync.unlistedEaselsChoice): no bundle is written.
-        var unlisted = false
-
-        var holds: Bool { unlisted || !unreadable.isEmpty }
-
-        /// Whether a manifest's `easels` names what is here: each JSON with its hash, and these pictures.
-        func matches(_ named: [String: String]?) -> Bool {
-            guard let named else { return false }
-            let isPicture = { (path: String) in SettingsSync.easelPath(path)?.picture != nil }
-            return named.filter { !isPicture($0.key) } == files && Set(named.keys.filter(isPicture)) == pictures
-        }
-    }
-    private var localEaselsMade: LocalEasels?
-    /// Test hooks (#615): how often an easel file or picture was read, and an easel decoded.
-    private(set) var easelReads = 0
-    private(set) var easelDecodes = 0
-    /// A file's size and date when it was hashed, and its hash.
-    typealias Hashed = (size: UInt64, modified: Date, hash: String)
-    /// Easel files and pictures, here and in the folder, by path: one whose size and date are the same is not read again.
-    private var fileHashes: [String: Hashed] = [:]
-    /// The folder's easels last decoded, by hash: the same bytes decode the same.
-    private var folderEasels: [String: Easel] = [:]
-
-    private func localEasels() -> LocalEasels {
-        let fm = FileManager.default
-        let modified = (try? fm.attributesOfItem(atPath: easelFolder.path))?[.modificationDate] as? Date
-        if let made = localEaselsMade, made.folderModified != nil, made.folderModified == modified { return made }
-        let before = localEaselsMade
-        var made = LocalEasels(folderModified: modified)
-        let names: [String]
-        do { names = try fm.contentsOfDirectory(atPath: easelFolder.path) } catch {
-            // Listed again at the next look; a listing that failed is never sent as every easel deleted.
-            made.folderModified = nil
-            made.unlisted = SettingsSync.unlistedEaselsChoice(missing: !fm.fileExists(atPath: easelFolder.path)) == .hold
-            localEaselsMade = made
-            return made
-        }
-        for name in names {
-            let path = "\(SettingsSync.easelsName)/\(name)", url = localURL(path)
-            guard let (id, picture) = SettingsSync.easelPath(path), picture == nil, let found = Self.stat(url) else { continue }
-            var listed: (hash: String, easel: Easel, json: Data)?
-            if let known = fileHashes[url.path], known.size == found.size, known.modified == found.modified, before?.files[path] == known.hash,
-               let easel = before?.easels[id], let json = before?.json[id] {
-                listed = (known.hash, easel, json)
-            } else if let json = try? Data(contentsOf: url) {
-                easelReads += 1
-                if let easel = decodeEasel(json), easel.id == id {
-                    listed = (Self.hash(json), easel, json)
-                    fileHashes[url.path] = (found.size, found.modified, Self.hash(json))
-                }
-            }
-            // For a file not read now: the copy listed before, or the one sent last, from the sync folder.
-            var last: (hash: String, easel: Easel, json: Data)?
-            if listed == nil, let hash = before?.files[path], let easel = before?.easels[id], let json = before?.json[id] {
-                last = (hash, easel, json)
-            } else if listed == nil {
-                last = sentCopy(path)
-            }
-            switch SettingsSync.easelChoice(readable: listed != nil, lastCopy: last != nil, remembered: listed == nil && history.remembers(easel: id)) {
-            case .send: break
-            case .carry: listed = last
-            case .hold: made.unreadable.insert(name)
-            case .leaveOut: break
-            }
-            // Listed again at the next look, which may read it.
-            if listed == nil || last != nil { made.folderModified = nil }
-            guard let (hash, easel, json) = listed else { continue }
-            made.files[path] = hash
-            made.easels[id] = easel
-            made.json[id] = json
-            // A picture a card names that isn't here, or that a picture task couldn't read, stays out: the other Mac
-            // would wait for it for ever.
-            for picture in Set(easel.items.flatMap(Easel.files(of:))) {
-                let picturePath = "\(SettingsSync.easelsName)/\(id.uuidString)/\(picture)"
-                guard SettingsSync.easelPath(picturePath) != nil else { continue }
-                switch seen(localURL(picturePath)) {
-                case .absent: continue
-                case .unreadable:
-                    // Listed again at the next look, which sends it once its permissions are fixed.
-                    made.folderModified = nil
-                case .hash, .unseen: made.pictures.insert(picturePath)
-                }
-            }
-        }
-        localEaselsMade = made
-        return made
-    }
-
-    /// The copy of an easel file this Mac last wrote or applied, read from the sync folder; nil when it isn't there.
-    private func sentCopy(_ path: String) -> (hash: String, easel: Easel, json: Data)? {
-        guard let folder, let hash = state.lastWritten?.easels?[path], let (id, _) = SettingsSync.easelPath(path),
-              let json = Self.coordinatedRead(path, in: folder) else { return nil }
-        easelReads += 1
-        guard Self.hash(json) == hash, let easel = decodeEasel(json), easel.id == id else { return nil }
-        return (hash, easel, json)
-    }
-
-    /// What Settings says while an easel file, or the easel folder, that this Mac can't read holds its bundle back.
-    private static func unreadableEasels(_ easels: LocalEasels) -> String {
-        if easels.unlisted {
-            return String(localized: "weft can't read the \(SettingsSync.easelsName) folder in its data folder, so sync waits and your other Mac keeps its easels.")
-        }
-        return String(localized: "weft can't read the easel file \(easels.unreadable.sorted().joined(separator: ", ")), so sync waits and your other Mac keeps its copy of that easel.")
-    }
-
-    /// Where a bundle path under `Easels/` is on this Mac.
-    private func localURL(_ path: String) -> URL {
-        easelFolder.appendingPathComponent(String(path.dropFirst(SettingsSync.easelsName.count + 1)))
-    }
-
-    nonisolated static func stat(_ url: URL) -> (size: UInt64, modified: Date)? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let size = (attributes[.size] as? NSNumber)?.uint64Value, let modified = attributes[.modificationDate] as? Date else { return nil }
-        return (size, modified)
-    }
-
-    /// When a file's attributes last changed (its ctime), which a write and a permission change both move.
-    nonisolated static func attributesChanged(_ url: URL) -> Date? {
-        var found = Darwin.stat()
-        guard lstat(url.path, &found) == 0 else { return nil }
-        return Date(timeIntervalSince1970: TimeInterval(found.st_ctimespec.tv_sec) + TimeInterval(found.st_ctimespec.tv_nsec) / 1e9)
-    }
-
-    /// The hash of an easel JSON in the folder, read on the main thread unless its size and date are those it was hashed
-    /// at. Pictures are hashed off it (`seen`).
-    private func fileHash(_ path: String, in folder: URL) -> String? {
-        let url = folder.appendingPathComponent(path)
-        guard let found = Self.stat(url) else { return nil }
-        if let known = fileHashes[url.path], known.size == found.size, known.modified == found.modified { return known.hash }
-        guard let data = Self.coordinatedRead(path, in: folder) else { return nil }
-        easelReads += 1
-        let hash = Self.hash(data)
-        fileHashes[url.path] = (found.size, found.modified, hash)
-        return hash
-    }
-
-    /// What the main thread knows of a picture without reading it.
-    private enum Seen {
-        /// Hashed at its size and date.
-        case hash(String)
-        case unseen
-        /// A picture task couldn't read it, and its attributes haven't changed since.
-        case unreadable
-        case absent
-    }
-
-    private func seen(_ url: URL) -> Seen {
-        guard let found = Self.stat(url) else { return .absent }
-        // First: a picture hashed before can turn unreadable with its size and date unchanged (its permissions).
-        if let failed = unreadableFiles[url.path], failed == Self.attributesChanged(url) { return .unreadable }
-        if let known = fileHashes[url.path], known.size == found.size, known.modified == found.modified { return .hash(known.hash) }
-        return .unseen
-    }
-
-    /// A file just written with `hash`: the next look takes the hash without reading it back.
-    private func know(_ url: URL, hash: String) {
-        guard let found = Self.stat(url) else { return }
-        fileHashes[url.path] = (found.size, found.modified, hash)
-    }
-
-    private func decodeEasel(_ data: Data) -> Easel? {
-        guard let easel = try? Self.decoder.decode(Easel.self, from: data) else { return nil }
-        easelDecodes += 1
-        return easel
-    }
-
     nonisolated static func hash(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Pictures first, on a picture task when the folder lacks any or holds one damaged; then, on the main thread,
-    /// the easel JSONs, the three files and the manifest last.
     private func writeBundle() {
         guard let folder else { return }
         do {
             let made = try localFiles()
             let bundle = made.bundle
-            let easels = localEasels()
-            guard !easels.holds else {
-                // Left out, an easel the other Mac has would go there as deleted.
-                error = Self.unreadableEasels(easels)
-                return
-            }
-            let (pictures, copies) = try sendPictures(easels, to: folder)
-            guard copies.isEmpty else {
-                // Written again once they are copied, with what the task read known by then; a bundle another Mac
-                // wrote meanwhile is looked at first, as any other is.
-                let manifest = folder.appendingPathComponent(SettingsSync.manifestName), found = fileState(manifest).0
-                picturesOffMain(copies) { [weak self] failed in
-                    guard let self else { return }
-                    if let failed { notWritten(failed) } else if fileState(manifest).0 != found { poll() } else { writeBundle() }
-                }
-                return
-            }
-            let manifest = try write(made.files, easels: easels, pictures: pictures, to: folder, parentIDs: history.ids, easelParentIDs: history.easelIDs)
+            let manifest = try write(made.files, to: folder, parentIDs: history.ids)
             state.lastWritten = manifest
-            writtenShape = shape(of: bundle, easels: easels)
+            writtenShape = shape(of: bundle)
             lastSync = manifest.writtenAt
             error = nil
             stateFile.save(state)
             if let id = manifest.id {
-                // The easels the bundle holds, which the other Mac's merge with this one goes by.
-                let sent = easels.easels.values.filter { manifest.easels?["\(SettingsSync.easelsName)/\($0.id.uuidString).json"] != nil }
-                history.remember(id, bundle.document, settings: bundle.settings, easels: sent.sorted { SettingsSync.precedes($0.id, $1.id) })
+                history.remember(id, bundle.document, settings: bundle.settings)
                 historyFile.save(history)
             }
         } catch { notWritten(error.localizedDescription) }
@@ -913,72 +572,26 @@ final class SettingsSyncService {
         CraLog.fault("sync bundle not written: \(reason)")
     }
 
-    /// The pictures the folder holds with this Mac's bytes, or has on its way, with their hashes; and the copies a picture
-    /// task makes first, for one not hashed yet or that the folder lacks or holds with other bytes (#6).
-    private func sendPictures(_ easels: LocalEasels, to folder: URL) throws -> (pictures: [String: String], copies: [PictureWork.Step]) {
-        var pictures: [String: String] = [:], copies: [PictureWork.Step] = []
-        for path in easels.pictures.sorted() {
-            guard let target = Self.bundleURL(path, in: folder, unlink: true) else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path]) }
-            let local = localURL(path)
-            // A picture never changes under its name: one on its way stays.
-            let onItsWay = FileManager.default.fileExists(atPath: placeholder(of: target).path) || downloadStatus(target).map { $0 != .current } ?? false
-            switch seen(local) {
-            case .absent, .unreadable: continue
-            case .hash(let hash) where onItsWay:
-                pictures[path] = hash
-                continue
-            case .hash(let hash):
-                if case .hash(hash) = seen(target) {
-                    pictures[path] = hash
-                    continue
-                }
-            case .unseen: break
-            }
-            copies.append(.send(local, to: path, in: folder, onItsWay: onItsWay))
-        }
-        return (pictures, copies)
-    }
-
-    /// The easels that differ, the files, the manifest last, `pictures` being there: a reader whose hashes match has it
-    /// all. Through a file coordinator, so iCloud sees whole files; then what `Easels` holds beyond the manifest goes.
-    private func write(_ files: [String: Data], easels: LocalEasels, pictures: [String: String], to folder: URL,
-                       parentIDs: [UUID] = [], easelParentIDs: [UUID] = []) throws -> SyncManifest {
+    /// Publish the three supported files before the manifest so peers can verify a complete bundle.
+    private func write(_ files: [String: Data], to folder: URL, parentIDs: [UUID] = []) throws -> SyncManifest {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var written = pictures
-        for (path, hash) in easels.files {
-            guard let target = Self.bundleURL(path, in: folder, unlink: true) else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path]) }
-            if (downloadStatus(target).map { $0 == .current } ?? true) && fileHash(path, in: folder) == hash {
-                written[path] = hash
-                continue
-            }
-            // An easel as listed, so the bundle, the manifest and the history agree.
-            guard let data = SettingsSync.easelPath(path).flatMap({ easels.json[$0.id] }) else { continue }
-            try Self.coordinatedWrite(data, to: path, in: folder)
-            written[path] = Self.hash(data)
-            know(target, hash: Self.hash(data))
-        }
         for (name, data) in files { try Self.coordinatedWrite(data, to: name, in: folder) }
-        let manifest = SyncManifest(device: device, deviceID: deviceID, writtenAt: clock.now, files: files.mapValues(Self.hash),
+        var manifest = SyncManifest(device: device, deviceID: deviceID, writtenAt: clock.now, files: files.mapValues(Self.hash),
                                     id: UUID(), parentIDs: parentIDs,
-                                    autoArchived: SyncAutoArchive.listed(store.autoArchivedTabs, now: clock.now), easels: written,
-                                    easelParentIDs: easelParentIDs,
+                                    autoArchived: SyncAutoArchive.listed(store.autoArchivedTabs, now: clock.now),
                                     phonePins: state.phonePinsHandled.isEmpty ? nil : state.phonePinsHandled)
+        // An older peer uses this index to sync its boards. Carry the destination's references without touching their files.
+        if let data = Self.coordinatedRead(SettingsSync.manifestName, in: folder),
+           let previous = try? Self.decoder.decode(SyncManifest.self, from: data), let boards = previous.easels {
+            manifest.easels = boards
+            manifest.easelParentIDs = Array(([previous.id].compactMap { $0 } + (previous.easelParentIDs ?? [])).prefix(SyncHistory.limit))
+        }
         try Self.coordinatedWrite(try Self.encoder.encode(manifest), to: SettingsSync.manifestName, in: folder)
-        prune(folder, keeping: written)
+        removeInterruptedWrites(in: folder)
         return manifest
     }
 
-    /// Removes, file by file and never through a link, the easel paths under the folder's `Easels` that `named` leaves out,
-    /// and their iCloud placeholders. Only after this Mac wrote its manifest: an older Cra's manifest prunes nothing.
-    private func prune(_ folder: URL, keeping named: [String: String]) {
-        /// A name sync writes under `parent`, or iCloud's placeholder for one, that `named` leaves out; or a temp file a
-        /// write left behind for any such name.
-        func gone(_ name: String, in parent: String) -> Bool {
-            if let file = BundleDirectory.leftOver(name) { return SettingsSync.easelPath("\(parent)/\(file)") != nil }
-            let file = name.hasPrefix(".") && name.hasSuffix(".icloud") ? String(name.dropFirst().dropLast(7)) : name
-            return SettingsSync.easelPath("\(parent)/\(file)") != nil && named["\(parent)/\(file)"] == nil
-        }
-        let root = folder.appendingPathComponent(SettingsSync.easelsName)
+    private func removeInterruptedWrites(in folder: URL) {
         /// A file goes through a file coordinator, or a link as a link; a folder stays.
         func remove(_ name: String, in parent: BundleDirectory, at url: URL) {
             switch parent.isFile(name) {
@@ -994,36 +607,6 @@ final class SettingsSyncService {
                 remove(name, in: bundle, at: folder.appendingPathComponent(name))
             }
         }
-        guard let easels = try? BundleDirectory(folder, path: [SettingsSync.easelsName]) else { return }
-        for name in easels.names() {
-            guard UUID(uuidString: name)?.uuidString == name, let pictures = easels.folder(name) else {
-                if gone(name, in: SettingsSync.easelsName) { remove(name, in: easels, at: root.appendingPathComponent(name)) }
-                continue
-            }
-            // An easel's picture folder, emptied file by file; it goes only once nothing is left.
-            let parent = "\(SettingsSync.easelsName)/\(name)"
-            for file in pictures.names() where gone(file, in: parent) { remove(file, in: pictures, at: root.appendingPathComponent("\(name)/\(file)")) }
-            easels.remove(name, folder: true)
-        }
-    }
-
-    /// Where a path under `Easels/` is in a bundle folder; nil when a part of it below the folder is a link, which a
-    /// peer on a shared folder may plant to point elsewhere on this Mac. `unlink` removes such links (the links only) first.
-    nonisolated static func bundleURL(_ path: String, in folder: URL, unlink: Bool = false) -> URL? {
-        var url = folder
-        let parts = path.split(separator: "/").map(String.init)
-        for (i, part) in parts.enumerated() {
-            url.appendPathComponent(part)
-            guard Self.isLink(url) else { continue }
-            // Through its folder's descriptor: a link swapped in above it fails rather than leads elsewhere.
-            guard unlink, let parent = try? BundleDirectory(folder, path: Array(parts[..<i])), parent.isFile(part) == false,
-                  parent.remove(part) else { return nil }
-        }
-        return url
-    }
-
-    nonisolated private static func isLink(_ url: URL) -> Bool {
-        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeSymbolicLink
     }
 
     /// Writes `data` at a bundle path through a file coordinator and a `BundleDirectory`, never through a link. `ready`
@@ -1061,7 +644,7 @@ final class SettingsSyncService {
         return data
     }
 
-    /// An easel file or picture at a bundle path, read through a `BundleDirectory`: nil for a link, a FIFO or a device.
+    /// A file at a bundle path, read through a `BundleDirectory`: nil for a link, a FIFO or a device.
     /// `ready` runs once the coordinator lets it read: a test swaps one in there.
     nonisolated static func coordinatedRead(_ path: String, in folder: URL, ready: () -> Void = {}) -> Data? {
         var data: Data?
@@ -1073,7 +656,7 @@ final class SettingsSyncService {
         return data
     }
 
-    /// What a folder holds (SettingsSync.folderState decides), or the pictures to hash before it is known.
+    /// Read the files this version syncs. Older bundles may also list whiteboard documents.
     private func look(at folder: URL) -> Look {
         var states: [String: SyncFileState] = [:]
         var data: [String: Data] = [:]
@@ -1088,24 +671,15 @@ final class SettingsSyncService {
         case .present?: manifestState = manifest.map { .read($0) } ?? .unreadable(version: manifestData.flatMap(SettingsSync.manifestVersion(in:)))
         default: manifestState = .missing
         }
-        var unseen: [PictureWork.Step] = []
-        if let easels = manifest?.easels {
-            states.merge(easelStates(easels, in: folder, unseen: &unseen)) { a, _ in a }
-        }
         var bundle: Bundle?
         let hashes = states.compactMapValues { if case .present(let h) = $0 { h } else { nil } }
         if let manifest, SettingsSync.isComplete(manifest, hashes: hashes),
            let sidebar = hashes[SettingsSync.sidebarName], let settings = hashes[SettingsSync.settingsName],
            let (document, appSettings) = decoded(sidebar: sidebar, settings: settings, from: data) {
-            switch manifest.easels.map({ decodedEasels($0, in: folder) }) {
-            case .some(nil): break // An easel that doesn't decode leaves the bundle unread, as an unreadable sidebar does.
-            case let easels: bundle = Bundle(document: document, settings: appSettings, keybindings: data[SettingsSync.keybindingsName] ?? Data("{}".utf8),
-                                             easels: easels ?? nil, folder: folder)
-            }
+            bundle = Bundle(document: document, settings: appSettings, keybindings: data[SettingsSync.keybindingsName] ?? Data("{}".utf8))
         }
         let state = SettingsSync.folderState(manifest: manifestState, files: states, readable: bundle != nil)
         folderState = state
-        if !unseen.isEmpty, state != .newer { return .hashing(unseen) }
         switch state {
         case .empty: return .none
         case .arriving where !SettingsSync.isLacking(manifest: manifestState, files: states): return .downloading
@@ -1139,86 +713,15 @@ final class SettingsSyncService {
         return (document, appSettings)
     }
 
-    /// The easel files and pictures a manifest names, as `look` reports the three files; a bad path is never read.
-    /// A file whose size and date are as before is not read again (#615). A picture not hashed yet goes in `unseen`.
-    private func easelStates(_ paths: [String: String], in folder: URL, unseen: inout [PictureWork.Step]) -> [String: SyncFileState] {
-        var states: [String: SyncFileState] = [:]
-        for path in paths.keys {
-            guard let (_, picture) = SettingsSync.easelPath(path) else { continue }
-            guard let url = Self.bundleURL(path, in: folder) else { states[path] = .missing; continue }
-            if isArriving(url) {
-                states[path] = .downloading
-                continue
-            }
-            switch picture == nil ? fileHash(path, in: folder).map(Seen.hash) ?? .absent : seen(url) {
-            case .hash(let hash): states[path] = .present(hash: hash)
-            case .absent, .unreadable: states[path] = .missing
-            case .unseen:
-                unseen.append(.hash(path, in: folder))
-                states[path] = .downloading
-            }
-        }
-        return states
-    }
-
-    /// The folder's easels by id, decoded only when their bytes are new; nil when one doesn't decode.
-    private func decodedEasels(_ paths: [String: String], in folder: URL) -> [UUID: Easel]? {
-        var easels: [UUID: Easel] = [:], byHash: [String: Easel] = [:]
-        for (path, hash) in paths {
-            guard let (id, picture) = SettingsSync.easelPath(path), picture == nil else { continue }
-            let read = { () -> Easel? in
-                guard let data = Self.coordinatedRead(path, in: folder) else { return nil }
-                self.easelReads += 1
-                return Self.hash(data) == hash ? self.decodeEasel(data) : nil
-            }
-            guard let easel = folderEasels[hash] ?? read(), easel.id == id else { return nil }
-            easels[id] = easel
-            byHash[hash] = easel
-        }
-        folderEasels = byHash
-        return easels
-    }
-
     /// The `cra://debug?sync=` readout: what the last look found and what this Mac does about it.
     func readout() -> String {
         let since = mixWait.since.map { "\(Int(clock.now.timeIntervalSince($0)))s" } ?? "-"
         return "folder=\(folderState.map { "\($0)" } ?? "-") awaiting=\(awaitingDownload) mixedFor=\(since) asking=\(pendingChoice?.device ?? "-") "
             + "lastWritten=\(state.lastWritten?.writtenAt.timeIntervalSince1970 ?? 0) error=\(error ?? "-") "
-            + "encodes=\(localEncodes) decodes=\(folderDecodes) easelReads=\(easelReads)"
+            + "encodes=\(localEncodes) decodes=\(folderDecodes)"
     }
 
-    /// `merge`: what changed here since the bundle it was written from stays (SidebarMerge). Pictures this Mac lacks
-    /// come first, on a picture task that runs `retry` when done; Import copies them before it applies, with no `retry`.
-    /// - Returns: false when a canvas took a change it saves in a moment, or a picture task copies first: this look
-    ///   writes nothing.
-    /// - Throws: when an easel or a picture could not be copied or saved. Nothing else is applied then.
-    @discardableResult
-    private func apply(_ manifest: SyncManifest, _ bundle: Bundle, merge: Bool = true, remember: Bool = true,
-                       retry: (@MainActor () -> Void)?) throws -> Bool {
-        // An easel folder this Mac can't list or read is no proof of easels gone: merged with it, the other Mac's edits
-        // would be lost, and the bundle remembered. Held, as a write is, and tried again at the next look.
-        let here = localEasels()
-        if bundle.easels != nil, here.holds {
-            throw CocoaError(.fileReadNoPermission, userInfo: [NSLocalizedDescriptionKey: Self.unreadableEasels(here)])
-        }
-        let base = merge ? history.baseEasels(for: manifest) : nil
-        let copies = try picturesLacking(manifest, bundle, base: base)
-        if !copies.isEmpty {
-            guard let retry else {
-                // Import copied them: one lacking now went from this Mac since.
-                let names = copies.compactMap { if case .take(_, _, let target, _) = $0 { target.lastPathComponent } else { nil } }
-                throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey:
-                    String(localized: "The picture \(names.joined(separator: ", ")) went from this Mac while weft imported it. Import again to copy it.")])
-            }
-            // Applied again once they are copied.
-            picturesOffMain(copies) { [weak self] failed in
-                guard let self else { return }
-                if let failed { easelsNotSaved(manifest, failed) } else { retry() }
-            }
-            return false
-        }
-        // Before the sidebar: a synced row `easel://<id>` must not open a blank easel that saves over the real one.
-        let easels = try applyEasels(manifest, bundle, base: base)
+    private func apply(_ manifest: SyncManifest, _ bundle: Bundle, merge: Bool = true, remember: Bool = true) {
         var document = bundle.document
         var settings = bundle.settings
         if merge, var base = history.base(for: manifest) {
@@ -1248,264 +751,24 @@ final class SettingsSyncService {
         store.settings = store.settings.applyingSynced(settings)
         try? bundle.keybindings.write(to: AppPaths.file(SettingsSync.keybindingsName), options: .atomic)
         keybindingsChanged()
-        if easels.changed { easelsChanged(easels.removed) }
-        guard remember else { return !easels.onCanvas }
+        guard remember else { return }
         state.lastApplied = manifest
         if let id = manifest.id {
-            // `[]` for a bundle without easels, nil for an older Cra's: only the first deletes what the base had.
-            let sent = bundle.easels.map { $0.values.sorted { SettingsSync.precedes($0.id, $1.id) } }
-            history.remember(id, bundle.document, settings: bundle.settings, easels: sent)
+            history.remember(id, bundle.document, settings: bundle.settings)
             historyFile.save(history)
         }
         // What is here now is what the folder holds: nothing to write back until something changes
         // here. This Mac's own hashes, since a repaired sidebar need not encode to the same bytes.
         // A merge that kept something changed here differs from the folder's: it goes up on this look.
-        // Easels were written as the bundle's bytes; an older Cra's bundle, which names none, gets this Mac's back.
         let same = document == bundle.document && settings == bundle.settings
         let hashes = same ? localHashes() ?? manifest.files : manifest.files
-        state.lastWritten = SyncManifest(device: manifest.device, deviceID: manifest.deviceID, writtenAt: manifest.writtenAt, files: hashes,
-                                         easels: manifest.easels)
-        writtenShape = same && localEasels().matches(manifest.easels) ? currentShape() : nil
+        state.lastWritten = SyncManifest(device: manifest.device, deviceID: manifest.deviceID, writtenAt: manifest.writtenAt, files: hashes)
+        writtenShape = same ? currentShape() : nil
         if manifest.deviceID != deviceID, !state.devices.contains(manifest.device) { state.devices.append(manifest.device) }
         otherDevices = state.devices
         lastSync = manifest.writtenAt
         error = nil
         stateFile.save(state)
-        return !easels.onCanvas
-    }
-
-    /// An easel file that changed since the look found its bundle whole: the other Mac writes its easels before its
-    /// manifest, so this is its next bundle on the way, not a failure. Import says so, as nothing writes an export.
-    struct BundleChanged: LocalizedError {
-        let path: String
-        var errorDescription: String? { String(localized: "\(path) changed while weft read it. Try again.") }
-    }
-
-    /// Settings shows why this Mac stopped syncing: an easel it could not save. The next look tries again; a bundle
-    /// Use That Sidebar couldn't apply is not asked about again.
-    private func easelsNotSaved(_ manifest: SyncManifest, _ reason: String) {
-        error = String(localized: "Easels from \(manifest.device) could not be saved on this Mac: \(reason)")
-        if !hasSynced { failedChoice = manifest }
-        CraLog.fault("sync: \(manifest.device)'s easels not applied, tried again at the next look: \(reason)")
-    }
-
-    /// What an apply did to the easels: whether any changed, the ones it deleted, and whether a canvas took a change.
-    private struct EaselChanges {
-        var changed = false
-        var removed: Set<UUID> = []
-        var onCanvas = false
-    }
-
-    /// The easels the other Mac changed since `base` merged into this Mac's (no base: add and overwrite, delete nothing).
-    /// Every save before any deletion or canvas change: one that throws leaves the next try what to delete and close.
-    private func applyEasels(_ manifest: SyncManifest, _ bundle: Bundle, base: [Easel]?) throws -> EaselChanges {
-        var changes = EaselChanges()
-        // An older Cra's bundle: its easels are unknown, and this Mac's stay as they are.
-        guard let remote = bundle.easels, let paths = manifest.easels, let from = bundle.folder else { return changes }
-        let base = Self.byID(base)
-        let touched = Self.touched(remote, base: base).sorted(by: SettingsSync.precedes)
-        var bytes: [UUID: Data] = [:]
-        for (path, hash) in paths {
-            guard let (id, picture) = SettingsSync.easelPath(path), picture == nil, touched.contains(id) else { continue }
-            guard let data = Self.coordinatedRead(path, in: from), Self.hash(data) == hash else { throw BundleChanged(path: path) }
-            bytes[id] = data
-        }
-        let local = localEasels().easels
-        let fm = FileManager.default
-        var open: [UUID] = [], deleted: [UUID] = []
-        for id in touched {
-            // Asked without a change: a tab has it open, and its canvas takes the change once every save is done.
-            if changeOpenEasel(id, { $0 }) {
-                open.append(id)
-                continue
-            }
-            let r = remote[id]
-            let merged = Easel.merge(base: base?[id], local: local[id], remote: r)
-            guard merged != local[id] else { continue }
-            changes.changed = true
-            guard let merged else {
-                deleted.append(id)
-                continue
-            }
-            // Taken unchanged, as the bundle's bytes: their hash is the manifest's, and nothing goes back.
-            let data = try merged == r ? bytes[id] ?? Self.encoder.encode(merged) : Self.encoder.encode(merged)
-            let target = localURL("\(SettingsSync.easelsName)/\(id.uuidString).json")
-            try fm.createDirectory(at: easelFolder, withIntermediateDirectories: true)
-            try JSONStore<Easel>.replace(target, with: data)
-            know(target, hash: Self.hash(data))
-        }
-        for id in deleted {
-            EaselFolder.remove(id, in: easelFolder)
-            changes.removed.insert(id)
-        }
-        for id in open {
-            let b = base?[id], r = remote[id]
-            var onCanvas: Easel?? = .none
-            _ = changeOpenEasel(id) { here in
-                let merged = Easel.merge(base: b, local: here, remote: r)
-                if merged != here { onCanvas = .some(merged) }
-                return merged
-            }
-            guard let merged = onCanvas else { continue }
-            changes.changed = true
-            changes.onCanvas = true
-            if merged == nil { changes.removed.insert(id) }
-        }
-        return changes
-    }
-
-    private static func byID(_ easels: [Easel]?) -> [UUID: Easel]? {
-        easels.map { Dictionary($0.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
-    }
-
-    /// The easels a bundle changed since `base`: each it holds or `base` holds that the two don't agree on.
-    private static func touched(_ remote: [UUID: Easel], base: [UUID: Easel]?) -> Set<UUID> {
-        Set(remote.keys).union(base.map { Array($0.keys) } ?? []).filter { base?[$0] != remote[$0] }
-    }
-
-    /// The bundle's pictures this Mac lacks, for each easel it has or takes, also one the other Mac didn't change: a
-    /// picture it lacked when it last wrote and got back since comes with the next bundle (#5).
-    private func picturesLacking(_ manifest: SyncManifest, _ bundle: Bundle, base: [Easel]?) throws -> [PictureWork.Step] {
-        guard let remote = bundle.easels, let paths = manifest.easels, let from = bundle.folder else { return [] }
-        let touched = Self.touched(remote, base: Self.byID(base)), local = localEasels().easels
-        var copies: [PictureWork.Step] = []
-        for (path, hash) in paths.sorted(by: { $0.key < $1.key }) {
-            guard let (id, picture) = SettingsSync.easelPath(path), picture != nil, remote[id] != nil,
-                  touched.contains(id) || local[id] != nil else { continue }
-            let target = localURL(path)
-            if FileManager.default.fileExists(atPath: target.path) { continue }
-            guard Self.bundleURL(path, in: from) != nil else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: path]) }
-            copies.append(.take(path, in: from, to: target, hash: hash))
-        }
-        return copies
-    }
-
-    // MARK: Pictures, off the main thread (#4)
-
-    /// Picture reads, hashes and copies, which `runPictures` runs off the main thread. Pictures never change under their
-    /// names, so one copied before the rest of a write or an apply is never wrong; a copy that fails stops the task.
-    struct PictureWork: Sendable {
-        enum Step: Sendable {
-            /// A picture at a bundle path in a folder, hashed for a look.
-            case hash(String, in: URL)
-            /// This Mac's picture, copied to a bundle path in the folder unless one with its bytes is there, or one is on its way.
-            case send(URL, to: String, in: URL, onItsWay: Bool)
-            /// The folder's picture at a bundle path, copied into this Mac's easels when its bytes hash to the manifest's.
-            case take(String, in: URL, to: URL, hash: String)
-        }
-
-        struct Result: Sendable {
-            /// The files hashed or written, by path.
-            var hashed: [String: Hashed] = [:]
-            /// The files that couldn't be read, by path, with the time their attributes changed.
-            var unreadable: [String: Date] = [:]
-            /// The pictures the folder holds or has on its way after their sends, by bundle path, with their hashes.
-            var sent: [String: String] = [:]
-            var reads = 0
-            /// Why a copy failed; no step after it ran.
-            var failed: String?
-        }
-
-        var steps: [Step]
-        /// The hashes known when it was handed over, by path: a file whose size and date are the same isn't read.
-        var known: [String: Hashed]
-
-        func run() -> Result {
-            var result = Result()
-            /// A file's hash, and its bytes when `read` read them now; nil when it isn't there or can't be read.
-            func hashed(_ url: URL, _ read: () -> Data?) -> (hash: String, data: Data?)? {
-                guard let found = SettingsSyncService.stat(url) else { return nil }
-                if let k = result.hashed[url.path] ?? known[url.path], k.size == found.size, k.modified == found.modified { return (k.hash, nil) }
-                guard let data = read() else {
-                    result.unreadable[url.path] = SettingsSyncService.attributesChanged(url)
-                    return nil
-                }
-                result.reads += 1
-                let hash = SettingsSyncService.hash(data)
-                result.hashed[url.path] = (found.size, found.modified, hash)
-                return (hash, data)
-            }
-            func written(_ target: URL, hash: String) {
-                if let found = SettingsSyncService.stat(target) { result.hashed[target.path] = (found.size, found.modified, hash) }
-            }
-            // A bundle file is read through a `BundleDirectory`, as a peer may have swapped in a link, a FIFO or a device since.
-            for step in steps {
-                do {
-                    switch step {
-                    case .hash(let path, let folder):
-                        guard let url = SettingsSyncService.bundleURL(path, in: folder) else {
-                            // Counts as missing until it changes.
-                            let url = folder.appendingPathComponent(path)
-                            result.unreadable[url.path] = SettingsSyncService.attributesChanged(url)
-                            continue
-                        }
-                        _ = hashed(url) { SettingsSyncService.coordinatedRead(path, in: folder) }
-                    case .send(let picture, let path, let folder, let onItsWay):
-                        // One this Mac can't read stays out of the bundle, as one it lacks does.
-                        guard let here = hashed(picture, { try? Data(contentsOf: picture) }) else { continue }
-                        if onItsWay || SettingsSyncService.bundleURL(path, in: folder)
-                            .flatMap({ url in hashed(url) { SettingsSyncService.coordinatedRead(path, in: folder) } })?.hash == here.hash {
-                            result.sent[path] = here.hash
-                            continue
-                        }
-                        guard let data = here.data ?? (try? Data(contentsOf: picture)) else {
-                            result.unreadable[picture.path] = SettingsSyncService.attributesChanged(picture)
-                            continue
-                        }
-                        do { try SettingsSyncService.coordinatedWrite(data, to: path, in: folder) } catch {
-                            // A link or a file a peer put on its way, or a full disk: the write fails, and a later one tries again.
-                            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey:
-                                String(localized: "The picture \(picture.lastPathComponent) could not be written: \(error.localizedDescription)")])
-                        }
-                        written(folder.appendingPathComponent(path), hash: here.hash)
-                        result.sent[path] = here.hash
-                    case .take(let path, let folder, let target, let hash):
-                        guard let data = SettingsSyncService.coordinatedRead(path, in: folder), SettingsSyncService.hash(data) == hash else {
-                            throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: (path as NSString).lastPathComponent])
-                        }
-                        result.reads += 1
-                        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try data.write(to: target, options: .atomic)
-                        written(target, hash: hash)
-                    }
-                } catch {
-                    result.failed = error.localizedDescription
-                    return result
-                }
-            }
-            return result
-        }
-    }
-
-    /// Hands `steps` to a picture task, unless one runs: its caller looks again when done. Then what it read is known
-    /// here, and `then` gets why a copy failed, if one did.
-    private func picturesOffMain(_ steps: [PictureWork.Step], then: @escaping @MainActor (_ failed: String?) -> Void) {
-        guard !steps.isEmpty, picturesRunning == nil else { return }
-        let task = UUID()
-        picturesRunning = task
-        runPictures(PictureWork(steps: steps, known: fileHashes)) { [weak self] result in
-            // Sync turned off, or on for another folder, since.
-            guard let self, picturesRunning == task else { return }
-            picturesRunning = nil
-            take(result)
-            then(result.failed)
-        }
-    }
-
-    /// Export's and Import's `steps` on a picture task beside sync's, which `then` follows with what it did. Import
-    /// `take`s the result; Export's stays its own.
-    private func transferPictures(_ steps: [PictureWork.Step], then: @escaping @MainActor (PictureWork.Result) -> Void) {
-        guard !steps.isEmpty else { return then(PictureWork.Result()) }
-        runPictures(PictureWork(steps: steps, known: fileHashes)) { then($0) }
-    }
-
-    private func take(_ result: PictureWork.Result) {
-        fileHashes.merge(result.hashed) { $1 }
-        unreadableFiles.merge(result.unreadable) { $1 }
-        for path in result.hashed.keys { unreadableFiles[path] = nil }
-        easelReads += result.reads
-        // A picture landed in, or couldn't be read from, an easel's own folder, which the listing's date doesn't cover.
-        localEaselsMade?.folderModified = nil
     }
 
     // MARK: Pins from the iPhone (PhonePins)
@@ -1559,9 +822,6 @@ final class SettingsSyncService {
         guard let folder else { return }
         poller = clock.every(Self.pollInterval) { [weak self] in self?.poll() }
         watcher = Self.watch(folder) { [weak self] in MainActor.assumeIsolated { self?.lookSoon() } }
-        // Every easel save or removal renames in this folder: a change there goes up soon, as the sidebar's does (#598).
-        try? FileManager.default.createDirectory(at: easelFolder, withIntermediateDirectories: true)
-        easelWatcher = Self.watch(easelFolder) { [weak self] in MainActor.assumeIsolated { self?.changedHere() } }
         // iCloud: a download finishing changes no directory entry the source sees; the metadata
         // query reports it (and every other change in the container's Documents).
         if case .iCloud? = location, ProcessInfo.processInfo.environment["CRA_SYNC_ICLOUD_DIR"] == nil {
@@ -1602,12 +862,8 @@ final class SettingsSyncService {
         watcherDebounce = nil
         writeSoon?.cancel()
         writeSoon = nil
-        useRemoteSoon?.cancel()
-        useRemoteSoon = nil
         watcher?.cancel()
         watcher = nil
-        easelWatcher?.cancel()
-        easelWatcher = nil
         metadataQuery?.stop()
         metadataQuery = nil
         for o in queryObservers { NotificationCenter.default.removeObserver(o) }

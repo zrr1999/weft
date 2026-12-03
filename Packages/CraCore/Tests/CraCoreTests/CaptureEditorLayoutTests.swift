@@ -5,7 +5,7 @@ import Testing
 /// Arc's image editor for a capture (Capture ▸ Edit, Arc 1.174, measured live on 26 Nov 2026 at 2x, #851).
 struct CaptureEditorLayoutTests {
     /// The capture shows a point per pixel, in the middle of the page: a 260 × 180 pt selection on a 2x screen (about
-    /// 520 × 359 px) was a 520 × 359.5 pt card centred in a 1688 × 1044 pt Little Arc, with Easel's seven tools 12 pt in
+    /// 520 × 359 px) was a 520 × 359.5 pt card centred in a 1688 × 1044 pt Little Arc, with CaptureDrawing's seven tools 12 pt in
     /// from its bottom left.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/851"))
     func theCaptureShowsAtItsPixelSizeInTheMiddle() {

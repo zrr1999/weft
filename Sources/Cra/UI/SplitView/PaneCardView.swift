@@ -231,11 +231,8 @@ final class PaneCardView: NSView {
             : CardVeil.white(noTab: false, dark: isDark))
         layer?.backgroundColor = hasPage ? NSColor.clear.cgColor : NSColor(white: 1, alpha: veil).cgColor
         let bar = developerBar ?? toolbarColor.map { NSColor(Color(hex: $0)) } ?? .white
-        // A page of Cra's own over the backdrop (an Easel) takes its veil under the toolbar too, as Arc's does.
-        let veiled = pageColor == "clear" ? NSColor(white: 0, alpha: 0.5) : bar
-        toolbarBackground.layer?.backgroundColor = (hasPage ? veiled : NSColor.clear).cgColor
-        // "clear": a page of Cra's own that lets the window's backdrop through (an Easel, as in Arc).
-        let page = pageColor == "clear" ? NSColor.clear : pageColor.map { NSColor(Color(hex: $0)) } ?? CraBrowser.pageCanvasColor
+        toolbarBackground.layer?.backgroundColor = (hasPage ? bar : NSColor.clear).cgColor
+        let page = pageColor.map { NSColor(Color(hex: $0)) } ?? CraBrowser.pageCanvasColor
         pageBackground.layer?.backgroundColor = (hasPage ? page : NSColor.clear).cgColor
         hairline.isHidden = hasPage || noTab || !showToolbar
         hairline.layer?.backgroundColor = NSColor(white: isDark ? 1 : 0, alpha: 0.08).cgColor

@@ -117,9 +117,8 @@ extension MainWindowController {
         let overlay = CaptureOverlay(over: source.window, pageRect: source.rect, pixels: pixels, browser: b)
         CaptureOverlay.noteBuilt(seconds: CACurrentMediaTime() - started)
         overlay.staysWithoutKeys = staysWithoutKeys
-        overlay.onFinish = { [weak self, weak overlay, weak b] action, png in
-            let from = b.flatMap { b in overlay?.takenRect.map { (browser: b, rect: $0, page: overlay?.pageSize ?? .zero) } }
-            self?.captureFinished(action, png, in: peek, from: from)
+        overlay.onFinish = { [weak self] action, png in
+            self?.captureFinished(action, png, in: peek)
         }
         captureOverlay = overlay
         if let lift { overlay.lift(lift) }
@@ -134,12 +133,6 @@ extension MainWindowController {
         guard let window = peek.window else { return }
         if captureRequest?.window === window { captureRequest = nil }
         if captureOverlay?.parentWindow === window { captureOverlay?.close() }
-    }
-
-    /// Reveals the host browser window if hidden when an ordinary Little Window sends a capture to
-    /// an easel, so the new or updated easel is visible (#835).
-    func revealForLittleWindowEasel(from peek: LittleWindowController?) {
-        if peek?.isPeek == false, window?.isVisible != true { showWindow(nil) }
     }
 
     /// Shows a Capture toast on the Little Window when Capture originated there, else on this window (#835).

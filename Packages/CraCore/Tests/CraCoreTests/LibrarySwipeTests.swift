@@ -284,15 +284,15 @@ struct LibrarySwipeContentTests {
     }
 
     /// An incognito window swipes into its Library as a normal one does, but never onto the normal windows' spaces;
-    /// a Blank Window doesn't swipe. Its Library offers Media, Downloads and Easels only.
+    /// a Blank Window doesn't swipe. Its Library offers Media and Downloads only.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/942"))
     func anIncognitoWindowSwipesIntoAThreePageLibrary() {
         #expect(LibrarySwipe.pages(incognito: false, blank: false) == .spacesAndLibrary)
         #expect(LibrarySwipe.pages(incognito: true, blank: false) == .libraryOnly)
         #expect(LibrarySwipe.pages(incognito: false, blank: true) == .none)
-        #expect(LibraryPage.offered(incognito: true) == [.media, .downloads, .easels])
+        #expect(LibraryPage.offered(incognito: true) == [.media, .downloads])
         #expect(LibraryPage.offered(incognito: false) == LibraryPage.allCases)
-        #expect(LibraryPage.shown(.easels, incognito: true) == .easels)
+        #expect(LibraryPage(rawValue: "easels") == nil)
         #expect(LibraryPage.shown(.spaces, incognito: true) == .downloads)
         #expect(LibraryPage.shown(.archive, incognito: true) == .downloads)
         #expect(LibraryPage.shown(.archive, incognito: false) == .archive)

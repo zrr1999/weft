@@ -1287,7 +1287,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The Safari's Engine row of the focused page as the Site Control Center would show it,
     /// `drm` being what a Chromium page off the mixed sites answered about Widevine.
     private func safariEngineRow(askedForWidevine drm: Bool = false) -> SafariEngineRow? {
-        guard let id = browsers.visibleTabID, let browser = browsers.runtime(for: id)?.browser, !(browser is NativePage) else { return nil }
+        guard let id = browsers.visibleTabID, let browser = browsers.runtime(for: id)?.browser else { return nil }
         return PageEngines.videoPages.row(tab: id, url: browser.currentURL, engine: PageEngines.engine(of: browser), askedForWidevine: drm,
                                           sites: PageEngines.sites, choices: PageEngines.choices)
     }
@@ -3288,7 +3288,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let s = c.usingColorSpace(.sRGB) ?? c
             return String(format: "#%02X%02X%02X", Int(s.redComponent * 255 + 0.5), Int(s.greenComponent * 255 + 0.5), Int(s.blueComponent * 255 + 0.5))
         }
-        let capture = CaptureMenu(easels: [], choose: { _ in }).debugColors
+        let capture = CaptureMenu(choose: { _ in }).debugColors
         let back = backForwardMenuColors()
         let more = (shell.sidebarHost as? SidebarView)?.moreMenuColors()
         return "arc menus \(label): capture=\(hex(capture.fill)) captureInk=\(hex(capture.ink))"
@@ -3310,7 +3310,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// The tab whose page `event` landed on: a Chromium page in its own host window, or the pane
     /// under the point for a page in this window (an embedded Chromium page, whose view lives in
-    /// the pane card and not its host window, or an Easel or WebKit page). A swipe goes to the
+    /// the pane card and not its host window, or a WebKit page). A swipe goes to the
     /// page under the pointer, which in Split View needn't be the focused pane. nil anywhere else
     /// (the sidebar, a panel).
     func pageTab(under event: NSEvent) -> UUID? {
@@ -3539,91 +3539,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var captureOverlay: CaptureOverlay?
     var captureRequest: (id: UUID, window: NSWindow)?
 
-    /// Send To… an easel: the capture goes on it, under what is there, and its tab comes forward
-    /// (a new one when it has none open).
-    private func sendCapture(_ png: Data, toEasel id: UUID, source: Easel.Capture? = nil) {
-        guard EaselFiles.add(picture: png, to: id, source: source) else { return }
-        CraLog.note("capture sent to an easel, which now holds \(EaselFiles.current(id).items.count) items")
-        let url = Easel(id: id).url
-        if let tab = store.allTabs().first(where: { $0.tab?.url == url }) {
-            // An easel open in a tab took the capture on its canvas (EaselFiles.add): unloading it
-            // would save what it showed before over the file. One asleep opens from the file.
-            if EaselFiles.canvas(for: id) == nil { browsers.unload(tab.id) }
-            store.selectTab(tab.id, window: windowID)
-            refresh()
-        } else {
-            _ = store.createTab(url: url, title: EaselFiles.load(id).title, select: true, window: windowID)
-        }
-    }
-
-    /// Testing without the pointer (cra://debug?captureToEasel=1): the visible page captured and
-    /// the capture menu's New Easel chosen.
-    func debugCaptureToEasel(send: Bool = false) {
-        currentBrowser?.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"png"}"#) { [weak self] shot, _ in
-            MainActor.assumeIsolated {
-                let o = shot.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-                let png = (o?["data"] as? String).flatMap { Data(base64Encoded: $0) }
-                // send: Send To… the easel edited last, as if picked from its menu.
-                // A capture of the whole visible page, so it can go live like a dragged one.
-                guard let self, let b = self.currentBrowser, let png,
-                      let rt = self.browsers.visibleRuntime, let rect = self.pageScreenRect(rt) else { self?.captureFinished(.newEasel, png); return }
-                let area = CGRect(origin: .zero, size: rect.size)
-                self.captureSource(b, rect: area, page: rect.size) { [weak self] source in
-                    if send, let last = EaselFiles.all().first { self?.sendCapture(png, toEasel: last.id, source: source); return }
-                    self?.captureFinished(.newEasel, png, in: nil, source: source)
-                }
-            }
-        }
-    }
-
-    /// Where a capture came from, for an easel (Arc's WebCard): the page's address and title, its
-    /// CSS viewport and scroll, and the captured area in CSS pixels, read from the page.
-    func captureSource(_ b: CraBrowser, rect: CGRect, page: CGSize, done: @escaping (Easel.Capture?) -> Void) {
-        let url = b.currentURL, title = b.currentTitle
-        guard Easel.webAddress(url) != nil else { done(nil); return }
-        // Without the page's answer the capture keeps its address and title, and can't go live.
-        let plain = Easel.Capture(url: url, title: title.isEmpty ? nil : title, image: "", captured: Date())
-        var answered = false
-        let finish: (Easel.Capture) -> Void = { capture in
-            guard !answered else { return }
-            answered = true
-            done(capture)
-        }
-        // Chromium holds a page's answers back while its next address hasn't responded ("Still
-        // waiting for … to respond"), so the capture waited for ever and no easel was made. The
-        // picture is already taken: after the deadline it goes on without the page's scroll.
-        DispatchQueue.main.asyncAfter(deadline: .now() + ContentCapture.sourceAnswerWait) {
-            if !answered { CraLog.note("capture: the page didn't say where it is scrolled, sent without") }
-            finish(plain)
-        }
-        let script = "[scrollX, scrollY, innerWidth, innerHeight]"
-        let params = (try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        b.sendDevToolsMethod("Runtime.evaluate", params: params) { result, _ in
-            let v = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-                .flatMap { ($0["result"] as? [String: Any])?["value"] as? [Double] }
-            DispatchQueue.main.async {
-                guard let v, v.count == 4, page.width > 0 else { finish(plain); return }
-                let k = v[2] / page.width  // CSS pixels per point (the page's zoom)
-                finish(Easel.Capture(url: url, title: title.isEmpty ? nil : title, image: "", captured: Date(),
-                                     viewport: .init(v[2], v[3]), scroll: .init(v[0], v[1]),
-                                     area: .init(x: rect.minX * k, y: rect.minY * k, width: rect.width * k, height: rect.height * k)))
-            }
-        }
-    }
-
-    /// The capture menu's choice, once the overlay is down.
-    func captureFinished(_ action: CaptureOverlay.Action?, _ png: Data?, in peek: LittleWindowController? = nil,
-                         from: (browser: CraBrowser, rect: CGRect, page: CGSize)? = nil) {
-        if action?.goesToAnEasel == true, let from, let png {
-            captureSource(from.browser, rect: from.rect, page: from.page) { [weak self] source in
-                self?.captureFinished(action, png, in: peek, source: source)
-            }
-            return
-        }
-        captureFinished(action, png, in: peek, source: nil)
-    }
-
-    private func captureFinished(_ action: CaptureOverlay.Action?, _ png: Data?, in peek: LittleWindowController?, source: Easel.Capture?) {
+    func captureFinished(_ action: CaptureOverlay.Action?, _ png: Data?, in peek: LittleWindowController? = nil) {
         captureOverlay = nil
         if let peek {
             if peek.canCapturePage, action != nil || NSApp.isActive { peek.focusPage() }
@@ -3640,14 +3556,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             if let png { saveCapture(png, over: peek?.window) }
         case .message?:
             if let png { sendCaptureViaMessages(png, in: peek) }
-        case .newEasel?:
-            guard let png, let easel = EaselFiles.create(withPicture: png, source: source) else { return }
-            _ = store.createTab(url: easel.url, title: easel.title, select: true, window: windowID)
-            revealForLittleWindowEasel(from: peek)
-        case .sendToEasel(let id)?:
-            guard let png else { return }
-            sendCapture(png, toEasel: id, source: source)
-            revealForLittleWindowEasel(from: peek)
         case .retake?:
             capturePage(in: peek)
         case .edit?, nil:

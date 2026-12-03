@@ -1,5 +1,5 @@
 # promise: #942
-# An incognito window swipes into its Library as Arc's does (#942), and that Library has Media, Downloads and Easels
+# An incognito window swipes into its Library as Arc's does (#942), and that Library has Media and Downloads
 # only. Cra's incognito windows didn't swipe at all, and their Library listed every page.
 budget rss=800 stalls50=12
 cra://debug?windowSize=1280x800
@@ -13,7 +13,7 @@ wait 1.5
 expect-log library slid in on [1-9][0-9]* frames
 # Held a little way back out: its rail has the three pages.
 cra://debug?libraryReveal=0.8
-expect-log library reveal 0\.80: library x=-[0-9]+ tabs x=0 scale=0\.920 alpha=0\.00 .* pages=media,downloads,easels wash x=0
+expect-log library reveal 0\.80: library x=-[0-9]+ tabs x=0 scale=0\.920 alpha=0\.00 .* pages=media,downloads wash x=0
 cra://debug?libraryReveal=lift
 wait 1.5
 expect-log library slid in on [1-9][0-9]* frames
@@ -25,7 +25,7 @@ expect-log library left in place
 cra://debug?swipe=-30,25
 wait 1.5
 cra://debug?libraryReveal=0.3
-expect-log library reveal 0\.30: .* pages=media,downloads,easels wash
+expect-log library reveal 0\.30: .* pages=media,downloads wash
 cra://debug?libraryReveal=lift
 wait 1.5
 expect-log library slid out on [1-9][0-9]* frames

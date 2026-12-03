@@ -11,9 +11,9 @@ import Foundation
 /// (#493) is a bar that slides in at the card's top, so with that switch on the card keeps it, put away
 /// until the pointer asks for it, whichever way the address is placed.
 public enum PeekAddress {
-    /// Whether the Peek's card carries a bar of its own. An easel in Peek never has one (Arc 1.171).
-    public static func cardHasBar(showToolbar: Bool, autoHidePeekToolbar: Bool, easel: Bool) -> Bool {
-        !easel && (showToolbar || autoHidePeekToolbar)
+    /// Whether the Peek's card carries a bar of its own.
+    public static func cardHasBar(showToolbar: Bool, autoHidePeekToolbar: Bool) -> Bool {
+        showToolbar || autoHidePeekToolbar
     }
 
     /// The page in a Peek, as the sidebar's address row needs it.

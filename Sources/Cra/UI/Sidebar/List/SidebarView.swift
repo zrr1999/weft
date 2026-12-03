@@ -1523,7 +1523,6 @@ final class SpaceDockView: NSView {
         let entries: [(String, String, String, Bool)] = [
             ("newSpace", String(localized: "New Space"), "plus.rectangle.on.rectangle", true),
             ("newFolder", String(localized: "New Folder"), "folder", true),
-            ("newEasel", String(localized: "New Easel"), "scribble", true),
             ("newBoost", String(localized: "New Boost"), "paintbrush.pointed", canBoost),
             ("addSplitView", String(localized: "New Split"), "rectangle.split.2x1", canSplit),
             ("newTab", String(localized: "New Tab"), "plus.rectangle", true),

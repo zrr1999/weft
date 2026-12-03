@@ -1,10 +1,10 @@
 import Foundation
 
-/// Arc's alignment guides on an Easel (EaselCanvasViewController+SnapGuides, AnchorGuide, the canvas
-/// menu's "Use Alignment Guides", defaults key easel.useSnapguides): a moved item's left, centre and
+/// Arc's alignment guides on an CaptureDrawing (DrawingCanvasViewController+SnapGuides, AnchorGuide, the canvas
+/// menu's "Use Alignment Guides", defaults key drawing.useSnapguides): a moved item's left, centre and
 /// right (and top, middle, bottom) snap to another item's when within a few points, and a line shows
 /// along the edge they share.
-extension Easel {
+extension CaptureDrawing {
     /// How near an edge has to come to snap (points).
     public static let snapDistance: Double = 6
 
