@@ -82,7 +82,7 @@ jobs:
         env:
           CRA_IOS_DOWNLOAD_RUNTIME: "1"
         run: |
-          scripts/ios.sh test CraUITests/OnboardingTests/testSimplifiedChineseOnboarding \
+          scripts/ios.sh test --no-fixtures CraUITests/OnboardingTests/testSimplifiedChineseOnboarding \
             CraUITests/SettingsTests/testSimplifiedChineseSettingsAndWebsiteTitle
           app=build/ios/Build/Products/Debug-iphonesimulator/weft.app
           python3 -I scripts/check-localization.py --stringsdata build/ios/Build/Intermediates.noindex \
