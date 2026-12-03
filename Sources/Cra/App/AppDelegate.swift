@@ -4171,7 +4171,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 if action == "restore" { panel.confirm() }
                 else if action == "cancel" { panel.cancelOperation(nil) }
-                else { CraLog.note("space recovery \(action): tabs=\(panel.preview?.tabCount ?? -1) splits=\(panel.preview?.splitCount ?? -1)") }
+                else {
+                    CraLog.note("space recovery \(action): tabs=\(panel.preview?.tabCount ?? -1) splits=\(panel.preview?.splitCount ?? -1) fullTime=\(panel.selectedTimeFits)")
+                }
                 return
             }
             // browserWindows=<label>: each browser window's kind, space, tabs (URLs), open tab and frame (#219, #220),

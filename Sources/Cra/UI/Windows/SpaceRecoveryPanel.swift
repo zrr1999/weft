@@ -29,6 +29,13 @@ final class SpaceRecoveryPanel: NSPanel, NSTableViewDelegate, NSTableViewDataSou
     private var versions: [SpaceHistory.Version] = []
     private var entries: [Entry] = []
     var preview: SpaceSnapshot.Preview? { detail.preview }
+    var selectedTimeFits: Bool {
+        guard timeline.selectedRow >= 0,
+              let cell = timeline.view(atColumn: 0, row: timeline.selectedRow, makeIfNecessary: false) as? NSTableCellView,
+              let field = cell.textField else { return false }
+        return field.bounds.width >= field.intrinsicContentSize.width - 0.5
+    }
+
     var selectedVersion: Int64? {
         guard entries.indices.contains(timeline.selectedRow), case .version(let version) = entries[timeline.selectedRow] else { return nil }
         return version.id
@@ -186,42 +193,21 @@ final class SpaceRecoveryPanel: NSPanel, NSTableViewDelegate, NSTableViewDataSou
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = NSTableCellView()
         let label = NSTextField(labelWithString: "")
-        cell.addSubview(label)
-        cell.textField = label
-        label.translatesAutoresizingMaskIntoConstraints = false
-        var inset: CGFloat = 15
         switch entries[row] {
         case .day(let day):
             label.stringValue = day
             label.font = .systemFont(ofSize: 12, weight: .semibold)
             label.textColor = .secondaryLabelColor
+            return RecoveryTimelineCell(label, inset: 15)
         case .version(let version):
-            inset = 32
             label.stringValue = DateFormatter.localizedString(from: version.date, dateStyle: .none, timeStyle: .medium)
             label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+            let cell = RecoveryTimelineCell(label, inset: 32, latest: row == 1)
             cell.toolTip = DateFormatter.localizedString(from: version.date, dateStyle: .full, timeStyle: .medium)
             cell.setAccessibilityLabel(cell.toolTip)
-            if row == 1 {
-                let latest = NSTextField(labelWithString: String(localized: "Latest"))
-                latest.font = .systemFont(ofSize: 10, weight: .medium)
-                latest.textColor = .secondaryLabelColor
-                latest.translatesAutoresizingMaskIntoConstraints = false
-                cell.addSubview(latest)
-                NSLayoutConstraint.activate([
-                    latest.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -15),
-                    latest.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 3),
-                    latest.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-                ])
-            }
+            return cell
         }
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: inset),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -3),
-            label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-        ])
-        return cell
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) { loadSelectedVersion() }
@@ -263,6 +249,41 @@ private final class RecoveryTimeline: NSTableView {
             panel.confirm()
         } else {
             super.keyDown(with: event)
+        }
+    }
+}
+
+private final class RecoveryTimelineCell: NSTableCellView {
+    private let inset: CGFloat
+    private let latest: NSTextField?
+
+    init(_ label: NSTextField, inset: CGFloat, latest: Bool = false) {
+        self.inset = inset
+        self.latest = latest ? NSTextField(labelWithString: String(localized: "Latest")) : nil
+        super.init(frame: .zero)
+        textField = label
+        addSubview(label)
+        if let tag = self.latest {
+            tag.font = .systemFont(ofSize: 10, weight: .medium)
+            tag.textColor = .secondaryLabelColor
+            addSubview(tag)
+        }
+    }
+    required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        guard let textField else { return }
+        let size = textField.intrinsicContentSize
+        let right = bounds.maxX - 15
+        let available = max(0, right - inset)
+        textField.frame = NSRect(x: inset, y: floor(bounds.midY - size.height / 2),
+                                 width: min(available, ceil(size.width)), height: size.height)
+        if let latest {
+            let tag = latest.intrinsicContentSize
+            latest.isHidden = available < ceil(size.width) + 5 + ceil(tag.width)
+            latest.frame = NSRect(x: right - ceil(tag.width), y: floor(bounds.midY - tag.height / 2),
+                                  width: ceil(tag.width), height: tag.height)
         }
     }
 }

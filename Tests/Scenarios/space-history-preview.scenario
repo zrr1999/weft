@@ -1,6 +1,25 @@
 # The date list selects a real saved version by keyboard; restoring it copies the previewed tabs.
 budget rss=850 stalls50=30
 pace 0.4
+# A 12-hour timestamp and a persistent scrollbar both need room in the narrowest window.
+arg -AppleLocale
+arg en_US
+arg -AppleICUForce12HourTime
+arg YES
+arg -AppleShowScrollBars
+arg Always
+cra://debug?windowSize=640x420
+# Keep enough distinct versions to scroll the timeline before saving the two tab layouts below.
+cra://debug?spacesMenuChange=renameFirst&title=Research
+cra://action/saveSpaceVersion
+cra://debug?spacesMenuChange=renameFirst&title=Reading
+cra://action/saveSpaceVersion
+cra://debug?spacesMenuChange=renameFirst&title=Writing
+cra://action/saveSpaceVersion
+cra://debug?spacesMenuChange=renameFirst&title=Design
+cra://action/saveSpaceVersion
+cra://debug?spacesMenuChange=renameFirst&title=Personal
+cra://action/saveSpaceVersion
 cra://open?url=${PAGE}?n=first
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 cra://action/saveSpaceVersion
@@ -10,7 +29,7 @@ cra://action/saveSpaceVersion
 cra://action/restoreSpaceVersion
 wait 1
 cra://debug?spaceRecovery=newest
-expect-log space recovery newest: tabs=2 splits=1
+expect-log space recovery newest: tabs=2 splits=1 fullTime=true
 cra://debug?key=%EF%9C%81,125,0&target=sheet
 wait 0.5
 cra://debug?spaceRecovery=previous
