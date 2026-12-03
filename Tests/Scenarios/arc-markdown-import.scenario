@@ -1,0 +1,6 @@
+# A standalone Arc export keeps both spaces and the nested pinned folders.
+home
+fresh
+wait 3
+cra://import?source=bookmarks-file&file=${FIXTURES}/ArcExports/Arc%20Data%20Export.md&archive=0&settings=0
+expect-log imported 2 spaces, 5 tabs, 2 folders, 0 archived

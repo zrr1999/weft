@@ -57,7 +57,7 @@ struct ImportedSpace {
     var historyFolder: String? = nil
 
     /// The source profile folder whose History holds what was typed in this space.
-    var historySource: String { historyFolder ?? profile?.folder ?? String(localized: "Default") }
+    var historySource: String { historyFolder ?? profile?.folder ?? "Default" }
 }
 
 /// A source profile whose typed addresses an import brings (#809), and the Cra profile they go on (nil: Default).
@@ -120,6 +120,7 @@ struct ImportedSettings {
 
 struct ImportPlan {
     var source: String
+    var easelArchive: URL?
     var spaces: [ImportedSpace] = []
     /// Favorites that belong to no imported space; they go to the focused space.
     var favorites: [ImportedItem] = []
@@ -376,11 +377,11 @@ enum ArcImporter {
                                                          faviconPath: (si["id"] as? String).flatMap { faviconFile(forItemID: $0, in: "ArchiveItemsFaviconCache") }))
             }
             plan.archive.sort { $0.archivedAt > $1.archivedAt }
-            if plan.archive.count > 1500 {
-                plan.archiveSkipped += plan.archive[1500...].map {
-                    ImportSkip(title: $0.customTitle ?? $0.pageTitle, url: $0.url, reason: .olderArchive(limit: 1500), kind: .archive)
+            if plan.archive.count > ArchiveLimit.kept {
+                plan.archiveSkipped += plan.archive[ArchiveLimit.kept...].map {
+                    ImportSkip(title: $0.customTitle ?? $0.pageTitle, url: $0.url, reason: .olderArchive(limit: ArchiveLimit.kept), kind: .archive)
                 }
-                plan.archive.removeLast(plan.archive.count - 1500)
+                plan.archive.removeLast(plan.archive.count - ArchiveLimit.kept)
             }
         }
 
@@ -777,7 +778,7 @@ extension SidebarStore {
                 result.profiles.folders[source.folder] = folder
                 if let p = profiles.first(where: { $0.directoryName == folder }) { setProfile(p.id, forSpace: space.id) }
             } else {
-                result.profiles.folders[String(localized: "Default")] = String(localized: "Default")
+                result.profiles.folders["Default"] = "Default"
             }
             let history = ImportHistorySource(folder: sp.historySource, profile: self.space(space.id)?.profileID)
             if !result.historySources.contains(history) { result.historySources.append(history) }

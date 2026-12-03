@@ -10,6 +10,7 @@ struct EaselEntry: Equatable {
     var id: UUID
     var title: String
     var edited: Date
+    var archiveIndex: URL?
 }
 
 final class EaselRowCell: NSView {
@@ -95,11 +96,11 @@ final class EaselTile: NSView {
         setAccessibilityLabel(title.stringValue)
         if e != entry {
             entry = e
-            picture.contents = EaselThumbnail.image(for: e.id, edited: e.edited) { [weak self] image in
+            picture.contents = e.archiveIndex == nil ? EaselThumbnail.image(for: e.id, edited: e.edited) { [weak self] image in
                 // Still this easel, as it was: a tile reused for another shows that one's.
                 guard let self, self.entry == e else { return }
                 self.picture.contents = image
-            }
+            } : nil
         }
         refresh()
         needsLayout = true
@@ -191,8 +192,10 @@ final class EaselTile: NSView {
         guard let entry else { return nil }
         let m = NSMenu()
         m.autoenablesItems = false
-        MenuItems.add(m, String(localized: "Share Easel…")) { [weak self] in self?.share(entry) }
-        m.addItem(.separator())
+        if entry.archiveIndex == nil {
+            MenuItems.add(m, String(localized: "Share Easel…")) { [weak self] in self?.share(entry) }
+            m.addItem(.separator())
+        }
         MenuItems.add(m, String(localized: "Delete")) { [weak self] in self?.delete(entry) }
         return m
     }

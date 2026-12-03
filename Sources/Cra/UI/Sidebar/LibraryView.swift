@@ -565,10 +565,11 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             empty.show(symbol: "arrow.down.circle", title: all.isEmpty ? String(localized: "Nothing here yet!") : String(localized: "No matches"),
                        detail: all.isEmpty ? String(localized: "Come back after you’ve found some cool stuff to save.") : nil)
         case .easels:
-            let all = EaselFiles.all()
-            let shown = needle.isEmpty ? all : all.filter { $0.title.lowercased().contains(needle) }
-            // Arc: one grid, newest edit first, two to a row, no day headers.
-            let entries = shown.map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
+            var all = EaselFiles.all().map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
+            all += ArcEaselArchive.collections(in: AppPaths.file(ArcEaselArchive.folderName)).map {
+                EaselEntry(id: $0.id, title: String(localized: "\($0.title) (Read-Only)"), edited: $0.date, archiveIndex: $0.index)
+            }
+            let entries = all.filter { needle.isEmpty || $0.title.lowercased().contains(needle) }.sorted { $0.edited > $1.edited }
             out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
             // Arc's empty Easels page: "Out of ideas!"
             empty.show(symbol: "pencil.and.scribble", title: all.isEmpty ? String(localized: "Out of ideas!") : String(localized: "No matches"),
@@ -870,7 +871,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                 // Arc opens an easel picked here in Peek (its ⤢ makes it a tab); the Library stays.
                 guard let self, let main = self.window?.windowController as? MainWindowController,
                       let app = NSApp.delegate as? AppDelegate else { return }
-                app.openPeek(url: Easel(id: e.id).url, over: main)
+                app.openPeek(url: e.archiveIndex?.absoluteString ?? Easel(id: e.id).url, over: main)
                 CraLog.note("easel opens in Peek")
             }
             v.share = { [weak self, actions] e in EaselShare.share(e.id, over: self?.window, toast: actions.showToast) }
@@ -912,6 +913,13 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let dialog = AppDialog.easelDeletion()
         dialog.present(over: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self, let app = NSApp.delegate as? AppDelegate else { return }
+            if e.archiveIndex != nil {
+                let folder = AppPaths.file(ArcEaselArchive.folderName).appendingPathComponent(e.id.uuidString)
+                do { try FileManager.default.trashItem(at: folder, resultingItemURL: nil) }
+                catch { self.actions.showToast(error.localizedDescription) }
+                self.reload()
+                return
+            }
             app.closeEasel(e.id, closingTabs: self.actions.closeTab)
             EaselFiles.delete(e.id)
             CraLog.note("easel deleted")

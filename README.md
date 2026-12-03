@@ -67,8 +67,10 @@ Cra publishes its [upstream roadmap](https://crabrowser.app/roadmap).
 
 On first launch, or later from weft ▸ Import from Arc or Dia…, weft brings over:
 
-- **Arc:** spaces, pinned tabs, folders, favorites and the archive, plus passwords and
-  sign-ins.
+- **Arc:** spaces, pinned tabs, folders, favorites, the archive, passwords and sign-ins. History
+  and native Chromium bookmarks are imported into their matching profiles on relaunch.
+  With an exported file, choose **Bookmarks or Arc Export** to restore the sidebar from
+  `Arc Data Export.md` or open an exported Easels ZIP as a read-only collection in Library.
 - **Yab and Ardia:** spaces, pinned tabs, folders and favorites, plus sign-ins and
   extensions, and Ardia's passwords. A space with sign-ins of its own lands on a weft profile.
 - **Phi:** spaces, pinned tabs, folders and favorites, plus passwords, sign-ins and

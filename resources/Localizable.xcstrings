@@ -391,6 +391,16 @@
         }
       }
     },
+    "%@ (Read-Only)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（只读）"
+          }
+        }
+      }
+    },
     "%@ (its settings)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1208,6 +1218,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个标签页"
+          }
+        }
+      }
+    },
+    "%lld visits, %lld bookmarks" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 条访问记录，%lld 个书签"
           }
         }
       }
@@ -4029,6 +4049,16 @@
         }
       }
     },
+    "Bookmarks or Arc Export" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "书签或 Arc 导出文件"
+          }
+        }
+      }
+    },
     "Boost Added" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4898,6 +4928,16 @@
         }
       }
     },
+    "Choose File" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件"
+          }
+        }
+      }
+    },
     "Choose File ▸ New Easel to create a new Easel." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4993,6 +5033,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择拦截列表，支持 hosts 文件、域名列表和 Adblock Plus 列表。"
+          }
+        }
+      }
+    },
+    "Choose a bookmarks HTML file, Arc Data Export.md for Spaces, or an Arc Easels ZIP for the Library." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择书签 HTML 文件、用于恢复空间的 Arc Data Export.md，或要添加到资料库的 Arc 画板 ZIP 文件。"
+          }
+        }
+      }
+    },
+    "Choose a bookmarks HTML file, an Arc Markdown export, or an Arc Easels ZIP." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择书签 HTML 文件、Arc 导出的 Markdown 文件或 Arc 画板 ZIP 文件。"
+          }
+        }
+      }
+    },
+    "Choose a file or drag it here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件或将文件拖到这里"
           }
         }
       }
@@ -6527,6 +6597,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取"
+          }
+        }
+      }
+    },
+    "Could not import history and bookmarks." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入历史记录和书签。"
+          }
+        }
+      }
+    },
+    "Could not import this Arc Easels archive." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入此 Arc 画板归档。"
           }
         }
       }
@@ -9336,6 +9426,16 @@
         }
       }
     },
+    "From the selected Spaces’ profiles" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自所选空间对应的配置文件"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9955,6 +10055,16 @@
         }
       }
     },
+    "History and Bookmarks" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "历史记录和书签"
+          }
+        }
+      }
+    },
     "Hold on while we fetch your data" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10225,6 +10335,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入书签文件"
+          }
+        }
+      }
+    },
+    "Import bookmarks or an Arc export" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入书签或 Arc 导出文件"
           }
         }
       }
@@ -17617,6 +17737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新启动 weft 以应用更改。"
+          }
+        }
+      }
+    },
+    "Restart weft to finish importing the selected profiles." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动 weft 以完成所选配置文件的导入。"
           }
         }
       }

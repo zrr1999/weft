@@ -1397,8 +1397,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 favicons.reset()
                 NSLog("Cra: imported %d spaces, %d tabs, %d folders, %d archived, %d of %d tabs copied", r.spaces, r.tabs, r.folders, r.archived,
                       r.report[.tabs].copied, r.report[.tabs].total)
+                if let zip = plan.easelArchive {
+                    let folder = AppPaths.file(ArcEaselArchive.folderName)
+                    Task.detached(priority: .userInitiated) {
+                        do { _ = try ArcEaselArchive.store(zip, in: folder); CraLog.note("Arc Easel collection imported") }
+                        catch { CraLog.note("Arc Easel collection import failed") }
+                    }
+                }
+                if let source, source.kind == .arc, q("browsingData") != "0" {
+                    let folder = source.dataDir, sources = r.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)
+                    Task.detached(priority: .userInitiated) {
+                        do {
+                            let counts = try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
+                            CraLog.note("Arc profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
+                        } catch { CraLog.note("Arc profile import could not be staged") }
+                    }
+                }
                 // What was typed in the browser comes with its spaces, as in the import window (#809).
-                if let source, source.kind.keepsChromiumHistory {
+                if let source, source.kind.keepsChromiumHistory, source.kind != .arc || q("browsingData") != "0" {
                     store.importTypedHistory(userData: source.dataDir, sources: r.historySources) { NSLog("Cra: imported %d typed addresses", $0) }
                 }
             }
