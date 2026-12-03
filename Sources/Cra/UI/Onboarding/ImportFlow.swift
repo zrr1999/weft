@@ -510,9 +510,6 @@ final class ImportFlowModel {
         if includeSettings && !plan.settings.isEmpty {
             cats.append(ImportCategory(id: "settings", title: String(localized: "Settings"), symbol: "gearshape.fill", detail: String(localized: "Auto-archive")))
         }
-        if let archive = selection.easelArchive {
-            cats.append(ImportCategory(id: "easels", title: String(localized: "Easels"), symbol: "scribble", detail: archive.lastPathComponent))
-        }
         if includeBrowsingData && source?.kind == .arc && !selection.spaces.isEmpty {
             cats.append(ImportCategory(id: "browsingData", title: String(localized: "History and Bookmarks"), symbol: "clock", detail: ""))
         }
@@ -544,16 +541,6 @@ final class ImportFlowModel {
             for i in categories.indices {
                 categories[i].state = .working
                 switch categories[i].id {
-                case "easels":
-                    guard let zip = selection.easelArchive else { continue }
-                    let root = AppPaths.file(ArcEaselArchive.folderName)
-                    do {
-                        _ = try await Task.detached(priority: .userInitiated) { try ArcEaselArchive.store(zip, in: root) }.value
-                        categories[i].state = .done
-                    } catch {
-                        categories[i].state = .failed
-                        failures.append(String(localized: "Could not import this Arc Easels archive."))
-                    }
                 case "browsingData":
                     guard let folder = source?.dataDir else { categories[i].state = .failed; continue }
                     let sources = result.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)

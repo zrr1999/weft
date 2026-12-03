@@ -120,7 +120,8 @@ public struct MobileSearch: Equatable {
 
     /// Suggestions come from the built-in engines only.
     public func suggestURL(_ query: String) -> URL? {
-        customTemplate == nil ? engine.suggestURL(query) : nil
+        guard customTemplate == nil, !AppLinks.isRetiredEaselURL(query) else { return nil }
+        return engine.suggestURL(query)
     }
 
     /// The query on this search's results page, or nil.

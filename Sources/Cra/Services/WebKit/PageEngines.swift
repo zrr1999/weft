@@ -1,15 +1,6 @@
 import AppKit
 import CraCEF
 
-/// Which engine draws a page, and the factory every page browser comes from
-/// (ProtectedMediaSites has the rules; docs/protected-media.md the why).
-/// A page Cra draws itself (an Easel) instead of a website. It keeps its own address and hands
-/// any other one to the engine that address gets.
-@MainActor
-protocol NativePage: AnyObject {
-    func owns(_ url: String) -> Bool
-}
-
 /// What only a WebKit page tells its delegate (CraBrowserDelegate is the engine bridge's).
 @MainActor
 protocol WebKitPageDelegate: AnyObject {
@@ -20,12 +11,6 @@ protocol WebKitPageDelegate: AnyObject {
 
 @MainActor
 enum PageEngines {
-    /// The app's pages of its own (EaselBrowser), registered at launch: a browser for an address
-    /// one of them owns, else nil.
-    static var nativePage: ((_ frame: NSRect, _ url: String, _ delegate: CraBrowserDelegate?, _ incognito: Bool, _ profilePath: String?) -> CraBrowser?)?
-    /// Whether `nativePage` would make the page for this address (an easel's), without making it.
-    static var isNativePage: ((_ url: String) -> Bool)?
-
     /// The list, with the user's own choices (protected-media.json) on it. `defaults write
     /// dk.kildahl.cra webKitProtectedMedia -bool NO` turns it all off (every page Chromium's again).
     /// A test instance sets CRA_WEBKIT_DRM=0|1 and CRA_WEBKIT_HOSTS=<host,host> (the scenarios' localhost).
@@ -102,8 +87,6 @@ enum PageEngines {
     /// (`videoPages`); such a page seeks to where the video was once, when its address has no time.
     static func makeBrowser(frame: NSRect, url: String?, delegate: CraBrowserDelegate?, incognito: Bool,
                             profilePath: String?, opener: CraBrowser? = nil, history: PageHistory? = nil, tab: UUID? = nil) -> CraBrowser {
-        // An easel's address (Arc's Easels): its canvas, not a page.
-        if let url, let page = nativePage?(frame, url, delegate, incognito, profilePath) { return page }
         let engine = url.map { self.engine(for: $0, tab: tab) } ?? opener.map(engine(of:)) ?? .chromium
         let restored = url.flatMap { u in history.flatMap { !incognito && $0.restores(into: engine, at: u) ? $0 : nil } }
         switch engine {
@@ -130,21 +113,16 @@ enum PageEngines {
     /// as makeBrowser would hand it in.
     static func spareFill(url: String, incognito: Bool, history: PageHistory?, tab: UUID? = nil) -> (canTake: Bool, history: [String: Any]?) {
         let engine = engine(for: url, tab: tab)
-        guard SparePage.canTake(engine: engine, isEasel: isNativePage?(url) ?? false, incognito: incognito) else { return (false, nil) }
+        guard SparePage.canTake(engine: engine, incognito: incognito) else { return (false, nil) }
         let restored = history.flatMap { $0.restores(into: engine, at: url) ? $0 : nil }
         return (true, restored.map { ["history": $0.state.base64EncodedString(), "index": $0.index] })
     }
-
-    /// Whether `browser` is one of the engines' pages (not an easel): only those have a history to save.
-    static func savesHistory(_ browser: CraBrowser) -> Bool { !(browser is NativePage) }
 
     /// Whether a navigation `browser` is about to make has to happen in the other engine.
     /// Chromium asks for every main-frame request (CraCEF's OnBeforeBrowse); WebKit only for
     /// addresses Cra loads (-loadURL:), never for the page's own navigations.
     /// `tab`: the page's tab; a page switched to WebKit for one video stays for that video's address.
     static func handoffTarget(from browser: CraBrowser, to url: String, method: String, tab: UUID? = nil) -> PageEngine? {
-        // An easel hands every other address to the engine that address gets.
-        if let page = browser as? NativePage { return page.owns(url) ? nil : sites.engine(for: url) }
         let current = engine(of: browser)
         switch current {
         case .chromium: return sites.handoff(from: current, to: url, method: method)

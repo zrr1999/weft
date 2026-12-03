@@ -5,8 +5,7 @@
 # this Folder to anyone"; Cancel copies nothing). The menu is the one a
 # right-click on a picked row builds; Today lists the newest tab first. Rows as Arc 1.17x draws
 # them (read over AX, 11 Nov 2026): a right-clicked pinned row has no Archive Tabs Below, Archive
-# Tabs takes the pinned picks along, and with an Easel among the picks the tab-only rows go and
-# Archive Tabs becomes Archive Items.
+# Tabs takes the pinned picks along.
 budget rss=700 stalls50=10
 # Pinned for the test copy: a ticked "Never show me this again." on this Mac would skip the warning.
 arg -skipsShareLinkWarning
@@ -36,9 +35,4 @@ expect-log picked menu pinned: Copy Links\|Share 2 Items…\|──\|Change Icon
 cra://debug?pickedMenu=2&label=archive&run=Archive Tabs
 wait 1
 cra://debug?browserWindows=after-archive
-expect-log browser windows after-archive: kind=normal .*tabs=\[\S*n=one\] 
-# An Easel among the picks: Arc's short menu, ending in Archive Items.
-cra://action/newEasel
-wait 2
-cra://debug?pickedMenu=2&label=easel
-expect-log picked menu easel: Copy Links\|Share 2 Items…\|──\|Open in Split View\|Move to ▸\|New Folder with 2 Items\|──\|Archive Items$
+expect-log browser windows after-archive: kind=normal .*tabs=\[\S*n=one\]

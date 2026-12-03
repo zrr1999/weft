@@ -97,6 +97,8 @@ public struct MobileTabsDocument: Codable, Equatable {
         tabs = try c.decodeIfPresent([MobileTab].self, forKey: .tabs) ?? []
         selected = try c.decodeIfPresent(UUID.self, forKey: .selected)
         archived = try c.decodeIfPresent([MobileTab].self, forKey: .archived) ?? []
+        tabs.removeAll { AppLinks.isRetiredEaselURL($0.url) }
+        archived.removeAll { AppLinks.isRetiredEaselURL($0.url) }
         if let selected, !tabs.contains(where: { $0.id == selected }) { self.selected = nil }
     }
 

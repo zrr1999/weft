@@ -732,6 +732,9 @@ final class FavoritesGridView: NSView {
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
     private var syncQueued = false
+    private var stale = false
+    private static var syncCount = 0
+    private static var hiddenSyncCount = 0
     /// Keep notes above the tiles and pinned extensions so they can drift over the row above.
     private let notesHost = MusicNotesHost()
     private var notes: [UUID: MusicNotesView] = [:]
@@ -786,7 +789,43 @@ final class FavoritesGridView: NSView {
 
     override var isFlipped: Bool { true }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeMainNotification] {
+            center.removeObserver(self, name: name, object: nil)
+            if let window { center.addObserver(self, selector: #selector(catchUp), name: name, object: window) }
+        }
+        catchUp()
+    }
+
+    @objc private func catchUp() {
+        guard stale, window?.isVisible == true, !syncQueued else { return }
+        stale = false
+        syncQueued = true
+        sync()
+    }
+
+    static func debugGrid(ui: SidebarUIState) -> String? {
+        for g in all.allObjects where g.ui === ui {
+            guard let w = g.window, w.isVisible, !g.isHiddenOrHasHiddenAncestor else { continue }
+            let shown = g.order.compactMap { g.tiles[$0] }.filter { $0.frame.height > 0 }
+            guard let first = shown.first else { continue }
+            let perRow = shown.filter { abs($0.frame.minY - first.frame.minY) < 0.5 }.count
+            return String(format: "tiles=%d perRow=%d tile=%.0fx%.0f", shown.count, perRow, first.frame.width, first.frame.height)
+        }
+        return "tiles=0"
+    }
+
+    static var debugCounts: String {
+        let grids = all.allObjects
+        return "grids=\(grids.count) inWindow=\(grids.filter { $0.window != nil }.count) "
+            + "shown=\(grids.filter { $0.window?.isVisible == true }.count) syncs=\(syncCount) hiddenSyncs=\(hiddenSyncCount)"
+    }
+
     private func sync() {
+        Self.syncCount += 1
+        if let window, !window.isVisible { Self.hiddenSyncCount += 1 }
         syncQueued = false
         var models: [(UUID, FavoriteTileModel)] = []
         var palette: SpacePalette?
@@ -853,6 +892,8 @@ final class FavoritesGridView: NSView {
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.syncQueued else { return }
+                // The next visible window notification restarts observation with the latest store state.
+                guard self.window?.isVisible == true else { self.stale = true; return }
                 self.syncQueued = true
                 self.sync()
             }

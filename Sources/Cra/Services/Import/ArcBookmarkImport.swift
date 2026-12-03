@@ -14,6 +14,11 @@ enum ArcBookmarkImport {
         var guid: String?
         var date_added: String?
         var children: [Node]?
+
+        var isImportableBookmark: Bool {
+            guard type == "url", let url else { return false }
+            return !AppLinks.isRetiredEaselURL(url)
+        }
     }
     private struct Document: Decodable { var roots: [String: Node] }
 
@@ -21,17 +26,24 @@ enum ArcBookmarkImport {
         let fm = FileManager.default
         var incoming: [String: [Node]] = [:]
         var count = 0
-        func links(_ nodes: [Node]) -> Int {
-            nodes.reduce(0) { $0 + ($1.type == "folder" ? links($1.children ?? []) : 1) }
+        func stageNodes(_ nodes: [Node]) -> [Node] {
+            nodes.compactMap { node in
+                if node.type == "folder" {
+                    var folder = node
+                    folder.children = stageNodes(node.children ?? [])
+                    return folder
+                }
+                guard node.isImportableBookmark else { return nil }
+                count += 1
+                return node
+            }
         }
         for file in ["Bookmarks", "AccountBookmarks"] {
             let url = profile.appendingPathComponent(file)
             guard fm.fileExists(atPath: url.path) else { continue }
             let document = try JSONDecoder().decode(Document.self, from: Data(contentsOf: url))
             for root in roots {
-                let children = document.roots[root]?.children ?? []
-                incoming[root, default: []] += children
-                count += links(children)
+                incoming[root, default: []] += stageNodes(document.roots[root]?.children ?? [])
             }
         }
         guard incoming.values.contains(where: { !$0.isEmpty }) else { return nil }
@@ -65,7 +77,7 @@ enum ArcBookmarkImport {
             var children = parent["children"] as? [Object] ?? []
             for node in nodes {
                 let folder = node.type == "folder"
-                guard folder || (node.type == "url" && node.url != nil) else { continue }
+                guard folder || node.isImportableBookmark else { continue }
                 let guid = node.guid.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()
                 if let index = children.firstIndex(where: { child in
                     if let guid, (child["guid"] as? String)?.lowercased() == guid { return true }

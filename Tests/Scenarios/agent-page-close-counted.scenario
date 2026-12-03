@@ -1,5 +1,5 @@
 # promise: #984
-# A page nobody sees (an agent's windowless tab from MCP, an Easel's live page, Instant Links' search) is
+# A page nobody sees (an agent's windowless tab from MCP, Instant Links' search) is
 # closed and let go by its owner in the same moment. The engine deletes the page a turn later, and its
 # observer reached a page object already gone, so the engine went on counting the page as open: every
 # agent tab_close left liveBrowsers one higher, and mcp_extended.py's waits for the count to come back

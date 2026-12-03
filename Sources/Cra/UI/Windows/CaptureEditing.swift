@@ -1,7 +1,7 @@
 import AppKit
 
 /// Capture's image editor as the overlay sees it (#851): CaptureEditorView in the app, a stand-in in the capture
-/// harness, which doesn't build the easel canvas.
+/// harness, which supplies its own editor.
 @MainActor
 protocol CaptureEditing: NSView {
     /// The editor closed: the capture with what was drawn on it.

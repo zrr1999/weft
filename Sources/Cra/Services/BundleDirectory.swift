@@ -1,8 +1,6 @@
 import Foundation
 
-/// A folder in a sync or export bundle, held open by descriptor and reached without following a link below the bundle
-/// folder: a peer on a shared folder can swap a folder for a link at any moment. Every bundle write and prune, and every
-/// read of an easel file or picture, uses it.
+/// Read and publish files relative to the sync folder selected by the user.
 final class BundleDirectory {
     private let fd: Int32
 
@@ -24,11 +22,9 @@ final class BundleDirectory {
         self.fd = fd
     }
 
-    private init(fd: Int32) { self.fd = fd }
-
     deinit { close(fd) }
 
-    /// Writes `data` at a path under `folder` ("Easels/<id>/<name>"), making the folders on its way.
+    /// Writes data at a path under the bundle folder.
     static func write(_ data: Data, to path: String, in folder: URL) throws {
         var parts = path.split(separator: "/").map(String.init)
         guard let name = parts.popLast() else { throw POSIXError(.EINVAL) }
@@ -62,8 +58,7 @@ final class BundleDirectory {
         }
     }
 
-    /// The bytes of the regular file at a path under `folder` ("Easels/<id>.json"); nil when a folder on its way is a
-    /// link, or the file is a link, a FIFO or a device, which it never waits on.
+    /// Reads a regular file under the bundle folder without following links in the relative path.
     static func read(_ path: String, in folder: URL) -> Data? {
         var parts = path.split(separator: "/").map(String.init)
         guard let name = parts.popLast() else { return nil }
@@ -98,12 +93,6 @@ final class BundleDirectory {
         let core = name.dropFirst().dropLast(tempSuffix.count)
         guard let dot = core.lastIndex(of: "."), UUID(uuidString: String(core[core.index(after: dot)...])) != nil else { return nil }
         return String(core[..<dot])
-    }
-
-    /// The folder `name` in this one; nil when it is a link, not a folder, or not there.
-    func folder(_ name: String) -> BundleDirectory? {
-        let next = openat(fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        return next >= 0 ? BundleDirectory(fd: next) : nil
     }
 
     /// The names of what this folder holds.

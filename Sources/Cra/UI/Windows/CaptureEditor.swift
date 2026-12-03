@@ -1,27 +1,24 @@
 import AppKit
 
-/// Arc's image editor for a capture (Capture ▸ Edit, `EaselUI.ModalImageEditor`; #851), measured live on Arc 1.174:
+/// Arc's image editor for a capture (Capture ▸ Edit; #851), measured live on Arc 1.174:
 /// the page goes dark under a black veil and the capture shows in a card in the middle, a point per pixel, with
-/// Easel's seven tools at its bottom left (CaptureEditorLayout). Shapes, arrows, text, pictures and drawing go on it
-/// as on an easel. A click on the dark page around the card puts the drawing into the capture and closes the editor;
+/// seven annotation tools at its bottom left (CaptureEditorLayout). A click on the dark page around the card applies the drawing and closes the editor;
 /// Escape leaves it open, as in Arc.
 @MainActor
 final class CaptureEditorView: NSView, CaptureEditing {
     private let image: CGImage
     private let card = FlippedCardView()
     private let picture = CALayer()
-    let sheet: EaselSheetView
-    let toolbar = EaselToolbar()
-    private let easelID: UUID
+    let sheet: DrawingSheetView
+    let toolbar = DrawingToolbar()
     /// The editor closed: the capture with what was drawn on it, at the capture's own pixels.
     var onDone: (CGImage) -> Void = { _ in }
     private var done = false
 
     init(frame: NSRect, image: CGImage) {
         self.image = image
-        let document = Easel(title: "")
-        easelID = document.id
-        sheet = EaselSheetView(document: document)
+        let document = CaptureDrawing()
+        sheet = DrawingSheetView(document: document)
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor(white: 0, alpha: CaptureEditorLayout.veil).cgColor
@@ -31,13 +28,11 @@ final class CaptureEditorView: NSView, CaptureEditing {
         picture.contents = image
         picture.contentsGravity = .resize
         card.layer?.addSublayer(picture)
-        sheet.editsImage = true
         card.addSubview(sheet)
-        toolbar.showsDuplicate = false
         card.addSubview(toolbar)
         addSubview(card)
         sheet.onToolDone = { [weak self] in self?.toolbar.tool = .pointer; self?.sheet.tool = .pointer }
-        let pick: (Easel.Tool) -> Void = { [weak self] tool in
+        let pick: (CaptureDrawing.Tool) -> Void = { [weak self] tool in
             guard let self else { return }
             if tool == .image { self.sheet.addPictureFromFile(); return }
             self.sheet.tool = tool
@@ -86,11 +81,7 @@ final class CaptureEditorView: NSView, CaptureEditing {
         done = true
         sheet.clearPicks()
         let edited = sheet.document.items.isEmpty ? image : (flattened() ?? image)
-        sheet.closeLives()
         removeFromSuperview()
-        // Pictures added with the Image tool were kept beside a throwaway easel: its own folder, and nothing else.
-        let pictures = EaselFiles.pictures(easelID)
-        if pictures.lastPathComponent == easelID.uuidString { try? FileManager.default.removeItem(at: pictures) }
         onDone(edited)
     }
 

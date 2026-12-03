@@ -43,7 +43,7 @@ public enum SidebarAddressEdit {
     /// `searchURL`. `currentURL` is the selected tab's page; `pinned` whether that tab is pinned.
     public static func commit(typed: String, currentURL: String, pinned: Bool, searchURL: (String) -> String) -> Commit {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return .none }
+        guard !t.isEmpty, !AppLinks.isRetiredEaselURL(t) else { return .none }
         let url = TypedURL.looksLikeURL(t) ? TypedURL.fromInput(t) : searchURL(t)
         if pinned, PinnedNavigation.typedURLOpensNewTab(url, from: currentURL) { return .newTab(url) }
         return .load(url)

@@ -2,5 +2,7 @@
 home
 fresh
 wait 3
+cra://import?source=bookmarks-file&file=${FIXTURES}/Pages/pack.zip
+expect-log bookmarks file not imported: Choose a bookmarks HTML file or an Arc Markdown export
 cra://import?source=bookmarks-file&file=${FIXTURES}/ArcExports/Arc%20Data%20Export.md&archive=0&settings=0
 expect-log imported 2 spaces, 5 tabs, 2 folders, 0 archived

@@ -120,7 +120,6 @@ struct ImportedSettings {
 
 struct ImportPlan {
     var source: String
-    var easelArchive: URL?
     var spaces: [ImportedSpace] = []
     /// Favorites that belong to no imported space; they go to the focused space.
     var favorites: [ImportedItem] = []

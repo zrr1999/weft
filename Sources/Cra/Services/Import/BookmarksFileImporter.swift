@@ -1,14 +1,12 @@
 import Foundation
 
-// A bookmarks file another browser exported: Chrome's Bookmark Manager ▸ Export bookmarks, Arc's arc://bookmarks,
-// Firefox's Library, Edge's Favorites. They all write the Netscape format Safari's export holds, so it is read the
-// same way, into one space. Only bookmarks come over: no tabs, history or passwords (#928).
+// Netscape bookmarks HTML restores one space (#928). Arc's Markdown export describes a tree for each space.
 
 enum BookmarksFileError: LocalizedError {
     case unsupported, empty
     var errorDescription: String? {
         switch self {
-        case .unsupported: return String(localized: "Choose a bookmarks HTML file, an Arc Markdown export, or an Arc Easels ZIP.")
+        case .unsupported: return String(localized: "Choose a bookmarks HTML file or an Arc Markdown export.")
         case .empty: return String(localized: "The file has no bookmarks in it. Please try another one.")
         }
     }
@@ -16,9 +14,6 @@ enum BookmarksFileError: LocalizedError {
 
 enum BookmarksFileImporter {
     static func read(_ url: URL) throws -> SafariExport {
-        if url.pathExtension.lowercased() == "zip" {
-            return SafariExport(plan: ImportPlan(source: "Arc", easelArchive: url), logins: [], topSites: [])
-        }
         if ["md", "markdown"].contains(url.pathExtension.lowercased()) {
             let spaces = ArcSidebarMarkdown.spaces(in: try String(contentsOf: url, encoding: .utf8))
             var plan = ImportPlan(source: "Arc")

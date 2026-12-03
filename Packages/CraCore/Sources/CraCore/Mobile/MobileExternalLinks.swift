@@ -57,7 +57,7 @@ public enum MobileExternalLinks {
     /// form) for it, rather than a script or a redirect sending the page there.
     public static func answer(address: String, isMainFrame: Bool, isUserGesture: Bool) -> Answer {
         guard let scheme = scheme(of: address), !webSchemes.contains(scheme) else { return .load }
-        if ownSchemes.contains(scheme) { return .stay }
+        if ownSchemes.contains(scheme) || AppLinks.isRetiredEaselURL(address) { return .stay }
         // A frame that goes there on its own (an ad's iframe): nothing, as in Safari.
         if !isMainFrame && !isUserGesture { return .stay }
         if isUserGesture || systemAsks.contains(scheme) { return .open }

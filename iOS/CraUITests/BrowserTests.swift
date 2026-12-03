@@ -222,6 +222,33 @@ final class SearchTests: BrowserTestCase {
         keep("launch")
     }
 
+    func testThePhoneOmitsABoardAlreadyOpenedFromTheMac() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let page = MobileTab(url: Self.page("Kept"), title: "Kept", lastActive: Date())
+        let board = MobileTab(url: "easel://\(UUID())", title: "Old Board", lastActive: Date())
+        let old = MobileTabsDocument(tabs: [page, board], selected: page.id)
+        try JSONEncoder().encode(old).write(to: dir.appendingPathComponent("tabs.json"))
+        app.launchArguments = ["-CraDataDir", dir.path, "-CraSearch", "NO"]
+        app.launch()
+        waitForPage("Kept")
+        app.buttons["bar-tabs"].tap()
+        XCTAssertTrue(app.buttons["tab-card-0"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab-card-1"].exists)
+    }
+
+    func testRetiredBoardShareStaysInTheSearchField() {
+        launch(["-CraFakeSuggestions", "YES"])
+        let field = app.textFields["search-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.typeText("cra-easel:old-demo\n")
+        XCTAssertTrue(field.exists)
+        XCTAssertEqual(field.value as? String, "cra-easel:old-demo")
+        XCTAssertFalse(app.staticTexts["cra-easel:old-demo"].exists)
+        XCTAssertFalse(app.staticTexts["cra-easel:old-demo 1"].exists)
+    }
+
     // promise: #505
     /// Typing shows the typed text as the first row, and Go opens it in a new tab.
     func testTypingAnAddressAndGoOpensThePage() {
@@ -1968,7 +1995,7 @@ final class SpacesTests: BrowserTestCase {
     // promise: #465
     /// A sidebar.json as the Mac writes it into the sync folder shows its Spaces: dates as ISO 8601
     /// text (build 616 read them as numbers and showed "Sync with Cra for Mac"), and an item kind
-    /// this build doesn't know (here an easel, from a newer Mac) leaves out only that item.
+    /// this build doesn't know leaves out only that item. Older Macs also saved boards as ordinary tabs.
     /// `-CraSyncDir demo` builds its Spaces in memory, so it never reads a file.
     func testTheMacsSyncedFileShowsItsSpaces() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
@@ -1987,7 +2014,8 @@ final class SpacesTests: BrowserTestCase {
         XCTAssertEqual(app.staticTexts["space-title"].firstMatch.label, "Work")
         XCTAssertTrue(app.buttons["space-folder-Projects"].exists)
         XCTAssertTrue(app.buttons["space-tab-Story"].exists)
-        XCTAssertFalse(app.buttons["space-tab-Sketch"].exists, "the unknown easel and its tab are left out")
+        XCTAssertFalse(app.buttons["space-tab-Sketch"].exists, "children of an unknown item stay hidden")
+        XCTAssertFalse(app.buttons["space-tab-My old board"].exists, "retired Mac board tabs stay hidden")
         keep("synced-file")
         app.buttons["space-tab-Inbox"].tap()
         waitForPage("Inbox")
@@ -2088,8 +2116,7 @@ final class SpacesTests: BrowserTestCase {
         XCTAssertEqual(request.folderID, UUID(uuidString: "00000000-0000-0000-0000-0000000000B2"))
     }
 
-    /// The Mac's sidebar.json, cut down: one Space with a pinned tab, a folder, an easel (an item
-    /// kind newer than this build) and a Today tab, dates written the Mac's way.
+    /// A Mac sidebar with a pinned page, a folder, a legacy board tab, an unknown item and a Today tab.
     static let macSidebar = #"""
     {
       "version": 3,
@@ -2106,7 +2133,7 @@ final class SpacesTests: BrowserTestCase {
         {"id": "00000000-0000-0000-0000-0000000000F1", "children": [], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "data": {"container": {"_0": {"favorites": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F2", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
-         "children": ["00000000-0000-0000-0000-0000000000B1", "00000000-0000-0000-0000-0000000000B2", "00000000-0000-0000-0000-0000000000E1"],
+         "children": ["00000000-0000-0000-0000-0000000000B1", "00000000-0000-0000-0000-0000000000B2", "00000000-0000-0000-0000-0000000000EA", "00000000-0000-0000-0000-0000000000E1"],
          "data": {"container": {"_0": {"pinned": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F3", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "children": ["00000000-0000-0000-0000-0000000000D1"],
@@ -2122,6 +2149,9 @@ final class SpacesTests: BrowserTestCase {
         {"id": "00000000-0000-0000-0000-0000000000B3", "parentID": "00000000-0000-0000-0000-0000000000B2",
          "children": [], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "data": {"tab": {"_0": {"url": "https://docs.example", "savedURL": "https://docs.example", "savedTitle": "Docs", "muted": false}}}},
+        {"id": "00000000-0000-0000-0000-0000000000EA", "parentID": "00000000-0000-0000-0000-0000000000F2",
+         "title": "My old board", "children": [], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
+         "data": {"tab": {"_0": {"url": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedURL": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedTitle": "My old board", "muted": false}}}},
         {"id": "00000000-0000-0000-0000-0000000000E1", "parentID": "00000000-0000-0000-0000-0000000000F2", "title": "Sketches",
          "children": ["00000000-0000-0000-0000-0000000000E3"], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "data": {"easel": {"_0": {"canvasID": "00000000-0000-0000-0000-0000000000E9"}}}},

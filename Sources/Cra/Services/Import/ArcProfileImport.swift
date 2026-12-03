@@ -19,6 +19,11 @@ enum ArcProfileImport {
             }
             handle = connection
             sqlite3_busy_timeout(handle, 5000)
+            let status = sqlite3_create_function_v2(handle, "retired_board_url", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil, { context, _, values in
+                guard let text = sqlite3_value_text(values?[0]) else { sqlite3_result_int(context, 0); return }
+                sqlite3_result_int(context, AppLinks.isRetiredEaselURL(String(cString: text)) ? 1 : 0)
+            }, nil, nil, nil)
+            guard status == SQLITE_OK else { throw Failure.database }
         }
         deinit { sqlite3_close(handle) }
 
@@ -88,9 +93,10 @@ enum ArcProfileImport {
         let duration = columns.contains("visit_duration") ? "visit_duration" : "0"
         try db.execute("""
             BEGIN;
-            CREATE TABLE pages AS SELECT id,url,title,visit_count,typed_count,hidden FROM arc.urls;
-            CREATE TABLE events AS SELECT id,url,visit_time,transition,from_visit,\(opener) AS opener,\(duration) AS duration FROM arc.visits;
+            CREATE TABLE pages AS SELECT id,url,title,visit_count,typed_count,hidden FROM arc.urls WHERE NOT retired_board_url(url);
             CREATE UNIQUE INDEX page_ids ON pages(id);
+            CREATE TABLE events AS SELECT id,url,visit_time,transition,from_visit,\(opener) AS opener,\(duration) AS duration
+              FROM arc.visits WHERE url IN (SELECT id FROM pages);
             COMMIT;
             """)
         let count = Int(SQLite.rows(db.handle, "SELECT COUNT(*) AS n FROM events").first?["n"] as? Int64 ?? 0)
@@ -156,14 +162,16 @@ enum ArcProfileImport {
             for row in definitions { if let sql = row["sql"] as? String { try db.execute(sql) } }
             try db.execute("INSERT INTO meta SELECT * FROM model.meta WHERE key IN ('version','last_compatible_version')")
         }
+        // A pending batch can predate the retirement of board links.
         try db.execute("""
+            CREATE TEMP VIEW import_pages AS SELECT * FROM incoming.pages WHERE NOT retired_board_url(url);
             INSERT INTO urls(url,title,visit_count,typed_count,last_visit_time,hidden)
-              SELECT p.url,p.title,0,0,0,p.hidden FROM incoming.pages p
+              SELECT p.url,p.title,0,0,0,p.hidden FROM import_pages p
               WHERE NOT EXISTS(SELECT 1 FROM urls u WHERE u.url=p.url);
             CREATE TEMP TABLE matched AS
               SELECT e.id,e.visit_time,e.transition,e.duration,e.from_visit,e.opener,u.id AS local_url,
                      ROW_NUMBER() OVER(PARTITION BY u.id,e.visit_time,e.transition ORDER BY e.id) AS occurrence
-              FROM incoming.events e JOIN incoming.pages p ON p.id=e.url JOIN urls u ON u.url=p.url;
+              FROM incoming.events e JOIN import_pages p ON p.id=e.url JOIN urls u ON u.url=p.url;
             CREATE TEMP TABLE coordinates AS SELECT DISTINCT local_url,visit_time,transition FROM matched;
             CREATE TEMP VIEW local_events AS
               SELECT v.id,v.url,v.visit_time,v.transition,

@@ -109,9 +109,8 @@ final class JSONStore<T: Codable> {
         }
     }
 
-    /// Writes `data` over the file at `url` atomically, the copy it replaces kept as `<name>.bak`. Every save does,
-    /// and sync when it writes an easel's file.
-    static func replace(_ url: URL, with data: Data) throws {
+    /// Saves atomically and keeps the previous contents in `<name>.bak`.
+    private static func replace(_ url: URL, with data: Data) throws {
         let fm = FileManager.default
         let bak = url.appendingPathExtension("bak")
         if fm.fileExists(atPath: url.path) {

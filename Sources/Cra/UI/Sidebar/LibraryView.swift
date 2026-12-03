@@ -44,7 +44,7 @@ final class LibraryView: NSView {
         self.favicons = favicons
         list = LibraryListView(page: page, store: store, actions: actions, favicons: favicons)
         list.incognito = ui.isIncognito
-        // An incognito window's Library has Media, Downloads and Easels only, as Arc's (#942).
+        // An incognito window's Library has Media and Downloads only (#942).
         rail = LibraryRailView(pages: LibraryPage.offered(incognito: ui.isIncognito))
         super.init(frame: .zero)
         rail.onPick = { actions.showLibrary($0) }
@@ -386,7 +386,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     enum Row {
         case header(String)
         case media([MediaLibrary.File])
-        case easels([EaselEntry])
         case boost(Boost)
         case download(DownloadHistory.Listed)
         case archived(ArchivedItem)
@@ -471,9 +470,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         table.headerView = nil
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
-        // An easel's tile grows past its row under the pointer (EaselTileHover); the list's own
-        // edge still clips what scrolls out.
-        table.clipsToBounds = false
         table.selectionHighlightStyle = .none
         table.style = .plain
         table.usesAutomaticRowHeights = false
@@ -512,9 +508,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             _ = DownloadHistory.shared.thumbnails.count
             _ = MediaScanner.shared.files
             _ = BoostStore.shared.boosts
-            // An easel made, renamed or deleted, or a capture sent to one (it was only the archive
-            // changing, when a tab closed, that brought a new easel onto the page).
-            _ = EaselFiles.Changes.shared.count
             _ = store.settings.mediaLibraryEnabled
             _ = store.settings.mediaFolders
         } onChange: { [weak self] in
@@ -564,16 +557,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             // Arc's words.
             empty.show(symbol: "arrow.down.circle", title: all.isEmpty ? String(localized: "Nothing here yet!") : String(localized: "No matches"),
                        detail: all.isEmpty ? String(localized: "Come back after you’ve found some cool stuff to save.") : nil)
-        case .easels:
-            var all = EaselFiles.all().map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
-            all += ArcEaselArchive.collections(in: AppPaths.file(ArcEaselArchive.folderName)).map {
-                EaselEntry(id: $0.id, title: String(localized: "\($0.title) (Read-Only)"), edited: $0.date, archiveIndex: $0.index)
-            }
-            let entries = all.filter { needle.isEmpty || $0.title.lowercased().contains(needle) }.sorted { $0.edited > $1.edited }
-            out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
-            // Arc's empty Easels page: "Out of ideas!"
-            empty.show(symbol: "pencil.and.scribble", title: all.isEmpty ? String(localized: "Out of ideas!") : String(localized: "No matches"),
-                       detail: all.isEmpty ? String(localized: "Choose File ▸ New Easel to create a new Easel.") : nil)
         case .boosts:
             let all = BoostStore.shared.boosts
             let shown = needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) || $0.host.contains(needle) }
@@ -663,7 +646,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         // 10.5 pt to a boost's card, 15 pt to the first media tile's; a day header brings its own.
         let gap: CGFloat
         switch rows.first {
-        case .media?, .easels?: gap = 15
+        case .media?: gap = 15
         case .header?, nil: gap = 0
         default: gap = 10
         }
@@ -674,19 +657,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             host.frame = NSRect(x: 0, y: 0, width: w, height: h)
             top = h + 4
         }
-        // An easel's tile grows under the pointer (EaselTileHover). The list starts that much higher
-        // with its first row where it was, so the top row's tiles aren't cut off by the list's edge.
-        var room: CGFloat = 0
-        if case .easels? = rows.first { room = EaselTileHover.overhang(side: MediaGridMetrics.tile(width: w)) }
-        scroll.frame = NSRect(x: 0, y: top + gap - room, width: w, height: max(0, bounds.height - top - gap + room))
-        if scroll.contentInsets.top != room {
-            let atTop = scroll.contentView.bounds.minY <= -scroll.contentInsets.top + 0.5
-            scroll.contentInsets.top = room
-            if atTop {
-                scroll.contentView.scroll(to: NSPoint(x: 0, y: -room))
-                scroll.reflectScrolledClipView(scroll.contentView)
-            }
-        }
+        scroll.frame = NSRect(x: 0, y: top + gap, width: w, height: max(0, bounds.height - top - gap))
         table.tableColumns.first?.width = w
         if w != gridWidth {
             gridWidth = w
@@ -842,7 +813,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         if case .header = rows[row] { return 40 }
         // The list's own width: the table may not have its width yet when this is first asked.
         if case .media = rows[row] { return MediaGridMetrics.rowHeight(width: bounds.width) }
-        if case .easels = rows[row] { return MediaGridMetrics.rowHeight(width: bounds.width) }
         return 56
     }
 
@@ -863,20 +833,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                 _ = store.createTab(url: "https://\(b.host)/", select: true)
                 actions.closeLibrary()
             }
-            return v
-        case .easels(let entries):
-            let v = tableView.makeView(withIdentifier: .init("easels"), owner: nil) as? EaselRowCell ?? EaselRowCell()
-            v.identifier = .init("easels")
-            v.open = { [weak self] e in
-                // Arc opens an easel picked here in Peek (its ⤢ makes it a tab); the Library stays.
-                guard let self, let main = self.window?.windowController as? MainWindowController,
-                      let app = NSApp.delegate as? AppDelegate else { return }
-                app.openPeek(url: e.archiveIndex?.absoluteString ?? Easel(id: e.id).url, over: main)
-                CraLog.note("easel opens in Peek")
-            }
-            v.share = { [weak self, actions] e in EaselShare.share(e.id, over: self?.window, toast: actions.showToast) }
-            v.delete = { [weak self] e in self?.deleteEasel(e) }
-            v.show(entries, ink: colors.isDark ? .white : .black)
             return v
         case .media(let files):
             let v = tableView.makeView(withIdentifier: .init("media"), owner: nil) as? MediaRowCell ?? MediaRowCell()
@@ -907,26 +863,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
 
-    /// Library ▸ Easels ▸ Delete: asked first (its drawing and pictures go), its tabs close.
-    private func deleteEasel(_ e: EaselEntry) {
-        guard let window = window ?? AppDialog.parentWindow else { return }
-        let dialog = AppDialog.easelDeletion()
-        dialog.present(over: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, let self, let app = NSApp.delegate as? AppDelegate else { return }
-            if e.archiveIndex != nil {
-                let folder = AppPaths.file(ArcEaselArchive.folderName).appendingPathComponent(e.id.uuidString)
-                do { try FileManager.default.trashItem(at: folder, resultingItemURL: nil) }
-                catch { self.actions.showToast(error.localizedDescription) }
-                self.reload()
-                return
-            }
-            app.closeEasel(e.id, closingTabs: self.actions.closeTab)
-            EaselFiles.delete(e.id)
-            CraLog.note("easel deleted")
-            self.reload()
-        }
-    }
-
     /// The boost's site icon: the site's own, else that of a tab on it (icons are kept per page).
     private func boostIcon(_ b: Boost) -> NSImage? {
         if let i = favicons.image(for: "https://\(b.host)/") { return i }
@@ -948,7 +884,7 @@ extension LibraryListView: NSMenuDelegate {
         let row = table.menuRow
         guard rows.indices.contains(row) else { return }
         switch rows[row] {
-        case .header, .media, .easels: break
+        case .header, .media: break
         case .boost(let b) where BuiltInBoosts.isBuiltIn(b.id):
             // Cra's own Boosts (BuiltInBoosts) keep their name and stay: turning one off is all there is.
             MenuItems.add(menu, b.enabled ? String(localized: "Turn Off") : String(localized: "Turn On")) {

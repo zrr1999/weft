@@ -94,11 +94,6 @@ enum SidebarMenus {
         add(menu, action: "copyURL", String(localized: "Copy Link")) { copy(CleanURL.withoutTrackers(tab.url)) }
         let web = URL(string: CleanURL.withoutTrackers(tab.url)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
         if let web { SharePicker.addMenu(to: menu, url: web) }
-        // Arc's Share on an easel copied an arc.net link; Cra's carries the easel after its # (EaselShare).
-        if let easel = Easel.id(fromURL: tab.url) {
-            let toast = list.actions.showToast
-            add(menu, String(localized: "Share Easel…")) { EaselShare.share(easel, over: list.window, toast: toast) }
-        }
         menu.addItem(.separator())
         changeIconItems(menu, id, custom: tab.customIconKey, list: list)
         add(menu, action: "renameTab", String(localized: "Rename…")) { ui.renamingID = id }
@@ -182,7 +177,7 @@ enum SidebarMenus {
         let store = list.store, ui = list.ui, actions = list.actions
         let menu = menu()
         let tabs = ids.compactMap { id in store.item(id)?.tab.map { (id, $0) } }
-        let picks = PickedTabsMenu.Picks(count: ids.count, anyEasel: tabs.contains { Easel.id(fromURL: $0.1.url) != nil },
+        let picks = PickedTabsMenu.Picks(count: ids.count,
                                          clickedInToday: !store.isPinned(clicked),
                                          allMuted: !tabs.isEmpty && tabs.allSatisfy { $0.1.muted },
                                          anySound: tabs.contains { $0.1.muted || ui.audibleTabIDs.contains($0.0) },

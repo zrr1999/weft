@@ -498,8 +498,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             runtimes[previous]?.hiddenAt = clock.now
             // Where the page was scrolled to goes with its history.
             saveHistory(previous)
-            if tabIDs.contains(where: { !visibleTabIDs.contains($0) && isSplitCopy($0, of: previous) }) {
-                hibernate(previous)
+            if let copy = tabIDs.first(where: { !visibleTabIDs.contains($0) && isSplitCopy($0, of: previous) }) {
+                if !handOver(previous, to: copy) { hibernate(previous) }
             } else if autoPictureInPicture {
                 runtimes[previous]?.lastShownSpaceID = currentSpace
                 leaveTab(previous)
@@ -621,10 +621,10 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     /// Asks the page for its back and forward list and saves it as the tab's (PageHistory, #273),
     /// as Chrome's session service and Arc keep it: Chromium's serialized entries, or WKWebView's
-    /// interactionState. Incognito pages and easels keep none; a page with nothing committed
+    /// interactionState. Incognito pages keep none; a page with nothing committed
     /// leaves the last saved list. `now` writes before `completion` (quit).
     func saveHistory(_ id: UUID, now: Bool = false, completion: (() -> Void)? = nil) {
-        guard let rt = runtimes[id], !rt.browser.isIncognito, PageEngines.savesHistory(rt.browser), rt.browser.isCreated,
+        guard let rt = runtimes[id], !rt.browser.isIncognito, rt.browser.isCreated,
               !rt.browser.isClosed, store.item(id)?.isTab == true else { completion?(); return }
         rt.historyWork?.cancel()
         rt.historyWork = nil
@@ -1222,6 +1222,25 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     private func isSplitCopy(_ paneID: UUID, of tabID: UUID) -> Bool {
         guard let split = store.splitContaining(paneID), !split.children.contains(tabID) else { return false }
         return store.paneID(for: tabID, in: split) == paneID
+    }
+
+    /// A split's copy of a pinned tab, coming on screen without a page of its own, takes over the pinned tab's live
+    /// page (SplitCopyPage, GitHub #1113): its back/forward list, sessionStorage and a sign-in only the page holds go
+    /// with it, and a video plays on, as in Arc. The pinned tab is left without a page, as a slept one that closed,
+    /// and loads again when it is selected. Otherwise false, and the pinned tab's page sleeps or stays (`hibernate`).
+    private func handOver(_ tabID: UUID, to copyID: UUID) -> Bool {
+        let page = runtimes[tabID].map { rt in
+            (live: !rt.discarded && rt.browser.isCreated && !rt.browser.isClosed, pictureInPicture: rt.browser.isInPictureInPicture)
+        }
+        guard SplitCopyPage.decide(copyHasPage: runtimes[copyID] != nil, pinnedPage: page) == .handOver,
+              let rt = release(tabID) else { return false }
+        redirectStates[tabID] = nil
+        sleptTabs.insert(tabID)
+        Perf.count(.tabSlept, TabSleepPolicy.Reason.splitCopy.rawValue)
+        log(tabID, "hands its page to its split copy")
+        adopt(rt.browser, for: copyID, from: "its pinned tab's")
+        delegate?.browserManagerDidUpdate(tabID)
+        return true
     }
 
     /// A pinned tab whose page the split's copy now shows (⌥Return in the command bar on a pinned
@@ -1941,7 +1960,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// and is left alone (#846).
     private func applyBoostCanvasFallback(_ needed: Bool, in browser: CraBrowser) {
         guard let id = tabID(of: browser), let rt = runtimes[id],
-              !(browser is NativePage), PageEngines.engine(of: browser) == .chromium else { return }
+              PageEngines.engine(of: browser) == .chromium else { return }
         guard needed else {
             if rt.boostCanvasFallbackOn {
                 adopt("", as: "__craBoostCanvas", in: browser)
@@ -2079,7 +2098,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     }
 
     /// The page's toolbar colour: ToolbarSampler's reading (engines no longer pass theme-color
-    /// here), or an Easel's fixed bar.
+    /// here).
     func browser(_ browser: CraBrowser, didReportThemeColor hex: String) {
         // The blank document a discard leaves answers the load end's probe with white (#237).
         guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
@@ -2440,7 +2459,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// Asked again whenever the page's address changes or it finishes loading; a newer ask takes
     /// an older one's place in the page, and a page that navigates away ends its own.
     private func watchProtectedVideo(_ id: UUID, _ browser: CraBrowser) {
-        guard let rt = runtimes[id], rt.browser === browser, !(browser is NativePage), PageEngines.engine(of: browser) == .chromium,
+        guard let rt = runtimes[id], rt.browser === browser, PageEngines.engine(of: browser) == .chromium,
               PageEngines.sites.mixedSite(for: browser.currentURL) != nil else { return }
         rt.protectedVideoWatch &+= 1
         let watch = rt.protectedVideoWatch
@@ -2566,7 +2585,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// page, so nothing polls. Asked again whenever the page's address changes or it finishes
     /// loading; a newer ask takes an older one's place, and a page that navigates away ends its own.
     private func watchWidevineFailure(_ id: UUID, _ browser: CraBrowser) {
-        guard let rt = runtimes[id], rt.browser === browser, !(browser is NativePage), PageEngines.engine(of: browser) == .chromium,
+        guard let rt = runtimes[id], rt.browser === browser, PageEngines.engine(of: browser) == .chromium,
               PageEngines.sites.movesWhenWidevineFails(at: browser.currentURL, choices: PageEngines.choices, incognito: browser.isIncognito)
         else { return }
         rt.widevineFailureWatch &+= 1

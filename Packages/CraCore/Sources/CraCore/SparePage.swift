@@ -10,9 +10,9 @@ public enum SparePage {
     public static let refillDelay: TimeInterval = 1
 
     /// Which tabs can take a spare: a Chromium page in a normal profile. A DRM service opens in
-    /// WebKit, an easel is Cra's own canvas, and an incognito page belongs to no profile's spare.
-    public static func canTake(engine: PageEngine, isEasel: Bool, incognito: Bool) -> Bool {
-        engine == .chromium && !isEasel && !incognito
+    /// WebKit, and an incognito page belongs to no profile's spare.
+    public static func canTake(engine: PageEngine, incognito: Bool) -> Bool {
+        engine == .chromium && !incognito
     }
 
     /// The key a profile's spare is kept under (nil is the Default profile).

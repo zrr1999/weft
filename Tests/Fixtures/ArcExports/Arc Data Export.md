@@ -11,6 +11,7 @@
 
 ## Unpinned Tabs
 - [In progress](https://example.com/work)
+- [Old board](easel:private-board)
 
 # Personal
 

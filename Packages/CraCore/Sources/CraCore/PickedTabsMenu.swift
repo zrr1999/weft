@@ -1,28 +1,5 @@
 import Foundation
 
-/// The sidebar's menu for several tabs picked with ⌘/⇧-click (GitHub #356), row for row as Arc
-/// draws it. Read over Accessibility in Arc 1.17x on 11 Nov 2026 with Today tabs, a pinned tab and
-/// an Easel among the picks (the issue's screenshot was an older Arc, with Copy URLs ⇧⌘C first):
-///
-///     Tabs                                An Easel among them
-///     Copy Links, Share 2 Items…          Copy Links, Share 3 Items…
-///     ──                                  ──
-///     Change Icon… (dimmed), Mute         Open in Split View, Move to ▸, New Folder with 3 Items
-///     ──                                  ──
-///     Open in Split View, Duplicate,      Archive Items
-///     Move to ▸, New Folder with 2 Items
-///     ──
-///     Archive Tabs, Archive Tabs Below (dimmed; only on a Today row)
-///
-/// A pinned pick changes nothing but Archive Tabs Below, which shows only when the row clicked is
-/// in Today; Archive Tabs archives the pinned picks too, without asking. With five or more picks
-/// Open in Split View stays, dimmed. Move to ▸ lists the spaces, the picks' own one checked, then
-/// New Space…. Mute is dimmed with nothing playing and acts once a pick plays sound; after it the
-/// row says Unmute (Arc, 12 Nov 2026, a tab playing a tone). Share 2 Items… copies a link anyone
-/// can open: Arc first asks ("Send this Folder to anyone, on any browser", Copy Link to Folder),
-/// keeps the folder on arc.net and says "Copied Folder URL"; Cra's link carries it after its #
-/// (FolderShareLink.picked). Copy Links copies what ⇧⌘C does with tabs picked, every link one per
-/// line (#322). Rows are identifiers; `title` names them.
 public enum PickedTabsMenu {
     public static let sections: [[String]] = [
         ["copyLinks", "share"],
@@ -38,8 +15,6 @@ public enum PickedTabsMenu {
     /// What the menu is opened on.
     public struct Picks: Equatable, Sendable {
         public var count: Int
-        /// Whether an Easel is among the picks: Arc then leaves out the tab-only rows.
-        public var anyEasel: Bool
         /// Whether the row right-clicked is in Today (Archive Tabs Below shows only there).
         public var clickedInToday: Bool
         /// Whether every pick is muted already, so the row unmutes them.
@@ -51,10 +26,9 @@ public enum PickedTabsMenu {
         /// The most panes a split holds (`SplitPaneLimit`).
         public var paneLimit: Int
 
-        public init(count: Int, anyEasel: Bool = false, clickedInToday: Bool = true, allMuted: Bool = false,
+        public init(count: Int, clickedInToday: Bool = true, allMuted: Bool = false,
                     anySound: Bool = false, anyInSplit: Bool = false, paneLimit: Int = PickedTabsMenu.maxPanes) {
             self.count = count
-            self.anyEasel = anyEasel
             self.clickedInToday = clickedInToday
             self.allMuted = allMuted
             self.anySound = anySound
@@ -65,8 +39,7 @@ public enum PickedTabsMenu {
 
     public static func shows(_ id: String, for picks: Picks) -> Bool {
         switch id {
-        case "changeIcon", "mute", "duplicate": !picks.anyEasel
-        case "archiveBelow": !picks.anyEasel && picks.clickedInToday
+        case "archiveBelow": picks.clickedInToday
         case "openInSplitView": picks.count >= 2 && !picks.anyInSplit
         default: true
         }
@@ -94,7 +67,7 @@ public enum PickedTabsMenu {
         case "duplicate": String(localized: "Duplicate")
         case "moveTo": String(localized: "Move to")
         case "newFolder": String(localized: "New Folder with \(n) Items")
-        case "archive": picks.anyEasel ? String(localized: "Archive Items") : String(localized: "Archive Tabs")
+        case "archive": String(localized: "Archive Tabs")
         case "archiveBelow": String(localized: "Archive Tabs Below")
         default: id
         }

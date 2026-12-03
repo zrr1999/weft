@@ -171,7 +171,7 @@ struct ExportedFileStep: View {
     @State private var dropTargeted = false
 
     private var isSafari: Bool { model.source?.kind == .safari }
-    /// A bookmarks .html file from any browser (#928).
+    /// Bookmarks HTML from any browser (#928), or Arc's sidebar Markdown.
     private var isBookmarksFile: Bool { model.source?.kind == .bookmarksFile }
     private var browser: String { model.source?.name ?? "Firefox" }
     private var fileKind: DropWell.FileKind { isSafari ? .zip : isBookmarksFile ? .bookmarks : .csv }
@@ -181,7 +181,7 @@ struct ExportedFileStep: View {
             BackLink(c: c) { model.go(.source) }
             StepHeader(title: isSafari ? String(localized: "Import from Safari") : isBookmarksFile ? String(localized: "Import bookmarks or an Arc export") : String(localized: "Import \(browser) passwords"),
                        subtitle: isSafari ? String(localized: "Open Safari and follow these steps to import your passwords, history, and bookmarks.")
-                           : isBookmarksFile ? String(localized: "Choose a bookmarks HTML file, Arc Data Export.md for Spaces, or an Arc Easels ZIP for the Library.")
+                           : isBookmarksFile ? String(localized: "Choose a bookmarks HTML file or Arc Data Export.md to restore your Spaces.")
                            : String(localized: "In \(browser), open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here."), c: c)
             VStack(alignment: .leading, spacing: 10) {
                 if isSafari {
@@ -220,7 +220,7 @@ struct ExportedFileStep: View {
         panel.canChooseDirectories = isSafari
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = isSafari ? [.zip, .folder] : isBookmarksFile ? [.html, .zip, UTType(filenameExtension: "md") ?? .plainText, UTType(filenameExtension: "markdown") ?? .plainText] : [.commaSeparatedText]
+        panel.allowedContentTypes = isSafari ? [.zip, .folder] : isBookmarksFile ? [.html, UTType(filenameExtension: "md") ?? .plainText, UTType(filenameExtension: "markdown") ?? .plainText] : [.commaSeparatedText]
         panel.prompt = isBookmarksFile ? String(localized: "Choose File") : String(localized: "Choose .\(fileKind.rawValue) file")
         if panel.runModal() == .OK, let url = panel.url { model.readExport(url) }
     }

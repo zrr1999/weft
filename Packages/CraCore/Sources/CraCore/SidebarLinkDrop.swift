@@ -45,19 +45,27 @@ public enum SidebarLinkDrop {
     public static func tab(from items: [Item], search: ((String) -> String)? = nil) -> Tab? {
         for item in items {
             if let file = item.file.flatMap(shownFile) { return Tab(url: file, title: "") }
-            if let url = item.url.flatMap(Easel.webAddress) {
+            if let url = item.url.flatMap(webAddress) {
                 let name = (item.name ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
                 return Tab(url: url, title: name == url ? "" : name)
             }
-            if let url = item.text.flatMap(Easel.webAddress) { return Tab(url: url, title: "") }
+            if let url = item.text.flatMap(webAddress) { return Tab(url: url, title: "") }
         }
         guard let search, !items.contains(where: { $0.url != nil || $0.file != nil }),
               let query = items.lazy.compactMap({ $0.text.map(searchText) }).first(where: { !$0.isEmpty }),
               !query.contains("://"), !query.lowercased().hasPrefix("javascript:") else { return nil }
         // As the address bar reads typed text: an address without its scheme (example.com/news) opens as itself.
         // A path is searched for, not opened: dropped text never opens a file (#900).
-        if TypedURL.looksLikeURL(query, filePaths: false) { return Easel.webAddress(TypedURL.fromInput(query)).map { Tab(url: $0, title: "") } }
+        if TypedURL.looksLikeURL(query, filePaths: false) { return webAddress(TypedURL.fromInput(query)).map { Tab(url: $0, title: "") } }
         return Tab(url: search(query), title: "")
+    }
+
+    /// An address someone pasted or dropped, as a web address, or nil when it isn't one.
+    private static func webAddress(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.contains(where: \.isWhitespace), let u = URL(string: t),
+              let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https", u.host?.isEmpty == false else { return nil }
+        return t
     }
 
     /// Dropped text as one search: its words on one line, at most 512 characters.
