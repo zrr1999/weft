@@ -118,7 +118,9 @@ case "$command" in
     server=$!
     trap 'kill "$server" 2>/dev/null || true; rm -f "$server_log"; rm -rf "$tls_dir"' EXIT
     base=""
-    for _ in $(seq 100); do
+    # A cold runner can take time to schedule Python after the first simulator boot.
+    deadline=$((SECONDS + 60))
+    while (( SECONDS < deadline )); do
       base="$(sed -n 's#^Popup fixtures: \(http://[^/]*\)/source$#\1#p' "$server_log")"
       [ -z "$base" ] || break
       kill -0 "$server" 2>/dev/null || break
