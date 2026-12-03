@@ -63,6 +63,24 @@ Build weft locally on macOS or for iPhone using the [build instructions](#build-
 
 Cra publishes its [upstream roadmap](https://crabrowser.app/roadmap).
 
+## Window sync and Space recovery on Mac
+
+Choose **Spaces ▸ Open Space in Synced Window** to continue on the same tab or split in another window.
+Both windows share the sidebar and the live page. You can then select a different tab or Space in either window.
+
+**Spaces ▸ Save Space Version** saves the current Space to this Mac. Weft also checks for changes at launch,
+every 30 minutes and on quit, and saves a version before clearing Today or deleting a Space. Each Space keeps
+up to 48 distinct versions from the last seven days. Blank and incognito windows have their own sidebars and
+stay outside this history.
+
+Use **Spaces ▸ Restore Space Version…** to choose a Space and a time, preview the tabs, and open a new copy.
+Deleted Spaces appear in the same picker. The copy keeps its profile, folders and split layout. Live folders
+restore as folders containing their saved tabs. With shared Favorites enabled, the saved favorites appear
+in a pinned **Recovered Favorites** folder in the copy. Clearing browsing history removes versions saved in
+the chosen time range.
+
+![Space recovery preview in Simplified Chinese](docs/screenshots/weft-space-history-zh-hans.png)
+
 ## Import
 
 On first launch, or later from weft ▸ Import from Arc or Dia…, weft brings over:

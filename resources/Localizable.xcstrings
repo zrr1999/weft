@@ -6584,6 +6584,28 @@
         }
       }
     },
+    "Couldn’t Read Space History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取空间历史版本"
+          }
+        }
+      }
+    },
+    "Couldn’t Save Space Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存空间版本"
+          }
+        }
+      }
+    },
     "Couldn’t Save the Page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10008,6 +10030,17 @@
         }
       }
     },
+    "Horizontal Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右分屏"
+          }
+        }
+      }
+    },
     "Hostnames are looked up in plain text by the network’s own resolver." : {
       "localizations" : {
         "zh-Hans" : {
@@ -13419,6 +13452,17 @@
         }
       }
     },
+    "No Saved Versions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无已保存的版本"
+          }
+        }
+      }
+    },
     "No block list is in use." : {
       "localizations" : {
         "zh-Hans" : {
@@ -14397,6 +14441,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开源许可"
+          }
+        }
+      }
+    },
+    "Open Space in Synced Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在同步窗口中打开空间"
           }
         }
       }
@@ -16925,6 +16980,28 @@
         }
       }
     },
+    "Recovered Favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复的收藏"
+          }
+        }
+      }
+    },
+    "Recovered – %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复的空间 · %@"
+          }
+        }
+      }
+    },
     "Rectangle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17677,6 +17754,28 @@
         }
       }
     },
+    "Restore Space Version…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复空间历史版本…"
+          }
+        }
+      }
+    },
+    "Restore as New Space" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复为新空间"
+          }
+        }
+      }
+    },
     "Resume Download" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17867,6 +17966,17 @@
         }
       }
     },
+    "Save Space Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存空间版本"
+          }
+        }
+      }
+    },
     "Save a click! Hover your mouse over a Folder, Pinned, or Favorited tab to quickly preview what you need from that site!" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17947,6 +18057,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已保存"
+          }
+        }
+      }
+    },
+    "Saved Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存时间"
+          }
+        }
+      }
+    },
+    "Saved favorites will appear in a pinned folder in the new space." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的收藏将放在新空间的固定文件夹中。"
           }
         }
       }
@@ -19848,6 +19980,39 @@
         }
       }
     },
+    "Space History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间历史版本"
+          }
+        }
+      }
+    },
+    "Space Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间预览"
+          }
+        }
+      }
+    },
+    "Space Version Saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存空间版本"
+          }
+        }
+      }
+    },
     "Space header" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21545,6 +21710,17 @@
         }
       }
     },
+    "This Space Version Is Unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此空间版本已不可用"
+          }
+        }
+      }
+    },
     "This Space will start fresh in your brand new Profile, signed out of every website." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23003,6 +23179,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用户名"
+          }
+        }
+      }
+    },
+    "Vertical Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下分屏"
           }
         }
       }

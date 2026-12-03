@@ -1,0 +1,52 @@
+# Two normal windows can work in the same Space, with one live page and independent selections.
+budget rss=1100 stalls50=40
+pace 0.4
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+cra://open?url=${PAGE}?n=original
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.weftDraft='unsaved text'","returnByValue":true}
+cra://debug?menuRows=Spaces&label=versions
+expect-log menu rows versions: .*Open Space in Synced Window\|Save Space Version\|Restore Space Version…
+cra://debug?menuPress=Spaces/Open%20Space%20in%20Synced%20Window
+wait 1
+cra://debug?browserWindows=mirrored
+expect-log browser windows mirrored: count=2
+expect-log browser windows mirrored: .*open=.*n=original page=1 .*commandBar=0 .*active=1
+expect-log browser windows mirrored: .*open=.*n=original page=0 .*commandBar=0 .*active=0
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'mirrored draft: '+window.weftDraft","returnByValue":true}
+expect-log Cra cdp Runtime\.evaluate → .*mirrored draft: unsaved text
+cra://debug?menuPress=Spaces/Save%20Space%20Version
+cra://open?url=${PAGE}?n=later
+wait 1
+cra://debug?browserWindows=independent
+expect-log browser windows independent: .*tabs=\[[^]]*n=later[^]]*\] open=.*n=original .*active=0
+cra://debug?menuPress=Spaces/Restore%20Space%20Version%E2%80%A6
+wait 1
+cra://debug?spaceRecovery=preview
+expect-log space recovery preview: .*tabs=1
+cra://debug?spaceRecovery=cancel
+cra://debug?browserWindows=cancelled
+expect-log browser windows cancelled: .*space=Personal .*open=.*n=later .*active=1
+cra://action/restoreSpaceVersion
+wait 1
+cra://debug?spaceRecovery=restore
+wait 1
+cra://debug?browserWindows=recovered
+expect-log browser windows recovered: .*space=Recovered – Personal .*tabs=\[[^]]*n=original\] open=.*n=original .*active=1
+expect-log browser windows recovered: .*space=Personal .*tabs=\[[^]]*n=later[^]]*\] .*active=0
+relaunch
+cra://debug?browserWindows=restored
+expect-log browser windows restored: count=2
+expect-log browser windows restored: kind=normal listed=1 tabs=1 open=1 commandBar=0
+expect-log browser windows restored: kind=normal listed=1 tabs=2 open=1 commandBar=0
+
+# A synced window takes both panes of a split, in order, and starts in the focused pane.
+cra://debug?dropSplit=${PAGE}?n=second-pane&link=1&x=0.97&y=0.5
+wait 1
+cra://action/newSyncedWindow
+wait 1
+cra://debug?split=mirrored-panes
+expect-log split mirrored-panes: panes=\S*n=original \| \S*n=second-pane selected=\S*n=second-pane
+cra://debug?browserWindows=three
+expect-log browser windows three: count=3
+expect-log browser windows three: kind=normal listed=1 tabs=[23] open=1 commandBar=0 pages=2

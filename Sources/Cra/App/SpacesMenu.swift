@@ -20,6 +20,10 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(boundItem("newSpace"))
         for id in ["editSpace", "changeProfile", "deleteSpace"] { menu.addItem(boundItem(id)) }
         menu.addItem(.separator())
+        if app.main?.isStandalone == false {
+            for id in ["newSyncedWindow", "saveSpaceVersion", "restoreSpaceVersion"] { menu.addItem(boundItem(id)) }
+            menu.addItem(.separator())
+        }
         menu.addItem(boundItem("nextSpace"))
         menu.addItem(boundItem("previousSpace"))
         menu.addItem(.separator())

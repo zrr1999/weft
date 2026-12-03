@@ -1054,7 +1054,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// a new one. With `url` (a page's Open Link in New Window) the window opens on that page instead.
     /// Returns the window, for AppleScript's `make new window`.
     @discardableResult
-    func openNewWindow(incognito: Bool = false, blank: Bool = false, url: String? = nil) -> MainWindowController {
+    func openNewWindow(incognito: Bool = false, blank: Bool = false, url: String? = nil, mirroring source: UUID? = nil) -> MainWindowController {
         if !incognito, !blank, let hidden = mainWindows.first(where: { !$0.isStandalone }),
            !mainWindows.contains(where: { $0.window?.isVisible == true || $0.window?.isMiniaturized == true }) {
             hidden.showWindow(nil)
@@ -1074,14 +1074,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let fromSpace = main.map { $0.focusedSpaceID } ?? store.focusedSpaceID(window: store.lastNormalWindowID)
         let session = incognito ? store.addIncognitoWindow(frame: frame, profileID: store.profileID(space: fromSpace))
             : blank ? store.addBlankWindow(frame: frame, profileID: store.profileID(space: fromSpace))
-            : store.addWindow(spaceID: store.focusedSpaceID(window: store.lastNormalWindowID), frame: frame)
+            : store.addWindow(spaceID: store.focusedSpaceID(window: source ?? store.lastNormalWindowID), frame: frame, mirroring: source)
         if placement.opensFullScreen { store.updateWindow(session.id) { $0.fullScreen = true } }
         let c = showNewWindow(session)
+        // The controller first drew while the source still owned the page. It can take the live
+        // panes now, even when AppKit doesn't send a key-window transition.
+        if source != nil { c.refresh() }
         if let url { store.createTab(url: url, select: true, window: c.windowID) }
+        let showBar = url == nil && source == nil
         if placement.opensFullScreen {
             // The bar comes up once the window is on its own Space, not on the one it left.
-            c.enterSavedFullScreen(then: url == nil ? { [weak c] in c?.openCommandBar(.newTab) } : nil)
-        } else if url == nil {
+            c.enterSavedFullScreen(then: showBar ? { [weak c] in c?.openCommandBar(.newTab) } : nil)
+        } else if showBar {
             c.openCommandBar(.newTab)
         }
         return c
@@ -4155,6 +4159,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
+            if let action = dict["spaceRecovery"] {
+                guard let panel = main.window?.attachedSheet as? SpaceRecoveryPanel else {
+                    CraLog.note("space recovery \(action): closed"); return
+                }
+                if action == "restore" { panel.confirm() }
+                else if action == "cancel" { panel.cancelOperation(nil) }
+                else { CraLog.note("space recovery \(action): tabs=\(panel.previewTabCount ?? -1)") }
+                return
+            }
             // browserWindows=<label>: each browser window's kind, space, tabs (URLs), open tab and frame (#219, #220),
             // the Library page its sidebar shows (#590) and the profile its pages load in (#954).
             if let label = dict["browserWindows"] {
@@ -4534,7 +4547,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView": return store.selectedTabID != nil
-        case "editSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
+        case "editSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile",
+             "newSyncedWindow", "saveSpaceVersion", "restoreSpaceVersion": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
@@ -5022,6 +5036,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "promoteLittleWindow", "littleWindowOpenInMenu": break  // only meaningful while a little window is key
         case "newTab": main.openCommandBar(.newTab)
         case "newWindow": openNewWindow()
+        case "newSyncedWindow":
+            if !main.isStandalone { openNewWindow(mirroring: main.windowID) }
+        case "saveSpaceVersion":
+            if !main.isStandalone {
+                store.saveSpaceVersion(main.focusedSpaceID) { [weak main] saved in
+                    main?.showToast(saved ? String(localized: "Space Version Saved") : String(localized: "Couldn’t Save Space Version"))
+                }
+            }
+        case "restoreSpaceVersion":
+            if !main.isStandalone { main.showSpaceRecovery() }
         case "newIncognitoWindow": openNewWindow(incognito: true)
         case "newBlankWindow": openNewWindow(blank: true)
         case "editURL": main.openCommandBar(.editURL)

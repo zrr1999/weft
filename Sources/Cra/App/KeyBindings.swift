@@ -275,6 +275,9 @@ final class KeyBindingRegistry {
             KeyAction(id: "nextSplitPane", name: "Switch to Next Split View", section: .view, shortcuts: [], inCommandBar: false),
             KeyAction(id: "previousSplitPane", name: "Switch to Previous Split View", section: .view, shortcuts: [], inCommandBar: false),
             // Spaces
+            KeyAction(id: "newSyncedWindow", name: "Open Space in Synced Window", section: .spaces, shortcuts: [], triggers: ["mirror window"]),
+            KeyAction(id: "saveSpaceVersion", name: "Save Space Version", section: .spaces, shortcuts: [], triggers: ["save session"]),
+            KeyAction(id: "restoreSpaceVersion", name: "Restore Space Version…", section: .spaces, shortcuts: [], triggers: ["recover space", "restore session"]),
             KeyAction(id: "nextSpace", name: "Next Space", section: .spaces, shortcuts: [Shortcut(Shortcut.right, cmdOpt)], inCommandBar: false),
             KeyAction(id: "previousSpace", name: "Previous Space", section: .spaces, shortcuts: [Shortcut(Shortcut.left, cmdOpt)], inCommandBar: false),
             KeyAction(id: "editSpace", name: "Edit Space…", section: .spaces, shortcuts: [], triggers: ["theme", "color", "emoji", "edit space"]),
