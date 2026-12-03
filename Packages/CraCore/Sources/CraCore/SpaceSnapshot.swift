@@ -59,6 +59,32 @@ public struct SpaceSnapshot: Codable, Equatable {
         }
     }
 
+    public struct Preview {
+        public struct Row {
+            public let item: SidebarItem
+            /// Indentation within its section. A direct child of a container sits at the leading edge.
+            public let depth: Int
+        }
+
+        public fileprivate(set) var rows: [Row] = []
+        public fileprivate(set) var tabCount = 0
+        public fileprivate(set) var splitCount = 0
+    }
+
+    public var preview: Preview {
+        var preview = Preview()
+        var childDepth: [UUID: Int] = [:]
+        for item in items {
+            if item.container != nil && item.children.isEmpty { continue }
+            let depth = item.parentID.flatMap { childDepth[$0] } ?? 0
+            if !item.children.isEmpty { childDepth[item.id] = item.container == nil ? depth + 1 : 0 }
+            preview.rows.append(.init(item: item, depth: depth))
+            if item.isTab { preview.tabCount += 1 }
+            if item.isSplit { preview.splitCount += 1 }
+        }
+        return preview
+    }
+
     public struct Restored {
         public let space: Space
         public let items: [SidebarItem]

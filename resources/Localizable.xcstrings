@@ -1190,6 +1190,28 @@
         }
       }
     },
+    "%lld split view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个分屏"
+          }
+        }
+      }
+    },
+    "%lld split views" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个分屏"
+          }
+        }
+      }
+    },
     "%lld tab" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9178,6 +9200,17 @@
         }
       }
     },
+    "Focused pane %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "焦点位于第 %lld 个窗格，共 %lld 个"
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11348,6 +11381,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍后"
+          }
+        }
+      }
+    },
+    "Latest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新"
           }
         }
       }
@@ -18061,13 +18105,13 @@
         }
       }
     },
-    "Saved Version" : {
+    "Saved Versions" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存时间"
+            "value" : "已保存的版本"
           }
         }
       }
@@ -18458,6 +18502,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已选中"
+          }
+        }
+      }
+    },
+    "Selected Tab" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中的标签页"
           }
         }
       }
@@ -21939,6 +21994,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此标签页正在使用摄像头或麦克风"
+          }
+        }
+      }
+    },
+    "This version has no tabs or folders." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个版本没有标签页或文件夹。"
           }
         }
       }

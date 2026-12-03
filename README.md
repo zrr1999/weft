@@ -73,13 +73,18 @@ every 30 minutes and on quit, and saves a version before clearing Today or delet
 up to 48 distinct versions from the last seven days. Blank and incognito windows have their own sidebars and
 stay outside this history.
 
-Use **Spaces ▸ Restore Space Version…** to choose a Space and a time, preview the tabs, and open a new copy.
+Use **Spaces ▸ Restore Space Version…** to choose a Space. Its versions are grouped by day.
+Use ↑ and ↓ to preview the tabs and folders saved at each time. The split diagram shows the pane sizes
+and highlights the focused pane. **Restore as New Space** opens the selected version in a new Space.
 Deleted Spaces appear in the same picker. The copy keeps its profile, folders and split layout. Live folders
 restore as folders containing their saved tabs. With shared Favorites enabled, the saved favorites appear
 in a pinned **Recovered Favorites** folder in the copy. Clearing browsing history removes versions saved in
 the chosen time range.
 
-![Space recovery preview in Simplified Chinese](docs/screenshots/weft-space-history-zh-hans.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weft-space-history-zh-hans-dark.png">
+  <img src="docs/screenshots/weft-space-history-zh-hans.png" width="704" alt="Space history in Simplified Chinese, showing a saved split and its focused pane">
+</picture>
 
 ## Import
 
