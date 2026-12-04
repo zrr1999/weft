@@ -174,7 +174,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// The browser window currently hosting Capture for this window, if any (#835).
     weak var activeCaptureHost: MainWindowController?
     /// The normal browser window that hosts Capture for an ordinary Little Window (never an
-    /// incognito or Blank Window, so "New Easel" and "Send To…" land in a normal space).
+    /// incognito or Blank Window).
     var captureHost: MainWindowController? {
         let candidates = app.mainWindows.map { ContentCapture.HostWindow(id: $0.windowID, isStandalone: $0.isStandalone) }
         guard let id = ContentCapture.hostWindowID(from: candidates, lastNormalWindowID: store.lastNormalWindowID,
@@ -722,11 +722,10 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     }
 
     /// A Peek's card has its own bar with the address in the toolbar, or with #493's switch on; with the
-    /// address in the sidebar the sidebar's field stands for it (PeekAddress, #648). An easel never has one.
+    /// address in the sidebar the sidebar's field stands for it (PeekAddress, #648).
     private func syncPeekBar() {
         guard isPeek else { return }
-        let hides = !PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: store.settings.autoHidePeekToolbar,
-                                            easel: browser is EaselBrowser)
+        let hides = !PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: store.settings.autoHidePeekToolbar)
         if shell.hidesBar != hides { shell.hidesBar = hides }
     }
 
@@ -1017,23 +1016,17 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         self.dim = dim
         pw.addChildWindow(dim, ordered: .above)
         dim.orderFront(nil)
-        // Arc's Peek of an easel (Library ▸ Easels, 8 Nov 2026): no toolbar, the canvas on #0B0B0B,
-        // and only ✕ and ⤢ beside it.
-        let easel = browser as? EaselBrowser
-        easel?.usePeekLook()
         // The card's page under its own bar, or under one that floats (#493), or under none with the
         // address in the sidebar (#648).
         syncPeekBar()
         syncFloatingBar()
-        var buttons: [PeekControlsPanel.Button] = [
+        let buttons: [PeekControlsPanel.Button] = [
             .init(control: .close, symbol: "xmark", help: String(localized: "Close (⌘W)")) { [weak self] in self?.attemptPeekClose(.closeButton) },
             .init(control: .expand, symbol: "arrow.up.left.and.arrow.down.right", help: String(localized: "Expand (⌘O)")) { [weak self] in
                 self?.expandPeek(commandClick: NSApp.currentEvent?.modifierFlags.contains(.command) == true)
             },
+            .init(control: .addToSplit, symbol: "square.split.2x1", help: String(localized: "Add To Split")) { [weak self] in self?.promoteToSplit() },
         ]
-        if easel == nil {
-            buttons.append(.init(control: .addToSplit, symbol: "square.split.2x1", help: String(localized: "Add To Split")) { [weak self] in self?.promoteToSplit() })
-        }
         let controls = PeekControlsPanel(buttons: buttons)
         self.controls = controls
         controls.place(parent.peekButtonFrames(), theme: parent.focusedSpace.theme)
@@ -1894,7 +1887,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     func promote(to spaceID: UUID?) {
         guard let b = browser, hasPage else { return }
         closeCapture()
-        (b as? EaselBrowser)?.usePageLook()
         closePopup()
         commandBar.close()
         // An incognito Peek's page stays in its incognito window, as a tab of the space it shows (#907).
@@ -3027,9 +3019,9 @@ extension LittleWindowController {
 
     /// What LittlePageHealth judges, read from the window, the window server and the page (PageProbe).
     func lookAtPage(_ done: @escaping (LittlePageHealth.Verdict, String) -> Void) {
-        // Chromium pages Cra hosts in the window itself; WebKit, easels and Chrome-hosted page windows draw otherwise.
+        // Chromium pages Cra hosts in the window itself; WebKit and Chrome-hosted page windows draw otherwise.
         guard let window, let browser, let page = pageView, browser.hostWindow == nil,
-              !(browser is WebKitBrowser), !(browser is EaselBrowser) else { done(.notJudged, "no Chromium page"); return }
+              !(browser is WebKitBrowser) else { done(.notJudged, "no Chromium page"); return }
         let shown = window.isVisible && window.isOnActiveSpace && !window.isMiniaturized && window.alphaValue > 0
             && !MainWindowController.coverage(of: window).covered
         let meantHidden = isCard || isParked || openingPeek || closingPeek
@@ -3110,7 +3102,7 @@ final class LittleShellView: NSView {
     }
     private var hasBar: Bool { ToolbarAutoHide.littleWindowHasBar(barless: hidesBar, pageFullscreen: pageFullscreen) }
     private var barHeight: CGFloat { hasBar ? (isPeek ? PeekLayout.barHeight : LittleMetrics.barHeight) : 0 }
-    /// A page with no toolbar over it (an easel in Peek).
+    /// The page uses the sidebar for its address.
     var hidesBar = false { didSet { syncBarVisibility(); needsLayout = true } }
     /// The page (a video) is in full screen: it has the whole window, with no bar above or over it.
     var pageFullscreen = false {

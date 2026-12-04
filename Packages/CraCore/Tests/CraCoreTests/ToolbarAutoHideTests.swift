@@ -373,7 +373,7 @@ struct LittleWindowToolbarAutoHideTests {
     func aPageInFullScreenHasNoBar() {
         #expect(ToolbarAutoHide.littleWindowHasBar(barless: false, pageFullscreen: false))
         #expect(!ToolbarAutoHide.littleWindowHasBar(barless: false, pageFullscreen: true))
-        // ⌥⌘N's card and an easel's Peek have none to begin with.
+        // ⌥⌘N's card has no toolbar.
         #expect(!ToolbarAutoHide.littleWindowHasBar(barless: true, pageFullscreen: false))
         #expect(!ToolbarAutoHide.littleWindowHasBar(barless: true, pageFullscreen: true))
     }
@@ -424,7 +424,7 @@ struct PeekToolbarAutoHideTests {
         }
         #expect(floats())
         #expect(!floats(enabled: false))
-        // An easel's Peek has no bar.
+        // A barless card has nothing to float.
         #expect(!floats(hasBar: false))
         #expect(!floats(pageFullscreen: true))
         #expect(!floats(devToolsOpen: true))

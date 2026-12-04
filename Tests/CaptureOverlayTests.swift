@@ -101,8 +101,6 @@ enum CaptureOverlayTests {
         let expected = ContentCapture.pixelRect(for: NSRect(x: 30, y: 30, width: 160, height: 120),
                                                pageSize: view.bounds.size, imageSize: NSSize(width: 640, height: 480))
         expect(image.width == Int(expected.width) && image.height == Int(expected.height), "the PNG is cropped to the selected page area")
-        expect(fixture.main.capturedFrom?.rect == NSRect(x: 30, y: 30, width: 160, height: 120) && fixture.main.capturedFrom?.page == view.bounds.size,
-               "the capture says where on the page it was, for an easel's live capture")
         expect(panel.parent == nil && !panel.isVisible && fixture.peekWindow.isVisible,
                "copy ends capture and leaves Peek open")
     }
@@ -123,7 +121,7 @@ enum CaptureOverlayTests {
     /// The page's pixels come back from Page.captureScreenshot as the overlay draws them, made off the main thread:
     /// in Core Animation's own layout (32-bit BGRX, so a layer's first commit doesn't convert them on the main thread)
     /// with the page's colours unchanged, and the grey copy at Arc's values. Decoding and greying a page there stalled
-    /// every capture 45–110 ms, and the RGBX image cost the first commit another 14–37 ms (the easel scenario's budget).
+    /// every capture 45–110 ms, and the RGBX image cost the first commit another 14–37 ms (the capture scenario's budget).
     @MainActor
     private static func checkPixelsAreReadyToDraw() {
         let colours: [(r: UInt8, g: UInt8, b: UInt8, grey: UInt8)] = [(243, 241, 235, 181), (212, 73, 76, 86), (79, 155, 143, 98)]
@@ -163,18 +161,18 @@ enum CaptureOverlayTests {
         }
         defer { SystemAppearance.shared.isDark = true }
         SystemAppearance.shared.isDark = false
-        let light = CaptureMenu(easels: [], choose: { _ in }).debugColors
+        let light = CaptureMenu(choose: { _ in }).debugColors
         expect(bytes(light.fill) == [255, 255, 255], "Light mode: the capture menu is white (\(bytes(light.fill)))")
         expect(bytes(light.ink) == [0, 0, 0], "Light mode: its text is black (\(bytes(light.ink)))")
         SystemAppearance.shared.isDark = true
-        let dark = CaptureMenu(easels: [], choose: { _ in }).debugColors
+        let dark = CaptureMenu(choose: { _ in }).debugColors
         expect(bytes(dark.fill) == [18, 15, 46], "Dark mode: the capture menu is Arc's (18,15,46) (\(bytes(dark.fill)))")
         expect(bytes(dark.ink) == [255, 255, 255], "Dark mode: its text is white (\(bytes(dark.ink)))")
     }
 
     /// Arc's Edit row (#851): the capture opens in the image editor over the page, Escape and ⌘ keys stay in it
     /// rather than ending the capture, and once it closes the menu's rows take the edited capture. The editor here
-    /// is a stand-in that paints the capture blue; the real one's drawing is checked in the easel canvas harness.
+    /// is a stand-in that paints the capture blue; the real one's drawing is checked in the capture editor harness.
     // promise: #851
     @MainActor
     private static func checkEditRow() {
@@ -229,7 +227,7 @@ enum CaptureOverlayTests {
         expect(image.width == Int(expected.width) && image.height == Int(expected.height), "the edited capture keeps its size")
     }
 
-    /// The "Send To…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text: they ended the capture,
+    /// The "Filter Actions…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text: they ended the capture,
     /// as any other ⌘ key does. ⌘C still copies the picture.
     @MainActor
     private static func checkFieldKeepsEditingKeys() {
@@ -253,7 +251,7 @@ enum CaptureOverlayTests {
             }
         }
         spin { panel.firstResponder is NSTextView }
-        expect(panel.firstResponder is NSTextView, "the Send To field holds the keyboard once the menu shows")
+        expect(panel.firstResponder is NSTextView, "the Filter Actions field holds the keyboard once the menu shows")
         for (c, code) in [("a", UInt16(0)), ("v", 9), ("x", 7), ("z", 6)] {
             _ = view.performKeyEquivalent(with: key(c, code: code, modifiers: .command, in: panel))
             expect(finished == nil && panel.isVisible, "Command-\(c.uppercased()) in the field keeps the capture")
@@ -475,22 +473,9 @@ enum CaptureOverlayTests {
                    "switching capture host while pending (\(viaImage ? "image" : "page")) cancels the first host's request")
         }
 
-        // Sending a Little Window capture to an easel reveals a hidden host window, and capture
-        // toasts (Messages unavailable, capture failed) surface on the Little Window itself.
         do {
             let fixture = Fixture()
             defer { fixture.close() }
-            fixture.mainWindow.removeChildWindow(fixture.peekWindow)
-            fixture.mainWindow.orderOut(nil)
-            expect(!fixture.mainWindow.isVisible, "host window starts hidden")
-            fixture.peek.isPeek = true
-            fixture.main.revealForLittleWindowEasel(from: fixture.peek)
-            expect(!fixture.mainWindow.isVisible, "Peek easel capture does not unexpectedly reveal a hidden host")
-            fixture.peek.isPeek = false
-            fixture.peek.peekParent = nil
-            fixture.main.revealForLittleWindowEasel(from: fixture.peek)
-            expect(fixture.mainWindow.isVisible, "ordinary Little Window easel capture reveals a hidden host window")
-
             fixture.main.showCaptureToast("Messages Isn't Available", in: fixture.peek)
             expect(fixture.peek.toasts == ["Messages Isn't Available"] && fixture.main.toasts.isEmpty,
                    "Messages unavailable toast surfaces on the Little Window when capture started there")

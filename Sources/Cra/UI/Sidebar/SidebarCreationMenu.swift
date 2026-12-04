@@ -256,7 +256,7 @@ private final class SidebarCreationMenuWindow: NSWindow, CAAnimationDelegate {
 final class SidebarCreationMenuView: NSView, ArcMenuContent {
     private let items: [SidebarCreationMenuItem]
     private let onPick: (Int?) -> Void
-    private let rowOrigins: [CGFloat] = [8, 48, 105, 145, 202, 242]
+    private let rowOrigins: [CGFloat] = [8, 48, 105, 162, 202]
     private let colors: SidebarCreationMenuColors
     /// Arc opens the menu with its last row (New Tab) picked, so Return makes a tab.
     private(set) var selected: Int? { didSet { needsDisplay = true } }
@@ -268,7 +268,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
         self.colors = colors
         self.onPick = onPick
         selected = items.indices.last { items[$0].enabled }
-        super.init(frame: NSRect(x: 0, y: 0, width: 210, height: 296))
+        super.init(frame: NSRect(x: 0, y: 0, width: 210, height: 256))
         wantsLayer = true
         setAccessibilityRole(.menu)
         for (index, item) in items.enumerated() {
@@ -308,11 +308,11 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
 
     override func draw(_ dirtyRect: NSRect) {
         colors.fill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), xRadius: 12, yRadius: 12).fill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - 6), xRadius: 12, yRadius: 12).fill()
         let arrow = NSBezierPath()
-        arrow.move(to: NSPoint(x: arrowX - 6, y: 289))
-        arrow.line(to: NSPoint(x: arrowX, y: 296))
-        arrow.line(to: NSPoint(x: arrowX + 6, y: 289))
+        arrow.move(to: NSPoint(x: arrowX - 6, y: bounds.height - 7))
+        arrow.line(to: NSPoint(x: arrowX, y: bounds.height))
+        arrow.line(to: NSPoint(x: arrowX + 6, y: bounds.height - 7))
         arrow.close()
         arrow.fill()
         if let selected {
@@ -320,7 +320,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
             NSBezierPath(roundedRect: rowRect(selected), xRadius: 7, yRadius: 7).fill()
         }
         colors.separator.setFill()
-        for y: CGFloat in [96, 193] {
+        for y: CGFloat in [96, 153] {
             NSRect(x: 10, y: y, width: bounds.width - 20, height: 1).fill()
         }
         for (index, item) in items.enumerated() {

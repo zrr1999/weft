@@ -102,7 +102,9 @@ public enum MobileSpaces {
     public static func document(from data: Data) -> SidebarDocument? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode(SyncedDocument.self, from: data))?.document
+        guard var document = (try? decoder.decode(SyncedDocument.self, from: data))?.document else { return nil }
+        document.removeRetiredEaselTabs()
+        return document
     }
 
     /// `SidebarDocument` read one item and one Space at a time. Phone only: the Mac keeps reading
@@ -202,6 +204,7 @@ public struct MobileFavorites: Codable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sites = try c.decodeIfPresent([Site].self, forKey: .sites) ?? []
+        sites.removeAll { AppLinks.isRetiredEaselURL($0.url) }
     }
 
     private enum CodingKeys: String, CodingKey { case sites }
@@ -220,6 +223,7 @@ public struct MobileFavorites: Codable, Equatable {
     /// Adds the page, or removes it when it is already a favorite. Returns whether it is one now.
     @discardableResult
     public mutating func toggle(url: String, title: String) -> Bool {
+        guard !AppLinks.isRetiredEaselURL(url) else { return false }
         if contains(url) {
             sites.removeAll { Self.key($0.url) == Self.key(url) }
             return false

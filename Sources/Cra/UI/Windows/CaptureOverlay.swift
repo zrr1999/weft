@@ -19,22 +19,10 @@ import UniformTypeIdentifiers
 @MainActor
 final class CaptureOverlay {
     enum Action: Equatable {
-        case copy, save, message, newEasel, retake
+        case copy, save, message, retake
         /// Arc's image editor over the capture (#851); the capture stays, edited.
         case edit
-        /// The easel picked in the menu.
-        case sendToEasel(UUID)
-
-        /// New Easel or an easel's row: the capture keeps where on its page it came from.
-        var goesToAnEasel: Bool {
-            if case .sendToEasel = self { return true }
-            return self == .newEasel
-        }
     }
-
-    /// The easels a capture can go to, the latest edited first: the menu's rows after New Easel.
-    /// The app sets it at launch (the overlay knows nothing of where easels are kept).
-    static var easels: () -> [CaptureMenuLayout.Destination] = { [] }
 
     /// Set by cra://debug?captureMenu=: a test copy runs behind other windows, where its panel
     /// can lose the keys as it opens, which would end the mode before the menu is read.
@@ -48,7 +36,7 @@ final class CaptureOverlay {
     var onFinish: ((Action?, Data?) -> Void)?
 
     /// How many overlays were built and the longest the main thread spent building one, for
-    /// cra://debug?captureOverlays= (the easel scenario keeps it under a frame's worth of stall).
+    /// cra://debug?captureOverlays=.
     private(set) static var built = (count: 0, slowest: 0.0)
 
     static func noteBuilt(seconds: Double) {
@@ -83,10 +71,8 @@ final class CaptureOverlay {
     /// Capture Image…: takes the image at `rect` (page points) straight away (CaptureView.lift).
     func lift(_ rect: CGRect) { view.lift(rect) }
 
-    /// What was captured, in page points from the page's top left, and the page's size: an easel
-    /// keeps them so the capture can show the live page (Easel.Capture).
+    /// The selected page area used by the capture picker.
     var takenRect: CGRect? { view.takenRect }
-    var pageSize: CGSize { view.bounds.size }
     /// The element a click would take now, in page points (the harness reads it).
     var pickedElement: CGRect? { view.pickedElement }
     /// cra://debug?captureMenu=: `typed` goes in the menu's field; its rows, then `run` is chosen.
@@ -542,7 +528,7 @@ final class CaptureView: NSView {
             default: break
             }
         }
-        // The "Send To…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text (the Edit menu's).
+        // The "Filter Actions…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text (the Edit menu's).
         if actionsMenu?.hasKeyboard == true, event.modifierFlags.intersection([.command, .control, .option]) == .command,
            CaptureMenuLayout.fieldKeeps(commandKey: event.charactersIgnoringModifiers ?? "") {
             return false
@@ -718,9 +704,7 @@ final class CaptureView: NSView {
     }
 
     private func makeMenu(png: Data) -> CaptureMenu {
-        // Only the easels that fit the page inside its margins (a Peek or a Little Window is short).
-        let room = bounds.height - 2 * ContentCapture.menuMargin
-        let menu = CaptureMenu(easels: CaptureOverlay.easels(), maxHeight: room) { [weak self] action in
+        let menu = CaptureMenu { [weak self] action in
             guard let self else { return }
             if action == .edit { self.openEditor(); return }
             self.isSettled = false
@@ -994,17 +978,13 @@ final class CaptureBubble: NSView {
 // MARK: - The menu after a capture
 
 /// Arc's CapturedImageActionsView (Arc 1.173.1, 17 Nov 2026): 273 pt wide, 10 pt corners, its colours from the Mac's
-/// appearance, whatever the space (CaptureMenuColors, #822): fill (18,15,46) in Dark mode, white in Light; a "Send To…" field on top that takes the keyboard and
+/// appearance, whatever the space (CaptureMenuColors, #822): fill (18,15,46) in Dark mode, white in Light; a "Filter Actions…" field on top that takes the keyboard and
 /// narrows the rows as you type; 40 pt rows with a 13 pt symbol centred 25 pt in at white 30 % and
 /// 14 pt medium text from 41 pt at white 90 %; sections apart by 9 pt with a hairline 10 pt in from
-/// both sides. The last section is where the capture can go: New Easel, then each easel by name
-/// (CraCore CaptureMenuLayout). Edit opens Arc's image editor (#851); Arc's Save to Library row Cra doesn't have.
+/// both sides.
 final class CaptureMenu: NSView, NSTextFieldDelegate {
     static let cornerRadius: CGFloat = 10
 
-    private let easels: [CaptureMenuLayout.Destination]
-    /// The page's height inside its margins: the menu lists only the easels that fit.
-    private let maxHeight: CGFloat
     private var sections: [[CaptureMenuLayout.Row]]
     private var rows: [CaptureMenuLayout.Row] = []
     private var rowViews: [CaptureMenuRow] = []
@@ -1017,11 +997,9 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
     /// Escape in the field.
     var onCancel: () -> Void = {}
 
-    init(easels: [CaptureMenuLayout.Destination], maxHeight: CGFloat = .infinity, choose: @escaping (CaptureOverlay.Action) -> Void) {
-        self.easels = easels
-        self.maxHeight = maxHeight
+    init(choose: @escaping (CaptureOverlay.Action) -> Void) {
         self.choose = choose
-        sections = CaptureMenuLayout.sections(easels: easels, maxHeight: maxHeight)
+        sections = CaptureMenuLayout.sections()
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = colors.fill.cgColor
@@ -1047,11 +1025,11 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = font
         field.textColor = colors.text
-        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Send To…"), attributes: [.font: font, .foregroundColor: colors.prompt])
+        field.placeholderAttributedString = NSAttributedString(string: String(localized: "Filter Actions…"), attributes: [.font: font, .foregroundColor: colors.prompt])
         field.cell?.usesSingleLineMode = true
         field.cell?.lineBreakMode = .byTruncatingTail
         field.delegate = self
-        field.setAccessibilityLabel(String(localized: "Send To"))
+        field.setAccessibilityLabel(String(localized: "Filter Actions…"))
         let fh = ceil(field.intrinsicContentSize.height)
         field.frame = NSRect(x: 8, y: ((m.fieldHeight - fh) / 2).rounded(), width: fieldBox.frame.width - 16, height: fh)
         fieldBox.addSubview(field)
@@ -1074,8 +1052,6 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         case .message: "message.fill"
         case .edit: "pencil.tip.crop.circle"
         case .retake: "arrow.counterclockwise"
-        case .newEasel: "plus"
-        case .easel: "scribble"
         }
     }
 
@@ -1086,8 +1062,6 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         case .message: .message
         case .edit: .edit
         case .retake: .retake
-        case .newEasel: .newEasel
-        case .easel(let id): .sendToEasel(id)
         }
     }
 
@@ -1155,7 +1129,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) { narrow() }
 
     private func narrow() {
-        sections = CaptureMenuLayout.sections(easels: easels, filter: field.stringValue, maxHeight: maxHeight)
+        sections = CaptureMenuLayout.sections(filter: field.stringValue)
         rebuild()
         // The menu keeps its top (its view counts down from there) and ends under its last row.
         frame.size.height = intrinsicContentSize.height
@@ -1254,7 +1228,6 @@ final class CaptureMenuRow: NSView {
         fill.frame = bounds.insetBy(dx: 5, dy: 2)
         icon.frame = NSRect(x: 25 - 10, y: (bounds.height - 20) / 2, width: 20, height: 20)
         label.sizeToFit()
-        // A long easel name ends in an ellipsis inside the menu.
         label.frame.size.width = min(label.frame.width, bounds.width - 41 - 14)
         label.frame.origin = NSPoint(x: 41, y: ((bounds.height - label.frame.height) / 2).rounded())
     }

@@ -14,7 +14,7 @@ enum ToolbarSampler {
     }
 
     /// `completion` gets "#RRGGBB", on the main thread; it isn't called when nothing could be read
-    /// (no page, an Easel, a failed capture). `background` is the page's own background as the engine reported it
+    /// (no page or a failed capture). `background` is the page's own background as the engine reported it
     /// ("" or nil before it has one). A reading of only the canvas a page shows before its first frame is taken
     /// again a few times (ToolbarSample.readsOnlyTheCanvas): a white page under dark websites read black.
     static func sample(_ browser: CraBrowser, background: @escaping @MainActor () -> String? = { nil }, attempt: Int = 0,

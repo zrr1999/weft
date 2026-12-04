@@ -435,9 +435,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 guard let tab = item.tab else { return nil }
                 let selected = row.selected, pinned = row.pinned
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
-                // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
-                let (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
-                    ? (NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: String(localized: "Easel")), false) : icon(tab.iconKey)
+                let (img, flip) = icon(tab.iconKey)
                 if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.

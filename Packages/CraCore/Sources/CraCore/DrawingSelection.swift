@@ -1,10 +1,10 @@
 import Foundation
 
-/// Picking several items on an Easel (#580). Arc's Easel picks one item at a time; Cra picks the way
+/// Picking several annotations (#580). Selection follows the way
 /// the rest of the Mac does (Victor, 20 Nov 2026): ⌘- or ⇧-click adds an item or takes it out, and a
 /// drag from empty canvas draws a box that picks every item it touches. The group then moves, snaps,
 /// layers, copies, duplicates, deletes and takes a colour together.
-extension Easel {
+extension CaptureDrawing {
     /// What a click picks, from `current`. With ⌘ or ⇧ (`extend`) the clicked item goes in or out and
     /// a click on empty canvas keeps the picks. Without, a click on a picked item keeps the group so it
     /// can be dragged, another item is picked alone, and empty canvas picks nothing.
@@ -38,10 +38,10 @@ extension Easel {
         return Rect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// The easel with the items `ids` moved by `d`. With `snap` (Use Alignment Guides) their box goes
+    /// The drawing with the items `ids` moved by `d`. With `snap` (Use Alignment Guides) their box goes
     /// onto the nearest edges of the other items, and all of them move with it; the guides to draw come
     /// back too.
-    public func moving(_ ids: [UUID], by d: Point, snap: Bool) -> (easel: Easel, guides: [Guide]) {
+    public func moving(_ ids: [UUID], by d: Point, snap: Bool) -> (drawing: CaptureDrawing, guides: [Guide]) {
         let picked = Set(ids)
         var delta = d
         var guides: [Guide] = []

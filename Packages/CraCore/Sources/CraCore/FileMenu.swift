@@ -9,7 +9,7 @@ import Foundation
 ///     ──
 ///     Open Command Bar
 ///     ──
-///     New Profile, New Easel
+///     New Profile
 ///     ──
 ///     Close Window, Close Tab (only while a tab is selected)
 ///     ──
@@ -21,7 +21,7 @@ public enum FileMenu {
     public static let sections: [[String]] = [
         ["newTab", "newWindow", "newBlankWindow", "newIncognitoWindow", "newLittleWindow", "reopenClosedTab"],
         ["editURL"],
-        ["newProfile", "newEasel"],
+        ["newProfile"],
         ["closeWindow", "closeTab"],
         ["share", "capturePage", "captureFullPage", "capturePortrait", "savePageAs", "print"],
     ]

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The six pages of the Library's rail, each with an icon of two colours that plays once when its page
+/// The pages of the Library's rail, each with an icon of two colours that plays once when its page
 /// is picked.
 ///
 /// Arc's rail (Arc 1.174, `HomeButton/PageSidebarItem.swift`, read from its code) shows one animation
@@ -20,7 +20,7 @@ import Foundation
 ///
 /// Points are in a 36 pt box, y down. Angles are degrees clockwise.
 public enum LibraryRailIcon: String, CaseIterable, Sendable {
-    case media, downloads, easels, spaces, boosts, archive
+    case media, downloads, spaces, boosts, archive
 
     /// The last frame of the animation that plays when the page is picked.
     public var selectionEnd: Double { self == .boosts ? 45 : 35 }
@@ -298,7 +298,6 @@ public enum LibraryRailIcons {
         switch icon {
         case .media: media
         case .downloads: downloads
-        case .easels: easels
         case .spaces: spaces
         case .boosts: boosts
         case .archive: archive
@@ -374,22 +373,6 @@ public enum LibraryRailIcons {
 
     /// A canvas with a bar across its top and a squiggle on it. The wind-up tips it down as the squiggle
     /// shrinks; then it is tossed up and settles.
-    static let easels: [Part] = {
-        let board = CGRect(x: 8.8, y: 9.3, width: 18.4, height: 17.4)
-        let bar = CGPath(rect: CGRect(x: board.minX, y: board.minY, width: board.width, height: 4.6), transform: nil)
-        let squiggle = CGMutablePath()
-        squiggle.move(to: CGPoint(x: 14.2, y: 23.2))
-        squiggle.addCurve(to: CGPoint(x: 17.2, y: 20.6), control1: CGPoint(x: 13.8, y: 20.2), control2: CGPoint(x: 16.6, y: 18.4))
-        squiggle.addCurve(to: CGPoint(x: 19.5, y: 21.3), control1: CGPoint(x: 17.8, y: 22.8), control2: CGPoint(x: 19.3, y: 23.2))
-        squiggle.addCurve(to: CGPoint(x: 21.9, y: 17.9), control1: CGPoint(x: 19.7, y: 19.4), control2: CGPoint(x: 20.5, y: 18.1))
-        return [
-            Part(silhouette: rounded(board, 3), strokes: rounded(board, 3), fills: bar, pivot: CGPoint(x: board.midX, y: board.midY),
-                 rotation: Track(keys: [key(1, 0), key(11, 6.07), key(18, -3.46), key(35, 0)]),
-                 dy: moved([key(1, 66.23), key(11, 71.23), key(18, 60.27), key(35, 66.23)])),
-            Part(strokes: squiggle, parent: 0, pivot: CGPoint(x: 18, y: 20.5),
-                 scale: grown([key(1, 90, (0.37, 1.25), (0.67, 1)), key(11, 70, (0.28, 0.27), (0.67, 1)), key(18, 90)])),
-        ]
-    }()
 
     /// Two cards, the back one leaning left. The wind-up leans the back one right and down; then the
     /// front one flicks up and round as the back one rocks left, and both settle.

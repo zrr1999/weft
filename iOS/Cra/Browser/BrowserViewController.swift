@@ -1312,7 +1312,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// Where a typed or spoken search goes: an address opens, a search goes to the engine or makes
     /// a Browse for Me page.
-    func searchDestination(_ typed: String) -> String {
+    func searchDestination(_ typed: String) -> String? {
         MobileSuggestions.destination(forTyped: typed, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe)
     }
 
@@ -1322,13 +1322,15 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     }
 
     func searchSheet(_ sheet: SearchSheet, didSubmit text: String) {
+        guard let address = searchDestination(text) else { return }
         noteSearched()
-        go(searchDestination(text))
+        go(address)
     }
 
     func searchSheet(_ sheet: SearchSheet, didPick row: MobileSuggestions.Row) {
+        guard let address = MobileSuggestions.destination(for: row, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe) else { return }
         noteSearched()
-        go(MobileSuggestions.destination(for: row, engine: settings.value.search, browsesForMe: searchesWithBrowseForMe))
+        go(address)
     }
 
     func searchSheet(_ sheet: SearchSheet, didPickRecentTab row: MobileRecentTabs.Row) {
@@ -1359,6 +1361,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// Where the sheet's choice loads: in the page on screen when its address is being edited
     /// (`MobileAddressEdit`), otherwise in a new tab, as + does. The sheet rises and fades out as it goes.
     func go(_ address: String) {
+        guard !AppLinks.isRetiredEaselURL(address) else { return }
         leaveSheetRising()
         guard let page = shownPage, let tab = store.tabs.first(where: { $0.id == page.tabID }),
               MobileAddressEdit.target(editing: editsShownTab, tabIsIncognito: tab.isIncognito, sheetIsIncognito: incognitoSearch) == .currentTab
@@ -1509,6 +1512,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// Opens an address in a new tab and shows it.
     func open(_ address: String) {
+        guard !AppLinks.isRetiredEaselURL(address) else { return }
         captureSnapshot()
         let tab = store.open(url: address, incognito: incognitoSearch)
         show(tab)
@@ -1950,7 +1954,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         case .search(let query):
             if let query, !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 incognitoSearch = false
-                open(searchDestination(query))
+                if let address = searchDestination(query) { open(address) }
             } else {
                 setSearching(true, incognito: false)
             }
@@ -2619,6 +2623,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// the page stays on screen. From a private page it is private, and waits unseen in the
     /// private session (`MobileTabsDocument.addInBackground`).
     func webPage(_ page: WebPage, openInBackground url: URL) {
+        guard !AppLinks.isRetiredEaselURL(url.absoluteString) else { return }
         let tab = store.addInBackground(url: url.absoluteString, incognito: page.isIncognito)
         let background = self.page(for: tab)
         // Its title and icon reach the row while it loads off screen.

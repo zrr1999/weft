@@ -264,6 +264,21 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         if case .tab(let t) = data { return t }
         return nil
     }
+    /// Older versions saved boards as ordinary tabs. Keep a pinned web page if either of its addresses still works.
+    public var restorableBrowserItem: SidebarItem? {
+        guard var tab else { return self }
+        if AppLinks.isRetiredEaselURL(tab.url) {
+            guard !tab.savedURL.isEmpty, !AppLinks.isRetiredEaselURL(tab.savedURL) else { return nil }
+            tab.returnHome()
+        } else if AppLinks.isRetiredEaselURL(tab.savedURL) {
+            guard !tab.url.isEmpty else { return nil }
+            tab.makeCurrentPageHome()
+        } else { return self }
+        var item = self
+        item.data = .tab(tab)
+        return item
+    }
+
     public var isTab: Bool { tab != nil }
     public var isFolder: Bool { if case .folder = data { return true }; return false }
     public var isLiveFolder: Bool { isFolder && liveFolder != nil }
@@ -429,6 +444,33 @@ public struct SidebarDocument: Codable, Equatable {
         self.profiles = profiles
         self.profileFavorites = profileFavorites
         self.defaultProfileName = defaultProfileName
+    }
+
+    /// Older clients saved a board as a tab. Repair navigation and split references when removing its row.
+    @discardableResult
+    public mutating func removeRetiredEaselTabs() -> Set<UUID> {
+        var removed = Set<UUID>()
+        items = items.compactMap { item in
+            let restored = item.restorableBrowserItem
+            if restored == nil { removed.insert(item.id) }
+            return restored
+        }
+        guard !removed.isEmpty else { return removed }
+        for i in items.indices {
+            items[i].children.removeAll(where: removed.contains)
+            switch items[i].data {
+            case .tab(var tab):
+                if let id = tab.activeTabBeforeCreationID, removed.contains(id) { tab.activeTabBeforeCreationID = nil }
+                if let id = tab.referrerID, removed.contains(id) { tab.referrerID = nil }
+                items[i].data = .tab(tab)
+            case .split(var split):
+                split.widthFactors = split.widthFactors.filter { !removed.contains($0.key) }
+                if let id = split.focusTabID, removed.contains(id) { split.focusTabID = items[i].children.first }
+                items[i].data = .split(split)
+            default: break
+            }
+        }
+        return removed
     }
 
     public static func fresh() -> SidebarDocument {

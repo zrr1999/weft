@@ -217,7 +217,7 @@ struct LibrarySwipeTests {
 
 /// The swipe into the Library as the reporter's recording of Arc on #942 shows it: the Library slides in over the
 /// space's content, which recedes under it, with no tick on the trackpad; past the Library the rail's panel flexes;
-/// and an incognito window swipes into a Library of its own three pages.
+/// and an incognito window swipes into a Library of its own with Media and Downloads.
 struct LibrarySwipeContentTests {
     /// The content shrinks to 0.9 as the Library comes in (Arc: 0.987, 0.981, 0.974 at 13 %, 19 %, 27 %), toward the
     /// Library's width across and the column's middle down. It slid away beside the Library before.
@@ -284,15 +284,15 @@ struct LibrarySwipeContentTests {
     }
 
     /// An incognito window swipes into its Library as a normal one does, but never onto the normal windows' spaces;
-    /// a Blank Window doesn't swipe. Its Library offers Media, Downloads and Easels only.
+    /// a Blank Window doesn't swipe. Its Library offers Media and Downloads only.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/942"))
-    func anIncognitoWindowSwipesIntoAThreePageLibrary() {
+    func anIncognitoWindowSwipesIntoItsMediaAndDownloads() {
         #expect(LibrarySwipe.pages(incognito: false, blank: false) == .spacesAndLibrary)
         #expect(LibrarySwipe.pages(incognito: true, blank: false) == .libraryOnly)
         #expect(LibrarySwipe.pages(incognito: false, blank: true) == .none)
-        #expect(LibraryPage.offered(incognito: true) == [.media, .downloads, .easels])
+        #expect(LibraryPage.offered(incognito: true) == [.media, .downloads])
         #expect(LibraryPage.offered(incognito: false) == LibraryPage.allCases)
-        #expect(LibraryPage.shown(.easels, incognito: true) == .easels)
+        #expect(LibraryPage(rawValue: "easels") == nil)
         #expect(LibraryPage.shown(.spaces, incognito: true) == .downloads)
         #expect(LibraryPage.shown(.archive, incognito: true) == .downloads)
         #expect(LibraryPage.shown(.archive, incognito: false) == .archive)

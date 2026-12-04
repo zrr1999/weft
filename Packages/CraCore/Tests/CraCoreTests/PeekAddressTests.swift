@@ -10,24 +10,16 @@ struct PeekAddressTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/648"))
     func addressInTheSidebarLeavesTheCardWithoutABar() {
         // Arc 1.174: the address in the sidebar, the card's page under no bar of its own.
-        #expect(!PeekAddress.cardHasBar(showToolbar: false, autoHidePeekToolbar: false, easel: false))
+        #expect(!PeekAddress.cardHasBar(showToolbar: false, autoHidePeekToolbar: false))
         // Arc 1.171 with its toolbar: the card's 32 pt bar.
-        #expect(PeekAddress.cardHasBar(showToolbar: true, autoHidePeekToolbar: false, easel: false))
+        #expect(PeekAddress.cardHasBar(showToolbar: true, autoHidePeekToolbar: false))
     }
 
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/648"))
     func theHideUntilNeededSwitchKeepsItsBar() {
         // #493's switch is a bar that slides in at the card's top: it stays, whichever way the address is placed.
-        #expect(PeekAddress.cardHasBar(showToolbar: false, autoHidePeekToolbar: true, easel: false))
-        #expect(PeekAddress.cardHasBar(showToolbar: true, autoHidePeekToolbar: true, easel: false))
-    }
-
-    @Test func anEaselInPeekNeverHasABar() {
-        for toolbar in [false, true] {
-            for autoHide in [false, true] {
-                #expect(!PeekAddress.cardHasBar(showToolbar: toolbar, autoHidePeekToolbar: autoHide, easel: true))
-            }
-        }
+        #expect(PeekAddress.cardHasBar(showToolbar: false, autoHidePeekToolbar: true))
+        #expect(PeekAddress.cardHasBar(showToolbar: true, autoHidePeekToolbar: true))
     }
 
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/648"))

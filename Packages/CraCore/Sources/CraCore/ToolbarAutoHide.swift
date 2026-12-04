@@ -43,7 +43,7 @@ public enum ToolbarAutoHide {
     }
 
     /// Whether a Peek's bar floats over its page (`autoHidePeekToolbar`, GitHub #493): the Peek's own
-    /// switch, by the Little Window's rules. An easel's Peek has no bar to float, a page in full screen
+    /// switch, by the Little Window's rules. A page in full screen
     /// shows nothing of Cra's, and DevTools or a page in a window of its own sit above the card.
     public static func peekFloats(enabled: Bool, hasBar: Bool, pageFullscreen: Bool, devToolsOpen: Bool,
                                   pageInOwnWindow: Bool) -> Bool {
@@ -51,7 +51,7 @@ public enum ToolbarAutoHide {
     }
 
     /// Whether a Little Window or a Peek shows its bar at all, floating or above the page. `barless`:
-    /// ⌥⌘N's card or an easel's Peek, which have none. A page in full screen (a video) has the whole
+    /// ⌥⌘N's card has no bar. A page in full screen (a video) has the whole
     /// window, as the browser window's does: on the CEF engine the page was a window of its own over
     /// the bar, but with the Chromium engine it is a view under it, so the bar has to go.
     public static func littleWindowHasBar(barless: Bool, pageFullscreen: Bool) -> Bool {

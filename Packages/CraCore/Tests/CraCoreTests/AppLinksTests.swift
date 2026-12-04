@@ -11,6 +11,8 @@ struct AppLinksTests {
         ("x-apple.systempreferences:com.apple.preference", .asksFirst),
         ("mailto:a@example.com", .opens),
         ("news:comp.lang", .opens),
+        ("easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", .refused),
+        ("cra-easel:legacy-share", .refused),
         // Pages.
         ("https://open.spotify.com/album/1", .page),
         ("http://localhost:3000", .page),
