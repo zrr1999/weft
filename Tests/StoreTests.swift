@@ -63,6 +63,9 @@ enum StoreTests {
         try firefoxImport()
         try zenImport()
         try safariImport()
+        try bookmarksFileRejectsZIP()
+        try arcProfileHistoryAndBookmarks()
+        try arcMarkdownImport()
         try bookmarksFileImport()
         bookmarksFileIsAlwaysOfferedAndTakesAFile()
         deletedBrowserStillImports()
@@ -654,18 +657,18 @@ enum StoreTests {
         for id in result.spaceIDs { store.deleteSpace(id) }
     }
 
-    /// Cra takes Arc's newest 1500 archived tabs; the older ones are listed, and only when the
+    /// Cra takes as many of Arc's archived tabs as its own archive keeps; the older ones are listed, and only when the
     /// archive comes over.
     @MainActor
     private static func arcArchiveBeyondItsLimitIsListed() throws {
         let sidebar = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json"))
-        let entries: [[String: Any]] = (0...1500).map { i in
+        let entries: [[String: Any]] = (0...ArchiveLimit.kept).map { i in
             ["sidebarItem": ["id": "old-\(i)", "data": ["tab": ["savedURL": "https://example.com/old/\(i)", "savedTitle": "Old \(i)"]]],
              "reason": "auto", "archivedAt": 700000000.0 + Double(i)]
         }
         let plan = try ArcImporter.plan(sidebar: sidebar, archive: JSONSerialization.data(withJSONObject: ["items": entries]))
-        expect(plan.archive.count == 1500 && plan.archiveSkipped == [ImportSkip(title: "Old 0", url: "https://example.com/old/0", reason: .olderArchive(limit: 1500), kind: .archive)],
-               "the oldest archived tab past 1500 is listed as left out")
+        expect(plan.archive.count == ArchiveLimit.kept && plan.archiveSkipped == [ImportSkip(title: "Old 0", url: "https://example.com/old/0", reason: .olderArchive(limit: ArchiveLimit.kept), kind: .archive)],
+               "the oldest archived tab past the archive limit is listed as left out")
         var archiveOnly = ImportPlan(source: "Arc")
         archiveOnly.archiveSkipped = plan.archiveSkipped
         let store = AppComposition(clock: ManualScheduler()).store
@@ -1671,6 +1674,86 @@ enum StoreTests {
                "Favorites and folders come over whatever their address; about:blank and blob: left out, and a folder of only about:blank")
         expect(pinned.compactMap(\.url) == ["https://example.com/news", "file:///Users/me/notes.html", "javascript:void(document.title)",
                                             "x-safari-https://example.com/"], "each at its own address")
+    }
+
+    private static func bookmarksFileRejectsZIP() throws {
+        let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
+        do {
+            _ = try BookmarksFileImporter.read(fixtures.appendingPathComponent("Pages/pack.zip"))
+            expect(false, "the bookmarks and Markdown importer must reject ZIP files")
+        } catch BookmarksFileError.unsupported {}
+    }
+
+    private static func arcProfileHistoryAndBookmarks() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: folder) }
+        let arc = folder.appendingPathComponent("arc"), target = folder.appendingPathComponent("weft"), inbox = folder.appendingPathComponent("pending")
+        let source = arc.appendingPathComponent("Profile 2"), destination = target.appendingPathComponent("Default")
+        for dir in [source, destination] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let schema = """
+            CREATE TABLE urls(id INTEGER PRIMARY KEY,url TEXT,title TEXT,visit_count INTEGER DEFAULT 0,typed_count INTEGER DEFAULT 0,hidden INTEGER DEFAULT 0,last_visit_time INTEGER DEFAULT 0);
+            CREATE TABLE visits(id INTEGER PRIMARY KEY,url INTEGER,visit_time INTEGER,transition INTEGER,from_visit INTEGER,opener_visit INTEGER DEFAULT 0,visit_duration INTEGER DEFAULT 0,segment_id INTEGER DEFAULT 0);
+            CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT);
+            INSERT INTO meta VALUES('version','1');
+            """
+        writeSQLite(destination.appendingPathComponent("History"), schema + "INSERT INTO urls(id,url,title,visit_count) VALUES(17,'https://personal.example','Personal',1);")
+        writeSQLite(source.appendingPathComponent("History"), schema + """
+            INSERT INTO urls VALUES(7,'https://work.example/a','Article',3,0,0,200),(9,'https://work.example/b','Other',1,1,0,300);
+            INSERT INTO visits VALUES(10,7,100,0,0,0,15,0),(11,7,200,0,10,0,20,0),(12,7,200,0,11,0,24,0),(13,9,300,1,12,10,3,0);
+            INSERT INTO urls VALUES(14,'EaSeL:private-board','Board',1,0,0,50);
+            INSERT INTO visits VALUES(8,14,50,1,0,0,5,0);
+            UPDATE visits SET from_visit=8 WHERE id=10;
+            """)
+        let bookmarks = #"{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[{"type":"folder","name":"Research","children":[{"type":"url","name":"Board","url":"CRA-EASEL:private-board"},{"type":"url","name":"Article","url":"https://work.example/a"}]}]}}}"#
+        try Data(bookmarks.utf8).write(to: source.appendingPathComponent("Bookmarks"))
+        let work = UUID(), dest = target.appendingPathComponent("Profile " + work.uuidString, isDirectory: true)
+        // A previous build staged this batch before the user restarted the browser.
+        let pending = inbox.appendingPathComponent(UUID().uuidString).appendingPathComponent(dest.lastPathComponent)
+        try fm.createDirectory(at: pending, withIntermediateDirectories: true)
+        writeSQLite(pending.appendingPathComponent("old.sqlite"), """
+            CREATE TABLE pages AS SELECT 1 AS id,'CRA-EASEL:pending-board' AS url,'Board' AS title,1 AS visit_count,0 AS typed_count,0 AS hidden;
+            CREATE TABLE events AS SELECT 1 AS id,1 AS url,20 AS visit_time,0 AS transition,0 AS from_visit,0 AS opener,5 AS duration;
+            """)
+        let oldBookmarks = #"{"other":[{"type":"url","name":"Board","url":"easel:pending-board"}]}"#
+        try Data(oldBookmarks.utf8).write(to: pending.appendingPathComponent("old.bookmarks"))
+        for _ in 0..<2 {
+            let result = try ArcProfileImport.stage(userData: arc, sources: [ImportHistorySource(folder: "Profile 2", profile: work)], in: inbox)
+            expect(result.visits == 4 && result.bookmarks == 1, "the import counts only supported visits and bookmarks")
+            expect(ArcProfileImport.applyPending(in: inbox, to: target), "a pending profile imports before engine startup")
+            let history = SQLiteSnapshot(copying: dest.appendingPathComponent("History"))
+            expect(history?.scalar("SELECT count(*) FROM visits") as? Int64 == 4, "a second import preserves all four visits once")
+            expect(history?.scalar("SELECT count(*) FROM urls") as? Int64 == 2, "another profile's history never becomes part of a new one")
+            expect(history?.scalar("SELECT from_visit FROM visits WHERE visit_time=100") as? Int64 == 0, "a kept visit drops a retired referrer")
+            expect(history?.scalar("SELECT visit_count FROM urls WHERE typed_count=0") as? Int64 == 3, "clicked-only article visits retain their count")
+            expect(history?.scalar("SELECT p.visit_time FROM visits v JOIN visits p ON p.id=v.from_visit WHERE v.visit_time=300") as? Int64 == 200, "visit references use destination IDs")
+            expect(history?.scalar("SELECT p.visit_duration FROM visits v JOIN visits p ON p.id=v.from_visit WHERE v.visit_time=300") as? Int64 == 24, "two visits in the same microsecond retain independent identities")
+            expect(history?.scalar("SELECT p.visit_time FROM visits v JOIN visits p ON p.id=v.opener_visit WHERE v.visit_time=300") as? Int64 == 100, "opener references use destination IDs")
+            let entries = ChromiumImporter.bookmarks(profile: dest).bar
+            let bookmarkData = try String(contentsOf: dest.appendingPathComponent("Bookmarks"), encoding: .utf8)
+            expect(!bookmarkData.contains("private-board") && !bookmarkData.contains("pending-board"), "new and pending imports both skip retired board bookmarks")
+            expect(entries.count == 1 && entries.first?.children.compactMap(\.url) == ["https://work.example/a"], "native bookmarks keep folder order and survive a retry")
+        }
+        expect(!fm.fileExists(atPath: destination.appendingPathComponent("Bookmarks").path), "only the selected profile gets bookmarks")
+        try Data("invalid bookmarks".utf8).write(to: source.appendingPathComponent("Bookmarks"))
+        do {
+            _ = try ArcProfileImport.stage(userData: arc, sources: [ImportHistorySource(folder: "Profile 2", profile: work)], in: inbox)
+            expect(false, "a corrupt bookmark file fails the whole staging request")
+        } catch {
+            let pending = try fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            expect(pending.isEmpty, "partially staged visits never reach the next launch")
+        }
+    }
+
+    private static func arcMarkdownImport() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/ArcExports/Arc Data Export.md")
+        let spaces = try BookmarksFileImporter.read(file).plan.spaces
+        expect(spaces.map(\.title) == ["Work", "Personal"], "Markdown preserves the exported space order")
+        let work = spaces[0]
+        expect(work.favorites.compactMap(\.url) == ["https://example.com/mail"] && work.today.first?.pageTitle == "In progress", "separate favorites and Today")
+        expect(work.pinned.first?.pageTitle == "Research" && work.pinned.first?.children.first?.pageTitle == "Papers", "nested folder names survive")
+        expect(work.pinned.first?.children.first?.children.compactMap(\.url) == ["https://example.com/papers/1", "https://example.com/papers/2"], "both Markdown links and bare addresses survive")
+        expect(work.today.compactMap(\.url) == ["https://example.com/work"], "a retired board in Markdown is skipped alongside a regular tab")
     }
 
     // promise: #928

@@ -54,6 +54,7 @@ MainActor.assumeIsolated {
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra)
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
+        ArcProfileImport.applyPending(in: AppPaths.file(ArcProfileImport.inboxName), to: AppPaths.chromiumCache)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
         CredentialImport.repairImportedCookies(profileDir: profile)
         // WebKit's data for a deleted profile goes with its Chromium folder (PageEngines).

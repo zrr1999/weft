@@ -39,8 +39,9 @@ struct ImportOutcome {
     var focusSpaceID: UUID?
     var extensionsImported = 0
     var credentialsStaged = false
+    var browsingDataStaged = false
     var skipped = false
-    var needsRelaunch: Bool { extensionsImported > 0 || credentialsStaged }
+    var needsRelaunch: Bool { extensionsImported > 0 || credentialsStaged || browsingDataStaged }
 }
 
 /// A site offered on the pinned tabs step (Dia's PinnedTabButton).
@@ -75,6 +76,7 @@ final class ImportFlowModel {
     private(set) var needsFullDiskAccess = false
 
     var selectedSpaces: Set<Int> = []
+    var includeBrowsingData = true
     var includeFavorites = true
     var includeArchive = true
     var includeSettings = true
@@ -88,6 +90,7 @@ final class ImportFlowModel {
     private(set) var failures: [String] = []
     private(set) var finished = false
     private(set) var importedExtensionCount = 0
+    private(set) var browsingDataStaged = false
     private var importedSpaceID: UUID?
     /// The Cra profiles the import put the source's profiles on (Arc, GitHub #131).
     private var importedProfiles = ImportProfileMap()
@@ -157,7 +160,7 @@ final class ImportFlowModel {
 
     func finish() {
         onFinish(ImportOutcome(focusSpaceID: importedSpaceID, extensionsImported: importedExtensionCount,
-                               credentialsStaged: credentialsStaged))
+                               credentialsStaged: credentialsStaged, browsingDataStaged: browsingDataStaged))
     }
 
     func go(_ s: ImportStep) {
@@ -276,6 +279,7 @@ final class ImportFlowModel {
         plan = p
         selectedSpaces = Set(p.spaces.indices)
         previewSpace = p.spaces.isEmpty ? nil : 0
+        includeBrowsingData = source?.kind == .arc
         includeFavorites = !p.favorites.isEmpty
         includeArchive = !p.archive.isEmpty
         includeSettings = !p.settings.isEmpty
@@ -506,6 +510,9 @@ final class ImportFlowModel {
         if includeSettings && !plan.settings.isEmpty {
             cats.append(ImportCategory(id: "settings", title: String(localized: "Settings"), symbol: "gearshape.fill", detail: String(localized: "Auto-archive")))
         }
+        if includeBrowsingData && source?.kind == .arc && !selection.spaces.isEmpty {
+            cats.append(ImportCategory(id: "browsingData", title: String(localized: "History and Bookmarks"), symbol: "clock", detail: ""))
+        }
         categories = cats
         failures = []
         finished = false
@@ -523,7 +530,9 @@ final class ImportFlowModel {
         importedSpaceID = result.spaceIDs.first
         importedProfiles = result.profiles
         // What was typed in the browser's profiles comes with their spaces, so ⌘T completes as it did there (#809).
-        if let source, source.kind.keepsChromiumHistory { store.importTypedHistory(userData: source.dataDir, sources: result.historySources) }
+        if let source, source.kind.keepsChromiumHistory, source.kind != .arc || includeBrowsingData {
+            store.importTypedHistory(userData: source.dataDir, sources: result.historySources)
+        }
         favicons.reset()
         let creds = credentials, profiles = result.profiles
         Task { @MainActor in
@@ -532,6 +541,20 @@ final class ImportFlowModel {
             for i in categories.indices {
                 categories[i].state = .working
                 switch categories[i].id {
+                case "browsingData":
+                    guard let folder = source?.dataDir else { categories[i].state = .failed; continue }
+                    let sources = result.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)
+                    do {
+                        let counts = try await Task.detached(priority: .userInitiated) {
+                            try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
+                        }.value
+                        browsingDataStaged = counts.requiresRestart
+                        categories[i].detail = String(localized: "\(counts.visits) visits, \(counts.bookmarks) bookmarks")
+                        categories[i].state = .done
+                    } catch {
+                        categories[i].state = .failed
+                        failures.append(String(localized: "Could not import history and bookmarks."))
+                    }
                 case "extensions":
                     await importExtensions(chosen, tile: i)
                 case "passwords", "cookies":
@@ -593,7 +616,7 @@ final class ImportFlowModel {
     private func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
 
     /// Restarting is needed for extensions and for staged passwords and cookies.
-    var needsRelaunch: Bool { importedExtensionCount > 0 || credentialsStaged }
+    var needsRelaunch: Bool { importedExtensionCount > 0 || credentialsStaged || browsingDataStaged }
 
     // MARK: Pinned tabs (Dia's PinnedTabsView)
 

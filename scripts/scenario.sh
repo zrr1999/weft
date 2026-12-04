@@ -51,6 +51,7 @@
 #                               import leaves an extension
 #   profile <folder>            its contents copied into the data folder before launch: files an
 #                               older Cra left (Tests/Fixtures/CEFProfile, Cra on CEF's cookies)
+#   recent-arc-history          date the synthetic Arc visits relative to launch for Chromium’s rolling history window
 #   hold-fds                    Cra starts with descriptors 3 and 4 already open (/dev/null), as a launcher that leaks
 #                               them, or macOS's own files opened before Chromium starts, leave them: where Chrome's
 #                               --remote-debugging-pipe has to go (#752)
@@ -465,10 +466,24 @@ while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile
 while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
 for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
+ARC_FIXTURE="$FIXTURES/Arc"
+if grep -qx 'recent-arc-history' "$FILE"; then
+  ARC_FIXTURE="$DATA/dated-arc"
+  python3 - "$FIXTURES/Arc" "$ARC_FIXTURE" <<'PYTHON'
+import pathlib, shutil, sqlite3, sys, time
+shutil.copytree(sys.argv[1], sys.argv[2], dirs_exist_ok=True)
+history = pathlib.Path(sys.argv[2]) / "User Data" / "Default" / "History"
+with sqlite3.connect(history) as db:
+    latest, = db.execute("SELECT MAX(visit_time) FROM visits").fetchone()
+    shift = (int(time.time()) + 11644473600 - 60) * 1000000 - latest
+    db.execute("UPDATE visits SET visit_time = visit_time + ?", (shift,))
+    db.execute("UPDATE urls SET last_visit_time = last_visit_time + ?", (shift,))
+PYTHON
+fi
 # hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
-  CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
+  CRA_ARC_DIR="$ARC_FIXTURE" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
 grep -q '^hold-fds' "$FILE" && exec 3<&- 4<&-
@@ -673,7 +688,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       fi
       rm -rf "$APP" && mv "$next" "$APP"
       echo "  weft.app replaced by $version${2:+ on another Chrome}" ;;
-    fresh|requires|port|seed|env|arg|extension|profile|home|data-symlink|crash-report|hold-fds|ends-a-page) ;;
+    fresh|requires|port|seed|env|arg|extension|profile|home|recent-arc-history|data-symlink|crash-report|hold-fds|ends-a-page) ;;
     *) problem "unknown scenario line: $line" ;;
   esac
 done < "$FILE"
