@@ -182,6 +182,11 @@ enum StoreTests {
         try BrowserStorePropertyTests.run(arcFixture: arc) { expect($0, $1) }
         spaceVersionRecovery()
         spaceVersionRetention()
+        recoveryHistoryStaysInItsProfile()
+        recoveryKeepsSourceWhenSaveFails()
+        recoveryRevealsSelectedFolderTab()
+        syncedProfileRemovalErasesRecoveryHistory()
+        try recoveryCleansOldProfileVersionsOnLaunch()
         print("Store: \(checks) checks passed")
     }
 
@@ -6955,8 +6960,140 @@ enum StoreTests {
         expect(history.snapshot(versions[0].id, at: clock.now) == nil, "a sheet opened before expiry cannot restore an expired version")
         store.saveSpaceVersion(space.id)
         let fresh = history.versions(at: clock.now)!.first { $0.spaceID == space.id }!
-        store.clearHistory(.since(clock.now))
+        store.clearHistory(.since(clock.now), profilePath: store.profilePath(space: space.id))
         expect(history.snapshot(fresh.id, at: clock.now) == nil, "clearing browsing history also clears saved versions in that interval")
+    }
+
+    @MainActor
+    private static func recoveryHistoryStaysInItsProfile() {
+        let clock = ManualScheduler(now: Date(timeIntervalSince1970: 1_800_000_000)), store = SidebarStore(clock: clock)
+        let personal = store.createSpace(title: "Personal history", emoji: "")
+        store.setProfile(nil, forSpace: personal.id)
+        let work = store.createSpace(title: "Work history", emoji: "")
+        let profile = store.createProfile(name: "Work history")
+        store.setProfile(profile.id, forSpace: work.id)
+        func saveBoth() {
+            for space in [personal, work] {
+                _ = store.createTab(url: "https://example.org/\(clock.now.timeIntervalSince1970)", in: space.id, select: false)
+                store.saveSpaceVersion(space.id)
+            }
+        }
+        func dates(_ space: Space) -> [Date] {
+            store.spaceHistory.versions(at: clock.now)!.filter { $0.spaceID == space.id }.map(\.date)
+        }
+        let early = clock.now
+        saveBoth()
+        clock.advance(by: 60)
+        let late = clock.now
+        saveBoth()
+        store.clearHistory(.since(late), profilePath: nil)
+        expect(dates(personal) == [early] && dates(work) == [late, early],
+               "clearing recent Default history preserves the named profile's versions at both dates")
+        let path = store.profilePath(profile: profile.id)!
+        store.clearHistory(.before(late), profilePath: path)
+        expect(dates(work) == [late] && dates(personal) == [early], "clearing older Work history keeps its boundary and Default")
+        store.clearHistory(.allTime, profilePath: path)
+        expect(dates(work).isEmpty && dates(personal) == [early], "all time is limited to the profile that requested it")
+        store.clearHistory(.allTime, profilePath: "/no-longer-a-profile")
+        expect(dates(personal) == [early], "a late request from a missing profile cannot clear Default")
+    }
+
+    @MainActor
+    private static func recoveryKeepsSourceWhenSaveFails() {
+        let clock = ManualScheduler(), store = SidebarStore(clock: clock)
+        let target = store.createSpace(title: "Target", emoji: "")
+        let source = store.createSpace(title: "Needs a checkpoint", emoji: "")
+        let tab = store.createTab(url: "https://example.org/earlier", in: source.id, select: false)
+        store.saveSpaceVersion(source.id)
+        store.spaceHistory.flush()
+        store.rename(tab.id, to: "Latest edit")
+        var db: OpaquePointer?
+        var failures = 0
+        store.onSpaceCheckpointFailure = { failures += 1 }
+        expect(sqlite3_open(AppPaths.file("space-history.sqlite").path, &db) == SQLITE_OK, "open the saved history")
+        defer { sqlite3_close(db) }
+        expect(sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK, "hold a competing history write")
+        store.clearToday(source.id, playing: [])
+        expect(store.item(tab.id)?.title == "Latest edit", "Clear Today keeps the edited tab when its checkpoint cannot commit")
+        let folder = store.exportSpace(source.id, intoFolderIn: target.id)
+        expect(folder == nil && store.children(of: target.pinnedContainerID).isEmpty,
+               "a failed checkpoint leaves the export destination untouched")
+        store.deleteSpace(source.id)
+        expect(store.space(source.id) != nil && store.spaceID(ofItem: tab.id) == source.id,
+               "a failed checkpoint keeps the source space and its tab in place")
+        expect(failures == 3, "each blocked destructive edit reports the save failure to the window")
+        expect(sqlite3_exec(db, "ROLLBACK", nil, nil, nil) == SQLITE_OK, "release the competing write")
+        store.deleteSpace(source.id)
+        let latest = store.spaceHistory.versions(at: clock.now)!.first { $0.spaceID == source.id }!
+        expect(store.space(source.id) == nil && store.spaceHistory.snapshot(latest.id, at: clock.now)?.items.contains { $0.title == "Latest edit" } == true,
+               "retry deletes the space only after committing its latest edit")
+    }
+
+    @MainActor
+    private static func recoveryRevealsSelectedFolderTab() {
+        let clock = ManualScheduler(), store = SidebarStore(clock: clock)
+        let window = store.lastNormalWindowID
+        let space = store.createSpace(title: "Research", emoji: "")
+        let folder = store.createFolder(named: "Papers", in: space.pinnedContainerID)
+        let tab = store.createTab(url: "https://example.org/reading", in: space.id, pinned: true)
+        store.moveItems([tab.id], to: folder.id, index: nil)
+        store.setExpanded(folder.id, false)
+        store.selectTab(tab.id, in: space.id, window: window)
+        store.saveSpaceVersion(space.id)
+        let version = store.spaceHistory.versions(at: clock.now)!.first { $0.spaceID == space.id }!
+        let copy = store.restoreSpaceVersion(version.id, window: window)!
+        let copiedFolder = store.children(of: copy.pinnedContainerID).first { $0.title == "Papers" }!
+        let selected = store.selectedTab(window: window)!
+        expect(selected.tab?.url == tab.tab?.url && selected.id != tab.id && !store.isExpanded(copiedFolder.id)
+               && store.peekedTabs(in: copiedFolder.id).map(\.id) == [selected.id],
+               "the restored window shows its current tab beneath the closed folder")
+    }
+
+    @MainActor
+    private static func syncedProfileRemovalErasesRecoveryHistory() {
+        let clock = ManualScheduler(), store = SidebarStore(clock: clock)
+        let kept = store.createSpace(title: "Kept", emoji: "")
+        let retained = store.createProfile(name: "Still on this Mac")
+        store.setProfile(retained.id, forSpace: kept.id)
+        let removed = store.createProfile(name: "Removed on another Mac")
+        let work = store.createSpace(title: "Research", emoji: "")
+        store.setProfile(removed.id, forSpace: work.id)
+        store.saveSpaceVersion(kept.id)
+        store.saveSpaceVersion(work.id)
+        let history = store.spaceHistory
+        let version = history.versions(at: clock.now)!.first { $0.spaceID == work.id }!
+        _ = store.createTab(url: "https://example.org/last-edit", in: work.id)
+        var synced = store.document
+        synced.profiles?.removeAll { $0.id == removed.id }
+        synced.profileFavorites?.removeAll { $0.profileID == removed.id }
+        synced.spaces[synced.spaces.firstIndex { $0.id == work.id }!].profileID = nil
+        store.replace(document: synced)
+        let remaining = history.versions(at: clock.now)!
+        expect(history.snapshot(version.id, at: clock.now) == nil && !remaining.contains { $0.spaceID == work.id },
+               "sync removes the deleted profile's old versions and its in-flight final checkpoint")
+        expect(remaining.contains { $0.spaceID == kept.id }, "sync preserves versions owned by another named profile")
+    }
+
+    @MainActor
+    private static func recoveryCleansOldProfileVersionsOnLaunch() throws {
+        let clock = ManualScheduler(), store = SidebarStore(clock: clock)
+        let profile = store.createProfile(name: "Former profile")
+        let space = store.createSpace(title: "Research", emoji: "")
+        store.setProfile(profile.id, forSpace: space.id)
+        store.saveAll()
+        let saved = store.spaceHistory.versions(at: clock.now)!.first { $0.spaceID == space.id }!
+        store.setProfile(nil, forSpace: space.id)
+        store.saveAll()
+        var sidebar = store.document
+        sidebar.profiles?.removeAll { $0.id == profile.id }
+        sidebar.profileFavorites?.removeAll { $0.profileID == profile.id }
+        let file = JSONStore<SidebarDocument>("sidebar.json")
+        try FileManager.default.removeItem(at: file.url)
+        let fallback = SidebarStore(clock: clock)
+        expect(fallback.spaceHistory.snapshot(saved.id, at: clock.now) != nil, "a missing sidebar keeps its recovery data")
+        file.saveNow(sidebar)
+        let reloaded = SidebarStore(clock: clock)
+        expect(reloaded.spaceHistory.snapshot(saved.id, at: clock.now) == nil, "loading a saved sidebar cleans up versions left by an earlier sync")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {

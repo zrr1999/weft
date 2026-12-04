@@ -80,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         observeMenuBarMode()
         SoftwareUpdater.shared.start(app: self)
         buildMenus()
+        store.onSpaceCheckpointFailure = { [weak self] in self?.main?.showToast(String(localized: "Couldn’t Save Space Version")) }
         store.hasPage = { [unowned self] in self.runtime(for: $0).map { !$0.discarded } ?? false }
         store.tabPinned = { [unowned self] in TidyTitlesService.shared.tabPinned($0, store: self.store) }
         // On the next turn: the incognito window's own caller may still bring itself forward (#412).

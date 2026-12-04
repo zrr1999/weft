@@ -108,6 +108,7 @@ final class SidebarStore {
 
     private let sidebarFile = JSONStore<SidebarDocument>("sidebar.json")
     @ObservationIgnored let spaceHistory = SpaceHistory()
+    @ObservationIgnored var onSpaceCheckpointFailure: () -> Void = {}
     @ObservationIgnored private var lastHistoryKey: DocumentKey?
     @ObservationIgnored private var lastHistorySelections: [UUID: UUID] = [:]
     @ObservationIgnored private var lastHistoryCheck: Date?
@@ -121,7 +122,11 @@ final class SidebarStore {
 
     init(clock: Scheduler? = nil) {
         self.clock = clock ?? LiveScheduler.shared
-        var doc = sidebarFile.load(or: SidebarDocument.fresh)
+        var loadedSidebar = true
+        var doc = sidebarFile.load {
+            loadedSidebar = false
+            return SidebarDocument.fresh()
+        }
         let retiredTabs = doc.removeRetiredEaselTabs()
         for var s in doc.spaces {
             // An Auto theme saved before #677 gets today's dark half: its colours as Arc keeps them, not darkened.
@@ -130,6 +135,8 @@ final class SidebarStore {
             if s.standaloneWindowID != nil { blankSpaceIDs.insert(s.id) }
         }
         profiles = doc.profiles ?? []
+        // A missing or unreadable sidebar is not evidence that its profiles were deleted.
+        if loadedSidebar { spaceHistory.removeMissingProfiles(keeping: profiles) }
         defaultProfileName = doc.defaultProfileName
         profileFavorites = doc.profileFavorites ?? []
         spaceOrder = BlankWindow.spaceOrder(saved: doc.spaceOrder, spaces: doc.spaces)
@@ -1152,6 +1159,7 @@ final class SidebarStore {
         pickedLiveTabs = [:]
         for s in doc.spaces { spaces[s.id] = s }
         profiles = doc.profiles ?? []
+        spaceHistory.removeMissingProfiles(keeping: profiles)
         defaultProfileName = doc.defaultProfileName
         profileFavorites = doc.profileFavorites ?? []
         spaceOrder = BlankWindow.spaceOrder(saved: doc.spaceOrder, spaces: doc.spaces)
@@ -3060,7 +3068,7 @@ final class SidebarStore {
     /// the tabs in `playing` (the speaker's audible set) stay, with the split or group they're in.
     func clearToday(_ sid: UUID? = nil, playing: Set<UUID>) {
         let tabs = todayClearing(sid, playing: playing)
-        if !tabs.isEmpty { checkpointBeforeRemoval(sid ?? focusedSpaceID) }
+        guard !tabs.isEmpty, checkpointBeforeRemoval(sid ?? focusedSpaceID) else { return }
         archiveTabs(tabs, reason: .clear)
     }
 
@@ -3123,23 +3131,25 @@ final class SidebarStore {
 
     // MARK: Spaces
 
-    private func snapshot(of id: UUID, selection: UUID?) -> SpaceSnapshot? {
+    private func snapshot(of id: UUID, selections: [UUID: UUID]? = nil) -> SpaceSnapshot? {
         guard spaceOrder.contains(id), !isStandalone(space: id), var space = spaces[id] else { return nil }
         if let theme = storedThemes[id] { space.theme = theme }
-        return SpaceSnapshot(space: space, selection: selection, item: { items[$0] })
+        let selections = selections ?? prefs.recoverySelections(for: [id], preferred: lastNormalWindowID)
+        return SpaceSnapshot(space: space, selection: selections[id], item: { items[$0] })
     }
 
     func saveSpaceVersion(_ id: UUID, completion: (@MainActor (Bool) -> Void)? = nil) {
-        let selected = prefs.recoverySelections(for: [id], preferred: lastNormalWindowID)[id]
-        guard let snapshot = snapshot(of: id, selection: selected) else { completion?(false); return }
+        guard let snapshot = snapshot(of: id) else { completion?(false); return }
         spaceHistory.record([snapshot], at: clock.now, completion: completion)
     }
 
-    private func checkpointBeforeRemoval(_ id: UUID) {
-        guard !isStandalone(space: id) else { return }
-        saveSpaceVersion(id)
-        // sidebar.json writes on a different queue. Finish this version before deleting its source.
-        spaceHistory.flush()
+    private func checkpointBeforeRemoval(_ id: UUID) -> Bool {
+        if isStandalone(space: id) { return true }
+        guard let snapshot = snapshot(of: id), spaceHistory.recordBeforeRemoval(snapshot, at: clock.now) else {
+            onSpaceCheckpointFailure()
+            return false
+        }
+        return true
     }
 
     /// Runs before auto-archive on launch and on its half-hour pass, and before quitting.
@@ -3150,7 +3160,7 @@ final class SidebarStore {
         lastHistoryKey = key
         lastHistorySelections = selected
         lastHistoryCheck = now
-        spaceHistory.record(spaceOrder.compactMap { snapshot(of: $0, selection: selected[$0]) }, at: now) { [weak self] saved in
+        spaceHistory.record(spaceOrder.compactMap { snapshot(of: $0, selections: selected) }, at: now) { [weak self] saved in
             if !saved { self?.lastHistoryKey = nil }
         }
     }
@@ -3171,6 +3181,7 @@ final class SidebarStore {
             $0.focusedSpaceID = space.id
             $0.selectedTabPerSpace[space.id] = copy.selection
         }
+        if let selected = copy.selection { noteShown(selected) }
         touch()
         return space
     }
@@ -3234,7 +3245,7 @@ final class SidebarStore {
 
     private func removeSpace(_ id: UUID, savingVersion: Bool) {
         guard spaceOrder.count > 1, spaceOrder.contains(id), let space = spaces[id] else { return }
-        if savingVersion { checkpointBeforeRemoval(id) }
+        guard !savingVersion || checkpointBeforeRemoval(id) else { return }
         invalidateTidySpace(id)
         // A profile's favorites stay with the profile (Arc).
         let shared = isProfileList(space.favoritesContainerID)
@@ -3265,7 +3276,7 @@ final class SidebarStore {
         // Incognito tabs never move into a saved space, nor out of their window (#413).
         guard id != target, !isIncognito(space: id), !isIncognito(space: target), let space = spaces[id], let dest = spaces[target],
               spaceOrder.count > 1 else { return nil }
-        checkpointBeforeRemoval(id)
+        guard checkpointBeforeRemoval(id) else { return nil }
         let folder = createFolder(named: space.title, in: dest.pinnedContainerID, index: 0)
         let moving = ((isProfileList(space.favoritesContainerID) ? [] : [space.favoritesContainerID]) + [space.pinnedContainerID, space.todayContainerID])
             .flatMap { children(of: $0) }
@@ -3566,10 +3577,14 @@ final class SidebarStore {
 
     /// Chrome's Delete browsing data deleted history: the command bar forgets it too, and the
     /// archive (Weft's History) drops the tabs closed in that time.
-    func clearHistory(_ range: BrowsingDataClear.Range) {
-        spaceHistory.remove(in: range)
-        (history, ranking) = BrowsingDataClear.clearing(range, history: history, ranking: ranking)
-        archive = BrowsingDataClear.keptArchive(archive, clearing: range)
+    func clearHistory(_ range: BrowsingDataClear.Range, profilePath: String?) {
+        let profile = profileID(path: profilePath)
+        guard profilePath == nil || profile != nil else { return }
+        spaceHistory.remove(profile: profile, in: range)
+        (history, ranking) = BrowsingDataClear.clearing(range, history: history, ranking: ranking, profile: profile) {
+            self.item($0) == nil || self.profileID(item: $0) == profile
+        }
+        archive = BrowsingDataClear.keptArchive(archive, clearing: range, profile: profile, spaceProfile: profileID(space:))
         historyFile.saveNow(Array(history.values))
         rankingFile.saveNow(ranking)
         archiveFile.saveNow(archive)

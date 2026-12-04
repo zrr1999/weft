@@ -64,6 +64,31 @@ struct BrowsingDataClearTests {
         #expect(Array(out.history.keys) == [new.url])
     }
 
+    @Test func clearingOneProfileKeepsOtherVisitsAndLearnedPicks() {
+        let work = UUID()
+        var onlyWork = HistoryEntry(url: "https://work.example/", title: "Work", lastVisit: now, visitCount: 1)
+        onlyWork.visited(in: work)
+        var shared = HistoryEntry(url: "https://shared.example/", title: "Shared", lastVisit: now, visitCount: 2)
+        shared.visited(in: nil)
+        shared.visited(in: work)
+        let history = [onlyWork.url: onlyWork, shared.url: shared]
+        let homeTab = UUID(), workTab = UUID()
+        let ranking = RankingData(recentlySwitchedToTabs: [homeTab: [now], workTab: [now]], queriesToSelected: ["work": onlyWork.url])
+        let out = BrowsingDataClear.clearing(.allTime, history: history, ranking: ranking) { $0 == homeTab }
+        #expect(out.history[onlyWork.url] == onlyWork)
+        #expect(out.history[shared.url]?.profiles == [CommandBarProfileScope.key(work)])
+        #expect(out.ranking.queriesToSelected == ranking.queriesToSelected)
+        #expect(out.ranking.recentlySwitchedToTabs == [workTab: [now]])
+    }
+
+    @Test func clearingDefaultKeepsArchivedPagesFromAnotherProfile() {
+        let work = UUID()
+        let item = SidebarItem.tab("https://work.example/", parent: nil)
+        let archived = ArchivedItem(archivedAt: now, reason: .manual, sourceSpaceID: nil, wasPinned: false,
+                                    item: item, fromLittleWindow: true, sourceProfile: CommandBarProfileScope.key(work))
+        #expect(BrowsingDataClear.keptArchive([archived], clearing: .allTime) == [archived])
+    }
+
     /// Archived tabs show in the command bar ("Archived 7 days ago"): those closed in the range go.
     @Test func archivedTabsInTheRangeGo() {
         func archived(_ daysAgo: Double) -> ArchivedItem {

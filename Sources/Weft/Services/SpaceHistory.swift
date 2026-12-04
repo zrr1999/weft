@@ -17,25 +17,35 @@ final class SpaceHistory {
 
     func record(_ snapshots: [SpaceSnapshot], at now: Date, completion: (@MainActor (Bool) -> Void)? = nil) {
         queue.async {
-            let saved: Void? = self.perform { db in
-                try self.write(db, "BEGIN IMMEDIATE")
-                // Closing the connection rolls back the whole batch on error.
-                try self.write(db, "DELETE FROM versions WHERE saved < ?", [now.addingTimeInterval(-SpaceSnapshot.retention).timeIntervalSince1970])
-                let encoder = PropertyListEncoder()
-                encoder.outputFormat = .binary
-                for snapshot in snapshots {
-                    let key = snapshot.space.id.uuidString
-                    let previous = try self.content(db, "SELECT content FROM versions WHERE space = ? ORDER BY id DESC LIMIT 1", [key])
-                    if let previous, (try? PropertyListDecoder().decode(SpaceSnapshot.self, from: previous)) == snapshot { continue }
-                    try self.write(db, "INSERT INTO versions(space, profile, title, saved, content) VALUES(?, ?, ?, ?, ?)",
-                                   [key, snapshot.space.profileID?.uuidString, snapshot.space.title, now.timeIntervalSince1970, try encoder.encode(snapshot)])
-                    try self.write(db, "DELETE FROM versions WHERE id IN (SELECT id FROM versions WHERE space = ? ORDER BY id DESC LIMIT -1 OFFSET ?)",
-                                   [key, SpaceSnapshot.versionsPerSpace])
-                }
-                try self.write(db, "COMMIT")
-            }
-            if let completion { DispatchQueue.main.async { completion(saved != nil) } }
+            let saved = self.save(snapshots, at: now, busyTimeout: 1000)
+            if let completion { DispatchQueue.main.async { completion(saved) } }
         }
+    }
+
+    /// A destructive edit needs the result now. If another writer holds the file, keep the source for a retry.
+    func recordBeforeRemoval(_ snapshot: SpaceSnapshot, at now: Date) -> Bool {
+        queue.sync { save([snapshot], at: now, busyTimeout: 0) }
+    }
+
+    private func save(_ snapshots: [SpaceSnapshot], at now: Date, busyTimeout: Int32) -> Bool {
+        let saved: Void? = perform(busyTimeout: busyTimeout) { db in
+            try write(db, "BEGIN IMMEDIATE")
+            // Closing the connection rolls back the whole batch on error.
+            try write(db, "DELETE FROM versions WHERE saved < ?", [now.addingTimeInterval(-SpaceSnapshot.retention).timeIntervalSince1970])
+            let encoder = PropertyListEncoder()
+            encoder.outputFormat = .binary
+            for snapshot in snapshots {
+                let key = snapshot.space.id.uuidString
+                let previous = try content(db, "SELECT content FROM versions WHERE space = ? ORDER BY id DESC LIMIT 1", [key])
+                if let previous, (try? PropertyListDecoder().decode(SpaceSnapshot.self, from: previous)) == snapshot { continue }
+                try write(db, "INSERT INTO versions(space, profile, title, saved, content) VALUES(?, ?, ?, ?, ?)",
+                          [key, snapshot.space.profileID?.uuidString, snapshot.space.title, now.timeIntervalSince1970, try encoder.encode(snapshot)])
+                try write(db, "DELETE FROM versions WHERE id IN (SELECT id FROM versions WHERE space = ? ORDER BY id DESC LIMIT -1 OFFSET ?)",
+                          [key, SpaceSnapshot.versionsPerSpace])
+            }
+            try write(db, "COMMIT")
+        }
+        return saved != nil
     }
 
     /// Nil means a storage error; an empty list is a successful read on a fresh Mac.
@@ -63,31 +73,40 @@ final class SpaceHistory {
         }
     }
 
-    func remove(in range: BrowsingDataClear.Range) {
+    func remove(profile: UUID?, in range: BrowsingDataClear.Range = .allTime) {
         queue.sync {
             _ = perform { db in
+                let sql = "DELETE FROM versions WHERE profile IS ?"
+                let owner = profile?.uuidString
                 switch range {
-                case .allTime: try write(db, "DELETE FROM versions")
-                case .since(let date): try write(db, "DELETE FROM versions WHERE saved >= ?", [date.timeIntervalSince1970])
-                case .before(let date): try write(db, "DELETE FROM versions WHERE saved < ?", [date.timeIntervalSince1970])
+                case .allTime: try write(db, sql, [owner])
+                case .since(let date): try write(db, sql + " AND saved >= ?", [owner, date.timeIntervalSince1970])
+                case .before(let date): try write(db, sql + " AND saved < ?", [owner, date.timeIntervalSince1970])
                 }
             }
         }
     }
 
-    func remove(profile: UUID) {
-        queue.sync { _ = perform { db in try write(db, "DELETE FROM versions WHERE profile = ?", [profile.uuidString]) } }
+    func removeMissingProfiles(keeping profiles: [BrowserProfile]) {
+        queue.async {
+            guard FileManager.default.fileExists(atPath: self.file.path) else { return }
+            let owners = profiles.map { $0.id.uuidString }
+            let parameters = Array(repeating: "?", count: owners.count).joined(separator: ",")
+            _ = self.perform { db in
+                try self.write(db, "DELETE FROM versions WHERE profile IS NOT NULL AND profile NOT IN (\(parameters))", owners)
+            }
+        }
     }
 
     func flush() { queue.sync {} }
 
-    private func perform<T>(_ work: (OpaquePointer) throws -> T) -> T? {
+    private func perform<T>(busyTimeout: Int32 = 1000, _ work: (OpaquePointer) throws -> T) -> T? {
         var handle: OpaquePointer?
         let result = sqlite3_open(file.path, &handle)
         defer { sqlite3_close(handle) }
         do {
             guard result == SQLITE_OK, let db = handle else { throw CocoaError(.fileWriteUnknown) }
-            sqlite3_busy_timeout(db, 1000)
+            sqlite3_busy_timeout(db, busyTimeout)
             try write(db, "PRAGMA secure_delete=ON")
             try write(db, """
                 CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT NOT NULL, profile TEXT,
