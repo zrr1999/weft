@@ -1,0 +1,5 @@
+# Enable locally with `git config --local blame.ignoreRevsFile .git-blame-ignore-revs`.
+# After a squash merge, record the full commit ID from main.
+
+# ImgBot image optimization and SVG minification (#5)
+cd770b893de6b512829230700fdffb2cf32689c2
