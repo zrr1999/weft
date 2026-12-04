@@ -60,7 +60,7 @@ if [ "${1:-}" != core ]; then
   suite "Dialogs" scripts/test-dialogs.sh
   suite "Sidebar creation menu" scripts/test-sidebar-creation-menu.sh
   suite "Back and Forward history menu" scripts/test-back-forward-menu.sh
-  suite "Easel canvas" scripts/test-easel-canvas.sh
+  suite "Capture editor" scripts/test-capture-editor.sh
   suite "Extension state" scripts/test-extension-state.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
   suite "Store and importers" scripts/test-store.sh
@@ -74,6 +74,7 @@ if [ "${1:-}" != core ]; then
   suite "Content blocker" scripts/test-content-blocker.sh
   suite "WebKit stores" scripts/test-webkit-stores.sh
   suite "Update channels" scripts/test-update-channels.sh
+  suite "Release update signature" scripts/test-update-signature.sh
   suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh

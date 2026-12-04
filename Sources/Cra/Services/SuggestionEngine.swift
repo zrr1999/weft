@@ -83,9 +83,10 @@ final class SuggestionEngine {
     /// Window's own target (#316); nil, the focused space.
     func suggestions(for rawQuery: String, mode: CommandBarMode, currentTabID: UUID?, spaceShown: UUID? = nil, folderSpace: UUID? = nil) -> SuggestionResult {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
+        var result = SuggestionResult(query: query)
+        guard !AppLinks.isRetiredEaselURL(query) else { return result }
         // A typed chrome:// finds Chromium's pages, which show as cra:// (#944).
         let q = ChromePageAddress.query(query.lowercased())
-        var result = SuggestionResult(query: query)
         barProfile = profile(spaceShown: spaceShown)
         if q.isEmpty {
             result.items = Array(recentSuggestions(excluding: currentTabID).prefix(Self.maxRows))
@@ -182,7 +183,7 @@ final class SuggestionEngine {
     func suggestions(for rawQuery: String, in site: SiteSearch) -> SuggestionResult {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
         var result = SuggestionResult(query: query)
-        guard !query.isEmpty else { return result }
+        guard !query.isEmpty, !AppLinks.isRetiredEaselURL(query) else { return result }
         result.items = [Suggestion(id: "typed", kind: .search, title: query, subtitle: site.rowCaption ?? "", url: site.searchURL(query),
                                    faviconKey: nil, symbol: "magnifyingglass", trailing: nil, score: 1000)]
         return result
@@ -433,7 +434,7 @@ final class SuggestionEngine {
     /// Asks the search engine about `rawQuery`; `done` runs when its answer is in, to list again.
     func fetchSearchSuggestions(for rawQuery: String, done: @escaping @MainActor () -> Void) {
         let query = rawQuery.trimmingCharacters(in: .whitespaces)
-        guard store.settings.searchSuggestions, !query.isEmpty, !query.contains("://") else { return }
+        guard store.settings.searchSuggestions, !query.isEmpty, !query.contains("://"), !AppLinks.isRetiredEaselURL(query) else { return }
         remote.fetch(query, engine: searchEngine, done: done)
     }
 

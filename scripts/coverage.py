@@ -46,7 +46,7 @@ SERIAL = ["scripts/test-dialogs.sh", "scripts/test-pager-mask.sh",
           "scripts/test-pip-overlay.sh", "scripts/test-chromium-window-corners.sh", "scripts/test-feed-counts.sh"]
 # Started first, so none of them is what is left running at the end: the longest on CI (28 Nov 2026).
 LIBRARY = "CraCore library for the harnesses"
-FIRST = ["CraCore", LIBRARY, "scripts/test-store.sh", "Tests/test-browser-manager.sh", "scripts/test-easel-canvas.sh",
+FIRST = ["CraCore", LIBRARY, "scripts/test-store.sh", "Tests/test-browser-manager.sh", "scripts/test-capture-editor.sh",
          "scripts/test-link-summary-image.sh"]
 PRINT = threading.Lock()
 

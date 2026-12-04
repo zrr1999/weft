@@ -7,7 +7,6 @@ import Foundation
 /// and pins one saved to a Space as its pin menu does (PhonePins, #829). The extension can't read the
 /// Mac's sidebar, so the app keeps the Spaces it last read here for the picker (`macSpaces`).
 public struct MobileShareInbox: Codable, Equatable {
-    public static let appGroup = "group.dk.kildahl.cra"
     public static let fileName = "share-inbox.json"
     /// More waiting than this and the oldest go: the extension can run many times before the app does.
     public static let limit = 50

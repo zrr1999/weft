@@ -47,14 +47,13 @@ Build weft locally on macOS or for iPhone using the [build instructions](#build-
 | Split View | ✅ |
 | Picture in Picture | ✅ |
 | Developer Mode | ✅ |
-| Library | ✅ Media, Downloads, Easels, Spaces, Boosts and Archive; screenshots you take show up by themselves in the Library button's downloads list, ready to drag onto a page |
+| Library | ✅ Media, Downloads, Spaces, Boosts and Archive; screenshots you take show up by themselves in the Library button's downloads list, ready to drag onto a page |
 | Air Traffic Control | ✅ |
 | Live folders | ✅ |
 | Profiles | ✅ |
 | Private windows | ✅ |
 | Arc's keyboard shortcuts | ✅ |
 | Import from Arc | ✅ |
-| Easels | ✅ |
 | Boosts | ✅ |
 | Peek | ✅ |
 | Netflix, Disney+, Spotify and other DRM streaming | ✅ In Safari's engine with Apple's FairPlay; Disney+ and Prime Video [confirmed playing signed in](docs/protected-media.md#confirmed-playing). Not only a fixed list: [any site whose Widevine fails](docs/protected-media.md#widevine-that-fails) moves to Safari's engine by itself, signed in |
@@ -90,8 +89,9 @@ the chosen time range.
 
 On first launch, or later from weft ▸ Import from Arc or Dia…, weft brings over:
 
-- **Arc:** spaces, pinned tabs, folders, favorites and the archive, plus passwords and
-  sign-ins.
+- **Arc:** spaces, pinned tabs, folders, favorites, the archive, passwords and sign-ins. History
+  and native Chromium bookmarks are imported into their matching profiles on relaunch.
+  Choose **Bookmarks or Arc Export** to restore the sidebar from `Arc Data Export.md`.
 - **Yab and Ardia:** spaces, pinned tabs, folders and favorites, plus sign-ins and
   extensions, and Ardia's passwords. A space with sign-ins of its own lands on a weft profile.
 - **Phi:** spaces, pinned tabs, folders and favorites, plus passwords, sign-ins and

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Archives the iPhone app (Release, signed for team 673A7J2J54) and uploads it to App Store
+# Archives the iPhone app (Release, signed by the configured Apple team) and uploads it to App Store
 # Connect, where it shows up in TestFlight after Apple's processing (10–30 minutes).
 #
 #   scripts/ios-testflight.sh            # archive and upload
@@ -9,12 +9,15 @@
 # when these are set, an App Store Connect API key (Users and Access ▸ Integrations ▸ Keys,
 # role App Manager or Admin):
 #   ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_XXXX.p8 ASC_KEY_ID=XXXX ASC_ISSUER_ID=…
-# The app record (bundle id dk.kildahl.cra) has to exist in App Store Connect first.
+# The app record (the fork’s CRA_BUNDLE_ID) has to exist in App Store Connect first.
 # The build number is the commit count, so every upload from a newer commit is accepted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-TEAM="673A7J2J54"
+TEAM="${APPLE_TEAM_ID:?Set APPLE_TEAM_ID to the signing team}"
+bundle="${CRA_BUNDLE_ID:?Set CRA_BUNDLE_ID to the registered App ID}"
+group="${WEFT_APP_GROUP:-group.$bundle}"
+container="${WEFT_ICLOUD_CONTAINER:-iCloud.$bundle}"
 ARCHIVE="build/ios-archive/Cra.xcarchive"
 EXPORT="build/ios-export"
 BUILD_NUMBER="$(git rev-list --count HEAD)"
@@ -23,6 +26,7 @@ destination="upload"
 
 auth=(-allowProvisioningUpdates)
 if [ -n "${ASC_KEY_PATH:-}" ]; then
+  if [[ "$destination" == upload ]]; then : "${CRA_ASC_APP_ID:?Set CRA_ASC_APP_ID to the fork’s App Store Connect record}"; fi
   auth+=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "${ASC_KEY_ID:?}" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}")
 fi
 
@@ -30,6 +34,7 @@ rm -rf "$ARCHIVE" "$EXPORT"
 echo "archiving build ${BUILD_NUMBER}…"
 xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Release \
   -destination "generic/platform=iOS" -archivePath "$ARCHIVE" \
+  DEVELOPMENT_TEAM="$TEAM" WEFT_BUNDLE_ID="$bundle" WEFT_APP_GROUP="$group" WEFT_ICLOUD_CONTAINER="$container" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${auth[@]}" archive 2>&1 |
   grep -E "error|ARCHIVE (SUCCEEDED|FAILED)" || true
 [ -d "$ARCHIVE" ] || { echo "archive failed" >&2; exit 1; }
@@ -76,7 +81,7 @@ if [ "$destination" = "upload" ]; then
   # An upload that went through can still be rejected in processing (ITMS errors by email):
   # wait for the verdict, which needs the API key.
   if [ -n "${ASC_KEY_PATH:-}" ]; then
-    swift scripts/ios-build-status.swift "${CRA_ASC_APP_ID:-6834101298}" "$BUILD_NUMBER"
+    swift scripts/ios-build-status.swift "$CRA_ASC_APP_ID" "$BUILD_NUMBER"
   else
     echo "(no API key given: check the build's state in App Store Connect before calling it done)"
   fi

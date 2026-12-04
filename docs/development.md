@@ -93,7 +93,7 @@ and a Chromium profile folder. Delete it to
 start over.
 
 Settings ▸ General ▸ Sync keeps `sidebar.json`, `settings.json` (minus each Mac's own fields,
-`AppSettings.forSync`), `keybindings.json` and the easels the same on the user's Macs, through iCloud
+`AppSettings.forSync`) and `keybindings.json` the same on the user's Macs, through iCloud
 (`Documents/Cra` in the app's iCloud Documents container; docs/release.md says how the signed
 build gets the entitlement) or through a folder a file provider syncs: `SettingsSyncService`
 writes them with a `manifest.json` into a `Cra` folder there and applies a newer bundle another
@@ -107,23 +107,11 @@ bundle's manifest names the bundles its Mac had written or applied, newest first
 Mac that has one of them (`sync-history.json`, the last eight written or applied, `SyncHistory`)
 merges the bundle with what changed here since the newest it has (`SidebarMerge` in CraCore: a tab closed on either Mac stays
 closed, a tab opened on either is on both, an item both changed takes the other Mac's) and writes
-the merge back. A bundle from an older Cra, or from one too far back, is applied whole. Easels go in
-the bundle's `Easels/` as in the data folder: `<id>.json` and the pictures its cards show in `<id>/`,
-each with its hash under the manifest's `easels` (not `files`, so an older Cra still finds the bundle
-whole). A picture the writing Mac lacks is left out, and one already in the folder stays only when its hash
-matches. A bundle applies whole, pictures first, then the easels, then the sidebar; a picture the bundle
-carries that this Mac lacks is copied whether or not its easel changed. Picture reads, hashes and copies run
-off the main thread before the rest of a write or an apply, one task at a time; Export… and Import… run theirs the same
-way, and Settings turns both off until they answer. A write whose pictures copied while another Mac wrote takes that
-bundle first, as a look does. Each easel merges three ways (`Easel.merge`) against the newest bundle the
-writer names under `easelParentIDs`, the parents it had easels for, and one deleted on either Mac
-goes. With none of them here, easels are added and overwritten and none is deleted, and a blank
-`Easel(id:)` (what an older Cra saves when a tab opens a row it has no file for) never replaces a real one. Import… and Use That Sidebar add and overwrite easels and delete none. A
-manifest without `easels` (an older Cra's) changes no easel, and the next write puts this Mac's back.
-After writing its manifest a Mac removes what `Easels/` holds that the manifest doesn't name. A Mac that
-can't list its data folder's `Easels/`, or can't read an easel file it has no other copy of, writes no bundle, and
-Settings names what it can't read. A
-watcher on the data folder's `Easels/` writes a change within seconds, as for the sidebar.
+the merge back. A bundle from an older Cra, or from one too far back, is applied whole. Existing Easels files stay in place. When a Mac
+updates an existing bundle, it carries the board index and adds one snapshot ID to its ancestry. An offline
+older Mac can then merge edits from any sidebar snapshot it saw. The next write by a board-capable Mac
+replaces that ancestry with its own. Fresh exports contain only the sidebar, settings, shortcuts and their manifest.
+
 The iPhone pins into a Space without writing the bundle: each phone keeps its own `phone-pins-<device>.json` in the
 folder, requests to pin or unpin (`PhonePins` in CraCore, #829). A Mac whose sidebar holds the folder's latest carries
 out the requests it hasn't handled at each look (`PhonePins.plan`, `SidebarStore.applyPhonePins`), remembers them in
@@ -277,17 +265,9 @@ time, on one core.
 - `scripts/test-back-forward-menu.sh`: Back and Forward's history menu (#416) off screen: rows,
   keys, clicks, titles cut where Arc cuts them, the window growing from its tail, a click on the
   button closing it, and the button's hold (⌃-click stays a plain click).
-- `scripts/test-easel-canvas.sh`: the real `EaselSheetView` in an off-screen window, driven with
-  synthetic mouse and key events: one click picks a text block, a double click edits it, Return and
-  Escape end editing, Delete removes it, its size pill follows a drag. Undo and Redo, copy and
-  paste, the object and canvas menus, the colour picker, a pasted address as a link card, the
-  alignment guides and a live capture (through a fake `EaselLive`); every kind of item drawn into
-  an sRGB bitmap and its pixels compared with Arc's colours. Then `EaselBrowser` against a stub
-  `CraBrowser`: Peek's opaque canvas, the clear page and dark bar it reports to the tab that takes
-  it over with ⤢, and the capture menu's New Easel and Send To… writing their easel files.
-  `Tests/Scenarios/easel.scenario` checks the rest in the app: `cra://debug?easelLive=<s>` (a
-  capture's live page draws onto its card), `easelLink=<url>` (a link card reads its page),
-  `easelDraw=1` and `easelPick=<n>` (the picker and the object menu).
+- `scripts/test-capture-editor.sh` drives the screenshot editor in an off-screen window.
+  It checks the exported pixels, undo and redo, text wrapping, resizing, multi-selection,
+  and pasting images between editors through a private pasteboard.
 - `scripts/test-perf.sh`: the performance recorder on a real main run loop: injected stalls,
   hang files with a `sample` stack, the session marker, ownership, the recording switch
   ([performance.md](performance.md)).

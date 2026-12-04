@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Settings' first tab ▸ Sync: iCloud keeps the sidebar, the settings, the shortcuts and the easels the
+/// Settings' first tab ▸ Sync: iCloud keeps the sidebar, the settings and the shortcuts the
 /// same on the user's Macs (SettingsSyncService); a folder a provider syncs is the other way.
 /// Off, the card is one switch and "Use a folder instead…"; on, the state and Stop Syncing.
 /// The same bundle backs Export… and Import… for people with one Mac.
@@ -17,15 +17,17 @@ struct SyncSection: View {
                 Button("Replace It with This Mac’s") { sync.useLocal() }
                 Button("Cancel", role: .cancel) { sync.disable() }
             } message: {
-                if let found = sync.pendingChoice { Text(Self.describe(found) + String(localized: " Using it replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
+                if let found = sync.pendingChoice { Text(Self.describe(found) + String(localized: " Using it replaces this Mac’s sidebar, settings and shortcuts.")) }
             }
             .alert("Import these settings?", isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
                 Button("Import") {
-                    if let (url, _) = importing { sync.importBundle(from: url) { notice = $0 ?? String(localized: "Settings imported.") } }
+                    if let (url, _) = importing {
+                        notice = sync.importBundle(from: url) ? String(localized: "Settings imported.") : String(localized: "The folder holds no weft settings.")
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                if let (_, s) = importing { Text(Self.describe(s) + String(localized: " Importing replaces this Mac’s sidebar, settings and shortcuts, and adds its easels without removing any of this Mac’s.")) }
+                if let (_, s) = importing { Text(Self.describe(s) + String(localized: " Importing replaces this Mac’s sidebar, settings and shortcuts.")) }
             }
     }
 
@@ -34,7 +36,7 @@ struct SyncSection: View {
         SettingsFeatureCard {
             SettingsPlainRow(SettingsTab.syncSwitch,
                                detail: sync.iCloudAvailable
-                                   ? String(localized: "Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account.")
+                                   ? String(localized: "Your spaces, pinned tabs, favorites, settings and shortcuts stay the same on every Mac signed in to this iCloud account.")
                                    : iCloudUnavailableReason,
                                trailing: {
                 Toggle(SettingsTab.syncSwitch, isOn: Binding(get: { sync.location == .iCloud }, set: { on in on ? enableICloud() : sync.disable() }))
@@ -78,12 +80,10 @@ struct SyncSection: View {
                 Text("Settings file").font(.system(size: 13))
             } trailing: {
                 Button("Export…") { exportBundle() }
-                    .disabled(sync.transferring)
                 Button("Import…") { importBundle() }
-                    .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? String(localized: "Spaces, pinned tabs, favorites, folders, easels, settings and shortcuts sync. Logins, cookies, history and extensions stay on each Mac."))
+        SettingsFootnote(notice ?? String(localized: "Spaces, pinned tabs, favorites, folders, settings and shortcuts sync. Logins, cookies, history and extensions stay on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
@@ -139,16 +139,18 @@ struct SyncSection: View {
     }
 
     private func exportBundle() {
-        let panel = folderPanel(prompt: String(localized: "Export"), message: String(localized: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels."))
+        let panel = folderPanel(prompt: String(localized: "Export"), message: String(localized: "Choose where to save a “Cra” folder with your sidebar, settings and shortcuts."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        sync.export(to: url) { notice = $0.map { String(localized: "Not exported: \($0)") } ?? String(localized: "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra.") }
+        do {
+            try sync.export(to: url)
+            notice = String(localized: "Exported to \((url.path as NSString).abbreviatingWithTildeInPath)/Cra.")
+        } catch { notice = String(localized: "Not exported: \(error.localizedDescription)") }
     }
 
     private func importBundle() {
         let panel = folderPanel(prompt: String(localized: "Import"), message: String(localized: "Choose the folder that holds the exported “Cra” folder, or that folder itself."))
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        sync.summary(ofBundleIn: url) { summary in
-            if let summary { importing = (url, summary) } else { notice = String(localized: "The folder holds no weft settings.") }
-        }
+        if let summary = sync.summary(ofBundleIn: url) { importing = (url, summary) }
+        else { notice = String(localized: "The folder holds no weft settings.") }
     }
 }

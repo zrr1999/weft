@@ -5,7 +5,7 @@ import UIKit
 /// Group's inbox; the browser takes them whenever it comes to the front.
 extension BrowserViewController {
     static var shareInboxFolder: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MobileShareInbox.appGroup)
+        FileManager.default.weftShareInbox
     }
 
     /// `-CraFakeShare <url>`: a test puts a link in the inbox as the extension would, in the real

@@ -621,10 +621,10 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     /// Asks the page for its back and forward list and saves it as the tab's (PageHistory, #273),
     /// as Chrome's session service and Arc keep it: Chromium's serialized entries, or WKWebView's
-    /// interactionState. Incognito pages and easels keep none; a page with nothing committed
+    /// interactionState. Incognito pages keep none; a page with nothing committed
     /// leaves the last saved list. `now` writes before `completion` (quit).
     func saveHistory(_ id: UUID, now: Bool = false, completion: (() -> Void)? = nil) {
-        guard let rt = runtimes[id], !rt.browser.isIncognito, PageEngines.savesHistory(rt.browser), rt.browser.isCreated,
+        guard let rt = runtimes[id], !rt.browser.isIncognito, rt.browser.isCreated,
               !rt.browser.isClosed, store.item(id)?.isTab == true else { completion?(); return }
         rt.historyWork?.cancel()
         rt.historyWork = nil
@@ -1960,7 +1960,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// and is left alone (#846).
     private func applyBoostCanvasFallback(_ needed: Bool, in browser: CraBrowser) {
         guard let id = tabID(of: browser), let rt = runtimes[id],
-              !(browser is NativePage), PageEngines.engine(of: browser) == .chromium else { return }
+              PageEngines.engine(of: browser) == .chromium else { return }
         guard needed else {
             if rt.boostCanvasFallbackOn {
                 adopt("", as: "__craBoostCanvas", in: browser)
@@ -2098,7 +2098,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     }
 
     /// The page's toolbar colour: ToolbarSampler's reading (engines no longer pass theme-color
-    /// here), or an Easel's fixed bar.
+    /// here).
     func browser(_ browser: CraBrowser, didReportThemeColor hex: String) {
         // The blank document a discard leaves answers the load end's probe with white (#237).
         guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
@@ -2459,7 +2459,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// Asked again whenever the page's address changes or it finishes loading; a newer ask takes
     /// an older one's place in the page, and a page that navigates away ends its own.
     private func watchProtectedVideo(_ id: UUID, _ browser: CraBrowser) {
-        guard let rt = runtimes[id], rt.browser === browser, !(browser is NativePage), PageEngines.engine(of: browser) == .chromium,
+        guard let rt = runtimes[id], rt.browser === browser, PageEngines.engine(of: browser) == .chromium,
               PageEngines.sites.mixedSite(for: browser.currentURL) != nil else { return }
         rt.protectedVideoWatch &+= 1
         let watch = rt.protectedVideoWatch
@@ -2585,7 +2585,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     /// page, so nothing polls. Asked again whenever the page's address changes or it finishes
     /// loading; a newer ask takes an older one's place, and a page that navigates away ends its own.
     private func watchWidevineFailure(_ id: UUID, _ browser: CraBrowser) {
-        guard let rt = runtimes[id], rt.browser === browser, !(browser is NativePage), PageEngines.engine(of: browser) == .chromium,
+        guard let rt = runtimes[id], rt.browser === browser, PageEngines.engine(of: browser) == .chromium,
               PageEngines.sites.movesWhenWidevineFails(at: browser.currentURL, choices: PageEngines.choices, incognito: browser.isIncognito)
         else { return }
         rt.widevineFailureWatch &+= 1

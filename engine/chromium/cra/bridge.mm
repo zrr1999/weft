@@ -3269,7 +3269,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
   // something (~WebContentsImpl, 0.1.44 crash reports).
   _contents->SetUserData(&kClosingWithoutAsking, std::make_unique<base::SupportsUserData::Data>());
   // This page stays until its contents go (pageDestroyed): the observer holds it weakly, and a page nobody
-  // sees (MCP's windowless tab, an Easel's live page, Instant Links' search) is let go by its owner as it
+  // sees (MCP's windowless tab, Instant Links' search) is let go by its owner as it
   // closes it, so the page was gone when Chrome deleted the contents and was never counted closed (#984).
   // Kept past the give-up below, by which time the contents are deleted either way.
   CraBrowser* closing = self;

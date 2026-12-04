@@ -3,7 +3,7 @@
 # "<start-up> <longest> <over 50 ms> <over 16 ms>": start-up is the longest stall before the first command, the rest
 # count from it. A command is a mark the command file wrote (every line of it is a cra:// URL); Cra's own marks
 # (page-shown, load-end, swipe-…) don't start the count, so the tabs a relaunched Cra restores before the next
-# command are its start-up. They counted against stalls50: easel's relaunch put 200–260 ms there every run.
+# command are its start-up. They counted against stalls50: a relaunch put 200–260 ms there every run.
 # A relaunch starts over. Stalls after a snapshot command are the snapshot being drawn, not the app.
 scenario_stalls() {
   awk '$2 == "relaunch" { started = 0 }

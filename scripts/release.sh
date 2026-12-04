@@ -4,7 +4,7 @@
 #   CRA_VERSION=0.1.0 CRA_SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh
 # Without CRA_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
 # the pipeline can be exercised before certificates exist. The appcast needs the
-# update signing key (SPARKLE_PRIVATE_KEY, or the "cra" key in the login keychain).
+# update signing key (SPARKLE_PRIVATE_KEY, or the "weft" key in the login keychain).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CRA_VERSION="${CRA_VERSION:-0.1.0}"

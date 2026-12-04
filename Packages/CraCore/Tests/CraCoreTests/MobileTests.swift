@@ -382,6 +382,13 @@ struct MobileNewTabDrawerTests {
 }
 
 struct MobileSuggestionsTests {
+    @Test(arguments: ["cra-easel:old-demo", "EASEL://B0DBD037-EB71-44ED-94D5-2C9E91419A09"])
+    func retiredBoardLinksStayOutOfSearch(link: String) {
+        #expect(MobileSuggestions.rows(typed: link, completions: ["suggested"]).isEmpty)
+        #expect(MobileSuggestions.destination(forTyped: link, engine: .google) == nil)
+        #expect(MobileSearch.google.suggestURL(link) == nil)
+    }
+
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/650")) func syncedSpaceSitesKeepTheirPlaceAndPhoneWins() {
         var a = SidebarDocument.fresh()
         var b = SidebarDocument.fresh()
@@ -531,6 +538,19 @@ struct MobileSuggestionsTests {
 }
 
 struct MobileTabsTests {
+    @Test func aBoardPreviouslyOpenedFromTheMacStaysOutOfPhoneTabsAndFavorites() throws {
+        let board = MobileTab(url: "easel://\(UUID())", lastActive: .distantPast)
+        let page = MobileTab(url: "https://example.org/easel:notes", lastActive: .distantPast)
+        let old = MobileTabsDocument(tabs: [page, board], selected: board.id, archived: [board, page])
+        let loaded = try JSONDecoder().decode(MobileTabsDocument.self, from: JSONEncoder().encode(old))
+        #expect(loaded.tabs == [page] && loaded.selected == nil && loaded.archived == [page])
+
+        var favorites = MobileFavorites()
+        favorites.sites = [.init(url: board.url, title: "Board"), .init(url: page.url, title: "Site")]
+        let restored = try JSONDecoder().decode(MobileFavorites.self, from: JSONEncoder().encode(favorites))
+        #expect(restored.sites.map(\.url) == [page.url])
+    }
+
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     static func tab(_ name: String, hoursAgo: Double, incognito: Bool = false) -> MobileTab {
@@ -1818,7 +1838,7 @@ struct MobileSpacesTests {
          "data": {"container": {"_0": {"favorites": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F2", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "children": ["00000000-0000-0000-0000-0000000000B1", "00000000-0000-0000-0000-0000000000B2", "00000000-0000-0000-0000-0000000000B4",
-                      "00000000-0000-0000-0000-0000000000E1", "00000000-0000-0000-0000-0000000000C1", "00000000-0000-0000-0000-0000000000B6"],
+                      "00000000-0000-0000-0000-0000000000EA", "00000000-0000-0000-0000-0000000000E1", "00000000-0000-0000-0000-0000000000C1", "00000000-0000-0000-0000-0000000000B6"],
          "data": {"container": {"_0": {"pinned": {"spaceID": "00000000-0000-0000-0000-00000000000A"}}}}},
         {"id": "00000000-0000-0000-0000-0000000000F3", "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "children": ["00000000-0000-0000-0000-0000000000D1", "00000000-0000-0000-0000-0000000000E2"],
@@ -1843,6 +1863,9 @@ struct MobileSpacesTests {
          "pluginFolder": {"source": "linear", "plugin": {"id": "linear", "settings": {"team": "CRA"}}, "hiddenItems": [],
                           "lastFetch": "2026-11-17T09:30:00Z", "lastError": "quotaExceeded"},
          "data": {"folder": {}}},
+        {"id": "00000000-0000-0000-0000-0000000000EA", "parentID": "00000000-0000-0000-0000-0000000000F2",
+         "title": "My old board", "children": [], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
+         "data": {"tab": {"_0": {"url": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedURL": "easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09", "savedTitle": "My old board", "muted": false}}}},
         {"id": "00000000-0000-0000-0000-0000000000E1", "parentID": "00000000-0000-0000-0000-0000000000F2", "title": "Sketches",
          "children": ["00000000-0000-0000-0000-0000000000E3"], "isUnread": false, "createdAt": "2026-11-17T09:00:00Z",
          "data": {"easel": {"_0": {"canvasID": "00000000-0000-0000-0000-0000000000E9"}}}},
@@ -2487,6 +2510,25 @@ struct MobileShareInboxTests {
         #expect(inbox.items.isEmpty && inbox.lastDestination == .tabs)
         for index in 0..<(MobileShareInbox.limit + 5) { inbox.save(url: "https://e.example/\(index)", title: "", to: .tabs, at: now) }
         #expect(inbox.items.count == MobileShareInbox.limit && inbox.items.first?.url == "https://e.example/5")
+    }
+
+    @Test func aShareSavedOfflineSurvivesReopeningAndIsTakenOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let space = UUID()
+        let url = "https://example.com/offline"
+        MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in
+            inbox.save(url: url, title: "Offline", to: .space(space), at: Date())
+        }
+        for _ in 0..<2 {
+            let offline = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { $0.spaceID == nil } }
+            #expect(offline?.isEmpty == true)
+        }
+        let online = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { _ in true } }
+        #expect(online?.map(\.url) == [url])
+        #expect(online?.first?.spaceID == space)
+        let nextLaunch = MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.take { _ in true } }
+        #expect(nextLaunch?.isEmpty == true)
     }
 
     /// The extension writes, the app takes: one file in the shared folder, read back whole.
@@ -3159,7 +3201,7 @@ struct MobileSideInsetsTests {
 struct MobileTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/900"))
     func filePathsStaySearchesOnTheIPhone() {
-        #expect(MobileSuggestions.destination(forTyped: "/Users/me/a.html", engine: .google).hasPrefix("https://www.google.com/search?q="))
+        #expect(MobileSuggestions.destination(forTyped: "/Users/me/a.html", engine: .google)?.hasPrefix("https://www.google.com/search?q=") == true)
         #expect(MobileSuggestions.rows(typed: "/Users/me/a.html", completions: []).first?.kind == .search)
     }
 }

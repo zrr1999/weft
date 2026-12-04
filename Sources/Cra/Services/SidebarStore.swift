@@ -119,7 +119,8 @@ final class SidebarStore {
 
     init(clock: Scheduler? = nil) {
         self.clock = clock ?? LiveScheduler.shared
-        let doc = sidebarFile.load(or: SidebarDocument.fresh)
+        var doc = sidebarFile.load(or: SidebarDocument.fresh)
+        let retiredTabs = doc.removeRetiredEaselTabs()
         for var s in doc.spaces {
             // An Auto theme saved before #677 gets today's dark half: its colours as Arc keeps them, not darkened.
             if let theme = SpaceThemeVariants.upgradedDarkHalf(s.theme) { s.theme = theme }
@@ -131,7 +132,12 @@ final class SidebarStore {
         profileFavorites = doc.profileFavorites ?? []
         spaceOrder = BlankWindow.spaceOrder(saved: doc.spaceOrder, spaces: doc.spaces)
         for it in doc.items { items[it.id] = it }
-        archive = archiveFile.load(or: { [] })
+        archive = archiveFile.load(or: { [] }).compactMap { entry in
+            guard let item = entry.item.restorableBrowserItem else { return nil }
+            var entry = entry
+            entry.item = item
+            return entry
+        }
         archiveChanged = false
         prefs = prefsStore.load(or: { WindowPrefs() })
         var loaded = settingsStore.load(or: { AppSettings() })
@@ -146,8 +152,11 @@ final class SidebarStore {
         }
         repair()
         if prefs.windows.isEmpty { prefs.windows = [WindowSession()] }
-        for i in prefs.windows.indices where prefs.windows[i].focusedSpaceID.flatMap({ spaces[$0] }) == nil {
-            prefs.windows[i].focusedSpaceID = spaceOrder.first
+        for i in prefs.windows.indices {
+            if prefs.windows[i].focusedSpaceID.flatMap({ spaces[$0] }) == nil { prefs.windows[i].focusedSpaceID = spaceOrder.first }
+            if !retiredTabs.isEmpty {
+                prefs.windows[i].selectedTabPerSpace = prefs.windows[i].selectedTabPerSpace.filter { !retiredTabs.contains($0.value) }
+            }
         }
         activeWindowID = prefs.windows[0].id
         lastNormalWindowID = prefs.windows.first { !isStandalone(window: $0.id) }?.id ?? activeWindowID
@@ -1126,7 +1135,8 @@ final class SidebarStore {
             let changedSpaces = Set(previousSpaceProfiles.keys.filter { previousSpaceProfiles[$0]! != spaces[$0]?.profileID })
             notifyAskProfileChanges(previousAskProfiles, spaces: changedSpaces)
         }
-        let doc = synced.forSync()
+        var doc = synced.forSync()
+        doc.removeRetiredEaselTabs()
         var kept = Set<UUID>()
         for sid in incognitoSpaceIDs.union(blankSpaceIDs) { if let s = spaces[sid] { collectSubtree(of: s, into: &kept) } }
         for id in items.all.keys where !kept.contains(id) { items[id] = nil }

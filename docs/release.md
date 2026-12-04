@@ -34,11 +34,11 @@ Everything is scripted; the only manual part is obtaining the certificate once.
    | `MACOS_PROVISIONING_PROFILE` | optional, for passkeys (see [Passkeys](#passkeys)) |
    | `CRA_GOOGLE_API_KEY` | optional, for Safe Browsing (see [Safe Browsing](#safe-browsing)) |
 
-Before the fork's first release, set `SUPublicEDKey` in `resources/Info.plist` to the
-fork's Sparkle public key and configure the matching `SPARKLE_PRIVATE_KEY` secret.
-The Apple signing credentials
-enable notarization. With ad-hoc signing, the release includes the manual installation
-steps in [.github/release-notes-unsigned.md](../.github/release-notes-unsigned.md).
+Before the fork's first release, set the repository variable `SPARKLE_PUBLIC_KEY` to the
+fork's Base64 Sparkle public key and configure the matching `SPARKLE_PRIVATE_KEY` secret.
+Set the repository variable `CRA_BUNDLE_ID` to the fork’s registered Mac App ID. Public
+GitHub releases require a Developer ID Application certificate and stapled notarization
+tickets. Local development and packaging rehearsals can still use ad-hoc signing.
 
 ## Installing
 
@@ -293,10 +293,10 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
 ("Software updates").
 
 - **Signing key.** Updates are accepted only when `weft.zip` carries an EdDSA signature
-  matching `SUPublicEDKey` in `resources/Info.plist`. Generate the pair in the signing
-  Mac's login keychain with `vendor/sparkle/bin/generate_keys --account cra` and
-  configure the private key in the `SPARKLE_PRIVATE_KEY` secret. Back it up
-  (`generate_keys --account cra -x <file>`): without it, installed copies can never be
+  matching the public key embedded in the signed app. The release stops before writing its feeds if the keys differ. Generate the pair in the signing
+  Mac's login keychain with `vendor/sparkle/bin/generate_keys --account weft` and
+  set the public key in the `SPARKLE_PUBLIC_KEY` repository variable and the private key in the `SPARKLE_PRIVATE_KEY` secret. Back it up
+  (`generate_keys --account weft -x <file>`): without it, installed copies can never be
   updated again.
 - **Appcast.** `scripts/release.sh` ends with `scripts/appcast.sh`, which signs the final
   `weft.zip` and writes `build/dist/appcast.xml`; the workflow uploads it with the other

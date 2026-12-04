@@ -92,6 +92,11 @@
 			path = CraShare;
 			sourceTree = "<group>";
 		};
+		C0A0000000000000000000F1 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,6 +141,7 @@
 				C0A000000000000000000004 /* CraUITests */,
 				C0A0000000000000000000A5 /* CraWidgets */,
 				C0A0000000000000000000B5 /* CraShare */,
+				C0A0000000000000000000F1 /* Shared */,
 				C0A000000000000000000005 /* Support */,
 				C0A0000000000000000000D0 /* Localizable.xcstrings */,
 				C0A000000000000000000054 /* Blocklist */,
@@ -184,6 +190,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C0A000000000000000000003 /* Cra */,
+				C0A0000000000000000000F1 /* Shared */,
 			);
 			name = Cra;
 			packageProductDependencies = (
@@ -251,6 +258,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C0A0000000000000000000B5 /* CraShare */,
+				C0A0000000000000000000F1 /* Shared */,
 			);
 			name = CraShare;
 			packageProductDependencies = (
@@ -401,6 +409,9 @@
 		C0A000000000000000000008 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				WEFT_BUNDLE_ID = local.weft.browser;
+				WEFT_APP_GROUP = "group.$(WEFT_BUNDLE_ID)";
+				WEFT_ICLOUD_CONTAINER = "iCloud.$(WEFT_BUNDLE_ID)";
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				"ARCHS[sdk=iphonesimulator*]" = arm64;
 				CLANG_ENABLE_MODULES = YES;
@@ -429,6 +440,9 @@
 		C0A000000000000000000009 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				WEFT_BUNDLE_ID = local.weft.browser;
+				WEFT_APP_GROUP = "group.$(WEFT_BUNDLE_ID)";
+				WEFT_ICLOUD_CONTAINER = "iCloud.$(WEFT_BUNDLE_ID)";
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				"ARCHS[sdk=iphonesimulator*]" = arm64;
 				CLANG_ENABLE_MODULES = YES;
@@ -454,7 +468,6 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Support/Info.plist;
@@ -464,7 +477,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID)";
 				PRODUCT_MODULE_NAME = Cra;
 				PRODUCT_NAME = weft;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -481,7 +494,6 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Support/Info.plist;
@@ -491,7 +503,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID)";
 				PRODUCT_MODULE_NAME = Cra;
 				PRODUCT_NAME = weft;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -505,11 +517,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -521,11 +532,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -538,7 +548,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/Widgets-Info.plist";
@@ -548,7 +557,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -562,7 +571,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/Widgets-Info.plist";
@@ -572,7 +580,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -586,7 +594,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/Share-Info.plist";
@@ -596,7 +603,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.share;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -610,7 +617,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Support/Share-Info.plist";
@@ -620,7 +626,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.4;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.kildahl.cra.share;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

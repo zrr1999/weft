@@ -85,7 +85,7 @@ struct ImportSource: Identifiable, Hashable {
         ImportSource(id: "safari", name: "Safari", bundleID: "com.apple.Safari", kind: .safari,
                      dataDir: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Safari", isDirectory: true)),
         // Last: from any browser, the ones Cra doesn't list too, or one on another computer (#928).
-        ImportSource(id: "bookmarks-file", name: String(localized: "Bookmarks File"), bundleID: "", kind: .bookmarksFile,
+        ImportSource(id: "bookmarks-file", name: String(localized: "Bookmarks or Arc Export"), bundleID: "", kind: .bookmarksFile,
                      dataDir: FileManager.default.homeDirectoryForCurrentUser),
     ]
 

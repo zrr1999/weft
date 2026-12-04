@@ -12,9 +12,10 @@ space, work.example.com to a Little Arc in Work (written by hand in Arc, #258) a
 company.thebrowser.Browser.plist stands in for Arc's preferences: domainToProfilePreferences,
 the profile picked for a site in a Little Arc (example.com on Default, work.example.com on
 Profile 2, other.example.com on a Profile 9 no space is on).
-User Data/Default/History is a Chromium History with only the `urls` columns the import reads:
+User Data/Default/History is a Chromium History with four sample visits and their `urls` rows:
 example.com/ typed 12 times, the Today tab example.com/today/1 once and today/2 visited but never
-typed, so ⌘T completes "example" to example.com after an import (#809).
+typed. A fourth URL, clicked-only-research, appears only in history. After an import, ⌘T completes "example" to example.com (#809).
+The native Bookmarks file holds one article in the default profile.
 SidebarItemsFaviconCache holds an icon each for the pinned folder's two tabs (orange for
 home-p1, blue for home-p2), named md5(item id) as Arc names them: two tabs on one host with
 different icons (#673). ArchiveItemsFaviconCache holds a green icon for the archived tab a1,

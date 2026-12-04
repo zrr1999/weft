@@ -132,11 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let startOnNewTab = LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch)
         CraLog.note("launch: \(launch)\(startOnNewTab ? ", on a new tab" : "")")
         if startOnNewTab { store.selectTab(nil, window: store.activeWindowID) }
-        // Before any page is made: an easel's tab opens its canvas.
-        EaselBrowser.register()
-        CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
-        EaselBrowser.registerServices(self)
         // Arc's Boosts: each page on a boosted site gets its boosts; an edit shows at once.
         BrowserManager.boostFor = { [store] url, engineTints in
             guard store.settings.boostsEnabled else { return nil }
@@ -171,12 +167,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         MCPServer.shared.start(app: self)
         composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
-        composition.sync.changeOpenEasel = { EaselFiles.changeOpen($0, $1) }
-        composition.sync.easelsChanged = { [weak self] removed in
-            EaselFiles.synced()
-            guard let self else { return }
-            for id in removed { self.closeEasel(id) { self.main?.closeTab($0) } }
-        }
         composition.sync.start()
         SharingService.shared.start(store: store, clock: composition.clock)
         observeSystemWake()
@@ -806,6 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func openExternalURL(_ url: String) {
+        guard !AppLinks.isRetiredEaselURL(url) else { return }
         // A link from another app soon after starting on a new tab: its tab is what the window
         // shows, so the bar that was waiting for a new tab goes.
         if store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil { m.commandBar.close() }
@@ -814,13 +805,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             main.showWindow(nil)
             if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
             BoostInstall.offer(url, over: main.window, from: String(localized: "another app"))
-            return
-        }
-        // An easel's Open in Cra (crabrowser.app/easel): asked about first, as a boost is.
-        if EaselShare.isEaselLink(url) {
-            main.showWindow(nil)
-            if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
-            EaselShare.offer(url, over: main.window, from: "another app")
             return
         }
         if let u = URL(string: url), u.scheme?.lowercased() == "cra" {
@@ -1249,13 +1233,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return w
     }
 
-    /// An easel going (Library ▸ Easels ▸ Delete, or deleted on another Mac): its tabs close through
-    /// `closeTab`, and so does every Peek and Little Window showing it. None writes it back.
-    func closeEasel(_ id: UUID, closingTabs closeTab: (UUID) -> Void) {
-        EaselFiles.closeTabs(of: id, in: store, close: closeTab)
-        for w in littleWindows where w.currentURL == Easel(id: id).url { w.closeWindow() }
-    }
-
     /// Arc's Peek: a Little Window over `parent` that closes when a click lands past it.
     /// One per tab (#242): a Peek another tab left waiting stays.
     /// `reopenedAt`: ⇧⌘T brought it back, the pointer there (screen coordinates, #944).
@@ -1337,9 +1314,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             perform(String(u.path.dropFirst()))
         case "navigate":
             // Load a URL in the focused tab / split pane (scripting).
-            if let url = q("url") { main.loadInSelectedTab(url) }
+            if let url = q("url"), !AppLinks.isRetiredEaselURL(url) { main.loadInSelectedTab(url) }
         case "open":
-            guard let url = q("url") else { break }
+            guard let url = q("url"), !AppLinks.isRetiredEaselURL(url) else { break }
             // As for a link from another app (openExternalURL): its tab is what the window shows, so the bar
             // that was waiting for a new tab goes. CEF's new page window took the bar's key and closed it anyway.
             if !background, !little, store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil {
@@ -1401,8 +1378,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 favicons.reset()
                 NSLog("Cra: imported %d spaces, %d tabs, %d folders, %d archived, %d of %d tabs copied", r.spaces, r.tabs, r.folders, r.archived,
                       r.report[.tabs].copied, r.report[.tabs].total)
+                if let source, source.kind == .arc, q("browsingData") != "0" {
+                    let folder = source.dataDir, sources = r.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)
+                    Task.detached(priority: .userInitiated) {
+                        do {
+                            let counts = try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
+                            CraLog.note("Arc profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
+                        } catch { CraLog.note("Arc profile import could not be staged") }
+                    }
+                }
                 // What was typed in the browser comes with its spaces, as in the import window (#809).
-                if let source, source.kind.keepsChromiumHistory {
+                if let source, source.kind.keepsChromiumHistory, source.kind != .arc || q("browsingData") != "0" {
                     store.importTypedHistory(userData: source.dataDir, sources: r.historySources) { NSLog("Cra: imported %d typed addresses", $0) }
                 }
             }
@@ -1900,69 +1886,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 CraLog.note("capture overlays \(label): shown=\(built.count) slowest=\(Int((built.slowest * 1000).rounded())) ms")
                 return
             }
-            // easelThumbnails=<label>: "easel thumbnails <label>: drawn=<n> onMain=<n>", Library ▸ Easels' thumbnails drawn
-            // so far and how many of them on the main thread (none: EaselThumbnail draws on a queue of its own).
-            if let label = dict["easelThumbnails"] {
-                let c = EaselThumbnail.counts.withLock { $0 }
-                CraLog.note("easel thumbnails \(label): drawn=\(c.drawn) onMain=\(c.onMain)")
-                return
-            }
-            // easelLives=<label>: "easel lives <label>: running=<n> made=<n>", the live pages running on every open easel
-            // and how many were made this session (a page runs only while its easel is on screen).
-            if let label = dict["easelLives"] {
-                let running = EaselFiles.allCanvases.map(\.sheetView.liveCount).reduce(0, +)
-                CraLog.note("easel lives \(label): running=\(running) made=\(EaselLivePage.made)")
-                return
-            }
-            // easels=list: the easels Library ▸ Easels and the capture menu list, the latest edited first;
-            // easels=open (as=<label>): what the open easel shows and what its file holds; easels=tiles: how many
-            // tiles Library ▸ Easels shows.
-            if let what = dict["easels"] {
-                if what == "tiles" {
-                    // The tiles Library ▸ Easels shows now.
-                    func count(in view: NSView) -> Int {
-                        (view is EaselTile && !view.isHiddenOrHasHiddenAncestor ? 1 : 0) + view.subviews.reduce(0) { $0 + count(in: $1) }
-                    }
-                    CraLog.note("easel tiles: \(main.window?.contentView.map(count(in:)) ?? 0)")
-                } else if what == "open", let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                    let id = canvas.document.id
-                    // as=<label> names the line, for a scenario that reads the easel more than once (#680).
-                    CraLog.note("easel open\(dict["as"].map { " " + $0 } ?? ""): shown=\(canvas.document.items.count) saved=\(EaselFiles.load(id).items.count) title=\(canvas.document.title)")
-                } else {
-                    let all = EaselFiles.all()
-                    CraLog.note("easels listed: \(all.count) titles=\(all.map(\.title).joined(separator: "|"))")
-                }
-                return
-            }
-            // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.
-            if let how = dict["captureToEasel"] { main.debugCaptureToEasel(send: how == "send"); return }
-            // easelLive=<s>: the open easel's first capture shows the live website; <s> seconds later
-            // cra.log says what it holds and how many pictures of the page reached the card.
-            if let wait = dict["easelLive"].flatMap(Double.init), let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.debugLive(after: wait); return
-            }
-            // easelDraw=1: one of each shape on the open easel, as its tools draw them (clips, snapshots).
-            if dict["easelDraw"] != nil, let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.sheetView.debugDraw(); return
-            }
-            // easelCanvas=<x>,<y>|-: the open easel scrolled to a canvas point; cra.log says its zoom, view and extent (#580).
-            if let target = dict["easelCanvas"], let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.debugCanvas(target); return
-            }
-            // easelTextColor=<shade>: the open easel's first text (one is added if there is none) picked and given
-            // that colour from the picker; cra.log says whether the picker showed over it and the text's ink (#658).
-            if let name = dict["easelTextColor"], let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                CraLog.note("easel text color \(name): " + canvas.sheetView.debugTextColor(name)); return
-            }
-            // easelPick=<n>: the open easel's n-th item (from 0) picked; cra.log says what shows over it and its menu.
-            if let n = dict["easelPick"].flatMap(Int.init), let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.debugPick(n); return
-            }
-            // easelTool=<key>&hover=<tool>: a tool's key pressed on the open easel and the pointer over a
-            // toolbar button; cra.log says which tool is picked and which letters show.
-            if let key = dict["easelTool"], let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.debugTool(key: key, hover: dict["hover"]); return
-            }
             // libraryHover=1|0: the pointer on the sidebar's Library button, or gone; cra.log says where its
             // glyph was drawn once at rest and in how many frames it got there (#608).
             if let on = dict["libraryHover"] {
@@ -1989,24 +1912,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     CraLog.note("library rail \(label): \($0)")
                 }
                 return
-            }
-            // easelTileHover=1|0: the pointer over Library ▸ Easels' first tile, or gone; cra.log says
-            // how large it is drawn and how bright its backing is. easelTile=open|delete: a click on that
-            // tile (its Peek), or its menu's Delete (answered with answerDialog=Delete).
-            if dict["easelTileHover"] != nil || dict["easelTile"] != nil {
-                func first(in view: NSView) -> EaselTile? {
-                    if let tile = view as? EaselTile, !tile.isHiddenOrHasHiddenAncestor { return tile }
-                    for sub in view.subviews { if let found = first(in: sub) { return found } }
-                    return nil
-                }
-                guard let tile = main.window?.contentView.flatMap(first(in:)) else { CraLog.note("easel tile: none"); return }
-                if let what = dict["easelTile"] { tile.debugPress(what); return }
-                tile.debugHover(dict["easelTileHover"] == "1") { CraLog.note("easel tile: \($0)") }
-                return
-            }
-            // easelLink=<url>: the open easel gets a link card for <url>, as a paste does; cra.log says what it read.
-            if let url = dict["easelLink"], let canvas = (main.currentBrowser as? EaselBrowser)?.canvasView {
-                canvas.debugLink(url); return
             }
             // mcpAnswer=allow|deny: answers MCP's open "Let … use Cra?" prompt (test copies).
             if let answer = dict["mcpAnswer"] { MCPServer.shared.answerPrompt(allow: answer == "allow"); return }
@@ -3089,7 +2994,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             // menuPress=<menu>/<row>: the row chosen from the menu bar as a click chooses it, once AppKit has validated it
-            // (#680: Edit ▸ Redo on an easel; a posted ⇧⌘Z doesn't match the menu as a typed one does).
+            // (a posted ⇧⌘Z doesn't match the menu as a typed one does).
             if let path = dict["menuPress"]?.split(separator: "/").map(String.init), path.count == 2 {
                 let menu = NSApp.mainMenu?.items.first { $0.title == path[0] }?.submenu
                 menu?.update()
@@ -4397,7 +4302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 poll(0)
                 return
             }
-            // agentPageClose=<label>&url=<address>: a page nobody sees (MCP's windowless tab, an Easel's live page,
+            // agentPageClose=<label>&url=<address>: a page nobody sees (MCP's windowless tab,
             // Instant Links' search) opened, loaded, then closed and let go at once, as their owners do; 6 s later
             // (past the engine's 5 s give-up on a page's unload) whether the engine counts it gone (#984).
             if let label = dict["agentPageClose"], let url = dict["url"] {
@@ -4965,9 +4870,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Arc: ⌘Z brings back the tab you closed last (closing registers an undo, GitHub #21), undoes
     /// the last Tidy, or puts back a favorite taken off with Remove Favorite (#806), unless the keyboard
     /// is in something with text to undo: a text field, or an editable element in a page (Chromium's
-    /// page view reports its ui::TextInputType, 0 = none). On an Easel, ⌘Z undoes canvas edits instead.
+    /// page view reports its ui::TextInputType, 0 = none). Capture keeps undo while annotating an image.
     private func undoClosedTab(_ event: NSEvent) -> Bool {
-        guard Shortcut("z", .command).matches(event), !textFieldHasKey(event), !easelHasKey(event) else { return false }
+        guard Shortcut("z", .command).matches(event), !textFieldHasKey(event), !captureEditorHasKey(event) else { return false }
         // The last thing to undo may be a tidy (Arc's "Undo Tidy Tabs"); a tab closed since comes first.
         if store.undoTidy() || undoRemoveFavorite() { return true }
         perform("reopenClosedTab")
@@ -4981,23 +4886,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return store.undoRemoveFavorite(in: main.windowID, peek: peek)
     }
 
-    private func easelHasKey(_ event: NSEvent) -> Bool { easelHasKey(in: event.window ?? NSApp.keyWindow) }
-
-    private func easelHasKey(in window: NSWindow?) -> Bool {
-        let responder = window?.firstResponder
-        if responder is EaselSheetView || responder is EaselCanvasView { return true }
-        if let view = responder as? NSView {
-            var curr: NSView? = view
-            while let c = curr {
-                if c is EaselSheetView || c is EaselCanvasView { return true }
-                curr = c.superview
-            }
-        }
-        if let main = window?.windowController as? MainWindowController, main.currentBrowser is EaselBrowser {
-            return true
-        }
-        if let little = window?.windowController as? LittleWindowController, little.browser is EaselBrowser {
-            return true
+    private func captureEditorHasKey(_ event: NSEvent) -> Bool {
+        var view = (event.window ?? NSApp.keyWindow)?.firstResponder as? NSView
+        while let current = view {
+            if current is CaptureEditorView { return true }
+            view = current.superview
         }
         return false
     }
@@ -5065,10 +4958,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newProfile": if !main.isIncognito, let w = main.window { main.showNewProfileDialog(over: w) }
         case "share": main.shareSelectedPage()
         case "newBoost": main.openBoostEditor()
-        case "newEasel":
-            guard !main.isIncognito else { break }
-            let easel = EaselFiles.create()
-            _ = store.createTab(url: easel.url, title: easel.title, select: true, window: main.windowID)
         case NewDocumentApp.commandID:
             // The profile's "New documents" app, in a new tab of the current space (#375).
             guard !main.isIncognito,
@@ -5201,7 +5090,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // pages' commands (no key of their own) show their page: the command bar and scripts ask for a page.
         case "viewDownloads": main.toggleLibrary(.downloads)
         case "viewMedia": main.showLibrary(.media)
-        case "viewEasels": main.showLibrary(.easels)
         case "viewBoosts": main.showLibrary(.boosts)
         case "goBack": main.goBack()
         case "goForward": main.currentBrowser?.goForward()
@@ -5545,7 +5433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std("Minimize Window", #selector(NSWindow.performMiniaturize(_:)), "m", beforePage: true))
         window.addItem(std("Zoom", #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
-        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
+        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
         window.addItem(.separator())
         window.addItem(item("littleWindowOpenInMenu")); window.addItem(item("closeLittleWindows"))
         window.addItem(.separator())

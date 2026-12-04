@@ -363,7 +363,7 @@ struct InstantLinksSearch {
 }
 #endif
 
-/// A windowless page (as MCP's agent pages and the easel's live cards): loads `url` in the space's
+/// A windowless page (as with MCP's agent pages): loads `url` in the space's
 /// profile, runs `script` once it has committed and answers with the string the script returns.
 /// Closed afterwards; nil when the page never loads, the script fails or `timeout` passes.
 @MainActor

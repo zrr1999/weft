@@ -204,11 +204,11 @@ private struct SpacesStep: View {
     let c: ImportColors
     var body: some View {
         let plan = model.plan
-        let name = model.source?.rawValue ?? "Arc"
+        let name = model.source?.kind == .bookmarksFile ? (plan?.source ?? "Arc") : (model.source?.rawValue ?? "Arc")
         ZStack(alignment: .topLeading) {
             BackLink(c: c) { model.go(.source) }
             StepHeader(title: String(localized: "Select spaces to import"),
-                       subtitle: model.source?.kind == .bookmarksFile ? String(localized: "Your bookmarks come over as one space, with their folders.")
+                       subtitle: model.source?.kind == .bookmarksFile && plan?.source != "Arc" ? String(localized: "Your bookmarks come over as one space, with their folders.")
                            : String(localized: "We'll import your \(name) spaces, tabs, and folders to weft."), c: c)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -225,7 +225,7 @@ private struct SpacesStep: View {
                             RowTitle(title: sp.title, caption: sp.itemCount == 1 ? String(localized: "\(sp.itemCount) tab") : String(localized: "\(sp.itemCount) tabs"), c: c)
                         }
                     }
-                    if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || model.includeSettings {
+                    if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || !plan.settings.isEmpty || model.source?.kind == .arc {
                         Text("Also bring over")
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(c.caption)
                             .padding(.top, 8).padding(.leading, 2)
@@ -233,6 +233,12 @@ private struct SpacesStep: View {
                             SelectableRow(c: c, checked: model.includeFavorites, toggle: { model.includeFavorites.toggle() }) {
                                 RowSymbol(name: "star.fill", c: c)
                                 RowTitle(title: String(localized: "Favorites"), caption: String(localized: "\(plan.favorites.count) in your current space"), c: c)
+                            }
+                        }
+                        if model.source?.kind == .arc && !model.selectedSpaces.isEmpty {
+                            SelectableRow(c: c, checked: model.includeBrowsingData, toggle: { model.includeBrowsingData.toggle() }) {
+                                RowSymbol(name: "clock", c: c)
+                                RowTitle(title: String(localized: "History and Bookmarks"), caption: String(localized: "From the selected Spaces’ profiles"), c: c)
                             }
                         }
                         if !plan.archive.isEmpty {
@@ -337,6 +343,8 @@ private struct ProgressStep: View {
                         ForEach(model.failures, id: \.self) { Text($0).lineLimit(2) }
                         if model.importedExtensionCount > 0 {
                             Text("weft restarts once to load your extensions. Their settings and sign-ins stay in \(model.source?.rawValue ?? "Arc").")
+                        } else if model.browsingDataStaged {
+                            Text("Restart weft to finish importing the selected profiles.")
                         } else if model.credentialsStaged {
                             Text("weft restarts once to bring in your passwords and sign-ins.")
                         }

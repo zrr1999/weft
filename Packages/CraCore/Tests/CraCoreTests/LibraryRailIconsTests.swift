@@ -163,15 +163,6 @@ import Testing
         #expect(moved(11, (11 + icon.selectionEnd) / 2))
     }
 
-    @Test func aPieceRidesOnItsParent() {
-        // The easel's squiggle tips with its canvas.
-        let parts = I.parts(.easels)
-        #expect(parts[1].parent == 0)
-        let alone = parts[1].transform(at: 11), carried = I.transform(of: 1, in: parts, at: 11)
-        #expect(alone.b == 0)
-        #expect(carried.b != 0)
-    }
-
     // MARK: What is drawn
 
     struct Bitmap {
@@ -214,7 +205,7 @@ import Testing
 
     /// How big each icon is at rest, as Arc 1.174's are at 2x (width, height in points), within 1.5 pt,
     /// and centred in its box.
-    @Test(arguments: [(LibraryRailIcon.media, 26.0, 21.0), (.downloads, 21, 21), (.easels, 20, 19), (.spaces, 23.5, 25),
+    @Test(arguments: [(LibraryRailIcon.media, 26.0, 21.0), (.downloads, 21, 21), (.spaces, 23.5, 25),
                       (.boosts, 25, 25), (.archive, 20, 18.5)])
     func isTheSizeOfArcs(_ icon: LibraryRailIcon, _ width: Double, _ height: Double) {
         let b = Bitmap()
@@ -349,14 +340,6 @@ import Testing
         #expect(near(shaft(1) - shaft(11), pt(12)))
         #expect(near(shaft(1) - shaft(21), pt(1.9)))
         #expect(near(shaft(35), shaft(1)))
-    }
-
-    /// Easels: the canvas tips 6.07° and sinks 5 units as its squiggle shrinks to 70/90, then is 6 units
-    /// up at −3.46° by frame 18.
-    @Test func easelsMovesAsArcs() {
-        #expect(near(place(.easels, 0, 11).turn, 6.07) && near(place(.easels, 0, 11).dy, pt(5)))
-        #expect(near(place(.easels, 0, 18).turn, -3.46) && near(place(.easels, 0, 18).dy, pt(60.27 - 66.23)))
-        #expect(near(place(.easels, 1, 11).size, 70.0 / 90) && near(place(.easels, 1, 18).size, 1))
     }
 
     /// Boosts: the tile rocks −15° to −23° to −5.4° and back; the brush swings 11.95° then −16.56° about

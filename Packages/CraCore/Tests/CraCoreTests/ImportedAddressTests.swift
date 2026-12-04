@@ -51,6 +51,8 @@ struct ImportedAddressTests {
         "cra://open?url=file:///etc/hosts",
         "CRA://debug?activate=1",
         "cra:action/newTab",
+        "EASEL://B0DBD037-EB71-44ED-94D5-2C9E91419A09",
+        "cra-easel:legacy-share",
     ])
     func leavesOut(url: String) {
         #expect(!ImportedAddress.keeps(url))

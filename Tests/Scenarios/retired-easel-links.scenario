@@ -1,0 +1,19 @@
+# Older Macs shared board contents directly in these addresses.
+budget rss=900 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"searchSuggestions":true}
+
+cra://open?url=${PAGE}?n=kept
+expect-log loaded 127
+cra://debug?commandBarHold=1
+cra://commandbar?query=cra-easel:old-demo
+cra://debug?commandBarAnswer=unused
+expect-log command bar answer for cra-easel:old-demo: none waiting
+cra://debug?commandBarRows=retired
+expect-log Cra command bar rows retired: open=1 mode=newTab selected=0 +completion=-
+cra://debug?externalURL=cra-easel:old-demo
+cra://debug?externalURL=easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09
+cra://debug?littleFocus=retired
+expect-log little focus retired: .*windows=0
+cra://debug?browserWindows=retired
+expect-log Cra browser windows retired: kind=normal .*open=\S*n=kept

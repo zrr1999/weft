@@ -27,6 +27,7 @@ enum PolicyTests {
         try defaultBrowserPicker()
         try openWithPDF()
         try iPhoneDefaultBrowser()
+        try iPhoneSyncIdentity()
         try iPhoneWebContentLoadsHTTP()
         print("Policies: \(checks) checks passed")
     }
@@ -154,6 +155,24 @@ enum PolicyTests {
         let schemes = (info?["CFBundleURLTypes"] as? [[String: Any]] ?? [])
             .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
         expect(schemes.contains("http") && schemes.contains("https"), "the iPhone app opens http and https links")
+    }
+
+    private static func iPhoneSyncIdentity() throws {
+        let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Cra.entitlements"))
+        let entitlements = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        let group = "$(WEFT_APP_GROUP)"
+        for path in ["Cra.entitlements", "Share.entitlements"] {
+            let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/" + path))
+            let grants = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            expect(grants?["com.apple.security.application-groups"] as? [String] == [group], "the shared inbox uses this fork's App Group")
+        }
+        for path in ["Info.plist", "Share-Info.plist"] {
+            let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/" + path))
+            let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            expect(info?["WeftAppGroup"] as? String == group, "the extension and app open the provisioned App Group")
+        }
+        expect(entitlements?["com.apple.developer.ubiquity-container-identifiers"] as? [String] == ["$(WEFT_ICLOUD_CONTAINER)"],
+               "the phone can use the container provisioned for the Mac")
     }
 
     // promise: #568
