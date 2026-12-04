@@ -79,7 +79,15 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 [ -n "${CRA_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $CRA_BUNDLE_ID" "$APP/Contents/Info.plist"
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
 # otherwise replace itself with the latest release.
-[ "${CRA_RELEASE:-}" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
+if [[ "${CRA_RELEASE:-}" == 1 ]]; then
+  if [[ -z "${SPARKLE_PUBLIC_KEY:-}" ]]; then
+    SPARKLE_PUBLIC_KEY="$(vendor/sparkle/bin/generate_keys --account weft -p)" ||
+      { echo "Set SPARKLE_PUBLIC_KEY or configure the weft Sparkle keychain account." >&2; exit 1; }
+  fi
+  SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" xcrun swift scripts/sparkle-key.swift "$APP/Contents/Info.plist"
+else
+  /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
+fi
 # Google API key for Safe Browsing (docs/release.md); CraCEF hands it to Chromium.
 [ -n "${CRA_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :CraGoogleAPIKey string $CRA_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
 if [ "$EXE" = CraEngine ]; then

@@ -43,7 +43,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard var action = LaunchAction(link: url) else { return }
             // Another app may bring the search sheet up, but not start the microphone: only
             // Cra's own widget does that.
-            let fromElsewhere = context.options.sourceApplication.map { !$0.hasPrefix("dk.kildahl.cra") } ?? false
+            let fromElsewhere = context.options.sourceApplication.map { source in
+                guard let own = Bundle.main.bundleIdentifier else { return true }
+                return source != own && !source.hasPrefix(own + ".")
+            } ?? false
             if fromElsewhere, action == .voiceSearch { action = .search(nil) }
             LaunchAction.perform(action)
             return
