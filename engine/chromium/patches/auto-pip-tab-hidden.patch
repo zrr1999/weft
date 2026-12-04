@@ -6,7 +6,7 @@ index 359dba00ed..0cf13e37c8 100644
  #endif  // !BUILDFLAG(IS_ANDROID)
  }
  
-+bool AutoPictureInPictureTabHelper::CraOnTabHidden() {
++bool AutoPictureInPictureTabHelper::WeftOnTabHidden() {
 +  // Only what qualifies now (a call: the camera or microphone in use). A page
 +  // that only plays sound waits for a Safe Browsing check in Chrome; the
 +  // embedder asks its video instead.
@@ -29,12 +29,12 @@ index 6510bdeb1b..fb9a719852 100644
    // any auto-pip window we have open, though there might also not be one.
    void OnTabBecameActive();
  
-+  // Cra: the embedder hid this tab (CEF has no tab strip for this helper to
++  // Weft: the embedder hid this tab (CEF has no tab strip for this helper to
 +  // observe). Does what a tab switch away from it does: if the tab is eligible,
 +  // opens the window in which the browser authorizes the page's Picture in
 +  // Picture and sends the page the enterpictureinpicture media session action.
 +  // Returns whether the page was asked. OnTabBecameActive() closes the window.
-+  bool CraOnTabHidden();
++  bool WeftOnTabHidden();
 +
    void set_clock_for_testing(const base::TickClock* testing_clock) {
      clock_ = testing_clock;

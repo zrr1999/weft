@@ -17,27 +17,27 @@ index e5363cc46..4af0a70c3 100644
  
 +namespace {
 +
-+// Cra (GitHub #203): the CRX a Web Store install downloads (WebstoreInstaller,
-+// from the store page's "Add to Chrome" or Cra.installFromWebStore) is Chrome's
++// Weft (GitHub #203): the CRX a Web Store install downloads (WebstoreInstaller,
++// from the store page's "Add to Chrome" or Weft.installFromWebStore) is Chrome's
 +// own: it goes to the path WebstoreInstaller set, under the profile's "Webstore
 +// Downloads", and CrxInstaller takes it from there. The client's download
 +// handler never sees it, so no save panel asks where to put it and it never
 +// lands in the Downloads folder; and one from a page with no CefBrowser
-+// (Cra.installFromWebStore's) isn't cancelled.
-+bool IsCraExtensionInstall(download::DownloadItem* item) {
++// (Weft.installFromWebStore's) isn't cancelled.
++bool IsWeftExtensionInstall(download::DownloadItem* item) {
 +  return item->GetDownloadSource() ==
 +         download::DownloadSource::EXTENSION_INSTALLER;
 +}
 +
 +
-+// Cra (GitHub #218): a download started where CEF made no browser, from
++// Weft (GitHub #218): a download started where CEF made no browser, from
 +// Chrome's own extension popup bubble, side panel or DevTools (a WebContents
 +// with no CefBrowser) or from an extension's service worker through
 +// chrome.downloads (no WebContents at all), was cancelled before the client's
 +// download handler saw it. It goes to the page used last in the same profile
 +// instead: the handler only needs a browser of that profile to pick the
 +// folder, ask where to save and list the download.
-+CefRefPtr<CefBrowserHostBase> CraBrowserForUnownedDownload(
++CefRefPtr<CefBrowserHostBase> WeftBrowserForUnownedDownload(
 +    download::DownloadItem* item,
 +    content::WebContents* contents) {
 +  if (!contents && item->GetDownloadSource() !=
@@ -79,7 +79,7 @@ index e5363cc46..4af0a70c3 100644
    // This callback may arrive after DetermineDownloadTarget, so we allow
    // association from either method.
    CefRefPtr<CefBrowserHostBase> browser = GetOrAssociateBrowser(item);
-+  if (!browser && IsCraExtensionInstall(item)) {
++  if (!browser && IsWeftExtensionInstall(item)) {
 +    return;
 +  }
    if (!browser) {
@@ -89,7 +89,7 @@ index e5363cc46..4af0a70c3 100644
    if (it != item_browser_map_.end()) {
      return it->second.get();
    }
-+  if (IsCraExtensionInstall(item)) {
++  if (IsWeftExtensionInstall(item)) {
 +    return nullptr;
 +  }
  
@@ -101,7 +101,7 @@ index e5363cc46..4af0a70c3 100644
 -    LOG_IF(WARNING, !browser) << "No CefBrowser for download item";
 +  }
 +  if (!browser) {
-+    browser = CraBrowserForUnownedDownload(item, contents);
++    browser = WeftBrowserForUnownedDownload(item, contents);
 +    LOG_IF(WARNING, !browser && contents) << "No CefBrowser for download item";
    }
    if (!browser) {

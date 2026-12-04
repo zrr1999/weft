@@ -12,31 +12,31 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 pace 0.5
 
 # Nothing picked: the space in use.
-cra://debug?externalURL=${PAGE}?n=first
+weft://debug?externalURL=${PAGE}?n=first
 wait 2
-cra://debug?littleShown=first
+weft://debug?littleShown=first
 expect-log little shown first: windows=1 space=Personal profile=Default
 
 # Picked in the Little Window: "Open in Random", and the browser window stays on Personal.
-cra://debug?littleCommit=random
+weft://debug?littleCommit=random
 expect-log little commit random: Focus on Random
-cra://debug?littleShown=picked
+weft://debug?littleShown=picked
 expect-log little shown picked: windows=1 space=Random profile=Default
-cra://debug?themeShown=picked
-expect-log Cra theme shown picked: space=Personal
+weft://debug?themeShown=picked
+expect-log Weft theme shown picked: space=Personal
 
 # Back to Personal from the Little Window, though it is the browser window's space, and to Random again.
-cra://debug?littleCommit=personal
+weft://debug?littleCommit=personal
 expect-log little commit personal: Focus on Personal
-cra://debug?littleShown=back
+weft://debug?littleShown=back
 expect-log little shown back: windows=1 space=Personal profile=Default
-cra://debug?littleCommit=random
+weft://debug?littleCommit=random
 expect-log little commit random: Focus on Random
 
 # The next Little Window opens in the space in use, with its sign-ins; the first keeps Random.
-cra://debug?externalURL=${PAGE}?n=second
+weft://debug?externalURL=${PAGE}?n=second
 wait 2
-cra://debug?littleShown=second
+weft://debug?littleShown=second
 expect-log little shown second: windows=2 space=Personal profile=Default
-cra://debug?themeShown=second
-expect-log Cra theme shown second: space=Personal
+weft://debug?themeShown=second
+expect-log Weft theme shown second: space=Personal

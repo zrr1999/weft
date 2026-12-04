@@ -5,7 +5,7 @@ diff --git a/components/performance_manager/freezing/freezer.cc b/components/per
  #include "base/memory/weak_ptr.h"
  #include "base/task/task_traits.h"
  #include "components/performance_manager/public/graph/page_node.h"
-+#include "content/public/browser/cra_live_connection.h"
++#include "content/public/browser/weft_live_connection.h"
  #include "content/public/browser/visibility.h"
  #include "content/public/browser/web_contents.h"
  
@@ -13,9 +13,9 @@ diff --git a/components/performance_manager/freezing/freezer.cc b/components/per
      return;
    }
  
-+  // Cra: nor one holding a WebSocket or WebTransport connection, which the
-+  // freeze would close (content::CraPageHasOpenedLiveConnection).
-+  if (content::CraPageHasOpenedLiveConnection(contents.get())) {
++  // Weft: nor one holding a WebSocket or WebTransport connection, which the
++  // freeze would close (content::WeftPageHasOpenedLiveConnection).
++  if (content::WeftPageHasOpenedLiveConnection(contents.get())) {
 +    return;
 +  }
 +
@@ -29,7 +29,7 @@ diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser
  #include "content/browser/renderer_host/navigation_request.h"
  #include "content/browser/renderer_host/page_impl.h"
  #include "content/browser/renderer_host/render_frame_host_impl.h"
-+#include "content/public/browser/cra_live_connection.h"
++#include "content/public/browser/weft_live_connection.h"
  #include "content/browser/renderer_host/render_frame_host_manager.h"
  #include "content/browser/renderer_host/render_frame_proxy_host.h"
  #include "content/browser/renderer_host/render_process_host_impl.h"
@@ -37,12 +37,12 @@ diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser
    observers_.NotifyObservers(&WebContentsObserver::NavigationStopped);
  }
  
-+const void* CraSparePageKey() {
++const void* WeftSparePageKey() {
 +  static const char kKey = 0;
 +  return &kKey;
 +}
 +
-+bool CraPageHasOpenedLiveConnection(WebContents* contents) {
++bool WeftPageHasOpenedLiveConnection(WebContents* contents) {
 +  using Feature = blink::scheduler::WebSchedulerTrackedFeature;
 +  bool found = false;
 +  static_cast<WebContentsImpl*>(contents)
@@ -69,19 +69,19 @@ diff --git a/content/public/browser/BUILD.gn b/content/public/browser/BUILD.gn
      "context_menu_params.h",
      "cookie_access_details.cc",
      "cookie_access_details.h",
-+    "cra_live_connection.h",
++    "weft_live_connection.h",
      "cookie_store_factory.h",
      "cors_origin_pattern_setter.cc",
      "cors_origin_pattern_setter.h",
-diff --git a/content/public/browser/cra_live_connection.h b/content/public/browser/cra_live_connection.h
+diff --git a/content/public/browser/weft_live_connection.h b/content/public/browser/weft_live_connection.h
 new file mode 100644
 --- /dev/null
-+++ b/content/public/browser/cra_live_connection.h
++++ b/content/public/browser/weft_live_connection.h
 @@ -0,0 +1,26 @@
-+// Cra: a page's live connections, for Cra's tab freezing.
++// Weft: a page's live connections, for Weft's tab freezing.
 +
-+#ifndef CONTENT_PUBLIC_BROWSER_CRA_LIVE_CONNECTION_H_
-+#define CONTENT_PUBLIC_BROWSER_CRA_LIVE_CONNECTION_H_
++#ifndef CONTENT_PUBLIC_BROWSER_WEFT_LIVE_CONNECTION_H_
++#define CONTENT_PUBLIC_BROWSER_WEFT_LIVE_CONNECTION_H_
 +
 +#include "content/common/content_export.h"
 +
@@ -93,14 +93,14 @@ new file mode 100644
 +// WebSocket or WebTransport connection (Blink's sticky back/forward cache
 +// features, reported whether or not the cache is on). Freezing a page fails its
 +// open WebSockets (DOMWebSocket::ContextLifecycleStateChanged), so a chat or
-+// mail page frozen in the background would lose its connection; Cra's freezing
++// mail page frozen in the background would lose its connection; Weft's freezing
 +// leaves such a page running.
-+CONTENT_EXPORT bool CraPageHasOpenedLiveConnection(WebContents* contents);
++CONTENT_EXPORT bool WeftPageHasOpenedLiveConnection(WebContents* contents);
 +
-+// The WebContents user-data key on a page Cra keeps ready for the next tab that
-+// needs one (a spare page, Cra.setSpare). Extensions don't see its window.
-+CONTENT_EXPORT const void* CraSparePageKey();
++// The WebContents user-data key on a page Weft keeps ready for the next tab that
++// needs one (a spare page, Weft.setSpare). Extensions don't see its window.
++CONTENT_EXPORT const void* WeftSparePageKey();
 +
 +}  // namespace content
 +
-+#endif  // CONTENT_PUBLIC_BROWSER_CRA_LIVE_CONNECTION_H_
++#endif  // CONTENT_PUBLIC_BROWSER_WEFT_LIVE_CONNECTION_H_

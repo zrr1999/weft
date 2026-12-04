@@ -6,7 +6,7 @@
 # cfprefsd ignores the fake home: back up `defaults export company.thebrowser.Browser` (Arc) and
 # `company.thebrowser.dia` (Dia) first and `defaults import` them after the bench.
 set -euo pipefail
-B="${XBENCH_DIR:-$HOME/CraBench}"
+B="${XBENCH_DIR:-$HOME/WeftBench}"
 case "$1" in
 arc)
   A="$B/tpl0-arc/Library/Application Support/Arc"; R="$HOME/Library/Application Support/Arc"

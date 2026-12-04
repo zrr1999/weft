@@ -2,7 +2,7 @@
 # Every test that runs without Chromium, a window server session or a profile: what CI runs
 # on each pull request. Seconds, and no vendor/cef needed.
 #   scripts/test.sh           all of them
-#   scripts/test.sh core      only Packages/CraCore (swift test)
+#   scripts/test.sh core      only Packages/WeftCore (swift test)
 # A new harness is one more `suite` line below.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ suite() {
   if ! "$@"; then failed+=("$name"); fi
 }
 
-suite "CraCore" swift test --package-path Packages/CraCore
+suite "WeftCore" swift test --package-path Packages/WeftCore
 suite "Shipped-issue tests" scripts/promises.py
 suite "Apple silicon installer and build targets" python3 Tests/test_macos_architecture.py
 suite "Shipped-issue lock" python3 Tests/test_promises.py
@@ -97,7 +97,6 @@ if [ "${1:-}" != core ]; then
   suite "MCP transport" scripts/test-mcp-transport.sh
   suite "CEF download" python3 Tests/test_cef_download.py
   suite "CEF update check" python3 Tests/test_cef_update_check.py
-  suite "Sponsors" python3 Tests/test_sponsors.py
   suite "Lint" scripts/lint.py
 fi
 

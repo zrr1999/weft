@@ -6,39 +6,39 @@
 budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://debug?windowSize=1280x800
+weft://debug?windowSize=1280x800
 
-cra://open?url=${PAGE}?n=fav
+weft://open?url=${PAGE}?n=fav
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/favoriteTab
+weft://action/favoriteTab
 wait 1
-cra://debug?favoriteBadges=before
-expect-log Cra favorite badges before: none$
+weft://debug?favoriteBadges=before
+expect-log Weft favorite badges before: none$
 
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?icon=1'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?icon=1'))","userGesture":true}
 expect-log peek: from
 wait 1.5
-cra://debug?favoriteBadges=open
-expect-log Cra favorite badges open: tile1 frame=\d+,-4,20x20 inset=4 icon=1 clipped=0$
-cra://debug?snapshot=FavoritesGridView,1&out=favorite-peek-badge.png
+weft://debug?favoriteBadges=open
+expect-log Weft favorite badges open: tile1 frame=\d+,-4,20x20 inset=4 icon=1 clipped=0$
+weft://debug?snapshot=FavoritesGridView,1&out=favorite-peek-badge.png
 
 # Another tab opens and the Peek waits on its favorite: the badge stays.
-cra://open?url=${PAGE}?n=other
+weft://open?url=${PAGE}?n=other
 wait 1
-cra://debug?peeks=waiting
-expect-log Cra peeks waiting: hidden \S+\?icon=1$
-cra://debug?favoriteBadges=waiting
-expect-log Cra favorite badges waiting: tile1 frame=\d+,-4,20x20 inset=4 icon=1 clipped=0$
+weft://debug?peeks=waiting
+expect-log Weft peeks waiting: hidden \S+\?icon=1$
+weft://debug?favoriteBadges=waiting
+expect-log Weft favorite badges waiting: tile1 frame=\d+,-4,20x20 inset=4 icon=1 clipped=0$
 
 # Back on the favorite, then the Peek closes: the badge goes with it.
-cra://action/previousTab
+weft://action/previousTab
 wait 1
-cra://debug?peeks=back
-expect-log Cra peeks back: shown \S+\?icon=1$
-cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"window.close()"}
+weft://debug?peeks=back
+expect-log Weft peeks back: shown \S+\?icon=1$
+weft://debug?target=little&cdp=Runtime.evaluate&params={"expression":"window.close()"}
 wait 1.5
-cra://debug?peeks=closed
-expect-log Cra peeks closed: none$
-cra://debug?favoriteBadges=closed
-expect-log Cra favorite badges closed: none$
+weft://debug?peeks=closed
+expect-log Weft peeks closed: none$
+weft://debug?favoriteBadges=closed
+expect-log Weft favorite badges closed: none$

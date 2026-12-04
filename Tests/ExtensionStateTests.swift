@@ -5,7 +5,7 @@ import AppKit
 enum ExtensionStateTests {
     static func main() throws {
         let fm = FileManager.default
-        let profile = fm.temporaryDirectory.appendingPathComponent("cra-extension-state-\(UUID().uuidString)", isDirectory: true)
+        let profile = fm.temporaryDirectory.appendingPathComponent("weft-extension-state-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: profile) }
         try fm.createDirectory(at: profile, withIntermediateDirectories: true)
         func write(_ name: String, _ settings: [String: Any]) throws {
@@ -37,7 +37,7 @@ enum ExtensionStateTests {
         check(listed.first?.isEnabled == false, "the turned-off Web Store install reads as off")
         check(ExtensionImporter.disabledIDs(inProfile: profile.appendingPathComponent("missing")).isEmpty, "no prefs, nothing off")
 
-        // GitHub #43: Cra's own profiles pass Chromium's live extensions.settings instead of the
+        // GitHub #43: Weft's own profiles pass Chromium's live extensions.settings instead of the
         // files, which lag ~10 s behind an install. The same dictionary reads the same.
         let unpacked = profile.appendingPathComponent("unpacked", isDirectory: true)
         try fm.createDirectory(at: unpacked.appendingPathComponent("_locales/en"), withIntermediateDirectories: true)
@@ -117,7 +117,7 @@ enum ExtensionStateTests {
 
     /// #41: an extension turned off in chrome://extensions reads as off from the profile's files,
     /// whatever its install location (an older Chromium's state 0, a Web Store install, a
-    /// --load-extension copy), so Cra's toolbar leaves it out and never runs it. A turned-off Web
+    /// --load-extension copy), so Weft's toolbar leaves it out and never runs it. A turned-off Web
     /// Store install stays listed, as off, so its pin comes back when it is turned on again.
     // promise: #41
     static func turnedOffInChromeExtensions() -> Int {
@@ -158,7 +158,7 @@ enum ExtensionStateTests {
     /// all there is, a string or sizes; nothing when there are no icons.
     static func settingsShowsEachExtensionsLogo() throws -> Int {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-extension-logo-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-extension-logo-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: root) }
         func folder(_ name: String, manifest: String, pngs: [String: Int]) throws -> URL {
             let dir = root.appendingPathComponent(name, isDirectory: true)

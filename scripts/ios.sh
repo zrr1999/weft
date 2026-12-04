@@ -1,27 +1,27 @@
 #!/bin/bash
-# The iPhone app (iOS/Cra.xcodeproj) in the iOS Simulator, without opening Xcode or the
+# The iPhone app (iOS/Weft.xcodeproj) in the iOS Simulator, without opening Xcode or the
 # Simulator window: the device boots headless and is looked at through screenshots.
 #
 #   scripts/ios.sh build              # build into build/ios
 #   scripts/ios.sh run [args…]        # build, install, launch; args go to the app
-#                                     # (-CraDataDir fresh, -CraOpenURL https://example.com)
+#                                     # (-WeftDataDir fresh, -WeftOpenURL https://example.com)
 #   scripts/ios.sh shot <file.png>    # screenshot of the simulator
-#   scripts/ios.sh test [--no-fixtures] [only…]  # UI tests as CraUITests/Class/test. Omit the loopback
+#   scripts/ios.sh test [--no-fixtures] [only…]  # UI tests as WeftUITests/Class/test. Omit the loopback
 #                                     # server for offline tests. Screenshots land in build/ios/test-screens.
 #   scripts/ios.sh open               # show the Simulator window
 #
-# CRA_IOS_SIM names the simulator (default "Cra iPhone 17"); it is created on the newest
+# WEFT_IOS_SIM names the simulator (default "Weft iPhone 17"); it is created on the newest
 # compatible iOS runtime when missing. Xcode needs the iOS platform that matches its SDK:
 # `xcodebuild -downloadPlatform iOS` fetches it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SIM_NAME="${CRA_IOS_SIM:-Cra iPhone 17}"
+SIM_NAME="${WEFT_IOS_SIM:-Weft iPhone 17}"
 DERIVED="build/ios"
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/weft.app"
 
 device() {
-  local result action type runtime build udid download="${CRA_IOS_DOWNLOAD_RUNTIME:-0}"
+  local result action type runtime build udid download="${WEFT_IOS_DOWNLOAD_RUNTIME:-0}"
   while true; do
     # A newer iOS runtime can be specific to another iPhone model (e.g. Duo).
     result="$(xcrun simctl list --json | jq -r --arg name "$SIM_NAME" '
@@ -33,7 +33,7 @@ device() {
       | (
           first($runtimes[] as $runtime | .devices[$runtime.identifier][]?
             | select(.isAvailable and .name == $name)
-            | select($name != "Cra iPhone 17" or .deviceTypeIdentifier == $type)
+            | select($name != "Weft iPhone 17" or .deviceTypeIdentifier == $type)
             | ["Using", .deviceTypeIdentifier, $runtime.identifier, $runtime.buildversion, .udid])
           // ($runtimes
             | map(select(any(.supportedDeviceTypes[]?; .identifier == $type)))
@@ -73,7 +73,7 @@ boot() {
 
 build() {
   local udid="$1"
-  xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
+  xcodebuild -project iOS/Weft.xcodeproj -scheme Weft -configuration Debug \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$DERIVED" build 2>&1 |
     grep -E "error|warning: [^M]|BUILD (SUCCEEDED|FAILED)" || true
   [ -d "$APP" ] || { echo "build failed" >&2; exit 1; }
@@ -107,11 +107,11 @@ case "$command" in
       # PopupTests posts forms to a local fixture server (a data: page can't take a POST). It
       # takes a free port, so parallel runs don't collide; the simulator shares the Mac's loopback.
       # CertificateTests reach it over HTTPS with a certificate made for this run, which nothing trusts.
-      tls_dir="$(mktemp -d "${TMPDIR:-/tmp}/cra-untrusted-tls.XXXXXX")"
+      tls_dir="$(mktemp -d "${TMPDIR:-/tmp}/weft-untrusted-tls.XXXXXX")"
       server_log="$tls_dir/server.log"
       trap 'rm -rf "$tls_dir"' EXIT
-      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=cra.localhost" \
-        -addext "subjectAltName=DNS:cra.localhost,IP:127.0.0.1" -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
+      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=weft.localhost" \
+        -addext "subjectAltName=DNS:weft.localhost,IP:127.0.0.1" -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
       python3 -I iOS/Tests/popup_server.py --port 0 --tls-port 0 \
         --tls-cert "$tls_dir/cert.pem" --tls-key "$tls_dir/key.pem" > "$server_log" 2>&1 &
       server=$!
@@ -126,9 +126,9 @@ case "$command" in
       done
       [ -n "$base" ] || { cat "$server_log" >&2; echo "popup fixture server didn't start" >&2; exit 1; }
       # xcodebuild hands TEST_RUNNER_-prefixed variables to the UI test runner, without the prefix.
-      export TEST_RUNNER_CRA_POPUP_TEST_BASE_URL="$base"
-      TEST_RUNNER_CRA_UNTRUSTED_TEST_URL="$(sed -n 's#^Untrusted fixtures: \(https://.*\)$#\1#p' "$server_log")"
-      export TEST_RUNNER_CRA_UNTRUSTED_TEST_URL
+      export TEST_RUNNER_WEFT_POPUP_TEST_BASE_URL="$base"
+      TEST_RUNNER_WEFT_UNTRUSTED_TEST_URL="$(sed -n 's#^Untrusted fixtures: \(https://.*\)$#\1#p' "$server_log")"
+      export TEST_RUNNER_WEFT_UNTRUSTED_TEST_URL
     fi
     boot "$UDID"
     only=()
@@ -137,7 +137,7 @@ case "$command" in
     # One simulator: parallel testing clones it per worker, which loads the Mac and has left a
     # run waiting for a runner that never launched.
     test_status=0
-    xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug SWIFT_EMIT_LOC_STRINGS=YES \
+    xcodebuild -project iOS/Weft.xcodeproj -scheme Weft -configuration Debug SWIFT_EMIT_LOC_STRINGS=YES \
       -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
       -resultBundlePath "$DERIVED/test.xcresult" -parallel-testing-enabled NO \
       ${only[@]+"${only[@]}"} test 2>&1 |

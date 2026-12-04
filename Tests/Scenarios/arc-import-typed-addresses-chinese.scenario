@@ -6,12 +6,12 @@ arg zh_CN
 budget rss=900 stalls50=40
 fresh
 wait 3
-cra://import?source=arc
+weft://import?source=arc
 expect-log imported 2 spaces, [0-9]+ tabs
 expect-log imported 2 typed addresses
 wait 1
-cra://commandbar?query=examp
+weft://commandbar?query=examp
 wait 1
-cra://debug?commandBarRows=typed
-expect-log Cra command bar rows typed: open=1 mode=newTab selected=0 history:https://example\.com/ \| .* completion=example\.com$
-cra://dismiss
+weft://debug?commandBarRows=typed
+expect-log Weft command bar rows typed: open=1 mode=newTab selected=0 history:https://example\.com/ \| .* completion=example\.com$
+weft://dismiss

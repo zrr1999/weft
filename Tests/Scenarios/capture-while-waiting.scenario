@@ -2,10 +2,10 @@
 # ${STALL} accepts connections and never answers one.
 budget rss=800 stalls50=20
 
-cra://open?url=${PAGE}?n=shown
+weft://open?url=${PAGE}?n=shown
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://navigate?url=${STALL}/next
+weft://navigate?url=${STALL}/next
 wait 2
-cra://debug?captureMenu=edit
+weft://debug?captureMenu=edit
 expect-log capture menu: typed=edit keyboard=.* rows=Edit

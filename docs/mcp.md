@@ -1,41 +1,41 @@
-# Agents in Cra (MCP)
+# Agents in Weft (MCP)
 
-Cra can let the agents you already run, like Claude Code or Cursor, use the browser as it is:
+Weft can let the agents you already run, like Claude Code or Cursor, use the browser as it is:
 your tabs, spaces and signed-in sessions, through the
-[Model Context Protocol](https://modelcontextprotocol.io). Cra runs no model and calls no AI
+[Model Context Protocol](https://modelcontextprotocol.io). Weft runs no model and calls no AI
 service itself. The agent you connect reads what it opens, under that agent's own data rules.
 
-It is off until you turn it on: **Settings ▸ Advanced ▸ Allow local agents to control Cra**.
-Then click your agent under **Add Cra to an agent**, and Cra writes itself into that agent's
+It is off until you turn it on: **Settings ▸ Advanced ▸ Allow local agents to control Weft**.
+Then click your agent under **Add Weft to an agent**, and Weft writes itself into that agent's
 own MCP settings, the way the agent's `mcp add` command would:
 
 | Tile | File (in your home folder) |
 | --- | --- |
 | Claude Code (desktop app or terminal) | `.claude.json`, `mcpServers` with `"type": "stdio"` |
 | Claude Cowork (the Claude app's chats and Cowork) | `Library/Application Support/Claude/claude_desktop_config.json`; quit and reopen Claude |
-| Codex (desktop app or CLI) | `.codex/config.toml`, a `[mcp_servers.cra]` table |
+| Codex (desktop app or CLI) | `.codex/config.toml`, a `[mcp_servers.weft]` table |
 | Cursor | `.cursor/mcp.json` |
-| T3 Code, Conductor | they run Claude Code and Codex, so Cra goes in those files (Codex's only when `~/.codex` exists) |
+| T3 Code, Conductor | they run Claude Code and Codex, so Weft goes in those files (Codex's only when `~/.codex` exists) |
 | Other: VS Code, Windsurf, Gemini CLI, LM Studio | `Code/User/mcp.json` (`servers`), `.codeium/windsurf/mcp_config.json`, `.gemini/settings.json`, `.lmstudio/mcp.json` |
 
-Only Cra's own entry changes: the rest of the file, other servers and the entry's other keys
-(an `env`, a timeout) stay, and the file keeps its permissions (a link stays a link). A file Cra
+Only Weft's own entry changes: the rest of the file, other servers and the entry's other keys
+(an `env`, a timeout) stay, and the file keeps its permissions (a link stays a link). A file Weft
 can't edit safely (JSON with comments, a Codex server written inline) is left alone, and the
-tile says so. A tile says **Added** when the entry runs this Cra, **Update** when it points at
+tile says so. A tile says **Added** when the entry runs this Weft, **Update** when it points at
 another copy or an older location (click to fix), and is dimmed when the agent isn't on this Mac.
-Right-click a tile to remove Cra again or show the file. CraDev adds itself as `cra-dev`.
-`MCPAgentSetup` in CraCore decides every edit; `CRA_AGENT_CONFIG_HOME` points a test copy at a
+Right-click a tile to remove Weft again or show the file. WeftDev adds itself as `weft-dev`.
+`MCPAgentSetup` in WeftCore decides every edit; `WEFT_AGENT_CONFIG_HOME` points a test copy at a
 made-up home folder.
 
 For any other agent, **Copy MCP Configuration** and add the entry by hand. For Claude Code by hand:
 
-    claude mcp add cra -- "/Applications/Cra.app/Contents/MacOS/Cra" --mcp "$HOME/Library/Application Support/Cra/mcp.sock"
+    claude mcp add weft -- "/Applications/Weft.app/Contents/MacOS/Weft" --mcp "$HOME/Library/Application Support/Weft/mcp.sock"
 
-Keep Cra running. After moving the app or changing profiles, the tiles say **Update**.
-CraDev has its own profile and socket.
+Keep Weft running. After moving the app or changing profiles, the tiles say **Update**.
+WeftDev has its own profile and socket.
 
-The first time an agent connects, Cra asks: **Let "Claude Code" use Cra?** with the app it runs
-in. Until you answer, its calls are refused with a message to wait. Cra remembers the answer per
+The first time an agent connects, Weft asks: **Let "Claude Code" use Weft?** with the app it runs
+in. Until you answer, its calls are refused with a message to wait. Weft remembers the answer per
 agent (its name and the code-signing team of the program that started it, so an update doesn't
 ask again) in `mcp.json` in the data folder. Settings ▸ Advanced lists the agents you answered;
 **Forget** asks again next time and closes the agent's open connections.
@@ -63,19 +63,19 @@ somewhere you didn't see it go. Steps a few milliseconds apart change the pill's
 every 0.7 s, the latest winning. On a tab you aren't looking at there is no cursor and the agent
 works at full speed.
 
-## How an agent works in Cra
+## How an agent works in Weft
 
 An agent works next to you, not on your screen. Every tool works on hidden tabs, in covered
-or minimised windows and with Cra in the background:
+or minimised windows and with Weft in the background:
 
 - `tab_open` opens a tab like a ⌘-clicked link: in the today list of the current space (or the
-  space named by `space`), loading, unread and not selected. Cra doesn't come forward.
-  `select=true` also shows it in its window; `activate=true` brings Cra to the front. Pass
+  space named by `space`), loading, unread and not selected. Weft doesn't come forward.
+  `select=true` also shows it in its window; `activate=true` brings Weft to the front. Pass
   `splitWith` a tab ID from `tabs_list` to open the new page beside that tab, creating or extending
   its split. The new pane inherits the target's space; the response includes `splitId` and
   `paneTabIds`. For a target currently visible in a window, pass `select=true` or the request is
   refused. `select=true` focuses the new pane. Use the pane `tabId` with page tools.
-- The first time a client works in a page, Cra turns on DevTools focus emulation for it, so the
+- The first time a client works in a page, Weft turns on DevTools focus emulation for it, so the
   page runs as a focused, visible page: input lands, animations run, and screenshots work.
   When the last client disconnects (or MCP is turned off) those pages go back to normal.
 - A sleeping tab wakes in the background when a tool needs it, and a tab an agent works in
@@ -104,7 +104,7 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `tabs_list` | Your tabs in sidebar order, plus this connection's windowless pages |
 | `tabs_search` | Search open tabs by title and URL; optionally filter by space, folder and section |
 | `tab_open` | Open an HTTP(S) page in the background, optionally beside a tab in Split View (`space`, `splitWith`, `select`, `activate`, `windowless`) |
-| `tab_show` | Select a tab in its window; `activate=true` also brings Cra forward |
+| `tab_show` | Select a tab in its window; `activate=true` also brings Weft forward |
 | `tab_close` | Close a today tab or this connection's own split pane |
 | `page_read` | Visible text in pages of up to 20,000 UTF-16 units, and up to 50 links |
 | `page_snapshot` | Accessibility tree with stable refs, including same-site iframes and open shadow roots; `interactive` and `query` narrow it |
@@ -153,7 +153,7 @@ personal data. Everything a page returns is marked untrusted.
 ### Input
 
 Input goes through Chromium's own input path (DevTools `Input.dispatchMouseEvent`,
-`Input.dispatchKeyEvent` and `Input.insertText`), so pages see trusted events. Cra never clicks
+`Input.dispatchKeyEvent` and `Input.insertText`), so pages see trusted events. Weft never clicks
 from JavaScript or dispatches synthetic DOM events; the one value it sets directly is a date,
 time, month, week, colour or range input (below). An isolated world finds targets and counts the
 trusted events that arrived, waiting up to half a second for them.
@@ -162,7 +162,7 @@ Input is instant by default: the pointer jumps to the target and keys go in with
 `humanize=true` paces it like a person: a short eased path (60–240 ms), a 30–70 ms press, keys
 held 8–25 ms with 6–30 ms gaps.
 
-- **Clicks**: with a ref or selector the target must be visible, enabled and uncovered (Cra
+- **Clicks**: with a ref or selector the target must be visible, enabled and uncovered (Weft
   looks through shadow roots), and it must not move while the button is down. A target is
   scrolled into view and given two frames to settle first. A right-click reaches the page's
   `contextmenu` handler, but no native menu opens over your screen.
@@ -180,7 +180,7 @@ held 8–25 ms with 6–30 ms gaps.
   Playwright's fill does. A value in another format, or one the input refuses, changes nothing.
 - **Keys** with ⌘ on the Mac run Chromium's editing commands where the Mac has one (⌘A selects
   all, ⌘Z undoes, ⌥⌫ deletes a word), and are page shortcuts otherwise (⌘K).
-- **Selects**: a `<select>` uses focus and its own type-ahead, never its popup: Cra types the
+- **Selects**: a `<select>` uses focus and its own type-ahead, never its popup: Weft types the
   shortest unique start of the option's label, and the result says how many options the page saw
   on the way. A custom dropdown is typed into (a typeahead) or clicked open (a button), then the
   matching option clicked: only an option of the popup the control owns (`aria-controls`,
@@ -201,7 +201,7 @@ the same role and name) is named in the error.
 end with `changes`, so an agent rarely needs another snapshot: the URL and title when they
 changed, the interactive elements added (with refs, ready to use), changed (with what they were)
 and removed, and the writes the action sent (POST, PUT, PATCH, DELETE: method, URL with
-credentials and token-like values shown as `…`, status). Cra compares the interactive snapshot
+credentials and token-like values shown as `…`, status). Weft compares the interactive snapshot
 from before the action with one taken after the requests it started are answered and a new page
 has loaded, at most 1.5 s. A long run of one role (a menu's 48 options) is one line. A new page
 lists its controls, and the site's notes when it's another site. `changes=false` skips it.
@@ -210,14 +210,14 @@ lists its controls, and the site's notes when it's another site. `changes=false`
 
 - `page_batch` runs up to 50 page tool calls on one tab in order, each checked and run as if
   alone; the first failure stops the rest, which are reported as not run.
-- `page_network` starts capturing on its first call (Cra's own DevTools session; pages can't see
+- `page_network` starts capturing on its first call (Weft's own DevTools session; pages can't see
   it) and returns the last 100 of up to 1,000 requests: method, redacted URL, type, status or
   failure. Headers and bodies are never read. `writesOnly` and `clear` narrow and reset it.
 - `site_notes` keeps plain text per site (`host[:port]`) in `Notes/` in the data folder (0700
   folder, 0600 files, 8 KB a site) for the agent's next visit. `page_snapshot` shows them first.
-  They count as page content: a page could have talked an agent into writing them. Cra never
+  They count as page content: a page could have talked an agent into writing them. Weft never
   reads them itself.
-- `history_search` reads Cra's history (web pages only, newest first), only while **Let agents
+- `history_search` reads Weft's history (web pages only, newest first), only while **Let agents
   read your history** is on.
 
 ### Windowless pages
@@ -262,16 +262,16 @@ some pages look for, so it stays off until asked.
 
 ## Access and limits
 
-The bridge (`Cra --mcp <socket>`) talks to the running app over a Unix socket in the profile
+The bridge (`Weft --mcp <socket>`) talks to the running app over a Unix socket in the profile
 folder, mode 0600; both ends check they run as the same macOS user. No TCP port is opened. An
 exclusive lock keeps a second instance from taking a live socket. 32 clients and 32 messages
 in flight per client are admitted. An agent session holds its connection for as long as it runs,
-idle or not; past 32, the agent's first request is answered with an error that says Cra is
+idle or not; past 32, the agent's first request is answered with an error that says Weft is
 full, and the bridge prints the same on stderr and exits 1. A socket path is limited to 104
 bytes, so a data folder deep in the file system can't run MCP (Settings shows the error).
 
 Turning MCP on lets the agents you allow read your pages and act as you in them. It is not a
-per-site permission system, and Cra doesn't ask before a purchase or a message is sent. Set
+per-site permission system, and Weft doesn't ask before a purchase or a message is sent. Set
 confirmations in the agent, and treat page content as untrusted: a page can contain
 instructions meant for the agent. Settings shows the last tool called.
 
@@ -283,7 +283,7 @@ you turn on **Let agents run JavaScript in pages**.
 
 The approval prompt keeps out programs you didn't mean to connect. It isn't a wall against
 software already running as you: a program like that can start an allowed agent itself, or edit
-Cra's files and preferences.
+Weft's files and preferences.
 
 Clients can use MCP 2024-11-05, 2025-03-26, 2025-06-18 or 2025-11-25. Messages are at most
 1 MiB, text results 200,000 UTF-8 bytes. Input calls may run up to 100 seconds, PDFs 120,
@@ -295,15 +295,15 @@ extension UI, permission prompts and passkey or Touch ID sheets, which stay your
 
 ## Development checks
 
-`scripts/test.sh` runs the CraCore tests (`MCP*Tests`) and the transport and bridge checks. The
+`scripts/test.sh` runs the WeftCore tests (`MCP*Tests`) and the transport and bridge checks. The
 live suites run the real app with a temporary profile and local pages, behind other apps
-(`CRA_TEST_BACKGROUND=1`), so they don't need the screen:
+(`WEFT_TEST_BACKGROUND=1`), so they don't need the screen:
 
 ```sh
 scripts/build.sh release
-python3 Tests/mcp_integration.py --app build/Cra.app   # protocol, input, refs, cancellation, restart
-python3 Tests/mcp_extended.py --app build/Cra.app      # windowless pages, uploads, downloads, permissions
-python3 Tests/mcp_agent.py --app build/Cra.app         # hidden tabs, editors, frames, dialogs, changes, notes, sidebar, a probe that pages can't detect agents
+python3 Tests/mcp_integration.py --app build/Weft.app   # protocol, input, refs, cancellation, restart
+python3 Tests/mcp_extended.py --app build/Weft.app      # windowless pages, uploads, downloads, permissions
+python3 Tests/mcp_agent.py --app build/Weft.app         # hidden tabs, editors, frames, dialogs, changes, notes, sidebar, a probe that pages can't detect agents
 ```
 
 `mcp_extended.py --with-pip` also checks Document Picture in Picture, which floats a window over

@@ -13,15 +13,15 @@ enum AskOnPageLifecycleTests {
     static func main() async {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
-        let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-ask-lifecycle-\(UUID().uuidString)")
-        setenv("CRA_DATA_DIR", data.path, 1)
-        setenv("CRA_ARC_DIR", data.appendingPathComponent("NoArc").path, 1)
-        let original = ProcessInfo.processInfo.environment["CRA_TIDY_FAKE_MODEL"]
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1) // Process-local resolver/adapter seam; no real inference.
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent("weft-ask-lifecycle-\(UUID().uuidString)")
+        setenv("WEFT_DATA_DIR", data.path, 1)
+        setenv("WEFT_ARC_DIR", data.appendingPathComponent("NoArc").path, 1)
+        let original = ProcessInfo.processInfo.environment["WEFT_TIDY_FAKE_MODEL"]
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1) // Process-local resolver/adapter seam; no real inference.
         _ = TidyTabsService.fakeModel
         TidyTabsService.shared.refresh()
         defer {
-            if let original { setenv("CRA_TIDY_FAKE_MODEL", original, 1) } else { unsetenv("CRA_TIDY_FAKE_MODEL") }
+            if let original { setenv("WEFT_TIDY_FAKE_MODEL", original, 1) } else { unsetenv("WEFT_TIDY_FAKE_MODEL") }
             try? FileManager.default.removeItem(at: data)
         }
         if let edge = CommandLine.arguments.first(where: { $0.hasPrefix("--profile-edge=") }) {
@@ -157,8 +157,8 @@ enum AskOnPageLifecycleTests {
         expect(foreign.service.quoteNavigation?.request.id == foreignID, "another store's quote operation keeps its owner")
         foreign.browsers.quotePending?(true)
         expect(foreign.service.quoteNavigation?.status == .found, "the unaffected exact operation can complete")
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1); TidyTabsService.shared.refresh()
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1); TidyTabsService.shared.refresh()
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1); TidyTabsService.shared.refresh()
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1); TidyTabsService.shared.refresh()
         expect(foreign.service.quoteNavigation == nil && foreign.service.messages.isEmpty,
             "actual model unavailability revokes completed quote status before availability returns")
     }
@@ -263,16 +263,16 @@ enum AskOnPageLifecycleTests {
         await first.start("Availability first"); await second.start("Availability second")
         first.provider.finish(1, draft: answer); await settled(first.service)
         let model = TidyTabsService.shared
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         model.refresh()
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         model.refresh()
         expect(first.service.messages.isEmpty && second.service.current == nil,
             "actual model off/on refresh clears completed and running owners synchronously")
         second.provider.emit(1, answer); second.provider.finish(1, draft: answer)
         expect(first.service.current == nil && second.service.messages.isEmpty,
             "available again does not restore old model-generation authority")
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1); model.refresh()
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1); model.refresh()
         // Deliberately independent provider flag proves repeated cached-off refresh still emits the edge.
         let injected = Window(store, available: { true })
         await injected.start("Pending while UI cache is off")
@@ -280,14 +280,14 @@ enum AskOnPageLifecycleTests {
         expect(injected.service.current == nil && injected.service.messages.isEmpty,
             "repeated cached-unavailable refresh synchronously clears every owner")
         injected.provider.finish(1, draft: answer)
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1); model.refresh()
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1); model.refresh()
     }
 
     // promise: #393
     private static func freshAvailabilityAtDelivery() async {
         let store = store(), window = Window(store)
         await window.start("Fresh availability")
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1) // No refresh or notification.
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1) // No refresh or notification.
         expect(TidyTabsService.shared.modelAvailable && !TidyTabsService.shared.currentModelAvailable,
             "fresh resolver can observe model loss before the cached UI status changes")
         window.provider.emit(1, answer)
@@ -295,7 +295,7 @@ enum AskOnPageLifecycleTests {
             "an unavailable partial delivery clears old source authority instead of merely dropping text")
         expect(!window.service.ask("Unavailable request", language: "English"),
             "fresh production availability prevents extraction while the cached status still says available")
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         window.provider.finish(1, draft: answer)
         await window.start("Fresh new request")
         window.provider.finish(2, draft: answer); await settled(window.service)

@@ -167,7 +167,7 @@ enum SiteIconLoaderTests {
         expect(site.paths == ["/", "/i8.png", "/i7.png", "/i6.png", "/i5.png"], "the page and its 4 best icons, no more: \(site.paths)")
     }
 
-    /// A local site's redirects within the Mac are followed (SiteIcon.mayFetch); CraCore's SiteIconFetchTests
+    /// A local site's redirects within the Mac are followed (SiteIcon.mayFetch); WeftCore's SiteIconFetchTests
     /// hold what a public site's may not reach.
     @MainActor private static func aLocalSitesRedirectIsFollowed() async {
         let site = await LocalSite(pages: [

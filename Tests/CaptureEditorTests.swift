@@ -104,7 +104,7 @@ enum CaptureEditorTests {
 
     // promise: #580
     /// A long text widens its box up to 560 pt, then wraps and grows down; Return adds a line; a box saved
-    /// by older Cra as one 240 pt line is fitted to its text when the editor opens (#580: "…hover over" lost "over").
+    /// by older Weft as one 240 pt line is fitted to its text when the editor opens (#580: "…hover over" lost "over").
     @MainActor
     static func longText() {
         let long = String(repeating: "Lorem ipsum dolor sit amet, hover over ", count: 4)

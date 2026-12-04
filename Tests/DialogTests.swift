@@ -20,7 +20,7 @@ enum DialogTests {
         let secondaryHover = NSColor(DialogButton.Style.secondary.hoverTint).usingColorSpace(.sRGB)!
         expect(secondaryHover.redComponent == 1 && secondaryHover.greenComponent == 1 && secondaryHover.blueComponent == 1,
                "secondary buttons brighten on hover")
-        if let directory = ProcessInfo.processInfo.environment["CRA_DIALOG_SNAPSHOTS"] { try snapshots(in: directory) }
+        if let directory = ProcessInfo.processInfo.environment["WEFT_DIALOG_SNAPSHOTS"] { try snapshots(in: directory) }
         checkKeyBadges()
         checkReturnGlyphAtEveryScale()
         checkLightSheet()
@@ -144,7 +144,7 @@ enum DialogTests {
         parent.close()
         expect(permissionResponse == .abort && !permissionWindow.isVisible, "closing the parent denies a pending permission")
 
-        let modal = AppDialog(title: "Cra is still open", actions: [DialogAction("Try Again"), DialogAction("Force Quit", role: .destructive), .cancel])
+        let modal = AppDialog(title: "Weft is still open", actions: [DialogAction("Try Again"), DialogAction("Force Quit", role: .destructive), .cancel])
         let modalWindow = modal.prepareWindow()
         modalWindow.setFrameOrigin(NSPoint(x: -10000, y: -10000))
         expect(modalWindow.contentView?.bounds.width == 450 && modalWindow.hasShadow,
@@ -153,7 +153,7 @@ enum DialogTests {
         expect(modal.runModal(over: nil) == .alertSecondButtonReturn, "a standalone modal returns its selected action")
         expect(!modalWindow.isVisible, "the standalone modal closes after a response")
 
-        let autoClosing = AppDialog(title: "An older Cra is still open")
+        let autoClosing = AppDialog(title: "An older Weft is still open")
         let autoClosingWindow = autoClosing.prepareWindow()
         autoClosingWindow.setFrameOrigin(NSPoint(x: -10000, y: -10000))
         RunLoop.current.perform(inModes: [.modalPanel]) { NSApp.stopModal(withCode: .OK) }
@@ -172,7 +172,7 @@ enum DialogTests {
 
     // promise: #876
     /// The key badges on Arc's Quit sheet (the reporter's 2x capture of Arc, 27 Nov 2026): ESC 35 × 20 pt,
-    /// ↩ 28 × 20 pt with the return glyph (12 × 10.5 pt of ink) in its middle. Cra's ↩ was a text arrow
+    /// ↩ 28 × 20 pt with the return glyph (12 × 10.5 pt of ink) in its middle. Weft's ↩ was a text arrow
     /// 1.25 pt above the middle of a 27 × 19 pt badge.
     @MainActor
     private static func checkKeyBadges() {
@@ -230,7 +230,7 @@ enum DialogTests {
     // promise: #876
     /// The ↩ sits in the middle of its key on a 1x screen as well as on Retina. Arc's 11 pt symbol is 15 pt wide, so
     /// centred in the Quit sheet's 28 pt key it starts at 6.5 pt: a 1x screen rounds that down, and its 1x glyph
-    /// lands a further half point left, so CI's 1x runner saw the ↩ a point left of the middle. Both keys Cra draws
+    /// lands a further half point left, so CI's 1x runner saw the ↩ a point left of the middle. Both keys Weft draws
     /// it in, 28 pt (dialogs) and 27 pt (Edit Pinned URL), at both scales.
     @MainActor
     private static func checkReturnGlyphAtEveryScale() {
@@ -282,7 +282,7 @@ enum DialogTests {
 
     // promise: #990
     /// With the app in Light mode the Quit sheet is Arc's light one (the reporter's 2x capture of Arc, 30 Nov 2026): a
-    /// #FAFBFF card, Cancel white with a light grey ESC key (#E5E5E5), and Quit still blue. Cra drew it dark navy (#161C2F)
+    /// #FAFBFF card, Cancel white with a light grey ESC key (#E5E5E5), and Quit still blue. Weft drew it dark navy (#161C2F)
     /// in both appearances. Back in Dark mode, the same sheet is dark again.
     @MainActor
     private static func checkLightSheet() {

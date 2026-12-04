@@ -17,7 +17,7 @@ name: CD - Release
 #                                required: installed copies only accept updates it signed
 #   MACOS_PROVISIONING_PROFILE   optional, base64 of the Developer ID provisioning profile
 #                                for the fork’s App ID: turns on passkeys (docs/release.md)
-#   CRA_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
+#   WEFT_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
 #                                turns on Safe Browsing (docs/release.md)
 
 on:
@@ -42,7 +42,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 180
     env:
-      CRA_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+      WEFT_VERSION: ${{ github.event.inputs.version || github.ref_name }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -53,24 +53,24 @@ jobs:
       - name: Normalise version
         id: version
         run: |
-          version="${CRA_VERSION#v}"
+          version="${WEFT_VERSION#v}"
           [[ "$version" =~ ^[0-9]+(\.[0-9]+){2}([+-][0-9A-Za-z.+-]+)?$ ]] || { echo "Invalid release version" >&2; exit 1; }
-          echo "CRA_VERSION=$version" >> "$GITHUB_ENV"
+          echo "WEFT_VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Import signing certificate
         env:
-          CRA_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          CRA_BUNDLE_ID: ${{ vars.CRA_BUNDLE_ID }}
+          WEFT_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          WEFT_BUNDLE_ID: ${{ vars.WEFT_BUNDLE_ID }}
           P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
         run: |
-          [[ "$CRA_SIGN_IDENTITY" == "Developer ID Application: "* ]] && [[ -n "$P12_BASE64" && -n "$CRA_BUNDLE_ID" ]] ||
-            { echo "Configure the fork's Developer ID Application certificate, signing identity and CRA_BUNDLE_ID." >&2; exit 1; }
+          [[ "$WEFT_SIGN_IDENTITY" == "Developer ID Application: "* ]] && [[ -n "$P12_BASE64" && -n "$WEFT_BUNDLE_ID" ]] ||
+            { echo "Configure the fork's Developer ID Application certificate, signing identity and WEFT_BUNDLE_ID." >&2; exit 1; }
           if [ -n "$PROFILE_BASE64" ]; then
-            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Cra.provisionprofile"
-            echo "CRA_PROVISIONING_PROFILE=$RUNNER_TEMP/Cra.provisionprofile" >> "$GITHUB_ENV"
+            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Weft.provisionprofile"
+            echo "WEFT_PROVISIONING_PROFILE=$RUNNER_TEMP/Weft.provisionprofile" >> "$GITHUB_ENV"
           fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           keychain_key="$(openssl rand -hex 32)"
@@ -109,24 +109,24 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: pending-${{ env.CRA_VERSION }}-arm64
+          name: pending-${{ env.WEFT_VERSION }}-arm64
           path: build/pending
 
       - name: Build, sign, notarize, package
         env:
           GH_TOKEN: ${{ github.token }}
-          CRA_RESUME: ${{ steps.pending.outcome == 'success' && 'build/pending' || '' }}
-          CRA_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          CRA_BUNDLE_ID: ${{ vars.CRA_BUNDLE_ID }}
+          WEFT_RESUME: ${{ steps.pending.outcome == 'success' && 'build/pending' || '' }}
+          WEFT_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          WEFT_BUNDLE_ID: ${{ vars.WEFT_BUNDLE_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          CRA_GOOGLE_API_KEY: ${{ secrets.CRA_GOOGLE_API_KEY }}
-          # The repository variable CRA_ALLOW_OLD_ENGINE=1 ships the pinned engine past release.sh's check
+          WEFT_GOOGLE_API_KEY: ${{ secrets.WEFT_GOOGLE_API_KEY }}
+          # The repository variable WEFT_ALLOW_OLD_ENGINE=1 ships the pinned engine past release.sh's check
           # (docs/release.md). Delete the variable after the release.
-          CRA_ALLOW_OLD_ENGINE: ${{ vars.CRA_ALLOW_OLD_ENGINE }}
+          WEFT_ALLOW_OLD_ENGINE: ${{ vars.WEFT_ALLOW_OLD_ENGINE }}
         run: scripts/release.sh
 
       - name: Keep a pending notarization
@@ -137,7 +137,7 @@ jobs:
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pending-${{ env.CRA_VERSION }}-arm64
+          name: pending-${{ env.WEFT_VERSION }}-arm64
           path: build/keep
           if-no-files-found: ignore
           overwrite: true
@@ -145,7 +145,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: weft-${{ env.CRA_VERSION }}-arm64
+          name: weft-${{ env.WEFT_VERSION }}-arm64
           path: |
             build/dist/weft.dmg
             build/dist/weft.zip
@@ -163,7 +163,7 @@ jobs:
     permissions:
       contents: write
     env:
-      CRA_VERSION: ${{ needs.build.outputs.version }}
+      WEFT_VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,7 +172,7 @@ jobs:
       - name: Collect artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: weft-${{ env.CRA_VERSION }}-arm64
+          name: weft-${{ env.WEFT_VERSION }}-arm64
           path: dist
 
       - name: Verify the distribution
@@ -188,8 +188,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "weft ${CRA_VERSION} for macOS 14 and later, on Apple silicon." > "$NOTES"
+          echo "weft ${WEFT_VERSION} for macOS 14 and later, on Apple silicon." > "$NOTES"
           echo >> "$NOTES"
           echo "Download weft.dmg below, open it and drag weft to Applications." >> "$NOTES"
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "weft ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
+            --title "weft ${WEFT_VERSION}" --notes-file "$NOTES" --verify-tag

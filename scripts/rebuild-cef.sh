@@ -34,7 +34,7 @@ export PATH="$CEF_BUILD_DIR/depot_tools:$PATH"  # make_distrib needs its clang-f
 export DEPOT_TOOLS_UPDATE=0
 export CEF_ARCHIVE_FORMAT=tar.bz2
 
-# Cra's patches: new ones go on, applied ones stay. A changed patch applies neither way:
+# Weft's patches: new ones go on, applied ones stay. A changed patch applies neither way:
 # reverse its old version by hand (git -C chromium/src apply -R) and run again.
 for p in "$PATCHES"/*.patch; do
   if git -C "$SRC" apply --check --reverse "$p" 2>/dev/null; then

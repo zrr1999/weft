@@ -6,7 +6,7 @@ from collections import defaultdict
 
 KINDS = [("tab switch", r"action/nextTab"), ("space switch", r"action/nextSpace"),
          ("sidebar toggle", r"action/toggleSidebar"), ("command bar key", r"commandbar\?query"),
-         ("command bar close", r"cra://dismiss"), ("open site", r"cra://open\?url"),
+         ("command bar close", r"weft://dismiss"), ("open site", r"weft://open\?url"),
          ("close tab", r"action/closeTab")]
 
 
@@ -18,7 +18,7 @@ def actions(path):
             lines.append((float(p[0]), p[1], p[2]))
     out = defaultdict(lambda: {"shown": [], "stall": [], "worst": []})
     marks = [(t, label) for t, kind, label in lines if kind == "mark"]
-    cmds = [(t, label) for t, label in marks if label.startswith("cra://")]
+    cmds = [(t, label) for t, label in marks if label.startswith("weft://")]
     for i, (t, label) in enumerate(cmds):
         end = cmds[i + 1][0] if i + 1 < len(cmds) else t + 2
         kind = next((k for k, rx in KINDS if re.search(rx, label)), None)

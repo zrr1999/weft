@@ -4,8 +4,8 @@
      return;
    }
  
-+  // Cra: session restore asks to connect a restored window's groups before
-+  // the service has loaded, and the service connects them once it has. Cra
++  // Weft: session restore asks to connect a restored window's groups before
++  // the service has loaded, and the service connects them once it has. Weft
 +  // closes the Chrome windows it didn't make (StrayWindows in the bridge), so
 +  // by then no window may hold the group, and GetTabStripModelForLocalGroup
 +  // CHECKed: a crash at every launch on a Mac whose last session had a tab

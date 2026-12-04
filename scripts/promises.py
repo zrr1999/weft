@@ -7,11 +7,11 @@ A test that pins a shipped issue's behaviour is marked with the issue:
     // promise: #155 #171                                     a harness func (Tests/*.swift), the
     private static func themePreview() { ... }               line right above it (or its attributes)
     # promise: #155                                           a scenario (Tests/Scenarios): the file
-    // promise: #509                                          an iPhone UI test (iOS/CraUITests): the
+    // promise: #509                                          an iPhone UI test (iOS/WeftUITests): the
     func testATapOnTheBottomEdgeBringsTheBarBack() { ... }    line right above it or its doc comment
 
 A fix for a crash report that has no issue is pinned the same way under a crash ID, `crash-` and a
-few lowercase words naming the crash (Cra's crash reports have no number a reader could look up):
+few lowercase words naming the crash (Weft's crash reports have no number a reader could look up):
 
     @Test(.bug(id: "crash-perf-counter-overflow")) ...        Swift Testing
     // promise: crash-zen-favicon-size                       a harness func or an iPhone UI test
@@ -44,8 +44,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCK = ROOT / "Tests" / "promises.lock"
-SOURCES = ["Packages/CraCore/Tests", "Tests", "iOS/CraUITests"]
-ISSUE = re.compile(r"github\.com/VictorKildahl/cra/issues/(\d+)")
+SOURCES = ["Packages/WeftCore/Tests", "Tests", "iOS/WeftUITests"]
+ISSUE = re.compile(r"github\.com/(?:zrr1999/weft|VictorKildahl/cra)/issues/(\d+)")
 CRASH = r"(?:crash|web)-[a-z0-9]+(?:-[a-z0-9]+)*"
 # A promise's ID: an issue ("#155"), a crash report's fix ("crash-fedcm-dialog") or a web feature ("web-page-repost").
 TAG = re.compile(r"#\d+|" + CRASH)
@@ -129,7 +129,7 @@ def files(rev, suffixes=(".swift", ".scenario")):
                 if path.suffix in suffixes and path.is_file() and ".build" not in path.parts:
                     yield path.relative_to(ROOT).as_posix(), path.read_text()
         return
-    names = git("ls-tree", "-r", "--name-only", rev, "--", *SOURCES).splitlines()
+    names = git("ls-tree", "-r", "--name-only", rev, "--", *SOURCES, "Packages/CraCore/Tests", "iOS/CraUITests").splitlines()
     for name in sorted(names):
         if name.endswith(suffixes) and "/.build/" not in name:
             yield name, git("show", f"{rev}:{name}")

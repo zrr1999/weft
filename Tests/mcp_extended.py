@@ -17,7 +17,7 @@ import uuid
 from urllib.parse import quote
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--app", default="build/CraDev.app")
+parser.add_argument("--app", default="build/WeftDev.app")
 parser.add_argument("--pause-before-input", action="store_true", help="Wait for a start-input file after focusing the test window.")
 parser.add_argument("--hold", action="store_true", help="Keep the isolated instance for a real MCP client; Ctrl-C cleans up.")
 parser.add_argument("--with-pip", action="store_true", help="Also check Document PiP, which floats a window over the screen.")
@@ -25,7 +25,7 @@ options = parser.parse_args()
 app = Path(options.app).resolve()
 with (app / "Contents/Info.plist").open("rb") as file:
     executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
-folder = Path(tempfile.mkdtemp(prefix="cra-mcp-integration-", dir="/tmp"))
+folder = Path(tempfile.mkdtemp(prefix="weft-mcp-integration-", dir="/tmp"))
 profile = folder / "data"
 profile.mkdir()
 (profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
@@ -82,7 +82,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 if self.path.endswith('/slow'):
                     for _ in range(1024): self.wfile.write(b'x'*1024); self.wfile.flush(); time.sleep(.03)
                 elif self.path.endswith('/oversize'): self.wfile.write(b'x')
-                else: self.wfile.write(delayed_body if delayed_body else b'Cra authenticated sample\n')
+                else: self.wfile.write(delayed_body if delayed_body else b'Weft authenticated sample\n')
             except (BrokenPipeError, ConnectionResetError): pass
             return
         page = {'/clearing-upload': 'clearing-upload.html', '/shadow-upload': 'shadow-upload.html', '/upload-frame': 'upload-frame.html', '/upload-components.js': 'upload-components.js'}.get(self.path, 'transfers.html')
@@ -108,10 +108,10 @@ def command(value):
 
 def launch(enabled):
     global process
-    environment = dict(os.environ, CRA_DATA_DIR=str(profile), CRA_COMMAND_FILE=str(commands), CRA_TEST_BACKGROUND="1")
+    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
     process = subprocess.Popen([str(executable), "-mcpEnabled", "YES" if enabled else "NO", "-mcpApprovesAgents", "YES", "-mcpAllowsScripts", "YES"],
                                env=environment, stdout=log, stderr=log)
-    marker = ("pid " + str(process.pid) + " reads commands from CRA_COMMAND_FILE").encode()
+    marker = ("pid " + str(process.pid) + " reads commands from WEFT_COMMAND_FILE").encode()
     eventually(lambda: marker in (folder / "browser.log").read_bytes())
     if enabled:
         def listening():
@@ -127,7 +127,7 @@ def launch(enabled):
 
 def quit_browser():
     if process is not None and process.poll() is None:
-        command("cra://debug?quit=1")
+        command("weft://debug?quit=1")
         try:
             process.wait(timeout=20)
         except subprocess.TimeoutExpired:
@@ -142,7 +142,7 @@ class Client:
         self.next_id = 0
         clients.append(self)
         result = self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                         "clientInfo": {"name": "cra-integration", "version": "1"}})
+                                         "clientInfo": {"name": "weft-integration", "version": "1"}})
         assert "result" in result, result
         self.proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         self.proc.stdin.flush()
@@ -197,9 +197,9 @@ def terminal(client, tab, identifier):
 
 def live_count():
     offset=(folder/'browser.log').stat().st_size
-    command('cra://debug?windows=1')
+    command('weft://debug?windows=1')
     def count():
-        entries=re.findall(r'Cra windows: liveBrowsers=(\d+)',(folder/'browser.log').read_text(errors='replace')[offset:])
+        entries=re.findall(r'Weft windows: liveBrowsers=(\d+)',(folder/'browser.log').read_text(errors='replace')[offset:])
         return int(entries[-1]) if entries else None
     return eventually(count)
 
@@ -217,7 +217,7 @@ try:
     launch(True)
     check('restart removes orphan uploads but keeps completed exports',not orphan.exists() and (retained/'download').read_text()=='keep')
     client=Client()
-    command('cra://open?url='+quote(url+'/normal',safe=''))
+    command('weft://open?url='+quote(url+'/normal',safe=''))
     normal=eventually(lambda: next((t['id'] for t in tabs(client) if t['url']==url+'/normal'),None))
     ready(client,normal)
     baseline=live_count()
@@ -239,7 +239,7 @@ try:
     fail('other client cannot read agent tab',second.tool('page_read',{'tabId':agent}))
     fail('background tab cannot unexpectedly appear',client.tool('tab_show',{'tabId':agent}))
     result=value(client.tool('page_drag',{'tabId':agent,'selector':'#drag-source','targetSelector':'#drop-target'}))
-    check('HTML drag delivered trusted drop and payload',result['kind']=='html' and result['trustedEvents']['drop']>0 and js(client,agent,'document.querySelector("#drag-result").textContent')=='cra-native-card')
+    check('HTML drag delivered trusted drop and payload',result['kind']=='html' and result['trustedEvents']['drop']>0 and js(client,agent,'document.querySelector("#drag-result").textContent')=='weft-native-card')
     result=value(client.tool('page_drag',{'tabId':agent,'selector':'#pointer-source','targetSelector':'#pointer-target'}))
     check('pointer drag with native pointer capture',result['kind']=='pointer' and js(client,agent,'document.querySelector("#pointer-result").textContent').startswith('Released '))
     # A path drag strokes through screenshot points (here CSS pixels: the windowless viewport is 1280 wide).
@@ -348,7 +348,7 @@ try:
           and result['trustedEvents']['change']>0)
     check('the page received both files from a trusted change',js(client,clearing,'document.querySelector("#clearing-result").textContent')=='trusted 2 sample.txt,other.txt'
           and js(client,clearing,'document.querySelector("#clearing-upload").files.length')==0)
-    fail('upload whose change event never reaches Cra is still reported as a failure',client.tool('page_upload',{'tabId':clearing,'selector':'#silent-upload','paths':[str(files[0])]}))
+    fail('upload whose change event never reaches Weft is still reported as a failure',client.tool('page_upload',{'tabId':clearing,'selector':'#silent-upload','paths':[str(files[0])]}))
     value(client.tool('tab_close',{'tabId':clearing}))
     link=folder/'symlink.txt';link.symlink_to(files[0])
     fail('upload symlink refused',client.tool('page_upload',{'tabId':agent,'selector':'#upload','paths':[str(link)]}))
@@ -363,7 +363,7 @@ try:
     done=terminal(client,agent,started['downloadId'])
     check('download follows redirect and shares HttpOnly session',done['status']=='completed' and all('mcp_fixture=session' in c for c in download_cookies))
     output=Path(done['path'])
-    check('download content exact',output.read_bytes()==b'Cra authenticated sample\n')
+    check('download content exact',output.read_bytes()==b'Weft authenticated sample\n')
     check('download filename cannot escape private directory',output.name=='download' and output.resolve().is_relative_to((profile/'mcp-transfers').resolve()))
     check('download file and folder are private',output.stat().st_mode&0o777==0o600 and output.parent.stat().st_mode&0o777==0o700)
     fail('foreign download ID refused',client.tool('download_status',{'tabId':agent,'downloadId':'00000000-0000-0000-0000-000000000000'}))
@@ -402,7 +402,7 @@ try:
     value(client.tool('tab_show',{'tabId':normal}))
     value(client.tool('page_drag',{'tabId':normal,'selector':'#drag-source','targetSelector':'#drop-target'}))
     value(client.tool('page_upload',{'tabId':normal,'selector':'#upload','paths':[str(files[0])]}))
-    check('normal tab native drag and upload',js(client,normal,'document.querySelector("#drag-result").textContent')=='cra-native-card' and js(client,normal,'document.querySelector("#upload").files.length')==1)
+    check('normal tab native drag and upload',js(client,normal,'document.querySelector("#drag-result").textContent')=='weft-native-card' and js(client,normal,'document.querySelector("#upload").files.length')==1)
     for attempt in range(6):
         value(client.tool('page_click',{'tabId':agent,'selector':'#permission-navigate'}))
         ready(client,agent)
@@ -415,7 +415,7 @@ try:
     eventually(lambda:all(not p.exists() for p in staged))
     check('closing agent removes staged upload files',True)
     check('completed download persists after close',output.exists())
-    # Document PiP intentionally has no CraBrowser owner. Keep it alive, while the
+    # Document PiP intentionally has no WeftBrowser owner. Keep it alive, while the
     # immediate-close tests below must still reclaim tabs whose weak owner vanished.
     # PiP floats over every app, so it runs only when asked (--with-pip).
     def pip_checks(baseline):
@@ -426,7 +426,7 @@ try:
         eventually(lambda:live_count()==baseline+1)
         check('Document PiP stays alive without a sidebar tab',
               {t['id'] for t in tabs(client)}==tab_ids and
-              js(client,normal,'testPiP.document.body.textContent')=='Cra Document PiP fixture')
+              js(client,normal,'testPiP.document.body.textContent')=='Weft Document PiP fixture')
         js(client,normal,'testPiP.close()')
         eventually(lambda:live_count()==baseline)
         check('closing Document PiP releases its browser',js(client,normal,'testPiP.closed'))

@@ -15,7 +15,7 @@ version=$(sed -nE '/^[[:space:]]*version: "[0-9]+\.[0-9]+\.[0-9]+"/{s/.*version:
 previous="$(git -C "$repo" tag -l 'v*' | { cat; echo "$version"; } | sort -uV | grep -B1 -x "$version" | head -1)"
 [[ -n "$previous" && "$previous" != "$version" ]] || exit 0
 target="$version"; git -C "$repo" rev-parse -q --verify "refs/tags/$version" >/dev/null || target=HEAD
-ui_changes="$(git -C "$repo" diff --name-only "$previous" "$target" -- Sources/Cra/UI)"
+ui_changes="$(git -C "$repo" diff --name-only "$previous" "$target" -- Sources/Weft/UI)"
 [[ -n "$ui_changes" ]] || exit 0
 
 entry="$(awk -v v="${version#v}" '

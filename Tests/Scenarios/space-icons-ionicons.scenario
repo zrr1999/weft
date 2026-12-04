@@ -1,39 +1,39 @@
 # promise: #944
-# Arc's Icon tab has a planet, a pizza slice and a skull, which have no SF Symbol: Cra showed a globe, a cake and theater
-# masks (giladgd, #944). A space keeps those stand-ins' names (older Cra and the iPhone draw them), and the Mac draws
+# Arc's Icon tab has a planet, a pizza slice and a skull, which have no SF Symbol: Weft showed a globe, a cake and theater
+# masks (giladgd, #944). A space keeps those stand-ins' names (older Weft and the iPhone draw them), and the Mac draws
 # Arc's own Ionicons glyphs for them in the space dock, the picker and the space editor. A real SF Symbol stays one.
 budget rss=650 stalls50=12
-cra://debug?windowSize=1280x800
+weft://debug?windowSize=1280x800
 wait 2
-cra://action/newSpace
+weft://action/newSpace
 wait 1
-cra://debug?spaceCreation=type:Planet
-cra://debug?spaceCreation=symbol:globe.americas.fill
-cra://debug?spaceCreation=create
+weft://debug?spaceCreation=type:Planet
+weft://debug?spaceCreation=symbol:globe.americas.fill
+weft://debug?spaceCreation=create
 expect-log space creation made
 wait 4
-cra://action/newSpace
+weft://action/newSpace
 expect-log space creation opens
 wait 1
-cra://debug?spaceCreation=type:Pizza
-cra://debug?spaceCreation=symbol:birthday.cake.fill
-cra://debug?spaceCreation=create
+weft://debug?spaceCreation=type:Pizza
+weft://debug?spaceCreation=symbol:birthday.cake.fill
+weft://debug?spaceCreation=create
 expect-log space creation made
 wait 4
-cra://action/newSpace
+weft://action/newSpace
 expect-log space creation opens
 wait 1
-cra://debug?spaceCreation=type:Skull
-cra://debug?spaceCreation=symbol:theatermasks.fill
-cra://debug?spaceCreation=create
+weft://debug?spaceCreation=type:Skull
+weft://debug?spaceCreation=symbol:theatermasks.fill
+weft://debug?spaceCreation=create
 expect-log space creation made
 wait 4
-cra://action/newSpace
+weft://action/newSpace
 expect-log space creation opens
 wait 1
-cra://debug?spaceCreation=type:Star
-cra://debug?spaceCreation=symbol:star.fill
-cra://debug?spaceCreation=create
+weft://debug?spaceCreation=type:Star
+weft://debug?spaceCreation=symbol:star.fill
+weft://debug?spaceCreation=create
 wait 2
-cra://debug?spaceCreation=state
+weft://debug?spaceCreation=state
 expect-log space creation state: none dock=.*globe\.americas\.fill=planet@[0-9.]+ birthday\.cake\.fill=pizza@[0-9.]+ theatermasks\.fill=skull@

@@ -124,7 +124,7 @@ final class PictureInPictureChrome {
     var isPlaying = false
 }
 
-enum CraLog {
+enum WeftLog {
     static func note(_ message: String) {}
 }
 

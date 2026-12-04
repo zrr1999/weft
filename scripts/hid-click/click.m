@@ -1,5 +1,5 @@
 // click: a real left click, through the window server as a mouse sends it, for scenarios about what a click on
-// an app that isn't in front does (#659: Cra comes forward for it before AppKit makes it active).
+// an app that isn't in front does (#659: Weft comes forward for it before AppKit makes it active).
 //   click <pid> <x> <y> [n]   top-left screen points, n clicks (2 a double click, as a mouse sends it: click states 1
 //                         then 2 at the system's pace; 0 only moves the pointer there, #743); clicks only when the window in front at that point is <pid>'s
 //                         (the Dock's and Notification Centre's full-screen layers aside), so it never lands in

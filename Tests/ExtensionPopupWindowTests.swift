@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import WeftCEF
 
 @main
 enum ExtensionPopupWindowTests {
@@ -86,7 +86,7 @@ enum ExtensionPopupWindowTests {
     }
 
     // promise: #531
-    /// A press in a window of Cra's that doesn't become key for it (the floating sidebar's panel takes
+    /// A press in a window of Weft's that doesn't become key for it (the floating sidebar's panel takes
     /// focus only when a click needs it) closes the popup too. Chrome closes it only when it loses focus,
     /// so the popup stayed up over the sidebar. Presses in the popup itself keep it.
     @MainActor
@@ -139,7 +139,7 @@ enum ExtensionPopupWindowTests {
 
     // promise: #701
     /// Inspect in a popup's menu opens Chromium's own DevTools window ("DevTools - chrome-extension://…"), which
-    /// takes focus: the popup stays open while it's inspected, as in Chrome, and clicks in DevTools keep it. Cra
+    /// takes focus: the popup stays open while it's inspected, as in Chrome, and clicks in DevTools keep it. Weft
     /// closed it as for any other window, so Inspect did nothing. Another window taking focus still closes it.
     @MainActor
     private static func staysOpenForItsDevTools() async {
@@ -157,10 +157,10 @@ enum ExtensionPopupWindowTests {
         expect(frame.isVisible && page.parent === frame, "a click in its DevTools keeps it open")
         let other = NSWindow(contentRect: NSRect(x: -12000, y: -10000, width: 300, height: 200),
                              styleMask: [.titled], backing: .buffered, defer: false)
-        other.title = "Cra"
+        other.title = "Weft"
         other.isReleasedWhenClosed = false
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: other)
-        expect(!frame.isVisible && page.parent == nil, "another of Cra's windows taking focus closes it")
+        expect(!frame.isVisible && page.parent == nil, "another of Weft's windows taking focus closes it")
     }
 
     // promise: #634
@@ -183,7 +183,7 @@ enum ExtensionPopupWindowTests {
         defaults.set("{107, -14}", forKey: "extensionPopupWindowOffset")
         let (first, firstFrame) = presentPopup(anchor: anchor)
         expect(ExtensionPopupWindow.placement(anchor: anchor, width: 300) == NSPoint(x: anchor.x - 300 + 107, y: anchor.y - 14),
-               "a place the user dragged popups to on an earlier Cra is kept after the update")
+               "a place the user dragged popups to on an earlier Weft is kept after the update")
         firstFrame.performClose(nil)
         _ = first
         // One saved under the key 0.1.52 used (01a099af) comes back too, unless there is an older one.
@@ -352,7 +352,7 @@ enum ExtensionPopupWindowTests {
     }
 
     // promise: #786
-    /// Cra drags the frame by its title bar itself and moves the page with it in the same step: on macOS 27.2 the page
+    /// Weft drags the frame by its title bar itself and moves the page with it in the same step: on macOS 27.2 the page
     /// trailed behind the frame in a drag macOS ran, and the click after missed (MotasR, 0.1.58; not on macOS 26). Each
     /// step of the drag finds the page in its frame, also when Chrome took the bubble in between; the frame follows the
     /// pointer, and the drop is where later popups hang.
@@ -528,7 +528,7 @@ final class PopupTestStore {
 
 final class PopupTestMainWindow {
     func showWindow(_ sender: Any?) {}
-    func browserManager(download: CraDownloadInfo) {}
+    func browserManager(download: WeftDownloadInfo) {}
 }
 
 enum HitchMonitor {
@@ -543,8 +543,8 @@ enum ChromiumChildHover {
     static func setDocked(_ docked: Bool, for window: NSWindow) {}
 }
 
-extension CraBrowser {
-    convenience init(frame: NSRect, url: String, delegate: CraBrowserDelegate) {
+extension WeftBrowser {
+    convenience init(frame: NSRect, url: String, delegate: WeftBrowserDelegate) {
         self.init(frame: frame, url: url, delegate: delegate, incognito: false, profilePath: nil)
     }
 }

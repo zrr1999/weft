@@ -4,22 +4,22 @@
 # promise: #896
 home
 budget rss=600 stalls50=5
-cra://open?url=file://${FIXTURES}/Pages/downloads.html
+weft://open?url=file://${FIXTURES}/Pages/downloads.html
 expect-log loaded file:
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
 expect-log Download finished from a data: address
-cra://debug?downloads=1
+weft://debug?downloads=1
 wait 1
-cra://debug?downloadsTray=rest&row=leave
+weft://debug?downloadsTray=rest&row=leave
 expect-log downloads tray rest: open=true .* row=none
-cra://debug?downloadsTray=hover&row=hover
+weft://debug?downloadsTray=hover&row=hover
 expect-log downloads tray hover: open=true .* row=hover
-cra://debug?downloadsTray=press&row=press
+weft://debug?downloadsTray=press&row=press
 expect-log downloads tray press: open=true .* row=pressed
-cra://debug?downloadsTray=release&row=release
+weft://debug?downloadsTray=release&row=release
 expect-log downloads tray release: open=true .* row=hover
-cra://debug?downloads=0
+weft://debug?downloads=0
 wait 1
-cra://debug?downloadsTray=closed&row=hover
+weft://debug?downloadsTray=closed&row=hover
 expect-log downloads tray closed: open=false .* row=none

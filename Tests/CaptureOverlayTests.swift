@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import WeftCEF
 
 @main
 enum CaptureOverlayTests {
@@ -583,8 +583,8 @@ enum CaptureOverlayTests {
 private final class Fixture {
     let mainWindow: NSWindow
     let peekWindow: NSWindow
-    let mainBrowser: CraBrowser
-    let peekBrowser: CraBrowser
+    let mainBrowser: WeftBrowser
+    let peekBrowser: WeftBrowser
     let main: MainWindowController
     let peek: LittleWindowController
     let page: NSView
@@ -599,9 +599,9 @@ private final class Fixture {
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         mainWindow.isReleasedWhenClosed = false
         peekWindow.isReleasedWhenClosed = false
-        mainBrowser = CraBrowser(frame: NSRect(x: 180, y: 10, width: 900, height: 770), url: "https://main.test/", delegate: nil,
+        mainBrowser = WeftBrowser(frame: NSRect(x: 180, y: 10, width: 900, height: 770), url: "https://main.test/", delegate: nil,
                                  incognito: false, profilePath: nil)
-        peekBrowser = CraBrowser(frame: NSRect(x: 8, y: 8, width: 684, height: 490), url: "https://peek.test/", delegate: nil,
+        peekBrowser = WeftBrowser(frame: NSRect(x: 8, y: 8, width: 684, height: 490), url: "https://peek.test/", delegate: nil,
                                  incognito: false, profilePath: nil)
         main = MainWindowController(window: mainWindow)
         main.browsers.visibleRuntime = TabRuntime(browser: mainBrowser)
@@ -643,7 +643,7 @@ private final class Fixture {
         }
     }
 
-    func answerScreenshot(from browser: CraBrowser, color: NSColor) {
+    func answerScreenshot(from browser: WeftBrowser, color: NSColor) {
         while browser.replies.contains(where: { $0.method == "Page.captureScreenshot" }) {
             let context = CGContext(data: nil, width: 640, height: 480, bitsPerComponent: 8, bytesPerRow: 640 * 4,
                                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

@@ -27,7 +27,7 @@ class MacArchitectureTests(unittest.TestCase):
             "MACHINE": "arm64",
             "ARM_HARDWARE": "1",
             "REQUEST": str(self.root / "request"),
-            "CRA_INSTALL_DIR": str(self.root / "Applications"),
+            "WEFT_INSTALL_DIR": str(self.root / "Applications"),
             "HOME": str(self.root),
         }
 
@@ -40,9 +40,20 @@ class MacArchitectureTests(unittest.TestCase):
         return subprocess.run([str(ROOT / "scripts" / name)], env=self.env | variables,
                               capture_output=True, text=True)
 
+    def test_browser_bundles_register_the_weft_schemes(self):
+        for path, expected in (("resources/Info.plist", {"http", "https", "weft", "weft-boost", "cra-boost"}),
+                               ("iOS/Support/Info.plist", {"http", "https", "weft"})):
+            with self.subTest(path=path):
+                info = plistlib.loads((ROOT / path).read_bytes())
+                schemes = {scheme for entry in info["CFBundleURLTypes"] for scheme in entry["CFBundleURLSchemes"]}
+                self.assertEqual(schemes, expected)
+        mac = plistlib.loads((ROOT / "resources/Info.plist").read_bytes())
+        self.assertEqual(mac["CFBundleIdentifier"], "com.zrr1999.weft")
+        self.assertEqual(mac["CFBundleExecutable"], "Weft")
+
     def test_build_requires_a_native_arm64_host_and_target(self):
         self.assertEqual(self.script("require-arm64.sh").returncode, 0)
-        for overrides in ({"MACHINE": "x86_64"}, {"CRA_ARCH": "x86_64"}, {"CRA_ARCHS": "arm64 x86_64"},
+        for overrides in ({"MACHINE": "x86_64"}, {"WEFT_ARCH": "x86_64"}, {"WEFT_ARCHS": "arm64 x86_64"},
                           {"ENGINE_CPU": "x64"}, {"CEF_TARGET_ARCH": "x64"}, {"CEF_ARCH": "macosx64"}):
             with self.subTest(overrides=overrides):
                 self.assertNotEqual(self.script("require-arm64.sh", **overrides).returncode, 0)
@@ -52,13 +63,13 @@ class MacArchitectureTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Apple silicon", result.stderr)
         self.assertFalse(Path(self.env["REQUEST"]).exists())
-        self.assertFalse(Path(self.env["CRA_INSTALL_DIR"]).exists())
+        self.assertFalse(Path(self.env["WEFT_INSTALL_DIR"]).exists())
 
     def test_installer_keeps_the_installed_app_when_the_archive_has_the_wrong_architecture(self):
         self.command("curl", "exit 0")
         self.command("ditto", 'mkdir -p "$4/weft.app"')
         self.command("lipo", 'echo "$BUNDLE_ARCHS"')
-        installed = Path(self.env["CRA_INSTALL_DIR"]) / "weft.app"
+        installed = Path(self.env["WEFT_INSTALL_DIR"]) / "weft.app"
         installed.mkdir(parents=True)
         marker = installed / "existing-copy"
         marker.touch()

@@ -12,7 +12,7 @@ APP="$T/Test.app/Contents"
 mkdir -p "$APP/MacOS" "$APP/Frameworks/Helper (GPU).app/Contents/MacOS"
 cc "$T/main.c" -o "$APP/MacOS/Test" -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,/usr/lib/swift \
   -Wl,-rpath,/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx \
-  -Wl,-rpath,/Users/runner/work/cra/cra/build/swiftpm-engine-arm64/out/Products/Debug/PackageFrameworks
+  -Wl,-rpath,/Users/runner/work/weft/weft/build/swiftpm-engine-arm64/out/Products/Debug/PackageFrameworks
 cc "$T/main.c" -o "$APP/Frameworks/Helper (GPU).app/Contents/MacOS/Helper (GPU)" \
   -Wl,-rpath,"/Applications/Xcode 26.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
 fail() { echo "load paths: $*" >&2; exit 1; }

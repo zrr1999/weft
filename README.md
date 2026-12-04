@@ -21,7 +21,7 @@ that remember where they started, favorites, a command bar that searches everyth
 Today tabs that archive themselves, split view, Little Windows and Arc's keyboard
 shortcuts. Import your Arc sidebar in one go and carry on where you left off.
 
-The app is Swift (AppKit and SwiftUI) and the engine is Chrome's own framework, with Cra's
+The app is Swift (AppKit and SwiftUI) and the engine is Chrome's own framework, with Weft's
 layer built in, so sites and Chrome extensions work as they do in Chrome.
 
 ## Install
@@ -59,8 +59,6 @@ Build weft locally on macOS or for iPhone using the [build instructions](#build-
 | Netflix, Disney+, Spotify and other DRM streaming | ✅ In Safari's engine with Apple's FairPlay; Disney+ and Prime Video [confirmed playing signed in](docs/protected-media.md#confirmed-playing). Not only a fixed list: [any site whose Widevine fails](docs/protected-media.md#widevine-that-fails) moves to Safari's engine by itself, signed in |
 | Notes | Left out: Arc itself no longer makes new Notes |
 | Arc Max | Ask on Page, Instant Links, Tidy Tabs, Tidy Tab Titles, Tidy Downloads and 5-Second Previews, on the Mac's Apple Intelligence; only Instant Links' search queries leave the Mac, to the search engine |
-
-Cra publishes its [upstream roadmap](https://crabrowser.app/roadmap).
 
 ## Import
 
@@ -112,46 +110,31 @@ you'll use most:
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> | DevTools |
 
 Pages get the first chance at shortcuts weft doesn't reserve, like in Chrome, so ⌘F in
-Google Docs works. The [full list](https://crabrowser.app/shortcuts) is on the site.
+Google Docs works. Settings ▸ Shortcuts lists every binding.
 
 ## Privacy and security
 
-weft has no account, and it shares nothing about how you use it unless you turn that on:
-anonymous daily usage stats and crash reports, never the sites you visit
-([what they hold](docs/sharing.md)). Spaces, tabs and the archive are plain JSON in
-`~/Library/Application Support/Cra`. A built-in blocker stops
-requests to more than 22,000 ad and tracker domains.
+weft keeps spaces, tabs and the archive in `~/Library/Application Support/Weft`. An existing
+installation continues to use its original profile directory. A built-in blocker stops requests
+to ad and tracker domains. The app ships without a reporting endpoint. The [sharing
+documentation](docs/sharing.md) describes the available settings.
 
-Pages run in Chromium's sandbox with site isolation. The browser encrypts passwords and
-cookies with a key in your Keychain. Cra documents how it ships Chromium security fixes
-in its [upstream security policy](https://crabrowser.app/security). Reporting instructions for
-upstream vulnerabilities are in [SECURITY.md](SECURITY.md).
-
-## Support upstream Cra
-
-Cra is free and open source and has no investors or ads. If it earns a place on your Mac,
-sponsoring it pays for the Chromium updates, the Apple signing and the time it takes to
-keep a browser going. It unlocks nothing in the app, and every feature stays free for
-everyone.
-
-[Sponsor upstream Cra](https://github.com/sponsors/VictorKildahl) · [How Cra uses sponsorships](https://crabrowser.app/support)
+Pages run in Chromium's sandbox with site isolation. Passwords and cookies are encrypted with
+a key in the macOS Keychain. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ### iPhone
 
-The upstream Cra app for iPhone, the open-source take on Arc Search, is free on the
-[App Store](https://apps.apple.com/app/id6834101298) for iPhone and iPad
-([crabrowser.app/iphone](https://crabrowser.app/iphone)). New builds reach the
-[TestFlight beta](https://testflight.apple.com/join/e7SdnNEr) first. It needs iOS 17; Browse for Me
-and Summarize run on the iPhone's own Apple Intelligence. Its code is in [`iOS/`](iOS) and its
-status in [docs/ios-parity.md](docs/ios-parity.md).
+Build the iPhone and iPad app from [iOS/](iOS). It requires iOS 17 or later. Browse for Me
+and Summarize use the iPhone's own Apple Intelligence. See [iPhone development](docs/ios.md)
+and [Arc Search parity](docs/ios-parity.md).
 
 ## Build from source
 
     scripts/build.sh          # fetches the engine on first run, builds build/weft.app
     scripts/run.sh            # build if needed, then open
-    scripts/dev.sh            # dev loop: debug CraDev.app, rebuilds + relaunches on save
+    scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save
 
-Needs Xcode 16+. The engine is Chrome's own framework with Cra's layer built into it
+Needs Xcode 16+. The engine is Chrome's own framework with Weft's layer built into it
 ([docs/chromium-engine.md](docs/chromium-engine.md)); the build downloads a published copy, and
 `scripts/build-chromium.sh` builds it from Chrome's source. The iPhone app builds with
 `scripts/ios.sh build` (Xcode 26 with the iOS platform, no Chromium). [CONTRIBUTING.md](CONTRIBUTING.md)
@@ -164,4 +147,4 @@ The source is available under the [MIT License](LICENSE). Third-party notices ac
 the [app assets](resources/licenses), [original icon artwork](brand/arc-icons/LICENSE),
 [Chromium patches](engine/chromium/patches/ungoogled/LICENSE) and
 [blocklists](resources/blocklist/NOTICE.txt). Arc is a trademark of The Browser Company.
-weft and Cra are maintained independently of The Browser Company.
+weft is maintained independently of The Browser Company.

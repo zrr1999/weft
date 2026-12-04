@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-CATALOG=iOS/Cra/Resources/Assets.xcassets
+CATALOG=iOS/Weft/Resources/Assets.xcassets
 
 # mac_tile <icon> <png>: 512 px, the tile 412 px and centred, as macOS draws it on its grid.
 mac_tile() {
@@ -46,9 +46,9 @@ SWIFT
 }
 
 mac_tile resources/AppIcon.icon resources/app-icons/segments-glass.png
-rm -rf iOS/Cra/Resources/AppIcon.icon
-cp -R resources/AppIcon.icon iOS/Cra/Resources/AppIcon.icon
-echo "iOS/Cra/Resources/AppIcon.icon"
+rm -rf iOS/Weft/Resources/AppIcon.icon
+cp -R resources/AppIcon.icon iOS/Weft/Resources/AppIcon.icon
+echo "iOS/Weft/Resources/AppIcon.icon"
 phone resources/AppIcon.icon "$CATALOG/AppIcon-Preview.imageset/icon.png" 1024
 
 mac_tile resources/AppIcon-Original.icon resources/app-icons/original.png

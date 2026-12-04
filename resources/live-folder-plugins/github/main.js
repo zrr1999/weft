@@ -1,14 +1,14 @@
 const presentation = {
-    folderTitle: "Pull Requests", menuTitle: cra.localize("Pull Requests"), icon: "icon.svg",
+    folderTitle: "Pull Requests", menuTitle: weft.localize("Pull Requests"), icon: "icon.svg",
     filters: [
-        {id: "authored", title: cra.localize("Created by Me"), enabledByDefault: true},
-        {id: "review", title: cra.localize("Review Requests"), enabledByDefault: true},
-        {id: "teamReview", title: cra.localize("Team Review Requests"), enabledByDefault: true}
+        {id: "authored", title: weft.localize("Created by Me"), enabledByDefault: true},
+        {id: "review", title: weft.localize("Review Requests"), enabledByDefault: true},
+        {id: "teamReview", title: weft.localize("Team Review Requests"), enabledByDefault: true}
     ],
-    groups: {title: cra.localize("Repositories"), description: cra.localize("This list is generated based on your currently active pull requests.")},
+    groups: {title: weft.localize("Repositories"), description: weft.localize("This list is generated based on your currently active pull requests.")},
     statusMessages: {
-        notSignedIn: cra.localize("Not signed in to GitHub"), rateLimited: cra.localize("GitHub rate limit exceeded"),
-        unexpectedPage: cra.localize("Failed to update: unexpected GitHub response"), network: cra.localize("Failed to update: GitHub can’t be reached")
+        notSignedIn: weft.localize("Not signed in to GitHub"), rateLimited: weft.localize("GitHub rate limit exceeded"),
+        unexpectedPage: weft.localize("Failed to update: unexpected GitHub response"), network: weft.localize("Failed to update: GitHub can’t be reached")
     }
 };
 
@@ -132,7 +132,7 @@ function parseHTML(html) {
     return unique(items);
 }
 function read(url) {
-    const response = cra.session.fetch(url, {headers: {Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"}});
+    const response = weft.session.fetch(url, {headers: {Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"}});
     const body = response.body, path = response.url.replace(/^https?:\/\/[^/]+/, "").split(/[?#]/)[0];
     const enterprise = /^\/enterprises\/([^/]+)\/sso$/.exec(path)?.[1];
     if (enterprise) currentState.enterprise = enterprise;
@@ -180,7 +180,7 @@ function ssoOrganizations(body) {
 // answer said, the page itself does. Best effort: the searches already decided the folder's items.
 function pageSSO() {
     try {
-        const response = cra.session.fetch("https://github.com/pulls", {headers: {Accept: "text/html"}});
+        const response = weft.session.fetch("https://github.com/pulls", {headers: {Accept: "text/html"}});
         return response.status >= 200 && response.status < 300 && /^https:\/\/github\.com\/pulls(?:[?#]|$)/.test(response.url)
             ? ssoOrganizations(response.body) : [];
     } catch (_) { return []; }
@@ -226,9 +226,9 @@ function refresh(input) {
             const left = a.createdAt ?? a.updatedAt, right = b.createdAt ?? b.updatedAt;
             return left != null && right != null ? right - left : 0;
         }),
-        actions: orgs.map(org => ({title: cra.localize("Sign In to {org} with SSO…").replace("{org}", () => org), url: "https://github.com/orgs/" + org + "/sso"})),
+        actions: orgs.map(org => ({title: weft.localize("Sign In to {org} with SSO…").replace("{org}", () => org), url: "https://github.com/orgs/" + org + "/sso"})),
         actionMessage: orgs.length ? "SSO ensures all of your organizations’ PRs appear" : null,
-        warning: orgs.length ? cra.localize("Login with SSO to unlock this folder") : null,
+        warning: orgs.length ? weft.localize("Login with SSO to unlock this folder") : null,
         preservedGroups: (input.groups ?? []).filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/")))
     };
 }
@@ -275,7 +275,7 @@ function parseChecks(html) {
 function checks(input) {
     if (typeof input.url !== "string" || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(input.url)) return {};
     try {
-        const response = cra.session.fetch(input.url + "/checks", {headers: {
+        const response = weft.session.fetch(input.url + "/checks", {headers: {
             Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"
         }});
         if (response.status < 200 || response.status >= 300 ||
@@ -294,9 +294,9 @@ return {
     },
     describe() { return presentation; }, refresh, checks,
     signIn(input) {
-        return {title: cra.localize("Sign In to GitHub…"), warning: cra.localize("Sign back in to GitHub."),
-            emptyText: cra.localize("Pull requests from you and your team will show up here automatically"),
-            failureText: cra.localize("We’re having trouble connecting to GitHub; click here to see your Pull Requests."),
+        return {title: weft.localize("Sign In to GitHub…"), warning: weft.localize("Sign back in to GitHub."),
+            emptyText: weft.localize("Pull requests from you and your team will show up here automatically"),
+            failureText: weft.localize("We’re having trouble connecting to GitHub; click here to see your Pull Requests."),
             failureURL: "https://github.com/pulls", instanceLabel: "GitHub",
             url: input.state?.enterprise ? "https://github.com/enterprises/" + encodeURIComponent(input.state.enterprise) + "/sso" : "https://github.com/login?return_to=%2Fpulls"};
     },

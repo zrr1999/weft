@@ -5,36 +5,36 @@
 # never did while only the top frame was asked. frame-player.html's play() adds the frame, on the
 # page's own origin as Fandango's is. No network and no account.
 # Not covered, and not working in Chromium: a player frame from another site, which runs in
-# another process where Cra's page scripts aren't installed (docs/protected-media.md).
-# No & in a script: it ends the cra:// query.
+# another process where Weft's page scripts aren't installed (docs/protected-media.md).
+# No & in a script: it ends the weft:// query.
 budget rss=900 stalls50=40
 pace 0.5
 
 # The page itself never asks: nothing is known until its player frame loads.
-cra://open?url=${ORIGIN}/frame-player.html?frame=same
+weft://open?url=${ORIGIN}/frame-player.html?frame=same
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?isolatedJS=['same before',window.__cra.drm===true].join(' ')
-expect-log Cra isolatedJS → .*"value":"same before false"
-cra://debug?pageJS=play()
+weft://debug?isolatedJS=['same before',window.__weft.drm===true].join(' ')
+expect-log Weft isolatedJS → .*"value":"same before false"
+weft://debug?pageJS=play()
 expect-log GET /player-frame\.html
 wait 2
-cra://debug?isolatedJS=['same after',window.__cra.drm===true].join(' ')
-expect-log Cra isolatedJS → .*"value":"same after true"
-# The frame's own message to its page still arrives, and Cra's never shows there.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"report()"}
-expect-log Cra cdp Runtime.evaluate .*"value":"Framed same, messages ready"
+weft://debug?isolatedJS=['same after',window.__weft.drm===true].join(' ')
+expect-log Weft isolatedJS → .*"value":"same after true"
+# The frame's own message to its page still arrives, and Weft's never shows there.
+weft://debug?cdp=Runtime.evaluate&params={"expression":"report()"}
+expect-log Weft cdp Runtime.evaluate .*"value":"Framed same, messages ready"
 
 # So the Site Control Center has the switch, and it moves the site to WebKit and back.
-cra://debug?siteControls=1
+weft://debug?siteControls=1
 wait 1
-cra://debug?siteControlsRead=1
+weft://debug?siteControlsRead=1
 expect-log site controls settings: .*Safari’s Engine, Off
-cra://debug?siteControlsPress=Safari’s Engine, Off
+weft://debug?siteControlsPress=Safari’s Engine, Off
 expect-log moves to WebKit for 127\.0\.0\.1, as chosen
 wait 2
-cra://debug?cdp=Runtime.evaluate&params={"expression":"[document.title,'userAgentData' in navigator].join()"}
-expect-log Cra cdp Runtime.evaluate .*"value":"Framed same,false"
-cra://debug?safariEngine=off
+weft://debug?cdp=Runtime.evaluate&params={"expression":"[document.title,'userAgentData' in navigator].join()"}
+expect-log Weft cdp Runtime.evaluate .*"value":"Framed same,false"
+weft://debug?safariEngine=off
 expect-log moves to Chromium for 127\.0\.0\.1, as chosen
 wait 2
-cra://debug?checkStore=1
+weft://debug?checkStore=1

@@ -5,5 +5,5 @@
 home
 fresh
 wait 3
-cra://import?source=bookmarks-file&file=${FIXTURES}/BookmarksFile/bookmarks_11_28_26.html&archive=0&settings=0
+weft://import?source=bookmarks-file&file=${FIXTURES}/BookmarksFile/bookmarks_11_28_26.html&archive=0&settings=0
 expect-log imported 1 spaces, 4 tabs, 2 folders, 0 archived, 4 of 5 tabs copied

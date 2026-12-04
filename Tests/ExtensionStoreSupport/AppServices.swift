@@ -2,8 +2,8 @@ import Foundation
 
 enum AppPaths {
     static var supportDir: URL = {
-        guard let path = ProcessInfo.processInfo.environment["CRA_DATA_DIR"] else {
-            fatalError("Extension store tests require CRA_DATA_DIR")
+        guard let path = ProcessInfo.processInfo.environment["WEFT_DATA_DIR"] else {
+            fatalError("Extension store tests require WEFT_DATA_DIR")
         }
         return URL(fileURLWithPath: path, isDirectory: true)
     }()
@@ -28,6 +28,6 @@ enum NativeMessagingHosts {
     }
 }
 
-enum CraLog {
+enum WeftLog {
     static func note(_ message: String) {}
 }

@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import WeftCEF
 
 /// Records each sheet the manager puts up; a test answers it with `answer(_:)` or closes it.
 @MainActor final class AppDialog {
@@ -63,7 +63,7 @@ enum TestRoot { case today }
 }
 
 @MainActor final class SidebarStore {
-    static let documentReplaced = Notification.Name("CraSidebarDocumentReplaced")
+    static let documentReplaced = Notification.Name("WeftSidebarDocumentReplaced")
     struct Settings {
         var autoPictureInPicture = false
         /// Hosts whose Site Control Center switch turned automatic Picture in Picture off.
@@ -144,7 +144,7 @@ enum TestRoot { case today }
         return createTab(url: url)
     }
     func rootContainer(of: UUID) -> TestRoot? { nil }
-    /// The slot below a link's source tab (#532); CraCore's LinkTabPlacementTests pin where it is.
+    /// The slot below a link's source tab (#532); WeftCore's LinkTabPlacementTests pin where it is.
     struct LinkSlot { let parent: UUID; let index: Int }
     /// The slots asked for, in order, each answered with `linkSlot` (nil: where new tabs go).
     var linkSlotRequests: [(source: UUID, afterEarlierLinks: Bool)] = []
@@ -234,10 +234,10 @@ typealias AppSettings = SidebarStore.Settings
     func proxyLine(inProfile name: String) -> String { "not set by an extension" }
     /// The profiles a loaded page asked for Web Store installs in (#203), in order.
     var webStoreProfiles: [String] = []
-    func installFromWebStore(using browser: CraBrowser, profile: String) { webStoreProfiles.append(profile) }
+    func installFromWebStore(using browser: WeftBrowser, profile: String) { webStoreProfiles.append(profile) }
     /// The profiles a loaded page brought its shared extensions up to date in (discussion #595), in order.
     var sharedProfiles: [String] = []
-    func reconcileShared(profile: String, using browser: CraBrowser? = nil) { sharedProfiles.append(profile) }
+    func reconcileShared(profile: String, using browser: WeftBrowser? = nil) { sharedProfiles.append(profile) }
 }
 enum BrowsingDataClear {
     enum Range { case allTime }
@@ -246,17 +246,17 @@ enum BrowsingDataClear {
 enum TabSwitcherMetrics { static let thumbnail = NSSize(width: 320, height: 200) }
 enum HitchMonitor { static func mark(_ event: String) {} }
 /// A committed page lets its own redirect to another app ask once again (#560); no sheets here.
-@MainActor enum AppLinkPrompt { static func pageLoaded(_ browser: CraBrowser) {} }
+@MainActor enum AppLinkPrompt { static func pageLoaded(_ browser: WeftBrowser) {} }
 enum EmbeddedPages {
     static var viewsByHost: [ObjectIdentifier: [NSView]] = [:]
     static func isHost(_ window: NSWindow) -> Bool { viewsByHost[ObjectIdentifier(window)] != nil }
     static func pageViews(of window: NSWindow) -> [NSView]? { viewsByHost[ObjectIdentifier(window)] }
 }
-/// The engine's DevTools in a card (Sources/Cra/UI/Windows/EmbeddedDevTools.swift): the same rule for whose they
+/// The engine's DevTools in a card (Sources/Weft/UI/Windows/EmbeddedDevTools.swift): the same rule for whose they
 /// are, and no card here, so no frontend is ever in one.
 @MainActor enum EmbeddedDevTools {
     final class Holder: NSView {}
-    static func applies(to browser: CraBrowser?) -> Bool {
+    static func applies(to browser: WeftBrowser?) -> Bool {
         guard let browser else { return false }
         return browser.hostWindow == nil && !(browser is WebKitBrowser)
     }
@@ -283,22 +283,22 @@ final class PictureInPictureChrome {
     func videoEntered() {}
     func videoLeft() {}
 }
-/// The WebKit page (Sources/Cra/Services/WebKit/WebKitBrowser.swift): here only its type, which
+/// The WebKit page (Sources/Weft/Services/WebKit/WebKitBrowser.swift): here only its type, which
 /// is what PageEngines and BrowserManager decide on.
-final class WebKitBrowser: CraBrowser {
+final class WebKitBrowser: WeftBrowser {
     var isContentFullscreen = false
     var serviceName = ""
     var savedInteractionState: Data?
     /// Where a page that moved here for a protected video seeks to (the real page's user script).
     var resume: (url: String, seconds: Double)?
-    convenience init(frame: NSRect, url: String?, delegate: CraBrowserDelegate?, incognito: Bool, profilePath: String?,
+    convenience init(frame: NSRect, url: String?, delegate: WeftBrowserDelegate?, incognito: Bool, profilePath: String?,
                      interactionState: Data?, resume: (url: String, seconds: Double)? = nil) {
         self.init(frame: frame, url: url, delegate: delegate, incognito: incognito, profilePath: profilePath)
         savedInteractionState = interactionState
         self.resume = resume
     }
 }
-/// WebKit's stores (Sources/Cra/Services/WebKit/WebKitStores.swift): here only what was copied in.
+/// WebKit's stores (Sources/Weft/Services/WebKit/WebKitStores.swift): here only what was copied in.
 @MainActor
 enum WebKitStores {
     static var added: [(cookies: [HTTPCookie], profilePath: String?, incognito: Bool)] = []
@@ -308,7 +308,7 @@ enum WebKitStores {
     }
 }
 
-/// The engine Cra runs on (Sources/Cra/App/EngineFramework.swift): the Chromium engine here.
+/// The engine Weft runs on (Sources/Weft/App/EngineFramework.swift): the Chromium engine here.
 enum EngineFramework {
     static let isChromiumEngine = true
 }

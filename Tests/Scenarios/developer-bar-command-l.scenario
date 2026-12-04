@@ -4,18 +4,18 @@
 # 22 Nov 2026). Scenarios start with Developer Mode off for the fixture server, so ⌘L first opens the centred bar, as
 # Arc's does on an ordinary site; with Developer Mode on, the panel over the developer bar.
 budget rss=600 stalls50=6
-cra://open?url=${PAGE}?n=local
+weft://open?url=${PAGE}?n=local
 wait 3
-cra://debug?key=l,37,1048576
+weft://debug?key=l,37,1048576
 wait 1
-cra://debug?urlFieldEdit=state
+weft://debug?urlFieldEdit=state
 expect-log url field state: not editing, command bar open, panel centred w=
-cra://dismiss
+weft://dismiss
 wait 1
-cra://action/toggleDeveloperMode
+weft://action/toggleDeveloperMode
 wait 1
-cra://debug?key=l,37,1048576
+weft://debug?key=l,37,1048576
 wait 1
-cra://debug?urlFieldEdit=state
+weft://debug?urlFieldEdit=state
 expect-log url field state: not editing, command bar open, panel developer w=[0-9]+ h=[0-9]+ at bar
-cra://dismiss
+weft://dismiss

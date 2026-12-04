@@ -32,7 +32,7 @@ import AppKit
     let request = LinkSummaryRequest(link: URL(string: "https://example.com/story")!, profilePath: nil,
                                      httpsOnly: false, searchQuery: nil, language: "English")
     init(refresh: Bool = true) {
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         if refresh { TidyTabsService.shared.refresh() }
         store = SidebarStore(clock: clock)
         store.settings.fiveSecondPreviews = true
@@ -70,12 +70,12 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         guard condition else { FileHandle.standardError.write(Data("FAIL: \(message)\n".utf8)); exit(1) }
     }
     static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-preview-hooks-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-preview-hooks-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        setenv("CRA_DATA_DIR", root.path, 1)
+        setenv("WEFT_DATA_DIR", root.path, 1)
         // Freeze the fake-inference flag off before exercising real resolver environment states.
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         expect(!TidyTabsService.fakeModel, "this harness exercises actual resolver hooks, not fake availability")
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
@@ -88,7 +88,7 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         print("Link summary actual store/model hooks: \(checks) checks passed")
     }
     static func titleAvailability() async {
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         TidyTabsService.shared.refresh()
         let entered = PreviewGate<Void>(), release = PreviewGate<LinkSummaryFetch.Page?>()
         var first = true
@@ -99,16 +99,16 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         })
         let task = Task { await service.title(request) }
         await entered.wait()
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         release.resolve(.init(html: "<title>Old title</title>", url: request.fetchURL))
         let old = await task.value
         expect(old == nil, "fresh model loss rejects a late small-card title before publication/cache")
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         let fresh = await service.title(request)
         expect(fresh == "Fresh title", "later hover fetches fresh metadata rather than reusing the revoked title")
     }
     static func imageAvailability() async {
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         TidyTabsService.shared.refresh()
         let imageEntered = PreviewGate<Void>(), imageResult = PreviewGate<NSImage?>(), summaryFinished = PreviewGate<Void>()
         let request = LinkSummaryRequest(link: URL(string: "https://example.com/image")!, profilePath: nil, httpsOnly: false, searchQuery: nil, language: "English")
@@ -117,7 +117,7 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         let task = Task { await service.load(request) { cards.append($0); if $0.finished { summaryFinished.resolve(()) } } }
         await imageEntered.wait()
         await summaryFinished.wait()
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         imageResult.resolve(NSImage(size: NSSize(width: 12, height: 12)))
         await task.value
         expect(service.cached(request)?.result?.quickSummary == answer.quickSummary && service.cached(request)?.image == nil,
@@ -144,7 +144,7 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         var cards: [LinkSummaryService.Card] = []
         let task = Task { await f.service.load(f.request) { cards.append($0) } }
         await f.provider.entered.wait()
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1) // Deliberately no refresh: UI status stays cached available.
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1) // Deliberately no refresh: UI status stays cached available.
         expect(TidyTabsService.shared.modelAvailable, "the controlled setup keeps actual UI status cached as available")
         f.provider.release.resolve(answer)
         await task.value
@@ -153,23 +153,23 @@ enum SidebarTidyMetrics { static let minimumRun: TimeInterval = 0.9 }
         expect(!f.service.isAvailable, "entry eligibility reads actual availability instead of cached UI status")
     }
     static func repeatedUnavailableRefresh() async {
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         TidyTabsService.shared.refresh() // Cache off before the new owner is bound.
         let f = PreviewHooksFixture(refresh: false) // Actual resolver on, cached UI status still off.
         defer { f.finish() }
         expect(!TidyTabsService.shared.modelAvailable && f.service.isAvailable, "fresh availability permits work despite an older cached UI state")
         f.start()
         await f.provider.entered.wait()
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         TidyTabsService.shared.refresh() // Same off enum as cached: must still deliver invalidation.
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         expect(f.clock.pendingCount == 0, "repeated actual unavailable refresh synchronously revokes before off/on can revive the owner")
         f.provider.release.resolve(answer)
         await f.provider.returned.wait()
         expect(f.service.cached(f.request) == nil, "observed model off/on cannot cache a revoked provider's answer")
     }
     static func disabledBeforeFetch() async {
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         var fetches = 0, cards: [LinkSummaryService.Card] = []
         let service = LinkSummaryService(fetch: { _ in fetches += 1; return nil })
         let request = LinkSummaryRequest(link: URL(string: "https://example.com/story")!, profilePath: nil, httpsOnly: false, searchQuery: nil, language: "English")

@@ -5,32 +5,32 @@
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 
-cra://debug?windowSize=1200x800
-cra://open?url=${PAGE}?n=left
+weft://debug?windowSize=1200x800
+weft://open?url=${PAGE}?n=left
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/addSplitView
-cra://navigate?url=${PAGE}?n=right
+weft://action/addSplitView
+weft://navigate?url=${PAGE}?n=right
 wait 2
-cra://debug?paneLengths=start
+weft://debug?paneLengths=start
 expect-log pane lengths start: .* focused=1 horizontal$
 
 # The unfocused pane: the menu, and that pane takes the focus and the commands.
-cra://debug?paneReloadMenu=other&pane=0
+weft://debug?paneReloadMenu=other&pane=0
 expect-log pane reload menu other: menu=.*Force Refresh the Page.*Clear Cookies and Refresh.* focused=0 page=0$
 
 # The focused pane: the menu, and the focus stays.
-cra://debug?paneReloadMenu=focused&pane=0
+weft://debug?paneReloadMenu=focused&pane=0
 expect-log pane reload menu focused: menu=.*Force Refresh the Page.*Clear Cookies and Refresh.* focused=0 page=0$
-cra://debug?paneReloadMenu=back&pane=1
+weft://debug?paneReloadMenu=back&pane=1
 expect-log pane reload menu back: menu=.*Force Refresh the Page.* focused=1 page=1$
 
 # Clear Site Data and Refresh is a row only while the page's site is in Developer Mode (Discussion #518).
 # scenario.sh starts 127.0.0.1 with Developer Mode turned off, as after ⌃D: the menu keeps Arc's rows.
 # Toggle Developer Mode on for the site and the row is there, under Clear Cache and Refresh.
-cra://debug?paneReloadMenu=plain&pane=1
+weft://debug?paneReloadMenu=plain&pane=1
 expect-log pane reload menu plain: menu=.*Clear Cache and Refresh \| - \| .* focused=1 page=1$
-cra://action/toggleDeveloperMode
+weft://action/toggleDeveloperMode
 wait 1
-cra://debug?paneReloadMenu=developer&pane=1
+weft://debug?paneReloadMenu=developer&pane=1
 expect-log pane reload menu developer: menu=.*Clear Cache and Refresh \| Clear Site Data and Refresh \| - \| .* focused=1 page=1$

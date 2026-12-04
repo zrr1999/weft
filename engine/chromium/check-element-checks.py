@@ -2,9 +2,9 @@
 """check-element-checks.py <chromium src>: fails when Chrome's own code CHECKs that it found a UI element.
 
 On the engine a page's Browser is a profile's hidden one, whose views Chrome's element tracker may not find:
-Clear browsing data's Cancel crashed Cra 0.1.50 on `CHECK(browser_element)` after
+Clear browsing data's Cancel crashed Weft 0.1.50 on `CHECK(browser_element)` after
 `ui::ElementTracker::GetUniqueElement(kBrowserViewElementId, …)` (crash-clear-browsing-data-cancel).
-cra-browser-element-checks.patch turns those into null checks. This runs after the patches (apply.sh), so a new
+weft-browser-element-checks.patch turns those into null checks. This runs after the patches (apply.sh), so a new
 Chrome that adds another such CHECK stops the engine build until it gets the same treatment.
 """
 import pathlib
@@ -40,8 +40,8 @@ def main():
         sys.exit(__doc__)
     found = list(findings(pathlib.Path(sys.argv[1])))
     if found:
-        print("Chrome CHECKs that it found a UI element; on the engine a page's hidden Browser may have none, and Cra")
-        print("crashes (crash-clear-browsing-data-cancel). Make each a null check, as cra-browser-element-checks.patch does:")
+        print("Chrome CHECKs that it found a UI element; on the engine a page's hidden Browser may have none, and Weft")
+        print("crashes (crash-clear-browsing-data-cancel). Make each a null check, as weft-browser-element-checks.patch does:")
         print("\n".join(f"  {f}" for f in found))
         sys.exit(1)
     print("element checks: none")

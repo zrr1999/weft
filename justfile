@@ -26,17 +26,17 @@ build *args:
 run *args:
     scripts/run.sh "$@"
 
-# Dev loop: debug CraDev.app, rebuilt and relaunched on save; --once builds and launches once
+# Dev loop: debug WeftDev.app, rebuilt and relaunched on save; --once builds and launches once
 [group('build')]
 dev *args:
     scripts/dev.sh "$@"
 
-# What CI runs on every pull request, in seconds, no CEF needed; `core` for CraCore only
+# What CI runs on every pull request, in seconds, no CEF needed; `core` for WeftCore only
 [group('test')]
 test *args:
     scripts/test.sh "$@"
 
-# Cra's own lint rules (part of test); --update-baseline lowers Tests/lint-baseline.txt
+# Weft's own lint rules (part of test); --update-baseline lowers Tests/lint-baseline.txt
 [group('test')]
 lint *args:
     scripts/lint.py "$@"
@@ -66,7 +66,7 @@ fuzz:
 mutate *args:
     scripts/mutate.py "$@"
 
-# Sparkle end to end on a local feed, next to your Cra: [manual|idle|again|stop]
+# Sparkle end to end on a local feed, next to your Weft: [manual|idle|again|stop]
 [group('test')]
 test-update *args:
     scripts/test-update.sh "$@"
@@ -84,7 +84,7 @@ appcast *args:
 # Build, sign, notarize, package and appcast as <version>; tags run this in CI
 [group('release')]
 release version:
-    CRA_VERSION="$1" scripts/release.sh
+    WEFT_VERSION="$1" scripts/release.sh
 
 # Is a newer stable CEF out? Prints only; the daily workflow opens the issue
 [group('cef')]
@@ -101,7 +101,7 @@ build-cef:
 publish-cef:
     scripts/publish-cef.sh
 
-# Moves Cra to <cef_version>: build, publish, pin, rebuild
+# Moves Weft to <cef_version>: build, publish, pin, rebuild
 [group('cef')]
 update-cef cef_version:
     scripts/update-cef.sh "$1"

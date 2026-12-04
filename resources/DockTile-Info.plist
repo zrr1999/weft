@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>CraDockTile</string>
+	<string>WeftDockTile</string>
 	<key>CFBundleIdentifier</key>
-	<string>dk.kildahl.cra.docktile</string>
+	<string>com.zrr1999.weft.docktile</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>CraDockTile</string>
+	<string>WeftDockTile</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
@@ -21,6 +21,6 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSPrincipalClass</key>
-	<string>CraDockTilePlugIn</string>
+	<string>WeftDockTilePlugIn</string>
 </dict>
 </plist>

@@ -3,19 +3,19 @@
 # it loads or in the five seconds after now goes in its visit, as in Chromium's history (HistoryTitle); a later one is
 # the page telling the user something and stays out.
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://open?url=${PAGE}?n=late-title
+weft://open?url=${PAGE}?n=late-title
 expect-log GET /page\.html\?n=late-title
 expect-log loaded 127\.0\.0\.1
-cra://debug?historyTitle=late-title
+weft://debug?historyTitle=late-title
 expect-log history title late-title: Fixture late-title$
-cra://debug?cdp=Runtime.evaluate&params={"expression":"document.title='CRA-12 Command bar jumps';'retitled'"}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"document.title='WEFT-12 Command bar jumps';'retitled'"}
 expect-log retitled
-cra://debug?historyTitle=late-title
-expect-log history title late-title: CRA-12 Command bar jumps$
+weft://debug?historyTitle=late-title
+expect-log history title late-title: WEFT-12 Command bar jumps$
 # Past the five seconds: the page's notice stays out of history.
 wait 6
-cra://debug?cdp=Runtime.evaluate&params={"expression":"document.title='(3) CRA-12 Command bar jumps';'noticed'"}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"document.title='(3) WEFT-12 Command bar jumps';'noticed'"}
 expect-log noticed
-cra://debug?historyTitle=late-title
-expect-log history title late-title: CRA-12 Command bar jumps$
+weft://debug?historyTitle=late-title
+expect-log history title late-title: WEFT-12 Command bar jumps$
 reject-log history title late-title: \(3\)

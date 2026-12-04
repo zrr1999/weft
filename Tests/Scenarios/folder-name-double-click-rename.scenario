@@ -6,44 +6,44 @@
 # started renames. The clicks go through the event queue to the row, as the pointer's would.
 budget rss=800 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://debug?windowSize=1280x800
-cra://open?url=${PAGE}?n=one
+weft://debug?windowSize=1280x800
+weft://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 # A new folder opens its name field; Escape keeps "Folder". It starts open.
-cra://action/newFolder
+weft://action/newFolder
 wait 1
-cra://debug?key=%1B,53,0
+weft://debug?key=%1B,53,0
 wait 0.5
-cra://debug?browserWindows=made
-expect-log Cra browser windows made: .* openFolders=1/1
+weft://debug?browserWindows=made
+expect-log Weft browser windows made: .* openFolders=1/1
 # The folder's row is 8,234, 312x40: its glyph centred at x 26, the name from about x 63.
-cra://debug?snapshot=FolderRowView&out=/dev/null
+weft://debug?snapshot=FolderRowView&out=/dev/null
 expect-log snapshot: FolderRowView at 8,234 size 312x40
 
 # On the glyph a double-click closes and opens the folder and renames nothing.
-cra://debug?clickAt=26,254&clicks=2
+weft://debug?clickAt=26,254&clicks=2
 wait 1
 reject-log folder double-click: rename
-cra://debug?browserWindows=glyph
-expect-log Cra browser windows glyph: .* openFolders=1/1
+weft://debug?browserWindows=glyph
+expect-log Weft browser windows glyph: .* openFolders=1/1
 
 # One click on the name closes it straight away.
-cra://debug?clickAt=100,254
+weft://debug?clickAt=100,254
 wait 1
-cra://debug?browserWindows=click
-expect-log Cra browser windows click: .* openFolders=0/1
+weft://debug?browserWindows=click
+expect-log Weft browser windows click: .* openFolders=0/1
 
 # A double-click on the name opens the field and leaves the folder closed, as it was.
-cra://debug?clickAt=100,254&clicks=2
+weft://debug?clickAt=100,254&clicks=2
 expect-log folder double-click: rename, put back closed
 wait 0.5
-cra://debug?browserWindows=field
-expect-log Cra browser windows field: .* openFolders=0/1
-cra://debug?key=Q,12,0
-cra://debug?key=x,7,0
-cra://debug?key=%0D,36,0
+weft://debug?browserWindows=field
+expect-log Weft browser windows field: .* openFolders=0/1
+weft://debug?key=Q,12,0
+weft://debug?key=x,7,0
+weft://debug?key=%0D,36,0
 wait 1
 expect-log folder rename: new name, 2 characters
-cra://debug?browserWindows=renamed
-expect-log Cra browser windows renamed: .* openFolders=0/1
-cra://debug?checkStore=1
+weft://debug?browserWindows=renamed
+expect-log Weft browser windows renamed: .* openFolders=0/1
+weft://debug?checkStore=1

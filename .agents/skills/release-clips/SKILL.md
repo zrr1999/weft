@@ -9,7 +9,7 @@ Use a build of the release commit and the demo profile from `scripts/clips/seed-
 The recording controls the real pointer and keyboard. Arrange a time with the person using
 the Mac before starting. Preview one take before recording a batch.
 
-1. Build with `scripts/build.sh`. Set `CRA_CLIP_SOURCE` to the absolute path of
+1. Build with `scripts/build.sh`. Set `WEFT_CLIP_SOURCE` to the absolute path of
    `build/weft.app` and choose a fresh `CLIPS` directory for the recording copy.
 2. Drive and record:
 
@@ -21,7 +21,7 @@ the Mac before starting. Preview one take before recording a batch.
    clip_quit
    ```
 
-   - `cmd "cra://action/<id>"` runs any action (ids in Sources/Cra/App/KeyBindings.swift).
+   - `cmd "weft://action/<id>"` runs any action (ids in Sources/Weft/App/KeyBindings.swift).
    - Plain keys: `key 36` (Return), `key 125`/`126` (arrows), `key 53` (Esc), typing with
      `cliclick -w 200 t:w t:e t:b`. ⌘ shortcuts: `cliclick kd:cmd t:t ku:cmd`.
    - Sidebar landmarks at the seeded size: space dock y = WY+676 (cells at WX+78/113/146/180),
@@ -42,4 +42,4 @@ the Mac before starting. Preview one take before recording a batch.
   opened an invisible Print sheet that ate every key until relaunch). `waitrec` releases
   all modifiers.
 - Reset before every take: a drag or a closed pane changes the profile.
-- Cra redraws some drags at ~15 fps; that's the app, not the recording.
+- Weft redraws some drags at ~15 fps; that's the app, not the recording.

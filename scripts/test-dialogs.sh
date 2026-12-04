@@ -1,13 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp/}cra-dialog-tests.XXXXXX")"
+TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp/}weft-dialog-tests.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
-source scripts/harness-cracore.sh
+source scripts/harness-weftcore.sh
 # Carry the harness coverage and sanitizer modes through both compilers.
 swift_flags=(-swift-version 5 -parse-as-library)
 clang_flags=(-fobjc-arc)
-for flag in ${CRA_TEST_SWIFTC_FLAGS:-}; do
+for flag in ${WEFT_TEST_SWIFTC_FLAGS:-}; do
   swift_flags+=("$flag")
   case "$flag" in
     -profile-generate) clang_flags+=(-fprofile-instr-generate) ;;
@@ -16,12 +16,12 @@ for flag in ${CRA_TEST_SWIFTC_FLAGS:-}; do
   esac
 done
 xcrun swiftc "${swift_flags[@]}" \
-  "${CRACORE[@]}" \
-  Sources/Cra/UI/Colors.swift Sources/Cra/UI/BrandMark.swift \
-  Sources/Cra/UI/Windows/DialogComponents.swift Sources/Cra/UI/Windows/AppDialog.swift Sources/Cra/UI/Windows/DialogClick.swift \
+  "${WEFTCORE[@]}" \
+  Sources/Weft/UI/Colors.swift Sources/Weft/UI/BrandMark.swift \
+  Sources/Weft/UI/Windows/DialogComponents.swift Sources/Weft/UI/Windows/AppDialog.swift Sources/Weft/UI/Windows/DialogClick.swift \
   Tests/DialogTests.swift -o "$TEST_DIR/dialog-tests"
 "$TEST_DIR/dialog-tests"
 xcrun clang++ -std=c++17 "${clang_flags[@]}" -Iengine/chromium -framework AppKit \
-  engine/chromium/cra/page_dialog_sheet.mm Tests/PageDialogSheetTests.mm -o "$TEST_DIR/page-dialog-sheet-tests"
+  engine/chromium/weft/page_dialog_sheet.mm Tests/PageDialogSheetTests.mm -o "$TEST_DIR/page-dialog-sheet-tests"
 "$TEST_DIR/page-dialog-sheet-tests"
-[ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/dialog-tests" "$TEST_DIR/page-dialog-sheet-tests" "$CRA_TEST_KEEP/"
+[ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/dialog-tests" "$TEST_DIR/page-dialog-sheet-tests" "$WEFT_TEST_KEEP/"

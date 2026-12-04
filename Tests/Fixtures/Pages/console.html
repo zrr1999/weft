@@ -4,8 +4,8 @@
 <title>Console fixture</title>
 <style>html, body { background: #123456; color: #fff; font: 15px -apple-system, sans-serif; margin: 40px; }</style>
 <h1>Console fixture</h1>
-<p>Counts every console call the page sees, and every time something adds to the body (Cra's theme
-probe does, briefly), so a scenario can tell that Cra's probes ran without writing to the console.</p>
+<p>Counts every console call the page sees, and every time something adds to the body (Weft's theme
+probe does, briefly), so a scenario can tell that Weft's probes ran without writing to the console.</p>
 <script>
   var calls = [], probes = 0;
   ['log', 'info', 'debug', 'warn', 'error'].forEach(function (k) {

@@ -1,11 +1,11 @@
 #!/bin/bash
 # speedometer.sh [browser...]: Speedometer 3.1 only, the browsers one after another in each of three rounds
-# (default: cra craold helium chrome), so every score comes from the same hour. A Mac's Speedometer scores drift
+# (default: weft weftold helium chrome), so every score comes from the same hour. A Mac's Speedometer scores drift
 # with the time of day and its temperature; scores from different hours don't compare well.
 # Results in $XBENCH_OUT (default $XBENCH_DIR/results-speedometer), one line per run in scores.txt.
-B="${XBENCH_DIR:-$HOME/CraBench}"; HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$B"
+B="${XBENCH_DIR:-$HOME/WeftBench}"; HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$B"
 OUT="${XBENCH_OUT:-$B/results-speedometer}"; mkdir -p "$OUT"
-NAMES=("$@"); [ ${#NAMES[@]} -gt 0 ] || NAMES=(cra craold helium chrome)
+NAMES=("$@"); [ ${#NAMES[@]} -gt 0 ] || NAMES=(weft weftold helium chrome)
 idle() { ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}'; }
 gate() { sleep 35; for i in $(seq 1 2000); do [ "$(idle)" -ge 30 ] && return; sleep 10; done; }
 for r in 1 2 3; do

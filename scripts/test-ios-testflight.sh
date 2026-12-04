@@ -43,7 +43,7 @@ chmod +x "$T/bin/xcodebuild" "$T/bin/swift"
 
 run() {
   rm -f "$T/swift-calls"
-  APPLE_TEAM_ID=TESTTEAM01 CRA_BUNDLE_ID=org.example.weft.fixture CRA_ASC_APP_ID=456 \
+  APPLE_TEAM_ID=TESTTEAM01 WEFT_BUNDLE_ID=org.example.weft.fixture WEFT_ASC_APP_ID=456 \
     PATH="$T/bin:$PATH" FAKE_EXPORT="$1" ASC_KEY_PATH=/k.p8 ASC_KEY_ID=K ASC_ISSUER_ID=I \
     "$repo/scripts/ios-testflight.sh" > "$T/out" 2>&1
 }

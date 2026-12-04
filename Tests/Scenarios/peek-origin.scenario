@@ -7,14 +7,14 @@
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 
-cra://open?url=${ORIGIN}/peek-origin.html
+weft://open?url=${ORIGIN}/peek-origin.html
 wait 2
 
-cra://debug?peekFrom=plain&x=0.2&y=0.15
+weft://debug?peekFrom=plain&x=0.2&y=0.15
 expect-log peek from plain: link \d+×\d+$
-cra://debug?peekFrom=open&x=0.2&y=0.45
+weft://debug?peekFrom=open&x=0.2&y=0.45
 expect-log peek from open: link \d+×\d+$
-cra://debug?peekFrom=closed&x=0.7&y=0.45&clicked=1
+weft://debug?peekFrom=closed&x=0.7&y=0.45&clicked=1
 expect-log peek from closed: click 20×20$
-cra://debug?peekFrom=resting&x=0.7&y=0.45
+weft://debug?peekFrom=resting&x=0.7&y=0.45
 expect-log peek from resting: area$

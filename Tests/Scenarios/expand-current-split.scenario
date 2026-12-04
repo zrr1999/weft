@@ -5,34 +5,34 @@
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 
-cra://debug?windowSize=1200x800
-cra://open?url=${PAGE}?n=left
+weft://debug?windowSize=1200x800
+weft://open?url=${PAGE}?n=left
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/addSplitView
-cra://navigate?url=${PAGE}?n=right
+weft://action/addSplitView
+weft://navigate?url=${PAGE}?n=right
 wait 2
-cra://debug?paneLengths=equal
+weft://debug?paneLengths=equal
 expect-log pane lengths equal: (\d+)(\.\d)? \| \1(\.\d)? factors=\S+ focused=1 horizontal$
 
-cra://action/expandSplitPane
-cra://debug?paneLengths=expanded
+weft://action/expandSplitPane
+weft://debug?paneLengths=expanded
 expect-log pane lengths expanded: 220\.0 \| \d{3}\.\d factors=0\.00,1\.00 focused=1 horizontal$
-cra://action/expandSplitPane
-cra://debug?paneLengths=again
+weft://action/expandSplitPane
+weft://debug?paneLengths=again
 expect-log pane lengths again: 220\.0 \| \d{3}\.\d factors=0\.00,1\.00 focused=1 horizontal$
 
 # The other pane: they swap.
-cra://action/previousSplitPane
-cra://action/expandSplitPane
-cra://debug?paneLengths=swapped
+weft://action/previousSplitPane
+weft://action/expandSplitPane
+weft://debug?paneLengths=swapped
 expect-log pane lengths swapped: \d{3}\.\d \| 220\.0 factors=1\.00,0\.00 focused=0 horizontal$
 
 # Stacked: the top pane keeps 210 + the 10 pt divider, the bottom one 220.
-cra://action/flipSplitOrientation
-cra://debug?paneLengths=stackedTop
+weft://action/flipSplitOrientation
+weft://debug?paneLengths=stackedTop
 expect-log pane lengths stackedTop: \d{3}\.\d \| 220\.0 factors=1\.00,0\.00 focused=0 vertical$
-cra://action/nextSplitPane
-cra://action/expandSplitPane
-cra://debug?paneLengths=stackedBottom
+weft://action/nextSplitPane
+weft://action/expandSplitPane
+weft://debug?paneLengths=stackedBottom
 expect-log pane lengths stackedBottom: 210\.0 \| \d{3}\.\d factors=0\.00,1\.00 focused=1 vertical$

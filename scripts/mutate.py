@@ -7,8 +7,8 @@ tests catch is killed; one they don't survives, and points at a decision nothing
 Below 70 % killed fails. Weekly in CI (scripts take minutes: every mutant is a compile).
 
 There are about a thousand mutants, more than a CI job's hour holds, so they are tested in a
-shuffled order until CRA_MUTATION_MINUTES (default: no limit) runs out, and the score is over the
-ones tested. CRA_MUTATION_SEED picks the order (default: the ISO week), so each week's run samples
+shuffled order until WEFT_MUTATION_MINUTES (default: no limit) runs out, and the score is over the
+ones tested. WEFT_MUTATION_SEED picks the order (default: the ISO week), so each week's run samples
 a different part of the code and a rerun in the same week repeats it.
 
   scripts/mutate.py                  every target
@@ -28,13 +28,13 @@ MIN_SCORE = 70.0
 
 # Pure decisions and the harness that checks them.
 TARGETS = [
-    ("Sources/Cra/Services/DevToolsToggle.swift", ["bash", "scripts/test-policies.sh"]),
-    ("Sources/Cra/UI/Windows/ExtensionLaunch.swift", ["bash", "scripts/test-policies.sh"]),
-    ("Sources/Cra/Services/SidebarIntegrity.swift", ["bash", "scripts/test-store.sh"]),
-    ("Sources/Cra/App/AppComposition.swift", ["bash", "scripts/test-store.sh"]),
-    ("Sources/Cra/App/FeatureFlags.swift", ["bash", "scripts/test-policies.sh"]),
-] + [(os.path.relpath(p, ROOT), ["swift", "test", "--package-path", "Packages/CraCore"])
-     for p in sorted(glob.glob(os.path.join(ROOT, "Packages/CraCore/Sources/CraCore/**/*.swift"), recursive=True))]
+    ("Sources/Weft/Services/DevToolsToggle.swift", ["bash", "scripts/test-policies.sh"]),
+    ("Sources/Weft/UI/Windows/ExtensionLaunch.swift", ["bash", "scripts/test-policies.sh"]),
+    ("Sources/Weft/Services/SidebarIntegrity.swift", ["bash", "scripts/test-store.sh"]),
+    ("Sources/Weft/App/AppComposition.swift", ["bash", "scripts/test-store.sh"]),
+    ("Sources/Weft/App/FeatureFlags.swift", ["bash", "scripts/test-policies.sh"]),
+] + [(os.path.relpath(p, ROOT), ["swift", "test", "--package-path", "Packages/WeftCore"])
+     for p in sorted(glob.glob(os.path.join(ROOT, "Packages/WeftCore/Sources/WeftCore/**/*.swift"), recursive=True))]
 
 OPERATORS = [
     (r" == ", " != "), (r" != ", " == "), (r" < ", " >= "), (r" > ", " <= "), (r" <= ", " > "), (r" >= ", " < "),
@@ -61,10 +61,10 @@ def mutants(text):
 
 def main():
     words = [a for a in sys.argv[1:] if not a.startswith("-")]
-    minutes = float(os.environ.get("CRA_MUTATION_MINUTES") or 0)
+    minutes = float(os.environ.get("WEFT_MUTATION_MINUTES") or 0)
     deadline = time.monotonic() + minutes * 60 if minutes else None
     year, week, _ = datetime.date.today().isocalendar()
-    seed = os.environ.get("CRA_MUTATION_SEED") or f"{year}-W{week:02d}"
+    seed = os.environ.get("WEFT_MUTATION_SEED") or f"{year}-W{week:02d}"
     work = []
     for rel, cmd in TARGETS:
         if words and not any(w in rel for w in words):

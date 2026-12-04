@@ -1,10 +1,10 @@
 # Live folders (GitHub pull requests)
 
-How Arc and Dia build their GitHub live folders, and how Cra mirrors them.
+How Arc and Dia build their GitHub live folders, and how Weft mirrors them.
 Targets: Arc 1.170.0 (/Applications/Arc.app), Dia 1.54.2 (/Applications/Dia.app), 27 Oct 2026.
 Method: `strings` on both executables, Arc's own data files in ~/Library/Application Support/Arc,
 Arc's AX tree and screen captures of its real "Pull Requests" folder, and GitHub's responses to
-Cra's own requests. No decompiler on this Mac, so no control flow was read.
+Weft's own requests. No decompiler on this Mac, so no control flow was read.
 
 Legend: [O] observed, [I] inference, [U] unknown.
 
@@ -27,7 +27,7 @@ Legend: [O] observed, [I] inference, [U] unknown.
 - [O] Dia's search terms: `is:pr is:open author:@me`, `user-review-requested:@me`, `review-requested:@me`,
   `review:approved involves:@me`, `review:changes_requested involves:@me`, `sort:updated-desc`, `updated:>=`.
 - [O] Single pull request pages are read by running a script in a page (the JS that collects `.gh-header`,
-  `relative-time`, diff stats, conflicts, unresolved conversations). Cra doesn't need it for the folder.
+  `relative-time`, diff stats, conflicts, unresolved conversations). Weft doesn't need it for the folder.
 - [O] SSO: links to `/orgs/<org>/sso`, `global-sso-banner`, `sso_organizations`; Arc copy "SSO ensures all of your
   organizations' PRs appear", "Login with SSO to unlock this folder".
 
@@ -71,7 +71,7 @@ Legend: [O] observed, [I] inference, [U] unknown.
   title bold like other folders. A 26×26 trailing button showed a ⚠ that stayed on hover (the folder was in
   an error state; the healthy state's button was not seen).
 - [O] Pull request rows: GitHub mark as the icon, author login under the title for other people's pull
-  requests (`sidebarItemSubtitleTextField`), none under your own (Cra names your own too, Victor's call
+  requests (`sidebarItemSubtitleTextField`), none under your own (Weft names your own too, Victor's call
   28 Oct); unread dot; ✕ on hover like any pinned tab.
 - [O] Context menu strings: "Copy All Links as Markdown", "Delete Live Folder", repository list explained by
   "This list is generated based on your currently active pull requests.", "Failed to update". Deleting asks
@@ -83,7 +83,7 @@ Legend: [O] observed, [I] inference, [U] unknown.
   "Review Requests", "Team Review Requests". No "My Pull Requests" string exists. "Move to" sits in the shared
   sidebar item menu.
 
-## What Cra does
+## What Weft does
 
 The providers now ship as JavaScript packages under `resources/live-folder-plugins`.
 The native sidebar presentation and tab lifecycle remain the same. Package installation,
@@ -94,8 +94,8 @@ session permissions and the provider API are documented in [Live folder plugins]
   the folder and removes or restores its PRs without the closed-request grace period. A live tab
   navigated away from its PR stays in the folder; returning to an excluded PR removes it on the next
   refresh. A PR closed on GitHub was observed with a **Closed** subtitle and remained for at least a
-  couple of minutes; its exact retention is still unknown. Cra keeps its existing closed-request delay.
-- Fetch: `+[CraCEFRuntime fetchPluginURL:headers:profilePath:completion:]`, a browser-side `CefURLRequest` on the
+  couple of minutes; its exact retention is still unknown. Weft keeps its existing closed-request delay.
+- Fetch: `+[WeftCEFRuntime fetchPluginURL:headers:profilePath:completion:]`, a browser-side `CefURLRequest` on the
   space's profile, so it carries that profile's cookies. The GitHub plugin runs one search per enabled
   filter: `/pulls?q=…` with the JSON headers first, `/search?type=pullrequests` when that gives nothing it
   can read. The reader accepts GitHub's JSON routes, embedded React data and the classic list.
@@ -110,12 +110,12 @@ session permissions and the provider API are documented in [Live folder plugins]
   (`LiveItemPage`, #697). Closing or dragging a tab out adds it to `hiddenItems`, and refreshes leave it out
   as Arc's do (#697 asked for them to come back; Arc keeps them out); Reopen Closed Tab puts it back.
   Nothing can be dropped into a live folder.
-- Refresh, on Dia's schedule: at most every 120 s and only while Cra is the active app; when any Cra window
+- Refresh, on Dia's schedule: at most every 120 s and only while Weft is the active app; when any Weft window
   becomes key; from the folder's button and menu (10 s apart); forced when a filter changes; forced 5 s and
   45 s after a tab goes from a repository's compare page to a pull request (one was just created) or to a
   `#pullrequestreview-` anchor (a review was submitted). One GitHub folder per space ("New GitHub Live
   Folder" in the sidebar menus and command bar). Not copied: Dia's realtime updates (see below).
-- Import: Arc's live folder (`automaticLiveFolderData` with `dataSource.github`) comes over as a Cra live
+- Import: Arc's live folder (`automaticLiveFolderData` with `dataSource.github`) comes over as a Weft live
   folder with its `attributes`, `hiddenRepositories` and `hiddenItems`; its tabs keep `liveItemID.url` as
   `liveItemURL`. Arc's `lastFetch` stays behind, so the first refresh runs at once and marks nothing unread.
   Before #215 it arrived as a plain folder of import day's pull requests that never refreshed.
@@ -146,9 +146,9 @@ session permissions and the provider API are documented in [Live folder plugins]
   plugin read only those two keys from the JSON answers, so a folder with pull requests from elsewhere showed
   no key (#521). It now reads the `/pulls` page once per refresh when no answer named them.
 
-## GitLab live folders (Cra only; contributed by STRENCH0, #223)
+## GitLab live folders (Weft only; contributed by STRENCH0, #223)
 
-Arc has no GitLab source (only `dataSource.github`), so Cra's GitLab folder is Arc's GitHub folder with
+Arc has no GitLab source (only `dataSource.github`), so Weft's GitLab folder is Arc's GitHub folder with
 GitLab as the source: the same folder row, menus, dialogs, refresh schedule and hidden items.
 - Live Folders ▸ (space and sidebar menus, Arc's submenu): **GitHub** ✓ while the space has one, then
   **GitLab (host)** ✓ per GitLab folder, then **GitLab…**. A ✓ item asks Arc's "Delete your %@ Live Folder?"
@@ -156,7 +156,7 @@ GitLab as the source: the same folder row, menus, dialogs, refresh schedule and 
 - GitLab… asks for the instance in Arc's text-input dialog; empty means `https://gitlab.com`. Self-managed
   addresses keep their port and subpath (`GitLabLiveClient.serverURL`). One folder per instance per space,
   named "Merge Requests" (Arc's GitHub one is "Pull Requests").
-- Requests go through `+[CraCEFRuntime fetchURL:…]` on the space's profile, like GitHub's: GitLab takes its
+- Requests go through `+[WeftCEFRuntime fetchURL:…]` on the space's profile, like GitHub's: GitLab takes its
   session cookie on `GET /api/v4`, so no token. `/api/v4/user` for the user id, then one paged
   `/api/v4/merge_requests?state=opened` per filter: `scope=created_by_me` (My Merge Requests),
   `scope=all&reviewer_id=<id>` (Review Requests), `scope=assigned_to_me` (Assigned to Me). All three on by

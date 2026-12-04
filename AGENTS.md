@@ -13,28 +13,28 @@ The macOS app targets arm64 on Apple silicon. The iPhone app uses its own Xcode 
 
 | Layer | Where | Imports |
 |---|---|---|
-| Core | `Packages/CraCore` | Foundation, CoreGraphics, Observation |
-| App | `Sources/Cra` | CraCore, AppKit, SwiftUI, CraCEF |
-| Bridge | `engine/chromium/cra` (built into Chrome's framework) | Chrome and content (Objective-C++), seen by Swift through `Sources/CraCEF/include/CraCEF.h` |
-| Bridge on CEF | `Sources/CraCEF/CraCEF.mm` | CEF, while `CRA_ENGINE=cef` builds remain |
-| Helper on CEF | `Sources/CraHelper` | CEF (the engine uses Chrome's own helpers) |
-| iPhone | `iOS/Cra` (+ `iOS/CraWidgets`, `iOS/CraShare`) | CraCore, UIKit, SwiftUI, WebKit |
+| Core | `Packages/WeftCore` | Foundation, CoreGraphics, Observation |
+| App | `Sources/Weft` | WeftCore, AppKit, SwiftUI, WeftCEF |
+| Bridge | `engine/chromium/weft` (built into Chrome's framework) | Chrome and content (Objective-C++), seen by Swift through `Sources/WeftCEF/include/WeftCEF.h` |
+| Bridge on CEF | `Sources/WeftCEF/WeftCEF.mm` | CEF, while `WEFT_ENGINE=cef` builds remain |
+| Helper on CEF | `Sources/WeftHelper` | CEF (the engine uses Chrome's own helpers) |
+| iPhone | `iOS/Weft` (+ `iOS/WeftWidgets`, `iOS/WeftShare`) | WeftCore, UIKit, SwiftUI, WebKit |
 
-CraCore never imports AppKit, Cocoa, SwiftUI, UIKit or CraCEF. `scripts/lint.py`
-(`core-platform-import`) fails the build when it does. CraCore is a package of its own, so
-`swift test --package-path Packages/CraCore` runs without `vendor/engine` or `vendor/cef`. Every app file sees it
-through `Sources/Cra/App/CraCoreExports.swift`.
+WeftCore never imports AppKit, Cocoa, SwiftUI, UIKit or WeftCEF. `scripts/lint.py`
+(`core-platform-import`) fails the build when it does. WeftCore is a package of its own, so
+`swift test --package-path Packages/WeftCore` runs without `vendor/engine` or `vendor/cef`. Every app file sees it
+through `Sources/Weft/App/WeftCoreExports.swift`.
 
 The iPhone app matches Arc Search the way the Mac app matches Arc, and its decisions live in
-`Packages/CraCore/Sources/CraCore/Mobile/` under the same rules. [docs/ios.md](docs/ios.md) has
+`Packages/WeftCore/Sources/WeftCore/Mobile/` under the same rules. [docs/ios.md](docs/ios.md) has
 its layout and `scripts/ios.sh` (build, run, screenshots, UI tests); its status is
 [docs/ios-parity.md](docs/ios-parity.md). Its UI suite takes over ten minutes and loads the Mac:
 run the classes a change touches, and the whole suite in halves.
 
-1. **Decisions go in CraCore.** Code that decides something without a window or a page (a
-   model, a file format, a layout rule, a policy) goes in CraCore, with a test. Its API is
+1. **Decisions go in WeftCore.** Code that decides something without a window or a page (a
+   model, a file format, a layout rule, a policy) goes in WeftCore, with a test. Its API is
    `public` because the app is another package.
-2. **Split a type that needs AppKit for part of its job.** The value goes in CraCore and the
+2. **Split a type that needs AppKit for part of its job.** The value goes in WeftCore and the
    AppKit side becomes an extension in the app: `KeyChord` and `Shortcut`, `FaviconKey` and
    `FaviconCache`.
 3. **A decoder reads only its own file.** A one-time migration that needs anything else
@@ -42,9 +42,9 @@ run the classes a change touches, and the whole suite in halves.
    loaded. Example: `AppSettings.migrateToolbarDefault(arcShowsToolbar:)`, called by
    `SidebarStore`.
 4. **Data-folder formats don't change by accident.**
-   `Packages/CraCore/Tests/CraCoreTests/Fixtures/Model` holds current and older
+   `Packages/WeftCore/Tests/WeftCoreTests/Fixtures/Model` holds current and older
    `sidebar.json`, `settings.json`, `windows.json`, `keybindings.json` and the others. Each
-   comes with what Cra saved after loading it. If a change makes a file load differently,
+   comes with what Weft saved after loading it. If a change makes a file load differently,
    record the new expectation and say why in the PR.
 5. **Run `scripts/test.sh` before a PR.** CI runs it as well, with the coverage gates in
    docs/testing.md.
@@ -55,27 +55,27 @@ run the classes a change touches, and the whole suite in halves.
    `# promise: #<n>` in a scenario) and run `scripts/promises.py --update`, so it's locked in `Tests/promises.lock`.
    A crash report without an issue is locked the same way under a crash ID:
    `.bug(id: "crash-<what-crashed>")`, `// promise: crash-<what-crashed>` or `# promise: crash-<what-crashed>`.
-   When the decision can't be reached by a test, move it into CraCore (rule 1) or add the
-   `cra://debug` readout a scenario needs as part of the fix. Only what needs a real site, the
+   When the decision can't be reached by a test, move it into WeftCore (rule 1) or add the
+   `weft://debug` readout a scenario needs as part of the fix. Only what needs a real site, the
    GPU or a human eye becomes a line in docs/release-checklist.md, and the commit says so.
    When a locked test fails, the change broke something that shipped: fix the change, not the
    test. When a maintainer approves a change in shipped behaviour, run
    `scripts/promises.py --update` and name the issue in the commit (docs/testing.md rule 8).
 7. **Everything built and everything reported gets a test.** A feature, on the Mac or the
-   iPhone, reported or not, ships with tests that pin what it does: CraCore for the decision, a
+   iPhone, reported or not, ships with tests that pin what it does: WeftCore for the decision, a
    harness, UI test or scenario for the wiring. A report whose code turns out to be right still
    gets the test that proves it, tagged with its issue. On the iPhone that is both: the decision
-   in CraCore `Mobile/` with a `.bug` test, and the UI test with `// promise: #<n>` above it.
+   in WeftCore `Mobile/` with a `.bug` test, and the UI test with `// promise: #<n>` above it.
    Nothing is done, or pushed, without its tests; the reply on the issue names the test.
 8. **What pages ask the browser for keeps working.** Uploads, print, dialogs, prompts and choosers broke in
    0.1.49 (#571, #574) because Chrome read its never-seen window and nothing tried them.
    [docs/web-features.md](docs/web-features.md) maps every way a page reaches its browser to its test
-   (`Tests/web-features.tsv`). A change to how Cra hosts pages runs `scripts/scenario.sh web-features` first; a
+   (`Tests/web-features.tsv`). A change to how Weft hosts pages runs `scripts/scenario.sh web-features` first; a
    new page feature gets its row and scenario; `scripts/release.sh` won't release a build that fails them.
 
 ## Known exceptions
 
-This logic is pure enough for CraCore but still lives in the app. Move a piece when a change
+This logic is pure enough for WeftCore but still lives in the app. Move a piece when a change
 touches it anyway, not as a side errand.
 
 - `Services/SuggestionEngine.swift`: the command bar's ranking. It holds `SidebarStore`,

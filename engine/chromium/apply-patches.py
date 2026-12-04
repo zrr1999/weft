@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""apply-patches.py <chromium src> [--patches <dir>] [--no-hooks]: Cra's changes to Chrome's own code, from
+"""apply-patches.py <chromium src> [--patches <dir>] [--no-hooks]: Weft's changes to Chrome's own code, from
 engine/chromium/patches/series and the startup hooks below, into a Chromium checkout. Run by apply.sh.
 
 Every file the series or a hook changes is rebuilt from Chrome's own copy (the checkout's HEAD): the patches go on in
@@ -7,7 +7,7 @@ the series' order in a scratch folder, then the hooks, and only a file that come
 checkout. So a second run writes nothing and rebuilds nothing, and a patch whose lines a later patch changes doesn't
 stop it. apply.sh used to ask each patch whether it was already in (`git apply --reverse --check`); a patch whose
 context a later one edits answers no, and apply.sh then stopped on an engine tree it had made itself (30 Nov 2026:
-extension-profiles.patch, whose lines cra-demand-content-filter.patch edits next to).
+extension-profiles.patch, whose lines weft-demand-content-filter.patch edits next to).
 
 A file the checkout has changed some other way (an edit by hand) is set back to what the series makes, and said."""
 import argparse
@@ -40,40 +40,40 @@ NOTIFIER = '''  main_parts->AddParts(
       std::make_unique<ChromeBrowserMainExtraPartsThreadNotifier>(
           std::move(threads_ready_closure)));'''
 MAC = "chrome/browser/chrome_browser_main_mac.mm"
-# The bridge's Objective-C classes (CraCEF.h), which Cra's app links against: data, after every function.
-CLASSES = ["CraApplication", "CraBrowser", "CraCEFRuntime", "CraDownloadInfo", "CraSSLStatus"]
+# The bridge's Objective-C classes (WeftCEF.h), which Weft's app links against: data, after every function.
+CLASSES = ["WeftApplication", "WeftBrowser", "WeftCEFRuntime", "WeftDownloadInfo", "WeftSSLStatus"]
 OBJC = "".join(f"_OBJC_CLASS_$_{c}\n_OBJC_METACLASS_$_{c}\n" for c in CLASSES)
 HOOKS = [
     ("chrome/browser/chrome_browser_main.cc", NOTIFIER, NOTIFIER + '''
-  if (cra::g_extra_parts_factory) {
-    main_parts->AddParts(cra::g_extra_parts_factory());
-  }''', "cra::g_extra_parts_factory"),
+  if (weft::g_extra_parts_factory) {
+    main_parts->AddParts(weft::g_extra_parts_factory());
+  }''', "weft::g_extra_parts_factory"),
     ("chrome/browser/chrome_browser_main.cc", '#include "chrome/browser/chrome_browser_main.h"\n',
-     '#include "chrome/browser/chrome_browser_main.h"\n\n#include "chrome/browser/cra_engine_hooks.h"\n',
-     '#include "chrome/browser/cra_engine_hooks.h"'),
+     '#include "chrome/browser/chrome_browser_main.h"\n\n#include "chrome/browser/weft_engine_hooks.h"\n',
+     '#include "chrome/browser/weft_engine_hooks.h"'),
     (MAC, '#include "chrome/browser/chrome_browser_main_mac.h"\n',
-     '#include "chrome/browser/chrome_browser_main_mac.h"\n\n#include "chrome/browser/cra_engine_hooks.h"\n',
-     '#include "chrome/browser/cra_engine_hooks.h"'),
+     '#include "chrome/browser/chrome_browser_main_mac.h"\n\n#include "chrome/browser/weft_engine_hooks.h"\n',
+     '#include "chrome/browser/weft_engine_hooks.h"'),
     (MAC, '''  // Create the app delegate by requesting the shared AppController.
-  CHECK_EQ(nil, NSApp.delegate);''', '''  // Cra's app keeps its own delegate and main menu.
-  if (cra::g_embedder_owns_app) {
+  CHECK_EQ(nil, NSApp.delegate);''', '''  // Weft's app keeps its own delegate and main menu.
+  if (weft::g_embedder_owns_app) {
     return content::RESULT_CODE_NORMAL_EXIT;
   }
 
   // Create the app delegate by requesting the shared AppController.
-  CHECK_EQ(nil, NSApp.delegate);''', "cra::g_embedder_owns_app) {\n    return"),
+  CHECK_EQ(nil, NSApp.delegate);''', "weft::g_embedder_owns_app) {\n    return"),
     (MAC, '''void ChromeBrowserMainPartsMac::DidEndMainMessageLoop() {
   [AppController.sharedController didEndMainMessageLoop];''', '''void ChromeBrowserMainPartsMac::DidEndMainMessageLoop() {
-  if (cra::g_embedder_owns_app) {
+  if (weft::g_embedder_owns_app) {
     return;
   }
   [AppController.sharedController didEndMainMessageLoop];''',
-     "if (cra::g_embedder_owns_app) {\n    return;\n  }\n  [AppController"),
-    ("chrome/app/framework.exports", "_ChromeMain\n", "_ChromeMain\n_CraEngineMain\n", "_CraEngineMain"),
+     "if (weft::g_embedder_owns_app) {\n    return;\n  }\n  [AppController"),
+    ("chrome/app/framework.exports", "_ChromeMain\n", "_ChromeMain\n_WeftEngineMain\n", "_WeftEngineMain"),
     # framework.order wants _ChromeMain last among the functions.
-    ("chrome/app/framework.order", "\n_ChromeMain\n", "\n_CraEngineMain\n_ChromeMain\n", "_CraEngineMain"),
-    ("chrome/app/framework.exports", "_CraEngineMain\n", "_CraEngineMain\n" + OBJC, "_OBJC_CLASS_$_CraBrowser"),
-    ("chrome/app/framework.order", "\n_ChromeMain\n", "\n_ChromeMain\n" + OBJC, "_OBJC_CLASS_$_CraBrowser"),
+    ("chrome/app/framework.order", "\n_ChromeMain\n", "\n_WeftEngineMain\n_ChromeMain\n", "_WeftEngineMain"),
+    ("chrome/app/framework.exports", "_WeftEngineMain\n", "_WeftEngineMain\n" + OBJC, "_OBJC_CLASS_$_WeftBrowser"),
+    ("chrome/app/framework.order", "\n_ChromeMain\n", "\n_ChromeMain\n" + OBJC, "_OBJC_CLASS_$_WeftBrowser"),
 ]
 BUILD_GN = "chrome/BUILD.gn"
 
@@ -87,14 +87,14 @@ def hook(work: pathlib.Path) -> None:
         if s.count(old) != 1:
             sys.exit(f"apply.sh: {path} doesn't have the expected text once; update the hook")
         p.write_text(s.replace(old, new))
-    # chrome_dll depends on //cra:core.
+    # chrome_dll depends on //weft:core.
     p = work / BUILD_GN
     s = p.read_text()
-    if '"//cra:core"' not in s:
+    if '"//weft:core"' not in s:
         i = s.index('target(_dll_target_type, "chrome_dll")')
         anchor = '      "//chrome/common/profiler",\n'
         j = s.index(anchor, i)
-        p.write_text(s[:j + len(anchor)] + '      "//cra:core",\n' + s[j + len(anchor):])
+        p.write_text(s[:j + len(anchor)] + '      "//weft:core",\n' + s[j + len(anchor):])
 
 
 def pristine(src: pathlib.Path, path: str) -> bytes | None:

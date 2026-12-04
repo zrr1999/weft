@@ -26,7 +26,7 @@ def load(root):
         marks = [json.loads(l) for l in open(f"{lat}/marks.jsonl")]
         hitch = [l.split(" ", 2) for l in open(f"{lat}/hitch.log") if " mark " in l]
         switches = [(float(t) + off) * 1000 for t, _, label in hitch if "nextTab" in label]
-        opens = {label.split("n=")[-1].strip(): (float(t) + off) * 1000 for t, _, label in hitch if "cra://open" in label}
+        opens = {label.split("n=")[-1].strip(): (float(t) + off) * 1000 for t, _, label in hitch if "weft://open" in label}
         shown = sorted(m["t"] for m in marks if m["kind"] == "shown")
         sw = [min(s for s in shown if s >= c) - c for c in switches if any(0 <= s - c < 1000 for s in shown)]
         fcp = [m["t"] - opens[m["n"]] for m in marks if m["kind"] == "fcp" and m["n"] in opens and m["n"] != "1"]
@@ -38,7 +38,7 @@ def load(root):
     launch = f"{root}/launch"
     if os.path.exists(f"{launch}/hitch.log"):
         t0 = float(open(f"{launch}/t0").read())
-        for line in open(glob.glob(f"{launch}/cra*.log")[0]):
+        for line in open(glob.glob(f"{launch}/weft*.log")[0]):
             if " launch: opened" in line:
                 at = datetime.datetime.strptime(line[:23], "%Y-%m-%d %H:%M:%S.%f").timestamp() * 1000
                 out["start → window open (ms)"] = at - t0

@@ -5,39 +5,39 @@
 # Notes does.
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
-cra://open?url=${PAGE}?n=start
+weft://open?url=${PAGE}?n=start
 wait 2
-cra://commandbar
+weft://commandbar
 wait 1
-cra://debug?key=w,13,0
-cra://debug?key=h,4,0
-cra://debug?key=a,0,0
-cra://debug?key=t,17,0
-cra://debug?key=s,1,0
-cra://debug?key=%20,49,0
-cra://debug?key=n,45,0
-cra://debug?key=e,14,0
-cra://debug?key=w,13,0
+weft://debug?key=w,13,0
+weft://debug?key=h,4,0
+weft://debug?key=a,0,0
+weft://debug?key=t,17,0
+weft://debug?key=s,1,0
+weft://debug?key=%20,49,0
+weft://debug?key=n,45,0
+weft://debug?key=e,14,0
+weft://debug?key=w,13,0
 wait 1
-cra://debug?commandBarRows=whatsnew
-expect-log Cra command bar rows whatsnew: open=1 mode=newTab selected=0 other:Release Notes
-cra://dismiss
+weft://debug?commandBarRows=whatsnew
+expect-log Weft command bar rows whatsnew: open=1 mode=newTab selected=0 other:Release Notes
+weft://dismiss
 wait 0.5
-cra://commandbar
+weft://commandbar
 wait 1
-cra://debug?key=c,8,0
-cra://debug?key=h,4,0
-cra://debug?key=a,0,0
-cra://debug?key=n,45,0
-cra://debug?key=g,5,0
-cra://debug?key=e,14,0
-cra://debug?key=l,37,0
-cra://debug?key=o,31,0
-cra://debug?key=g,5,0
+weft://debug?key=c,8,0
+weft://debug?key=h,4,0
+weft://debug?key=a,0,0
+weft://debug?key=n,45,0
+weft://debug?key=g,5,0
+weft://debug?key=e,14,0
+weft://debug?key=l,37,0
+weft://debug?key=o,31,0
+weft://debug?key=g,5,0
 wait 1
-cra://debug?commandBarRows=changelog
-expect-log Cra command bar rows changelog: open=1 mode=newTab selected=0 other:Release Notes
-cra://debug?key=%0D,36,0
+weft://debug?commandBarRows=changelog
+expect-log Weft command bar rows changelog: open=1 mode=newTab selected=0 other:Release Notes
+weft://debug?key=%0D,36,0
 wait 1.5
-cra://debug?split=opened
+weft://debug?split=opened
 expect-log split opened: panes=none selected=https://github\.com/zrr1999/weft/releases
