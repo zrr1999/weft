@@ -97,6 +97,22 @@ enum LiveFolderProviderTests {
         }.get()
         check(filter == 2 && merged.items[0].details == draft.details, "first known details win across filters")
         let url = "https://github.com/example/widget/pull/3"
+        let statusData = try invoke(github, "rowStatus", input: ["url": url, "revision": draft.revision!],
+                                    origins: origins, executable: executable) { request in
+            check(request.headers?["X-Requested-With"] == "XMLHttpRequest" && request.headers?["GitHub-Is-React"] == "true", "GitHub page-data request headers")
+            let path = URL(string: request.url)!.path
+            let body: String
+            switch path {
+            case "/example/widget/pull/3/page_data/merge_box":
+                body = #"{"pullRequest":{"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mergeStateStatus":"DIRTY"}}"#
+            case "/example/widget/pull/3/page_data/status_checks":
+                body = #"{"statusRollup":{"summary":[{"state":"FAILURE","count":1},{"state":"EXPECTED","count":4}]}}"#
+            default: fatalError("Unexpected sidebar status request: \(path)")
+            }
+            return LiveFolderPluginResponse(status: 200, url: request.url, body: body)
+        }
+        let status = try JSONDecoder().decode(PullRequestRowStatus.self, from: statusData)
+        check(status == .init(conflicts: true, checks: .init(failed: 1, pending: 4)), "merge conflicts and required jobs awaiting a run coexist")
         func read(_ body: String, status: Int = 200, finalURL: String? = nil) throws -> [String: Any] {
             var count = 0
             let result = try invoke(github, "checks", input: ["url": url, "revision": "a", "settings": [:], "state": ["keep": "me"]],

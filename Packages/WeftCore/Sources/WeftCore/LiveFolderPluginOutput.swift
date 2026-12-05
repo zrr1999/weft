@@ -83,6 +83,7 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
     public var updatedAt: Date?
     public var revision: String?
     public var details: Details?
+    public var rowStatus: PullRequestRowStatus?
 
     public struct Details: Codable, Equatable {
         public struct Label: Codable, Equatable {
@@ -134,7 +135,7 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case id, url, title, subtitle, group, createdAt, updatedAt, revision, details }
+    private enum CodingKeys: String, CodingKey { case id, url, title, subtitle, group, createdAt, updatedAt, revision, details, rowStatus }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -146,6 +147,7 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
         updatedAt = try? c.decode(Date.self, forKey: .updatedAt)
         revision = try? c.decode(String.self, forKey: .revision)
         details = try? c.decode(Details.self, forKey: .details)
+        rowStatus = try? c.decode(PullRequestRowStatus.self, forKey: .rowStatus)
     }
 
     public init(id: String, url: String, title: String, subtitle: String? = nil, group: String? = nil, createdAt: Date? = nil,

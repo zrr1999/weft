@@ -2428,6 +2428,16 @@ final class SidebarStore {
         if changed { touch() }
     }
 
+    /// A check can finish on the same commit after a folder refresh or a profile change.
+    func applyPullRequestStatus(_ status: PullRequestRowStatus, for item: LiveFolderPluginItem, to folderID: UUID,
+                                lastFetch: Date?, context: LiveRequestContext) {
+        guard liveRequestContext(folderID) == context, let live = items[folderID]?.liveFolder,
+              live.lastFetch == lastFetch, live.lastError == nil,
+              let index = live.plugin?.snapshot?.items.firstIndex(where: { $0.url == item.url && $0.revision == item.revision })
+        else { return }
+        updateLiveFolder(folderID) { $0.plugin?.snapshot?.items[index].rowStatus = status }
+    }
+
     func applyLiveFailure(_ error: LiveFolderError, to folderID: UUID, context: LiveRequestContext? = nil) {
         if let context, liveRequestContext(folderID) != context { return }
         updateLiveFolder(folderID) {

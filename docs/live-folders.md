@@ -208,4 +208,8 @@ check-name deduplication. Skipped checks count as done: the card shows
 
 Known limit: commit statuses (for example, a Vercel deployment status) are absent from
 `/checks`, so the card can count one fewer than GitHub when a PR has them.
-There is no review state, row glyph, prefetch, polling, POST, token or API-host request.
+The sidebar shows conflicts, failing and pending CI counts, or a passing or skipped CI
+result before the author. On GitHub PR subpages it keeps the same summary. The folder
+reads the merge box and checks rollup through the space’s GitHub session as rows come
+on screen, up to three PRs at a time. The next folder refresh checks them again, since
+a rerun or a change to the base branch can change either result on the same head SHA.

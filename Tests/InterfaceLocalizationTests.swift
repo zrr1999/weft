@@ -13,6 +13,8 @@ struct InterfaceLocalizationTests {
             let english = count == 1 ? "Move 1 space to its Arc profile?" : "Move \(count) spaces to their Arc profiles?"
             precondition(title == (chinese ? "将 \(count) 个空间移至对应的 Arc 配置文件吗？" : english))
         }
+        let prStatus = PullRequestRowStatus(conflicts: true, checks: .init(failed: 1, pending: 4))
+        precondition(prStatus.summary == (chinese ? "有冲突 · CI 1 失败 · 4 等待" : "Conflicts · CI 1 failed · 4 pending"))
         // The region supplies decimal separators even when the interface language is Chinese.
         precondition(Locale.weftInterface.region == Locale.Region("DE"))
         precondition(DownloadRow.progress(1_500_000, of: 2_000_000) == "1,5/2,0 MB")

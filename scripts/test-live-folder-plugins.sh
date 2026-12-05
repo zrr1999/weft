@@ -10,7 +10,7 @@ xcrun swiftc -swift-version 5 Sources/WeftPluginHost/main.swift -framework JavaS
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   Packages/WeftCore/Sources/WeftCore/LiveFolderPlugin.swift \
   Packages/WeftCore/Sources/WeftCore/LiveFolderPluginPackage.swift \
-  Packages/WeftCore/Sources/WeftCore/LiveFolderPluginOutput.swift \
+  Packages/WeftCore/Sources/WeftCore/PullRequestStatus.swift Packages/WeftCore/Sources/WeftCore/LiveFolderPluginOutput.swift \
   Packages/WeftCore/Sources/WeftCore/LiveFolderPluginProcess.swift \
   Packages/WeftCore/Sources/WeftCore/LiveFolderPluginConfiguration.swift \
   Packages/WeftCore/Sources/WeftCore/LiveFolderModel.swift Packages/WeftCore/Sources/WeftCore/GitLabLiveClient.swift \

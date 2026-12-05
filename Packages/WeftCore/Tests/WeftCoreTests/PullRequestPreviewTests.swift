@@ -45,6 +45,29 @@ struct PullRequestPreviewTests {
         }
     }
 
+    @Test func liveRowStatusPrecedesTheAuthorAndStaysOnItsPullRequest() throws {
+        let url = "https://github.com/example/widget/pull/3"
+        var tab = TabData(url: url + "/files")
+        tab.liveItemURL = url
+        tab.liveSubtitle = "octocat"
+        let status = PullRequestRowStatus(conflicts: true, checks: .init(passed: 10, failed: 1, pending: 4))
+        #expect(tab.sidebarSubtitle(developerMode: false, pullRequestStatus: status) == "Conflicts · CI 1 failed · 4 pending · octocat")
+        #expect(status.summary(compact: true) == "Conflicts · CI ×1 ◷4")
+        #expect(tab.sidebarSubtitle(developerMode: true, pullRequestStatus: status) == "Conflicts · CI 1 failed · 4 pending · github.com")
+        #expect(tab.sidebarSubtitle(developerMode: false, pullRequestStatus: .init()) == "octocat")
+        tab.url = "https://github.com/example/widget/pull/30"
+        #expect(tab.sidebarSubtitle(developerMode: false, pullRequestStatus: status) == "octocat")
+        for (checks, text): (PullRequestChecks, String?) in [
+            (.init(passed: 2, skipped: 1), "CI passed"), (.init(failed: 2), "CI 2 failed"),
+            (.init(pending: 1), "CI 1 pending"), (.init(skipped: 2), "CI skipped"), (.init(), nil)
+        ] {
+            #expect(PullRequestRowStatus(checks: checks).summary == text)
+        }
+        #expect(PullRequestRowStatus(conflicts: true).summary == "Conflicts")
+        let malformed = #"{"conflicts":true,"checks":{"failed":-5}}"#
+        #expect(try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(malformed.utf8)).summary == "Conflicts")
+    }
+
     @Test func cacheFetchesOncePerKey() {
         var cache = PullRequestChecksCache()
         var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
