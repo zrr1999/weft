@@ -421,12 +421,15 @@ enum ArcImporter {
         return live
     }
 
-    /// One Air Traffic Control rule: `sourceComponents[0].componentType.urlMatch` is
-    /// `{_0: {contains: {}} | {matches: {}}, _1: text}`.
+    /// One Air Traffic Control rule with exactly one `sourceComponents` entry:
+    /// `componentType.urlMatch` is `{_0: {contains: {}} | {matches: {}}, _1: text}`.
+    /// Arc requires every condition on a rule to match. A route here holds one, so a rule
+    /// with several conditions, or none, is left out. Importing only the first would catch
+    /// links Arc never sent there.
     private static func linkRoute(_ rule: [String: Any], spaceTitles: [String: String]) -> ImportedLinkRoute? {
         guard let dest = linkDestination(rule["destination"], spaceTitles: spaceTitles),
-              let component = (rule["sourceComponents"] as? [[String: Any]])?.first,
-              let type = component["componentType"] as? [String: Any],
+              let components = rule["sourceComponents"] as? [[String: Any]], components.count == 1,
+              let type = components[0]["componentType"] as? [String: Any],
               let urlMatch = type["urlMatch"] as? [String: Any],
               let text = urlMatch["_1"] as? String else { return nil }
         let style: LinkMatchStyle = (urlMatch["_0"] as? [String: Any])?["matches"] != nil ? .equals : .contains
