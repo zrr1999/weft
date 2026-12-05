@@ -1,0 +1,26 @@
+# Clearing all browsing history in Work leaves Home as the only recoverable Space.
+budget rss=950 stalls50=35
+pace 0.4
+profile ${FIXTURES}/TwoProfiles
+weft://open?url=${PAGE}?n=keep&space=A0000000-0000-0000-0000-000000000001
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://action/saveSpaceVersion
+weft://open?url=${PAGE}?n=clear&space=A0000000-0000-0000-0000-000000000002
+weft://action/saveSpaceVersion
+weft://action/clearBrowsingData
+wait 2
+weft://debug?cdp=Runtime.evaluate&params={"expression":"location.href"}
+expect-log "value":"chrome://settings/clearBrowserData"
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(chrome.send('clearBrowsingData',['cra-delete',['browser.clear_data.browsing_history'],4]),'deleted')"}
+expect-log history cleared \(all time\)
+weft://action/restoreSpaceVersion
+wait 1
+weft://debug?spaceRecovery=restore
+wait 1
+weft://debug?browserWindows=after-clear
+expect-log browser windows after-clear: .*space=Recovered – Home .*open=.*n=keep
+weft://commandbar?query=sieve
+wait 1
+weft://debug?commandBarRows=surviving-history
+expect-log Weft command bar rows surviving-history: .*home-closed\.example\.com
+expect-log Weft command bar rows surviving-history: .*home-visit\.example\.com

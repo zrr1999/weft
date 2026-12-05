@@ -168,7 +168,7 @@ enum TestRoot { case today }
     /// The titles a page set while it loaded or just after, by the visit they went to (HistoryTitle, PR #1029).
     var retitled: [(url: String, title: String)] = []
     func retitleVisit(url: String, title: String) { retitled.append((url, title)) }
-    func clearHistory(_ range: BrowsingDataClear.Range) {}
+    func clearHistory(_ range: BrowsingDataClear.Range, profilePath: String?) {}
     /// The tabs selected, in order (Picture in Picture's Back to Tab selects; Minimize doesn't),
     /// and the space each selection asked for (#843).
     private(set) var selections: [UUID] = []

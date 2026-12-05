@@ -31,13 +31,26 @@ weft 原生内置 [Model Context Protocol（MCP）](docs/mcp.md)，让本机运�
 - **动态文件夹与插件系统**：内置 **GitHub**（PR 列表及悬浮 CI 检查状态）、**GitLab**（MR）、**Jira**、**Azure DevOps** 与 **RSS** 动态文件夹，直接复用所在空间的登录 Cookie，无需配置额外 API Token；支持通过 ZIP 包安装自定义 JavaScript 插件，运行于隔离的 JavaScriptCore 沙盒中（[插件开发文档](docs/live-folder-plugins.md)）。
 - **调试与扩展兼容**：采用 Chromium 引擎框架，站点兼容与 Chrome 扩展行为与 Chrome 保持一致；内置开发者模式（<kbd>⌃</kbd> <kbd>D</kbd>）、DevTools（<kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd>）、AppleScript 自动化及站点级 CSS/JS 定制（Boosts / Zap）。
 - **多空间与键盘优先交互**：空间、收藏、固定标签、自动归档今日标签、分屏视图、小窗（Little Window）、Peek 预览、Air Traffic Control 链接路由与全局命令栏（<kbd>⌘</kbd> <kbd>T</kbd>，支持中英文命令混合检索，[查看中文命令栏](docs/screenshots/weft-zh-hans-command-bar.png)）。
-- **同步窗口与本地空间版本恢复**（[PR #13](https://github.com/zrr1999/weft/pull/13) 推进中）：参考 Zen 的同机窗口同步，可将当前标签或分屏直接带入新窗口并共享侧栏；参考 Vivaldi 的会话快照，通过本机 SQLite 自动保留最近 7 天内最多 48 个空间版本，误清空或删除空间时可预览分屏结构并一键恢复为新空间。
+- **同步窗口与本地空间版本恢复**：参考 Zen 的同机窗口同步，可将当前标签或分屏直接带入新窗口并共享侧栏；参考 Vivaldi 的会话快照，通过本机 SQLite 自动保留最近 7 天内最多 48 个空间版本，误清空或删除空间时可预览分屏结构并一键恢复为新空间。
 
 ### Apple 生态原生体验与简体中文优先
 
 - **简体中文一等公民**：简体中文是 weft 优先支持的界面语言，Mac 与 iPhone 的所有新功能、小组件、分享扩展、Siri 短语与内置插件同步交付中英文，并支持在系统设置中为 weft 单独指定语言。
 - **DRM 流媒体无缝播放**：Netflix、Disney+、Spotify、Prime Video 等受保护媒体自动切换至 Safari 的 WebKit + FairPlay 引擎播放；遇到 Widevine 失败的站点会自动带登录态迁移，其余页面继续留在 Chromium 中享受扩展生态（[受保护媒体说明](docs/protected-media.md)）。
 - **端侧 Apple Intelligence**：Mac 端支持页面问答（Ask on Page）、即时链接（Instant Links）、整理标签与 5 秒预览；iPhone 端支持 Browse for Me 与摘要，全部依托设备本地模型运行。
+
+### 同步窗口与空间版本
+
+**空间 ▸ 在同步窗口中打开空间** 会让另一个窗口停在当前标签或分屏上。两个窗口共享侧栏和正在打开的页面，之后可以各自切换标签或空间。
+
+**空间 ▸ 保存空间版本** 把当前空间记在这台 Mac 上。weft 还会在启动、每 30 分钟和退出时检查变化，并在清空「今天」或删除空间之前先保存一版。每个空间保留最近 7 天内最多 48 个不同版本。空白窗口和无痕窗口有自己的侧栏，不进入这段历史。
+
+**空间 ▸ 恢复空间历史版本…** 先选择空间，版本按天分组。用 ↑ 和 ↓ 预览当时的标签与文件夹；分屏图显示各窗格大小，并标出当时的焦点窗格。**恢复为新空间** 按所选版本新建空间，删除过的空间也在同一个选择器里。副本保留原来的配置文件、文件夹和分屏。动态文件夹恢复成装着当时标签的普通文件夹。开启共享收藏时，保存的收藏出现在副本里一个固定的 **恢复的收藏** 文件夹中。清除浏览历史时，所选时间范围内的版本一并删除。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weft-space-history-zh-hans-dark.png">
+  <img src="docs/screenshots/weft-space-history-zh-hans.png" width="704" alt="简体中文的空间历史，显示已保存的分屏和当时的焦点窗格">
+</picture>
 
 ## weft 与 Cra、Arc 的区别
 
@@ -48,7 +61,7 @@ Arc 将于 2026 年 12 月 22 日停止服务。面对同样源自这一生态�
 | **产品定位** | 面向开发者与本地 AI Agent 的原生工作空间浏览器 | 以 Arc 像素级复刻为核心的开源浏览器 | 原创侧栏工作空间浏览器（2026 年 12 月 22 日停服） |
 | **界面语言** | **简体中文一等支持**，Mac 与 iPhone 同步交付中英文 | 以英文为主 | 以英文为主 |
 | **本地 AI Agent（MCP）** | **核心能力**：本机 Unix Socket、一键配置主流编码 Agent、分屏协作与 <kbd>⌘</kbd><kbd>.</kbd> 接管 | 支持本地 MCP | 无原生支持 |
-| **空间与窗口增强** | 在多空间基础上吸收现代交互：推进同机同步窗口与 7 天本地空间版本恢复（[#13](https://github.com/zrr1999/weft/pull/13)） | 严格遵循 Arc 的空间与窗口模型 | 空间、分屏、Little Arc 与 Peek |
+| **空间与窗口增强** | 在多空间基础上吸收现代交互：同机同步窗口，以及 7 天内最多 48 个本地空间版本 | 严格遵循 Arc 的空间与窗口模型 | 空间、分屏、Little Arc 与 Peek |
 | **功能取舍** | **克制做减法**：移除独立白板（Easels），保留截图轻标注，聚焦网页与效率 | 保留白板并尽量对齐 Arc 细节 | 保留白板，已移除 Notes |
 | **从 Arc 迁移** | 空间/凭证/扩展迁移，并支持按空间恢复 Chromium 历史、原生书签与 `Arc Data Export.md` | 侧重侧栏、密码、登录态与扩展迁移 | — |
 | **账号与遥测** | 无账号、无云端 AI，默认不配置数据上报端点 | 无账号；发行版默认每日匿名签入上报，可选统计与崩溃报告 | 需要云账号并依赖云端同步 |

@@ -1188,6 +1188,28 @@
         }
       }
     },
+    "%lld split view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个分屏"
+          }
+        }
+      }
+    },
+    "%lld split views" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个分屏"
+          }
+        }
+      }
+    },
     "%lld tab" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6519,6 +6541,28 @@
         }
       }
     },
+    "Couldn’t Read Space History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取空间历史版本"
+          }
+        }
+      }
+    },
+    "Couldn’t Save Space Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存空间版本"
+          }
+        }
+      }
+    },
     "Couldn’t Save the Page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8981,6 +9025,17 @@
         }
       }
     },
+    "Focused pane %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "焦点位于第 %lld 个窗格，共 %lld 个"
+          }
+        }
+      }
+    },
     "Folder" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9838,6 +9893,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卢浮宫珍藏着《蒙娜丽莎》等众多杰作，是世界上规模最大、参观人数最多的艺术博物馆之一。"
+          }
+        }
+      }
+    },
+    "Horizontal Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右分屏"
           }
         }
       }
@@ -11137,6 +11203,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍后"
+          }
+        }
+      }
+    },
+    "Latest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新"
           }
         }
       }
@@ -13209,6 +13286,17 @@
         }
       }
     },
+    "No Saved Versions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无已保存的版本"
+          }
+        }
+      }
+    },
     "No block list is in use." : {
       "localizations" : {
         "zh-Hans" : {
@@ -14176,6 +14264,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开源许可"
+          }
+        }
+      }
+    },
+    "Open Space in Synced Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在同步窗口中打开空间"
           }
         }
       }
@@ -16693,6 +16792,28 @@
         }
       }
     },
+    "Recovered Favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复的收藏"
+          }
+        }
+      }
+    },
+    "Recovered – %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复的空间 · %@"
+          }
+        }
+      }
+    },
     "Rectangle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17422,6 +17543,28 @@
         }
       }
     },
+    "Restore Space Version…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复空间历史版本…"
+          }
+        }
+      }
+    },
+    "Restore as New Space" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复为新空间"
+          }
+        }
+      }
+    },
     "Resume Download" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17612,6 +17755,17 @@
         }
       }
     },
+    "Save Space Version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存空间版本"
+          }
+        }
+      }
+    },
     "Save a click! Hover your mouse over a Folder, Pinned, or Favorited tab to quickly preview what you need from that site!" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17692,6 +17846,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已保存"
+          }
+        }
+      }
+    },
+    "Saved Versions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的版本"
+          }
+        }
+      }
+    },
+    "Saved favorites will appear in a pinned folder in the new space." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的收藏将放在新空间的固定文件夹中。"
           }
         }
       }
@@ -18050,6 +18226,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已选中"
+          }
+        }
+      }
+    },
+    "Selected Tab" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中的标签页"
           }
         }
       }
@@ -19491,6 +19678,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "太空探索与科技进步"
+          }
+        }
+      }
+    },
+    "Space History" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间历史版本"
+          }
+        }
+      }
+    },
+    "Space Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间预览"
+          }
+        }
+      }
+    },
+    "Space Version Saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存空间版本"
           }
         }
       }
@@ -21147,6 +21367,17 @@
         }
       }
     },
+    "This Space Version Is Unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此空间版本已不可用"
+          }
+        }
+      }
+    },
     "This Space will start fresh in your brand new Profile, signed out of every website." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21365,6 +21596,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此标签页正在使用摄像头或麦克风"
+          }
+        }
+      }
+    },
+    "This version has no tabs or folders." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个版本没有标签页或文件夹。"
           }
         }
       }
@@ -22595,6 +22837,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用户名"
+          }
+        }
+      }
+    },
+    "Vertical Split" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下分屏"
           }
         }
       }

@@ -9,7 +9,7 @@ xcrun swiftc -swift-version 5 -emit-module -emit-object -parse-as-library -modul
   Tests/LinkSummarySupport/WeftCEF.swift -emit-module-path "$TEST_DIR/WeftCEF.swiftmodule" -o "$TEST_DIR/WeftCEF.o"
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} -I "$TEST_DIR" "$TEST_DIR/WeftCEF.o" \
   "${WEFTCORE[@]}" Sources/Weft/Perf/Perf.swift \
-  Sources/Weft/Services/Import/*.swift Sources/Weft/Services/SidebarStore.swift Sources/Weft/Services/SidebarIntegrity.swift \
+  Sources/Weft/Services/Import/*.swift Sources/Weft/Services/SidebarStore.swift Sources/Weft/Services/SpaceHistory.swift Sources/Weft/Services/SidebarIntegrity.swift \
   Sources/Weft/Services/Persistence.swift Sources/Weft/Services/SettingsSyncService.swift Sources/Weft/Services/BundleDirectory.swift \
   Tests/Support/LegacyLiveFolderResults.swift Sources/Weft/Services/FaviconCache.swift Sources/Weft/Services/SafeStorage.swift Sources/Weft/App/EngineFramework.swift \
   Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Scheduler.swift Sources/Weft/Services/TidyTabsService.swift Sources/Weft/Services/TidyTabsModel.swift \

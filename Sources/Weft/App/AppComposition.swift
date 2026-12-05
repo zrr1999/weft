@@ -30,10 +30,12 @@ final class AppComposition {
     /// `autoArchived`: how many tabs each archive pass sent to the Archive, the launch's pass first.
     func startPeriodicWork(autoArchived: @escaping @MainActor (Int) -> Void = { _ in }, sleepTabs: @escaping @MainActor () -> Void) {
         periodic.forEach { $0.cancel() }
+        store.checkpointSpaces()
         autoArchived(store.runAutoArchive())
         periodic = [
             clock.every(Self.autoArchiveInterval) { [weak self] in
                 guard let self else { return }
+                self.store.checkpointSpaces()
                 autoArchived(store.runAutoArchive())
             },
             clock.every(Self.tabSleepInterval) { sleepTabs() },
