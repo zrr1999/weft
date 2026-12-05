@@ -18,8 +18,9 @@ Three sources, all public:
     (Cr-Branched-From).
 
 A post's fix is in the engine when the post's build is on the engine's branch and not newer than the engine, when a
-commit in the engine's tag names the bug, or when the fix landed on main before the engine's branch left it. The old
-check compared version numbers only: on 159 Beta it took 158.0.8127.88's critical fix (CVE-2026-134401) as old.
+commit in the engine's tag names the bug, when the fix landed on main before the engine's branch left it, or when
+the selected binary has a verified backport of Chromium's fix. A custom engine can supply its matching series with
+WEFT_ENGINE_PATCHES=<folder>. The old version comparison took 158.0.8127.88's critical fix as old on 159 Beta.
 
 WEFT_ENGINE_SECURITY_DATA=<folder> reads the sources from files instead (Tests/Fixtures/EngineSecurity):
 stable-releases.json, feed.json, tags.txt (git ls-remote) and log-<version>.txt (git log records).
@@ -250,7 +251,23 @@ class Report:
         return self.stable > self.engine or bool(self.open_fixes)
 
 
-def assess(source: Source, engine: Version) -> Report:
+def patched_bugs(patches: Path) -> dict[str, str]:
+    """Read Chromium Bug: trailers from the commit headers of patches in the series."""
+    carried = {}
+    for entry in (patches / "series").read_text().splitlines():
+        name = entry.strip()
+        if not name or name.startswith("#"):
+            continue
+        for line in (patches / name).read_text().splitlines():
+            if line.startswith(("diff --git ", "--- ", "+++ ", "@@ ")):
+                break
+            if line.startswith("Bug:"):
+                for bug in re.findall(r"\b\d+\b", line[4:]):
+                    carried[bug] = name
+    return carried
+
+
+def assess(source: Source, engine: Version, backports: dict[str, str] | None = None) -> Report:
     serving = source.serving_stable()
     stable = max((v for v, share in serving if share >= WIDE), default=max(v for v, _ in serving))
     early, early_share = max(((v, s) for v, s in serving if v > stable), default=(None, 0))
@@ -298,6 +315,10 @@ def assess(source: Source, engine: Version) -> Report:
                     fix.status, fix.why = IN_ENGINE, f"{where}; {show(engine)} was tagged after the post"
                 else:
                     fix.status, fix.why = UNVERIFIED, f"{where} (V8, Skia, ANGLE, ICU… or before that branch)"
+    if backports:
+        for fix in fixes:
+            if fix.status != IN_ENGINE and fix.bug in backports:
+                fix.status, fix.fixed_in, fix.why = IN_ENGINE, None, f"Weft carries {backports[fix.bug]}"
     target = None
     if stable > engine:
         target = stable
@@ -426,13 +447,29 @@ def selected_engine() -> tuple[Version, str]:
     return version(chromium), source
 
 
+def engine_backports(source: str) -> dict[str, str]:
+    custom = os.environ.get("WEFT_ENGINE_PATCHES")
+    if custom:
+        return patched_bugs(Path(custom))
+    if source != "VictorKildahl/cra@engine-159.0.8154.74-1":
+        return {}
+    # The published asset is immutable with respect to changes in our source patch series.
+    # https://github.com/VictorKildahl/cra/issues/1086#issuecomment-7350988073
+    reviewed = {
+        "blink-xr-camera-update-uaf.patch": ("587680871", "571871625"),
+        "blink-webxr-swap-chain-uaf.patch": ("587681744", "569370395"),
+        "blink-replaced-selection-resource-subtree.patch": ("589981067", "579287132"),
+    }
+    return {bug: name for name, bugs in reviewed.items() for bug in bugs}
+
+
 def main(argv: list) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     data = os.environ.get("WEFT_ENGINE_SECURITY_DATA")
     try:
-        engine, _ = selected_engine()
-        report = assess(Source(Path(data) if data else None), engine)
-    except Unreadable as error:
+        engine, source = selected_engine()
+        report = assess(Source(Path(data) if data else None), engine, engine_backports(source))
+    except (Unreadable, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     print(summary(report))

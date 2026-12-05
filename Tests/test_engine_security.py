@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/check-engine-update.sh"
@@ -26,8 +27,9 @@ sys.modules["engine_security"] = es  # dataclasses look their module up
 spec.loader.exec_module(es)
 
 
-def run(*args, engine="159.0.8154.13", data=FIXTURES):
+def run(*args, engine="159.0.8154.13", data=FIXTURES, **overrides):
     env = dict(os.environ, ENGINE_VERSION=engine, WEFT_ENGINE_SECURITY_DATA=str(data))
+    env.update(overrides)
     return subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True, cwd=ROOT)
 
 
@@ -187,6 +189,53 @@ class OtherBranch(unittest.TestCase):
         report = es.assess(es.Source(f.dir), (159, 0, 8154, 13))
         self.assertEqual(report.fixes, [])
         self.assertFalse(report.behind)
+
+
+class EngineBackports(unittest.TestCase):
+    def test_only_the_reviewed_cra_asset_gets_its_security_fixes(self):
+        tag = "engine-159.0.8154.74-1"
+        with patch.dict(os.environ, {"ENGINE_RELEASE": tag}, clear=True):
+            engine, source = es.selected_engine()
+            self.assertEqual(engine, (159, 0, 8154, 74))
+            self.assertEqual(es.engine_backports(source)["571871625"], "blink-xr-camera-update-uaf.patch")
+            for change in ({"ENGINE_REPO": "fork/cra"}, {"ENGINE_RELEASE": "engine-159.0.8154.74-2"},
+                           {"ENGINE_RELEASE": "engine-159.0.8154.75-1"},
+                           {"ENGINE_VERSION": "159.0.8154.74", "ENGINE_URL": "https://example.invalid/engine"},
+                           {"ENGINE_VERSION": "159.0.8154.74", "WEFT_ENGINE_OUT": "/tmp/local"}):
+                with self.subTest(change=change), patch.dict(os.environ, change):
+                    _, source = es.selected_engine()
+                    self.assertEqual(es.engine_backports(source), {})
+
+    def test_a_local_patch_cannot_change_an_already_published_engine(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(es, "ROOT", Path(folder)):
+            patches = Path(folder) / "engine/chromium/patches"
+            patches.mkdir(parents=True)
+            (patches / "series").write_text("candidate.patch\n")
+            (patches / "candidate.patch").write_text("Bug: 111\n")
+            with patch.dict(os.environ, {}, clear=True):
+                fixes = es.engine_backports("VictorKildahl/cra@engine-159.0.8154.74-1")
+            self.assertNotIn("111", fixes)
+            self.assertEqual(fixes["579287132"], "blink-replaced-selection-resource-subtree.patch")
+
+    def test_check_credits_only_listed_patch_headers(self):
+        f = OtherBranch.fixture(self, 1750000)
+        patches = f.dir / "patches"
+        patches.mkdir()
+        (patches / "series").write_text("# release patches\nfix.patch\n")
+        (patches / "unlisted.patch").write_text("Bug: 111\n")
+        diff = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+Bug: 111\n"
+        (patches / "fix.patch").write_text("Bug: 888\n" + diff)
+        options = dict(data=f.dir, WEFT_ENGINE_PATCHES=str(patches))
+        self.assertEqual(run("--check", **options).returncode, 1)
+        (patches / "fix.patch").write_text("Bug: 888, 111\n" + diff)
+        result = run("--check", **options)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("fix.patch", result.stdout)
+
+    def test_a_fix_already_in_chromium_keeps_its_upstream_origin(self):
+        f = OtherBranch.fixture(self, 1739000)
+        report = es.assess(es.Source(f.dir), (159, 0, 8154, 13), {"111": "old.patch"})
+        self.assertIn("landed on main", report.fixes[0].why)
 
 
 class NewerStable(unittest.TestCase):
