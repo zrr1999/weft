@@ -42,8 +42,10 @@ NOT_HARNESSES = {"scripts/test-update.sh", "scripts/test.sh"}
 JOBS = max(1, int(os.environ.get("WEFT_TEST_JOBS") or os.cpu_count() or 1))
 # Run alone, after the others: windows ordered on screen or sheets that need the key window,
 # and the two that failed while another run of every suite shared the Mac.
+# The perf recorder needs the system sampler to attach while its test is blocking the main thread.
 SERIAL = ["scripts/test-dialogs.sh", "scripts/test-pager-mask.sh",
-          "scripts/test-pip-overlay.sh", "scripts/test-chromium-window-corners.sh", "scripts/test-feed-counts.sh"]
+          "scripts/test-pip-overlay.sh", "scripts/test-chromium-window-corners.sh", "scripts/test-feed-counts.sh",
+          "scripts/test-perf.sh"]
 # Started first, so none of them is what is left running at the end: the longest on CI (28 Nov 2026).
 LIBRARY = "WeftCore library for the harnesses"
 FIRST = ["WeftCore", LIBRARY, "scripts/test-store.sh", "Tests/test-browser-manager.sh", "scripts/test-capture-editor.sh",
