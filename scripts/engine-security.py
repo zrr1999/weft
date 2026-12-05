@@ -18,8 +18,9 @@ Three sources, all public:
     (Cr-Branched-From).
 
 A post's fix is in the engine when the post's build is on the engine's branch and not newer than the engine, when a
-commit in the engine's tag names the bug, or when the fix landed on main before the engine's branch left it. The old
-check compared version numbers only: on 159 Beta it took 158.0.8127.88's critical fix (CVE-2026-134401) as old.
+commit in the engine's tag names the bug, when the fix landed on main before the engine's branch left it, or when
+the pinned engine carries Chromium's fix in its patch series. A custom engine can supply its matching series with
+WEFT_ENGINE_PATCHES=<folder>. The old version comparison took 158.0.8127.88's critical fix as old on 159 Beta.
 
 WEFT_ENGINE_SECURITY_DATA=<folder> reads the sources from files instead (Tests/Fixtures/EngineSecurity):
 stable-releases.json, feed.json, tags.txt (git ls-remote) and log-<version>.txt (git log records).
@@ -250,7 +251,23 @@ class Report:
         return self.stable > self.engine or bool(self.open_fixes)
 
 
-def assess(source: Source, engine: Version) -> Report:
+def patched_bugs(patches: Path) -> dict[str, str]:
+    """Read Chromium Bug: trailers from the commit headers of patches in the series."""
+    carried = {}
+    for entry in (patches / "series").read_text().splitlines():
+        name = entry.strip()
+        if not name or name.startswith("#"):
+            continue
+        for line in (patches / name).read_text().splitlines():
+            if line.startswith(("diff --git ", "--- ", "+++ ", "@@ ")):
+                break
+            if line.startswith("Bug:"):
+                for bug in re.findall(r"\b\d+\b", line[4:]):
+                    carried[bug] = name
+    return carried
+
+
+def assess(source: Source, engine: Version, backports: dict[str, str] | None = None) -> Report:
     serving = source.serving_stable()
     stable = max((v for v, share in serving if share >= WIDE), default=max(v for v, _ in serving))
     early, early_share = max(((v, s) for v, s in serving if v > stable), default=(None, 0))
@@ -298,6 +315,10 @@ def assess(source: Source, engine: Version) -> Report:
                     fix.status, fix.why = IN_ENGINE, f"{where}; {show(engine)} was tagged after the post"
                 else:
                     fix.status, fix.why = UNVERIFIED, f"{where} (V8, Skia, ANGLE, ICU… or before that branch)"
+    if backports:
+        for fix in fixes:
+            if fix.status != IN_ENGINE and fix.bug in backports:
+                fix.status, fix.fixed_in, fix.why = IN_ENGINE, None, f"Weft carries {backports[fix.bug]}"
     target = None
     if stable > engine:
         target = stable
@@ -420,20 +441,27 @@ def file_issue(report: Report) -> None:
 
 
 def pinned_engine() -> Version:
-    pinned = os.environ.get("ENGINE_VERSION")
-    if not pinned:
-        m = re.search(r'^ENGINE_VERSION="\$\{ENGINE_VERSION:-([\d.]+)\}"', (ROOT / "scripts/fetch-engine.sh").read_text(),
-                      re.M)
-        pinned = m.group(1)
-    return version(pinned)
+    script = (ROOT / "scripts/fetch-engine.sh").read_text()
+    return version(re.search(r'^ENGINE_VERSION="\$\{ENGINE_VERSION:-([\d.]+)\}"', script, re.M).group(1))
+
+
+def engine_backports(engine: Version, pinned: Version) -> dict[str, str]:
+    custom = os.environ.get("WEFT_ENGINE_PATCHES")
+    if custom:
+        return patched_bugs(Path(custom))
+    if engine != pinned or any(os.environ.get(k) for k in ("ENGINE_REPO", "ENGINE_RELEASE", "ENGINE_URL")):
+        return {}
+    return patched_bugs(ROOT / "engine/chromium/patches")
 
 
 def main(argv: list) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     data = os.environ.get("WEFT_ENGINE_SECURITY_DATA")
     try:
-        report = assess(Source(Path(data) if data else None), pinned_engine())
-    except Unreadable as error:
+        pinned = pinned_engine()
+        engine = version(os.environ.get("ENGINE_VERSION") or show(pinned))
+        report = assess(Source(Path(data) if data else None), engine, engine_backports(engine, pinned))
+    except (Unreadable, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     print(summary(report))
