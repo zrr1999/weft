@@ -21,8 +21,8 @@ Requirements: macOS 14+ on Apple silicon, Xcode 16+, about 1 GB of disk for the 
 build products. The macOS app runs natively on Apple silicon.
 
 Weft runs on Chrome's own framework with a thin layer of Weft's code built into it: the engine
-([chromium-engine.md](chromium-engine.md)). `scripts/fetch-engine.sh` pins its version and downloads it into
-`vendor/engine` (not committed), from an `engine-*` release that `scripts/publish-engine.sh` publishes.
+([chromium-engine.md](chromium-engine.md)). `scripts/fetch-engine.sh` reads the upstream Cra release tag from
+`engine/chromium/RELEASE` and downloads the framework into `vendor/engine` (not committed).
 `scripts/build-chromium.sh` builds it from a Chrome stable tag (~45 GB, 2–4 h) with the layer and the
 Weft and ungoogled-chromium patches in `engine/chromium`. `apply.sh` rebuilds each affected file from
 Chrome's original copy, so it can also run on a previously patched tree.
