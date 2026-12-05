@@ -2,7 +2,7 @@
 # Downloads the pinned CEF binary distribution into vendor/cef (CEF_DIR overrides) and
 # builds the C++ wrapper library. Safe to re-run; skips what is already there.
 #
-# Cra ships its own CEF build (scripts/build-cef.sh: H.264/AAC plus the fixes in
+# Weft ships its own CEF build (scripts/build-cef.sh: H.264/AAC plus the fixes in
 # scripts/cef-patches), published as a GitHub release asset by scripts/publish-cef.sh.
 # CEF_URL=https://cef-builds.spotifycdn.com/<name>.tar.bz2 fetches Spotify's stock
 # build instead (no H.264/AAC).
@@ -19,9 +19,13 @@ DIR="${CEF_DIR:-vendor/cef}"
 URL="${CEF_URL:-https://github.com/${CEF_REPO}/releases/download/${CEF_RELEASE}/cef_binary_macosarm64_minimal.tar.bz2}"
 
 mkdir -p "$(dirname "$DIR")"
+# Adopt an already-downloaded distribution before comparing its release URL.
+if [ ! -f "$DIR/.weft-source" ] && [ -f "$DIR/.cra-source" ]; then
+  cp "$DIR/.cra-source" "$DIR/.weft-source"
+fi
 # A different pinned build replaces the folder.
-[ -d "$DIR/Release" ] && [ ! -f "$DIR/.cra-source" ] && echo "https://cef-builds.spotifycdn.com/${NAME}.tar.bz2" > "$DIR/.cra-source"
-if [ -d "$DIR/Release" ] && [ "$(cat "$DIR/.cra-source")" != "$URL" ]; then
+[ -d "$DIR/Release" ] && [ ! -f "$DIR/.weft-source" ] && echo "https://cef-builds.spotifycdn.com/${NAME}.tar.bz2" > "$DIR/.weft-source"
+if [ -d "$DIR/Release" ] && [ "$(cat "$DIR/.weft-source")" != "$URL" ]; then
   echo "CEF build changed, replacing $DIR"
   rm -rf "$DIR"
 fi
@@ -34,7 +38,7 @@ if [ ! -d "$DIR/Release" ]; then
   rm -rf "$DIR"
   mv "$DIR-download/${NAME}" "$DIR"
   rm -rf "$DIR-download"
-  echo "$URL" > "$DIR/.cra-source"
+  echo "$URL" > "$DIR/.weft-source"
 fi
 
 if [ ! -f "$DIR/build/libcef_dll_wrapper/libcef_dll_wrapper.a" ]; then
@@ -47,21 +51,21 @@ fi
 
 # Chromium encrypts cookies, passwords and card numbers with a secret from the login
 # Keychain item "Chromium Safe Storage", which every Chromium-based app without its own
-# name shares. Cra's is "Cra Safe Storage" (SafeStorage.swift creates it before Chromium
+# name shares. Weft's is "Cra Safe Storage" (SafeStorage.swift creates it before Chromium
 # starts; scripts/cef-patches/keychain-service-name.patch renames it in CEF builds).
 # cef-156.0.14-codecs2 predates that patch, so its framework is patched here: the name
 # in os_crypt's constant pool, and the length (21) the compiler folded into both places
 # that copy it into a std::string. Any other build must come with the source patch.
-# Stop rather than ship a framework that looks for the old item: Cra would encrypt with
+# Stop rather than ship a framework that looks for the old item: Weft would encrypt with
 # one secret and Chromium decrypt with another.
 FRAMEWORK_BIN="$DIR/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework"
 # Stock CEF builds (CEF_URL to spotifycdn.com) still use the shared "Chromium Safe
 # Storage" item, and this binary patch is arm64-specific (the folded-length stores are
-# ARM mov immediates). CRA_ALLOW_STOCK_CEF=1 accepts that: cookies and passwords are
+# ARM mov immediates). WEFT_ALLOW_STOCK_CEF=1 accepts that: cookies and passwords are
 # still encrypted, under the item every unpatched Chromium-based app shares.
-if [ "${CRA_ALLOW_STOCK_CEF:-0}" = 1 ]; then
+if [ "${WEFT_ALLOW_STOCK_CEF:-0}" = 1 ]; then
   if LC_ALL=C grep -qa "Chromium Safe Storage" "$FRAMEWORK_BIN"; then
-    echo "CRA_ALLOW_STOCK_CEF=1: keeping the shared 'Chromium Safe Storage' Keychain item" >&2
+    echo "WEFT_ALLOW_STOCK_CEF=1: keeping the shared 'Chromium Safe Storage' Keychain item" >&2
   fi
 else
   if LC_ALL=C grep -qa "Chromium Safe Storage" "$FRAMEWORK_BIN"; then

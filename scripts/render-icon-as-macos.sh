@@ -2,7 +2,7 @@
 # Draws an Icon Composer icon as macOS draws an app's icon (Finder, the Dock): compiles it with actool into a throwaway
 # app, asks macOS for that app's icon and writes it as a PNG, <size> px with the icon on Apple's grid (the tile 824 of
 # 1024, centred). Icon Composer's own renderer (ictool) draws the same file flatter, without the glass shine macOS
-# gives each layer, so pictures of Cra's icon made with it didn't look like the Dock (Victor, 30 Nov 2026).
+# gives each layer, so pictures of Weft's icon made with it didn't look like the Dock (Victor, 30 Nov 2026).
 #   scripts/render-icon-as-macos.sh <icon dir> <out.png> [size]
 # The exported pictures use the default artwork, including on Macs using dark or tinted app icons.
 set -euo pipefail
@@ -12,9 +12,9 @@ SIZE="${3:-1024}"
 ICON="$(cd "$ICON" && pwd)"
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/cra-icon-render.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/weft-icon-render.XXXXXX")"
 # A unique app id and path per run: macOS caches an app's icon by both.
-ID="dk.kildahl.cra.icon-render.$$.$RANDOM"
+ID="com.zrr1999.weft.icon-render.$$.$RANDOM"
 APP="$TMP/IconRender.app"
 trap '"$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Moves Cra to a newer CEF: builds it with codecs, publishes it, then pins it.
+# Moves Weft to a newer CEF: builds it with codecs, publishes it, then pins it.
 #   scripts/update-cef.sh 156.0.14+g4fa4ab5+chromium-156.0.8078.48
 # The version comes from the "Chromium engine update" issue that the CEF updates
 # workflow opens (scripts/check-cef-update.sh). Runs for hours on this Mac; ~80 GB.
@@ -23,4 +23,4 @@ unset CEF_VERSION CEF_RELEASE
 sed -i '' -E "s/^CEF_VERSION=.*/CEF_VERSION=\"\${CEF_VERSION:-$NEW}\"/; s/-codecs[0-9]+\}/-codecs1}/; s|^CEF_REPO=.*|CEF_REPO=\"\${CEF_REPO:-$GH_REPO}\"|" scripts/fetch-cef.sh
 scripts/fetch-cef.sh
 scripts/build.sh
-echo "Cra now builds with CEF $NEW. Test build/weft.app, then commit scripts/fetch-cef.sh and tag a release."
+echo "Weft now builds with CEF $NEW. Test build/weft.app, then commit scripts/fetch-cef.sh and tag a release."

@@ -1,0 +1,32 @@
+# promise: #944
+# Chromium's pages go by weft://, as Arc's go by arc:// (giladgd, #944): weft://version typed in the command bar opens
+# Chromium's chrome://version, ⌘L on it shows weft://version, and typing weft:// (or chrome://) finds it among the tabs.
+budget rss=650 stalls50=12
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"searchSuggestions":false}
+weft://commandbar?query=weft%3A%2F%2Fversion
+wait 1
+weft://debug?commandBarRows=typed
+expect-log Weft command bar rows typed: open=1 mode=newTab selected=0 other:chrome://version
+weft://debug?commandBarReturn=go
+expect-log loaded version
+wait 2
+weft://commandbar?mode=edit
+wait 1
+weft://debug?commandBarScope=field
+expect-log command bar field: "weft://version"$
+weft://dismiss
+wait 1
+# Another tab in front: ⌘T lists the open tabs but the one in use.
+weft://open?url=${PAGE}?n=weft-pages
+expect-log loaded 127\.0\.0\.1
+wait 1
+weft://commandbar?query=weft%3A%2F%2Fvers
+wait 1
+weft://debug?commandBarRows=weft
+expect-log Weft command bar rows weft: open=1 .*tab:chrome://version
+weft://dismiss
+wait 1
+weft://commandbar?query=chrome%3A%2F%2Fvers
+wait 1
+weft://debug?commandBarRows=chrome
+expect-log Weft command bar rows chrome: open=1 .*tab:chrome://version

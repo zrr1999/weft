@@ -76,7 +76,7 @@ enum AskOnPageSelectionTests {
             "Production placement must propagate the toolbar-reduced height to the guided card")
         owner.askOnPage.state.enabled = false
         let ordinary = owner.measuredFindPanelFrame(page: page)
-        expect(ordinary.maxY == ask.maxY && ordinary.size == CraMetrics.findBarSize,
+        expect(ordinary.maxY == ask.maxY && ordinary.size == WeftMetrics.findBarSize,
             "Ordinary Find and guided Ask must share the revealed toolbar's top offset")
         owner.shell.floatingToolbarCover = 0
         expect(owner.measuredFindPanelFrame(page: page).maxY == page.maxY - 10,

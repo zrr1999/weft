@@ -1,17 +1,17 @@
-Cra blocklist: third-party notices
+Weft blocklist: third-party notices
 ==================================
 
 domains.txt is the content-blocking list behind Settings > Privacy > "Block
 third-party ads and trackers". It is the union of the two lists below, reduced
 to bare domains (hosts-file syntax, comments, localhost entries and invalid
 names removed) and with entries dropped when a parent domain is already listed,
-because Cra blocks a listed domain together with its subdomains. Fetched
+because Weft blocks a listed domain together with its subdomains. Fetched
 2026-10-25.
 
 adaway.txt and anudeep.txt contain the same source snapshots separately for the
 macOS switches. Each file drops subdomains covered by its own parent entries.
 
-filters.txt is Cra's own (MIT License, like the rest of Cra): a few rules in
+filters.txt is Weft's own (MIT License, like the rest of Weft): a few rules in
 Adblock Plus syntax for ad networks that move to new domains faster than a
 domain list can follow. The iPhone blocks them under Block Ads. No third-party
 list is copied into it.

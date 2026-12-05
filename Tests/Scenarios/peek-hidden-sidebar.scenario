@@ -5,44 +5,44 @@ budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "peekInEveryTab": true}
 
-cra://open?url=${PAGE}?n=under
+weft://open?url=${PAGE}?n=under
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/toggleSidebar
+weft://action/toggleSidebar
 wait 0.5
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=peek'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=peek'))","userGesture":true}
 expect-log peek: from
 wait 1.5
-cra://debug?peeks=open
-expect-log Cra peeks open: shown \S+n=peek$
-cra://debug?peekCatcher=closed
-expect-log Cra peek catcher closed: sidebar=hidden floating=none
+weft://debug?peeks=open
+expect-log Weft peeks open: shown \S+n=peek$
+weft://debug?peekCatcher=closed
+expect-log Weft peek catcher closed: sidebar=hidden floating=none
 
-cra://debug?floatingSidebar=1
+weft://debug?floatingSidebar=1
 wait 1
-cra://debug?peekCatcher=out
-expect-log Cra peek catcher out: sidebar=hidden floating=above
+weft://debug?peekCatcher=out
+expect-log Weft peek catcher out: sidebar=hidden floating=above
 
 # A tab switch re-stacks the window's panels; the sidebar stays in front.
-cra://open?url=${PAGE}?n=other
+weft://open?url=${PAGE}?n=other
 wait 1
-cra://action/previousTab
+weft://action/previousTab
 wait 1
-cra://debug?floatingSidebar=1
+weft://debug?floatingSidebar=1
 wait 1
-cra://debug?peeks=back
-expect-log Cra peeks back: shown \S+n=peek$
-cra://debug?peekCatcher=back
-expect-log Cra peek catcher back: sidebar=hidden floating=above
+weft://debug?peeks=back
+expect-log Weft peeks back: shown \S+n=peek$
+weft://debug?peekCatcher=back
+expect-log Weft peek catcher back: sidebar=hidden floating=above
 
 # A Peek that opens while the sidebar is out goes in under it.
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=again'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=again'))","userGesture":true}
 wait 1.5
-cra://debug?peeks=again
-expect-log Cra peeks again: shown \S+n=again$
-cra://debug?peekCatcher=again
-expect-log Cra peek catcher again: sidebar=hidden floating=above
-cra://debug?floatingSidebar=0
+weft://debug?peeks=again
+expect-log Weft peeks again: shown \S+n=again$
+weft://debug?peekCatcher=again
+expect-log Weft peek catcher again: sidebar=hidden floating=above
+weft://debug?floatingSidebar=0
 wait 0.5

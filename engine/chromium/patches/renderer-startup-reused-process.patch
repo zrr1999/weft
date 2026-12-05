@@ -7,7 +7,7 @@ diff --git a/extensions/browser/renderer_startup_helper.cc b/extensions/browser/
  #else
 -    CHECK(GetRenderer(host) != nullptr ||
 -          !client->IsSameContext(browser_context_, host->GetBrowserContext()));
-+    // Cra: the same race on the Mac, where it CHECKed (Cra 0.1.52 and 0.1.54
++    // Weft: the same race on the Mac, where it CHECKed (Weft 0.1.52 and 0.1.54
 +    // crash reports). A host that starts its next process inside the notice
 +    // that the last one ended, ahead of this helper's turn in it, is created
 +    // while process_mojo_map_ still holds the old process's entry, so
@@ -17,7 +17,7 @@ diff --git a/extensions/browser/renderer_startup_helper.cc b/extensions/browser/
 +    // now, as at creation.
 +    if (GetRenderer(host) == nullptr &&
 +        client->IsSameContext(browser_context_, host->GetBrowserContext())) {
-+      LOG(WARNING) << "Cra: extensions: a renderer launched untracked; "
++      LOG(WARNING) << "Weft: extensions: a renderer launched untracked; "
 +                      "initializing it";
 +      InitializeProcess(host);
 +    }

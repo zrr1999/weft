@@ -7,7 +7,7 @@ budget rss=900
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 
 wait 2
-cra://commandbar?query=azure devops
+weft://commandbar?query=azure devops
 wait 1
-cra://debug?commandBarRows=azure
-expect-log Cra command bar rows azure: open=1 .*New Azure DevOps Live Folder
+weft://debug?commandBarRows=azure
+expect-log Weft command bar rows azure: open=1 .*New Azure DevOps Live Folder

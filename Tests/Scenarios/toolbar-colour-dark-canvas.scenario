@@ -4,19 +4,19 @@
 # The 0.1.55 release's toolbar snapshots caught it on a Mac in Dark mode. View ▸ Appearance ▸ Dark makes websites
 # dark here whatever the Mac is set to. The sampler reads again while it sees only the canvas (ToolbarSample).
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
-cra://action/appearanceDark
+weft://action/appearanceDark
 wait 1
-cra://open?url=${PAGE}?n=first
+weft://open?url=${PAGE}?n=first
 wait 4
-cra://debug?toolbarColor=first
+weft://debug?toolbarColor=first
 expect-log toolbar colour first: bar=FFFFFF$
-cra://action/reload
+weft://action/reload
 wait 4
-cra://debug?toolbarColor=reloaded
+weft://debug?toolbarColor=reloaded
 expect-log toolbar colour reloaded: bar=FFFFFF$
 # A page whose own top is black keeps a black bar: only the canvas is read again.
-cra://open?url=${ORIGIN}/toolbar-dark.html
+weft://open?url=${ORIGIN}/toolbar-dark.html
 wait 4
-cra://debug?toolbarColor=dark
+weft://debug?toolbarColor=dark
 expect-log toolbar colour dark: bar=0D1117$
-cra://action/appearanceAutomatic
+weft://action/appearanceAutomatic

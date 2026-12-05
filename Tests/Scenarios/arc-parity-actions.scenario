@@ -3,31 +3,31 @@
 # space; View ▸ Collapse Pinned Tabs collapses the section and Tabs ▸ Reveal Tab in Sidebar (⌃Space)
 # opens it again for the pinned tab that is open.
 budget rss=700 stalls50=10
-cra://open?url=${PAGE}?n=one
+weft://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://action/stayOnTop
-cra://debug?browserWindows=top
-expect-log Cra browser windows top: kind=normal .* onTop=1
-cra://action/stayOnTop
-cra://debug?browserWindows=down
-expect-log Cra browser windows down: kind=normal .* onTop=0
-cra://action/pinTab
-cra://action/newFolder
-cra://action/newFolder
+weft://action/stayOnTop
+weft://debug?browserWindows=top
+expect-log Weft browser windows top: kind=normal .* onTop=1
+weft://action/stayOnTop
+weft://debug?browserWindows=down
+expect-log Weft browser windows down: kind=normal .* onTop=0
+weft://action/pinTab
+weft://action/newFolder
+weft://action/newFolder
 wait 1
-cra://action/collapseAllFolders
-cra://debug?browserWindows=closed
-expect-log Cra browser windows closed: .* openFolders=0/2
-cra://action/expandAllFolders
-cra://debug?browserWindows=opened
-expect-log Cra browser windows opened: .* openFolders=2/2
-cra://action/collapsePinned
-cra://debug?browserWindows=collapsed
-expect-log Cra browser windows collapsed: .* pinnedCollapsed=1
-cra://action/revealTab
-cra://debug?browserWindows=revealed
-expect-log Cra browser windows revealed: .* pinnedCollapsed=0
-cra://action/resetSpaceTabs
-cra://action/showArchive
-cra://action/openExtensions
+weft://action/collapseAllFolders
+weft://debug?browserWindows=closed
+expect-log Weft browser windows closed: .* openFolders=0/2
+weft://action/expandAllFolders
+weft://debug?browserWindows=opened
+expect-log Weft browser windows opened: .* openFolders=2/2
+weft://action/collapsePinned
+weft://debug?browserWindows=collapsed
+expect-log Weft browser windows collapsed: .* pinnedCollapsed=1
+weft://action/revealTab
+weft://debug?browserWindows=revealed
+expect-log Weft browser windows revealed: .* pinnedCollapsed=0
+weft://action/resetSpaceTabs
+weft://action/showArchive
+weft://action/openExtensions
 wait 1

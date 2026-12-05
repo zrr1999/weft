@@ -17,7 +17,7 @@ index 1f155a7cee..3f1a38e90b 100644
  const size_t kMaximumNumberOfPopups = 25;
  
 +namespace {
-+base::RepeatingCallback<void(content::WebContents*)>& CraListChanged() {
++base::RepeatingCallback<void(content::WebContents*)>& WeftListChanged() {
 +  static base::NoDestructor<base::RepeatingCallback<void(content::WebContents*)>>
 +      callback;
 +  return *callback;
@@ -25,14 +25,14 @@ index 1f155a7cee..3f1a38e90b 100644
 +}  // namespace
 +
 +// static
-+void PopupBlockerTabHelper::SetCraListChangedCallback(
++void PopupBlockerTabHelper::SetWeftListChangedCallback(
 +    base::RepeatingCallback<void(content::WebContents*)> callback) {
-+  CraListChanged() = std::move(callback);
++  WeftListChanged() = std::move(callback);
 +}
 +
-+void PopupBlockerTabHelper::NotifyCraListChanged() {
-+  if (CraListChanged()) {
-+    CraListChanged().Run(web_contents());
++void PopupBlockerTabHelper::NotifyWeftListChanged() {
++  if (WeftListChanged()) {
++    WeftListChanged().Run(web_contents());
 +  }
 +}
 +
@@ -43,7 +43,7 @@ index 1f155a7cee..3f1a38e90b 100644
    if (!blocked_popups_.empty()) {
      blocked_popups_.clear();
      HidePopupNotification();
-+    NotifyCraListChanged();
++    NotifyWeftListChanged();
  
      // With back-forward cache we can restore the page, but |blocked_popups_|
      // are lost here and can't be restored at the moment.
@@ -51,7 +51,7 @@ index 1f155a7cee..3f1a38e90b 100644
    auto* raw_delegate = blocked_popups_[id]->delegate.get();
  
    manager_.NotifyObservers(id, raw_delegate->GetURL());
-+  NotifyCraListChanged();
++  NotifyWeftListChanged();
  
    raw_delegate->OnPopupBlocked(web_contents(), GetBlockedPopupsCount());
  }
@@ -59,7 +59,7 @@ index 1f155a7cee..3f1a38e90b 100644
    blocked_popups_.erase(id);
    if (blocked_popups_.empty())
      HidePopupNotification();
-+  NotifyCraListChanged();
++  NotifyWeftListChanged();
  }
  
  void PopupBlockerTabHelper::ShowAllBlockedPopups() {
@@ -79,10 +79,10 @@ index 132714620b..a2273e5206 100644
  
    blocked_content::UrlListManager* manager() { return &manager_; }
  
-+  // Cra: run with the tab's WebContents whenever its blocked list changes (a
++  // Weft: run with the tab's WebContents whenever its blocked list changes (a
 +  // popup blocked or shown, or the list cleared by a navigation), so the
 +  // embedder can show the list without Chrome's location bar.
-+  static void SetCraListChangedCallback(
++  static void SetWeftListChangedCallback(
 +      base::RepeatingCallback<void(content::WebContents*)> callback);
 +
   private:
@@ -92,8 +92,8 @@ index 132714620b..a2273e5206 100644
    // Called when the blocked popup notification is hidden.
    void HidePopupNotification();
  
-+  // Cra: runs the callback SetCraListChangedCallback set, if any.
-+  void NotifyCraListChanged();
++  // Weft: runs the callback SetWeftListChangedCallback set, if any.
++  void NotifyWeftListChanged();
 +
    blocked_content::UrlListManager manager_;
  
@@ -127,11 +127,11 @@ index 7c96eb632..92fa87033 100644
  
 +namespace {
 +
-+// Cra: the popups Chrome's popup blocker holds back for a page, which Chrome
++// Weft: the popups Chrome's popup blocker holds back for a page, which Chrome
 +// lists from its location bar and CEF has no callback for. Delivered as a
-+// "Cra.popups" message from PID_BROWSER whenever the list changes, with the
++// "Weft.popups" message from PID_BROWSER whenever the list changes, with the
 +// popup ids (argument 0) and their URLs (argument 1), both in Chrome's order.
-+void SendCraBlockedPopups(content::WebContents* web_contents) {
++void SendWeftBlockedPopups(content::WebContents* web_contents) {
 +  auto browser = CefBrowserHostBase::GetBrowserForContents(web_contents);
 +  auto client = browser ? browser->GetClient() : nullptr;
 +  if (!client) {
@@ -150,7 +150,7 @@ index 7c96eb632..92fa87033 100644
 +    }
 +  }
 +  CefRefPtr<CefProcessMessage> message =
-+      CefProcessMessage::Create("Cra.popups");
++      CefProcessMessage::Create("Weft.popups");
 +  message->GetArgumentList()->SetList(0, ids);
 +  message->GetArgumentList()->SetList(1, urls);
 +  client->OnProcessMessageReceived(browser.get(), browser->GetMainFrame(),
@@ -166,9 +166,9 @@ index 7c96eb632..92fa87033 100644
    // allows ProcessSingleton to begin processing messages.
    startup_browser_creator::RegisterProcessCommandLineCallback();
  
-+  // Cra: blocked popups reach the client (SendCraBlockedPopups).
-+  blocked_content::PopupBlockerTabHelper::SetCraListChangedCallback(
-+      base::BindRepeating(&SendCraBlockedPopups));
++  // Weft: blocked popups reach the client (SendWeftBlockedPopups).
++  blocked_content::PopupBlockerTabHelper::SetWeftListChangedCallback(
++      base::BindRepeating(&SendWeftBlockedPopups));
 +
  #if BUILDFLAG(IS_LINUX)
    // This may be called indirectly via StartupBrowserCreator::LaunchBrowser.

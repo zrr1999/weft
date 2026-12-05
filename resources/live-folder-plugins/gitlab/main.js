@@ -1,34 +1,34 @@
 const presentation = {
     folderTitle: "Merge Requests",
-    menuTitle: cra.localize("Merge Requests"),
+    menuTitle: weft.localize("Merge Requests"),
     icon: "icon.svg",
     filters: [
-        {id: "authored", title: cra.localize("My Merge Requests"), enabledByDefault: true},
-        {id: "review", title: cra.localize("Review Requests"), enabledByDefault: true},
-        {id: "assigned", title: cra.localize("Assigned to Me"), enabledByDefault: true}
+        {id: "authored", title: weft.localize("My Merge Requests"), enabledByDefault: true},
+        {id: "review", title: weft.localize("Review Requests"), enabledByDefault: true},
+        {id: "assigned", title: weft.localize("Assigned to Me"), enabledByDefault: true}
     ],
-    groups: {title: cra.localize("Projects"), description: cra.localize("Projects with active merge requests.")},
+    groups: {title: weft.localize("Projects"), description: weft.localize("Projects with active merge requests.")},
     setup: {
         key: "server",
-        title: cra.localize("Add a GitLab Live Folder"),
-        message: cra.localize("Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile."),
+        title: weft.localize("Add a GitLab Live Folder"),
+        message: weft.localize("Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile."),
         placeholder: "https://gitlab.com",
         defaultValue: "https://gitlab.com",
-        invalidTitle: cra.localize("That isn’t a GitLab address"),
-        invalidMessage: cra.localize("Use the address you open GitLab at, like https://gitlab.example.com.")
+        invalidTitle: weft.localize("That isn’t a GitLab address"),
+        invalidMessage: weft.localize("Use the address you open GitLab at, like https://gitlab.example.com.")
     },
     statusMessages: {
-        notSignedIn: cra.localize("Not signed in to GitLab"),
-        rateLimited: cra.localize("GitLab rate limit exceeded"),
-        unexpectedPage: cra.localize("Failed to update: unexpected GitLab response"),
-        network: cra.localize("Failed to update: GitLab can’t be reached")
+        notSignedIn: weft.localize("Not signed in to GitLab"),
+        rateLimited: weft.localize("GitLab rate limit exceeded"),
+        unexpectedPage: weft.localize("Failed to update: unexpected GitLab response"),
+        network: weft.localize("Failed to update: GitLab can’t be reached")
     }
 };
 
 function fail(code) { throw new Error(code); }
 
 function read(url) {
-    const response = cra.session.fetch(url, {headers: {Accept: "application/json"}});
+    const response = weft.session.fetch(url, {headers: {Accept: "application/json"}});
     if (response.status === 0) fail("network");
     if (response.status === 401) fail("notSignedIn");
     if (response.status === 429) fail("rateLimited");
@@ -97,10 +97,10 @@ return {
     describe() { return presentation; },
     refresh,
     signIn(input) {
-        return {title: cra.localize("Sign In to GitLab…"), url: input.settings.server + "/users/sign_in",
-            warning: cra.localize("Sign back in to GitLab."),
-            emptyText: cra.localize("Merge requests from you and your team will show up here automatically"),
-            failureText: cra.localize("We’re having trouble connecting to GitLab; click here to see your Merge Requests."),
+        return {title: weft.localize("Sign In to GitLab…"), url: input.settings.server + "/users/sign_in",
+            warning: weft.localize("Sign back in to GitLab."),
+            emptyText: weft.localize("Merge requests from you and your team will show up here automatically"),
+            failureText: weft.localize("We’re having trouble connecting to GitLab; click here to see your Merge Requests."),
             failureURL: input.settings.server + "/dashboard/merge_requests",
             instanceLabel: "GitLab (" + input.settings.server.replace(/^https?:\/\//, "") + ")",
             detailLabel: input.settings.server.replace(/^https?:\/\//, "")};

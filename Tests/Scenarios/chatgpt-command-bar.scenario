@@ -6,31 +6,31 @@
 budget rss=700 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "searchSuggestions": false, "chatGPTInCommandBar": true}
 pace 0.5
-cra://open?url=${PAGE}?n=gpt
+weft://open?url=${PAGE}?n=gpt
 wait 2
 
-cra://commandbar?query=chatg
+weft://commandbar?query=chatg
 wait 1
-cra://debug?commandBarScope=offered
+weft://debug?commandBarScope=offered
 expect-log command bar scope offered: none, .* hint Ask ChatGPT
-cra://debug?commandBarScope=enter
+weft://debug?commandBarScope=enter
 expect-log command bar scope enter: ChatGPT, .* placeholder Send a Message…
-cra://commandbar?query=what%20is%202%2B2
+weft://commandbar?query=what%20is%202%2B2
 wait 1
-cra://debug?commandBarRows=scoped
-expect-log Cra command bar rows scoped: open=1 mode=newTab selected=0 other:https://chatgpt\.com/\?q=what%20is%202\+2 
-cra://dismiss
-wait 1
-
-cra://commandbar?query=what%20is%20two%20plus%20two
-wait 1
-cra://debug?commandBarRows=plain
-expect-log Cra command bar rows plain: open=1 .*other:https://chatgpt\.com/\?q=what%20is%20two%20plus%20two
-cra://dismiss
+weft://debug?commandBarRows=scoped
+expect-log Weft command bar rows scoped: open=1 mode=newTab selected=0 other:https://chatgpt\.com/\?q=what%20is%202\+2
+weft://dismiss
 wait 1
 
-cra://action/newChatGPTMessage
+weft://commandbar?query=what%20is%20two%20plus%20two
 wait 1
-cra://debug?commandBarScope=gpt
+weft://debug?commandBarRows=plain
+expect-log Weft command bar rows plain: open=1 .*other:https://chatgpt\.com/\?q=what%20is%20two%20plus%20two
+weft://dismiss
+wait 1
+
+weft://action/newChatGPTMessage
+wait 1
+weft://debug?commandBarScope=gpt
 expect-log command bar scope gpt: ChatGPT, .* placeholder Send a Message…
-cra://dismiss
+weft://dismiss

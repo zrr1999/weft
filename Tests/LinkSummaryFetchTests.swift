@@ -1,5 +1,5 @@
 import Foundation
-import CraCEF
+import WeftCEF
 
 @MainActor enum LinkSummaryFetchTests {
     private static let seed = URL(string: "https://example.com/start")!
@@ -27,7 +27,7 @@ import CraCEF
             expect(LinkSummaryContent.extractText(from: page.html).imageURL(page: page.url) == URL(string: "https://example.com/directory/hero.jpg"), "relative images resolve against the final page")
         }
         for location in ["http://127.0.0.1/private", "http://192.168.1.1/", "http://0x7f.0.0.1/", "http://0177.0.0.1/",
-                         "http://[::1]/", "file:///etc/hosts", "cra://debug", "https://user:password@example.com/", ""] {
+                         "http://[::1]/", "file:///etc/hosts", "weft://debug", "https://user:password@example.com/", ""] {
             var sent: [URL] = []
             let blocked = LinkSummaryFetch(clock: ManualScheduler(), start: { url, _, _, _, done in
                 sent.append(url)
@@ -82,22 +82,22 @@ import CraCEF
     /// The default transport is the engine's restricted fetch: it must not follow a redirect itself,
     /// so a public page's 302 to the local network is refused before a second request.
     private static func engineTransport(_ expect: (Bool, String) -> Void) async {
-        CraCEFRuntime.requests = []
-        CraCEFRuntime.answer = { url in
+        WeftCEFRuntime.requests = []
+        WeftCEFRuntime.answer = { url in
             url == seed.absoluteString ? (302, "http://192.168.1.1/admin", "", "") : (200, url, "text/html", html)
         }
         expect(await LinkSummaryFetch().load(request()) == nil, "a redirect to the local network gives no page")
-        expect(CraCEFRuntime.requests.map(\.url) == [seed.absoluteString], "the local address is never requested")
-        CraCEFRuntime.requests = []
-        CraCEFRuntime.answer = { url in
+        expect(WeftCEFRuntime.requests.map(\.url) == [seed.absoluteString], "the local address is never requested")
+        WeftCEFRuntime.requests = []
+        WeftCEFRuntime.answer = { url in
             url == seed.absoluteString ? (301, "https://example.com/moved", "", "") : (200, url, "text/html; charset=utf-8", html)
         }
         let page = await LinkSummaryFetch().load(request())
         expect(page?.url == URL(string: "https://example.com/moved") && page?.html == html, "a public redirect is followed hop by hop")
-        expect(CraCEFRuntime.requests.map(\.url) == [seed.absoluteString, "https://example.com/moved"]
-               && CraCEFRuntime.requests.allSatisfy { $0.profile == "/profiles/A" && $0.accept == "text/html,application/xhtml+xml" },
+        expect(WeftCEFRuntime.requests.map(\.url) == [seed.absoluteString, "https://example.com/moved"]
+               && WeftCEFRuntime.requests.allSatisfy { $0.profile == "/profiles/A" && $0.accept == "text/html,application/xhtml+xml" },
                "each hop asks for HTML in the tab's profile")
-        CraCEFRuntime.answer = { (0, $0, "", "") }
+        WeftCEFRuntime.answer = { (0, $0, "", "") }
     }
 
     private static func cancellationRaces(_ expect: (Bool, String) -> Void) async {

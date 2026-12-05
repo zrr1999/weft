@@ -39,7 +39,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     action = chrome.windows.getAll({ windowTypes: ['popup'] }).then((windows) =>
       Promise.all(windows.map((window) => chrome.windows.update(window.id, { state: 'fullscreen' }))));
   } else if (message === 'badge') {
-    // GitHub #106: what an extension sets on its toolbar action reaches Cra's button.
+    // GitHub #106: what an extension sets on its toolbar action reaches Weft's button.
     action = Promise.all([chrome.action.setBadgeText({ text: '7' }), chrome.action.setTitle({ title: 'Seven' })]);
   } else if (message === 'settings-popup-worker' || message === 'settings-popup-runtime' || message === 'settings-popup-close') {
     // GitHub #626, #631: the toolbar button shows a popup whose Settings opens the options page. Each step

@@ -1,29 +1,29 @@
 # Find's counts and steps from the engine and from WebKit, each result tagged with the search it
 # belongs to and whether it is final. Ask stays off. On the engine, Chrome's own Find commands never
-# run: every key goes to Cra first (engine/chromium/patches/cra-keys.patch).
+# run: every key goes to Weft first (engine/chromium/patches/weft-keys.patch).
 budget rss=900 stalls50=35
-cra://open?url=${ORIGIN}/find.html
+weft://open?url=${ORIGIN}/find.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?findQuery=cobalt
+weft://debug?findQuery=cobalt
 expect-log find generation=\S+ identifier=[0-9]+ count=3 ordinal=1 final=true purpose=ordinary
-cra://debug?findStep=next
+weft://debug?findStep=next
 expect-log find generation=\S+ identifier=[0-9]+ count=3 ordinal=2 final=true purpose=ordinary
-cra://debug?findStep=next
+weft://debug?findStep=next
 expect-log find generation=\S+ identifier=[0-9]+ count=3 ordinal=3 final=true purpose=ordinary
-cra://debug?findStep=previous
+weft://debug?findStep=previous
 expect-log find generation=\S+ identifier=[0-9]+ count=3 ordinal=2 final=true purpose=ordinary
-cra://debug?findQuery=absent-synthetic-question
+weft://debug?findQuery=absent-synthetic-question
 expect-log find generation=\S+ identifier=[0-9]+ count=0 ordinal=0 final=true purpose=ordinary
-cra://debug?findStep=close
-cra://debug?findQuery=cobalt&findPurpose=quote
+weft://debug?findStep=close
+weft://debug?findQuery=cobalt&findPurpose=quote
 expect-log find generation=\S+ identifier=[0-9]+ count=3 ordinal=[1-3] final=true purpose=quote
-cra://debug?findQuery=frame-only-needle
+weft://debug?findQuery=frame-only-needle
 expect-log find generation=\S+ identifier=[0-9]+ count=1 ordinal=1 final=true purpose=ordinary
-cra://debug?findStep=close
-cra://open?url=${WEBKIT}/find.html
+weft://debug?findStep=close
+weft://open?url=${WEBKIT}/find.html
 expect-log loaded localhost \(HTTP 200\)
-cra://debug?findQuery=frame-only-needle
+weft://debug?findQuery=frame-only-needle
 expect-log find generation=\S+ identifier=-1 count=1 ordinal=1 final=true purpose=ordinary
-cra://debug?findQuery=absent-webkit-question
+weft://debug?findQuery=absent-webkit-question
 expect-log find generation=\S+ identifier=-1 count=0 ordinal=0 final=true purpose=ordinary
-cra://debug?findStep=close
+weft://debug?findStep=close

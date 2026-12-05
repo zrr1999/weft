@@ -1,10 +1,10 @@
 import AppKit
 
-/// Cra's page, DevTools, floating sidebar and overlays are child windows docked over the main
+/// Weft's page, DevTools, floating sidebar and overlays are child windows docked over the main
 /// window. Window managers find "the window" through accessibility: Moves takes the element
 /// under the pointer and walks AXParent up to the first AXWindow; others read the element's
 /// AXWindow, the app's AXWindows or its focused window. Each of those found the docked child,
-/// so the page or sidebar was dragged off Cra's window (#391). These checks ask the same
+/// so the page or sidebar was dragged off Weft's window (#391). These checks ask the same
 /// questions the accessibility server asks, on real windows.
 @main
 enum DockedWindowAccessibilityTests {
@@ -81,7 +81,7 @@ enum DockedWindowAccessibilityTests {
     }
 
     /// Tools that move whatever the hit element names as its AXWindow get the page window (Chromium
-    /// answers that for web content); setting its position or size moves or sizes Cra's window.
+    /// answers that for web content); setting its position or size moves or sizes Weft's window.
     // promise: #391
     @MainActor
     private static func movingADockedWindowMovesTheBrowser(browser: NSWindow, page: NSWindow) {
@@ -128,9 +128,9 @@ enum DockedWindowAccessibilityTests {
     }
 
     // promise: #1008
-    /// Chrome's window for a page's DevTools stays on screen at alpha 0 once Cra has its frontend, on no parent. It
+    /// Chrome's window for a page's DevTools stays on screen at alpha 0 once Weft has its frontend, on no parent. It
     /// answered as an AXDialog, so yabai took it for a window and set its opacity (normal_window_opacity 0.90) through
-    /// the window server, and the empty Chrome window showed behind Cra's. A window Cra keeps unseen answers
+    /// the window server, and the empty Chrome window showed behind Weft's. A window Weft keeps unseen answers
     /// AXUnknown, which yabai leaves alone; one that only fades in, or is shown again, keeps AppKit's answer.
     @MainActor
     private static func unseenWindowIsNoWindowManagersWindow() {

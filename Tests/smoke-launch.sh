@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="${1:-build/weft.app}"
 EXE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
-TEST_DIR="$(mktemp -d /tmp/cra-smoke.XXXXXX)"
+TEST_DIR="$(mktemp -d /tmp/weft-smoke.XXXXXX)"
 DATA="$TEST_DIR/data"
 REPORTS="$HOME/Library/Logs/DiagnosticReports"
 mkdir -p "$DATA"
@@ -26,11 +26,19 @@ fail() {
   exit 1
 }
 
+if [ "$EXE" = Weft ]; then
+  [ "$(readlink "$APP/Contents/MacOS/Cra")" = "$EXE" ] || fail "an existing MCP client cannot find the renamed executable"
+fi
 cmp -s resources/brand/weft-weave.jpg "$APP/Contents/Resources/brand/weft-weave.jpg" || fail "missing welcome artwork"
 # The downloaded engine ships branded resources of its own. Check what the signed app will show in a notification.
-framework="$APP/Contents/Frameworks/Cra Framework.framework"
-if [ -d "$framework" ]; then
+source scripts/engine-framework.sh
+if name=$(engine_framework "$APP/Contents/Frameworks"); then
+  framework="$APP/Contents/Frameworks/$name.framework"
   cmp -s resources/brand/weft-product-32.png "$framework/Resources/product_logo_32.png" || fail "engine product icon differs"
+  for helper in "$framework"/Helpers/*.app; do
+    display=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$helper/Contents/Info.plist")
+    case "$display" in weft|"Weft Helper"*) ;; *) fail "unexpected helper display name: $display" ;; esac
+  done
   for helper in "$framework"/Helpers/*"Alerts).app"; do
     icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$helper/Contents/Info.plist") || fail "missing Alerts icon"
     cmp -s "$APP/Contents/Resources/AppIcon.icns" "$helper/Contents/Resources/$icon" || fail "$helper has a different app icon"
@@ -38,7 +46,7 @@ if [ -d "$framework" ]; then
 fi
 
 # Seeds an off-centre frame on the secondary display when present, or quits like
-# ⌘Q: an Apple event to this pid only, never to the installed Cra.
+# ⌘Q: an Apple event to this pid only, never to the installed Weft.
 cat > "$TEST_DIR/quit.swift" <<'EOF'
 import AppKit
 if CommandLine.arguments[1] == "frame" {
@@ -64,13 +72,13 @@ cat > "$DATA/settings.json" <<'EOF'
 EOF
 "$TEST_DIR/quit" frame > "$DATA/windows.json"
 cat > "$TEST_DIR/page.html" <<'EOF'
-<!doctype html><title>Smoke</title><p>Cra smoke test</p>
+<!doctype html><title>Smoke</title><p>Weft smoke test</p>
 EOF
 
 run() {
   local n="$1" what="$2"
   cp "$DATA/windows.json" "$TEST_DIR/expected-$n.json"
-  CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$TEST_DIR/commands" CRA_TEST_BACKGROUND=1 \
+  WEFT_DATA_DIR="$DATA" WEFT_COMMAND_FILE="$TEST_DIR/commands" WEFT_TEST_BACKGROUND=1 \
     "$APP/Contents/MacOS/$EXE" > "$TEST_DIR/run-$n.log" 2>&1 &
   PID=$!
   # The command file appears once the app has finished launching.
@@ -80,25 +88,25 @@ run() {
     sleep 0.5
   done
   [ -e "$TEST_DIR/commands" ] || fail "launch $n ($what): not ready after 60 s"
-  [ "$what" = "opens a page" ] && echo "cra://open?url=file://$TEST_DIR/page.html" >> "$TEST_DIR/commands"
+  [ "$what" = "opens a page" ] && echo "weft://open?url=file://$TEST_DIR/page.html" >> "$TEST_DIR/commands"
   sleep 8
   kill -0 "$PID" 2>/dev/null || fail "launch $n ($what): the app died before quitting"
-  echo "cra://debug?windows=1" >> "$TEST_DIR/commands"
+  echo "weft://debug?windows=1" >> "$TEST_DIR/commands"
   for _ in $(seq 50); do
-    grep -q 'Cra windows: MainWindowController' "$TEST_DIR/run-$n.log" && break
+    grep -q 'Weft windows: MainWindowController' "$TEST_DIR/run-$n.log" && break
     sleep 0.1
   done
   python3 - "$TEST_DIR/expected-$n.json" "$TEST_DIR/run-$n.log" <<'PY' || fail "launch $n ($what): the window moved or resized on launch"
 import json, re, sys
 expected = json.load(open(sys.argv[1]))["windows"][0]["frame"]
-match = re.search(r"Cra windows: MainWindowController .*? frame=(.*?) parent=", open(sys.argv[2]).read())
+match = re.search(r"Weft windows: MainWindowController .*? frame=(.*?) parent=", open(sys.argv[2]).read())
 def numbers(frame):
     return [float(n) for n in re.findall(r"-?[0-9]+(?:\.[0-9]+)?", frame)]
 assert match, "No browser window"
 assert numbers(match[1]) == numbers(expected), (expected, match[1])
 PY
   # A settings write just before quitting (#36 crashed on one at quit).
-  echo "cra://action/toggleToolbar" >> "$TEST_DIR/commands"
+  echo "weft://action/toggleToolbar" >> "$TEST_DIR/commands"
   sleep 0.3
   if [ "$n" = 2 ]; then
     # Both commands run in the same poll, before the 300 ms frame debounce.
@@ -110,7 +118,7 @@ x, y, width, height = [float(n) for n in re.findall(r"-?[0-9]+(?:\.[0-9]+)?", va
 print(f"{max(640, width - 87):g}x{max(420, height - 53):g}")
 PY
 )
-    printf '%s\n' "cra://debug?windowSize=$resized" 'cra://debug?quit=1' >> "$TEST_DIR/commands"
+    printf '%s\n' "weft://debug?windowSize=$resized" 'weft://debug?quit=1' >> "$TEST_DIR/commands"
   else
     "$TEST_DIR/quit" "$PID" || fail "launch $n ($what): the app did not take the quit event"
   fi
@@ -143,6 +151,6 @@ run 1 "starts with no pages"
 run 2 "opens a page"
 run 3 "restores the page"
 sleep 3  # ReportCrash writes a moment after the process is gone
-CRASHES="$(find "$REPORTS" -maxdepth 1 -name "$EXE*.ips" -newer "$TEST_DIR/started" 2>/dev/null || true)"
+CRASHES="$(find "$REPORTS" -maxdepth 1 \( -name "$EXE*.ips" -o -name "Cra Helper*.ips" \) -newer "$TEST_DIR/started" 2>/dev/null || true)"
 [ -z "$CRASHES" ] || fail "crash reports were written:"$'\n'"$CRASHES"
 echo "Smoke: passed"

@@ -1,6 +1,6 @@
 // A download manager extension lists the downloads (chrome.downloads.search), and Chrome then checks that the
 // file of every finished download is still on disk (DownloadManager::CheckForHistoryFilesRemoval, at most every
-// 10 s). One that's gone is updated as removed, so Cra hears from a download of an earlier launch (GitHub #519).
+// 10 s). One that's gone is updated as removed, so Weft hears from a download of an earlier launch (GitHub #519).
 //
 // Each file this extension sees finish is deleted (chrome.downloads.removeFile), so after a relaunch the download
 // is in Chrome's history without its file. Each page that finishes loading on the fixture server is answered with

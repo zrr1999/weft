@@ -8,7 +8,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
 // A row of its own in its toolbar button's menu (#695), and what a click on it reports.
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({ id: 'cra-hello', title: 'Say hello', contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'weft-hello', title: 'Say hello', contexts: ['action'] });
 });
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const { origin } = await chrome.storage.local.get('origin');

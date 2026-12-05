@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Cra agent fixture</title>
+<title>Weft agent fixture</title>
 <style>
   body { font: 14px system-ui; margin: 16px; }
   section { border: 1px solid #ccc; padding: 8px; margin: 8px 0; }
@@ -8,7 +8,7 @@
   .rich b { color: #a00; }
   #log { height: 20px; overflow: hidden; }
 </style>
-<h1>Cra agent fixture</h1>
+<h1>Weft agent fixture</h1>
 <div id="log" aria-live="polite"></div>
 <script>
   const log = (m) => { const d = document.getElementById('log'); d.textContent = m; window.events = (window.events||[]); window.events.push(m); console.log('fixture:', m); };

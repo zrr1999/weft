@@ -1,4 +1,4 @@
-A made-up Cra Chromium profile (Default/) for scripts/test-extension-state.sh: which extensions
+A made-up Weft Chromium profile (Default/) for scripts/test-extension-state.sh: which extensions
 chrome://extensions has turned off (GitHub #41) and the live extensions.settings Chromium answers
 from memory before it writes the files (GitHub #43).
 

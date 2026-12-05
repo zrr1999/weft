@@ -9,32 +9,32 @@
 # then how far below its top, and its corner radius.
 budget rss=600 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "pageMargin": 4}
-cra://open?url=${PAGE}?n=main
+weft://open?url=${PAGE}?n=main
 expect-log GET \S*\?n=main
 wait 2
-cra://action/toggleSidebar
+weft://action/toggleSidebar
 wait 1
-cra://debug?floatingSidebar=hold
+weft://debug?floatingSidebar=hold
 wait 1
-cra://debug?windowState=margin4
+weft://debug?windowState=margin4
 expect-log window state margin4: main0 .* card=4,4,4,4 r([0-9]+) .* floating=left 4 shadow=0,0,0,0 top 4 r\1 onTop=
-cra://debug?floatingSidebar=0
+weft://debug?floatingSidebar=0
 wait 1
 
-cra://debug?pageMarginSetting=1
+weft://debug?pageMarginSetting=1
 wait 1
-cra://debug?floatingSidebar=hold
+weft://debug?floatingSidebar=hold
 wait 1
-cra://debug?windowState=margin1
+weft://debug?windowState=margin1
 expect-log window state margin1: main0 .* card=1,1,1,1 r([0-9]+) .* floating=left 1 shadow=0,0,0,0 top 1 r\1 onTop=
-cra://debug?floatingSidebar=0
+weft://debug?floatingSidebar=0
 wait 1
 
-cra://debug?pageMarginSetting=10
+weft://debug?pageMarginSetting=10
 wait 1
-cra://debug?floatingSidebar=hold
+weft://debug?floatingSidebar=hold
 wait 1
-cra://debug?windowState=margin10
+weft://debug?windowState=margin10
 expect-log window state margin10: main0 .* card=10,10,10,10 .* floating=left 5 shadow=0,0,0,0 top 5 r12 onTop=
-cra://debug?floatingSidebar=0
+weft://debug?floatingSidebar=0
 wait 1

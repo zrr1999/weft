@@ -1,6 +1,6 @@
 # Cross-browser bench
 
-How Cra's speed and memory numbers are measured, against Helium, Arc and Dia and against older Cra releases, so
+How Weft's speed and memory numbers are measured, against Helium, Arc and Dia and against older Weft releases, so
 anyone with a Mac can run the same bench and check them. Every browser is measured from outside, the same way:
 the bench launches it, drives it with keys, reads its windows over Accessibility and sums its processes' memory, CPU
 and wakeups. Nothing in a browser reports its own numbers. Results stay out of the repo.
@@ -13,15 +13,15 @@ and wakeups. Nothing in a browser reports its own numbers. Results stay out of t
 - Accessibility permission for the terminal you run it from (System Settings ▸ Privacy & Security ▸
   Accessibility): the bench sizes windows, types and reads the address field over Accessibility.
 - The browsers:
-  - Cra: a signed build or a release from GitHub, copied to `$XBENCH_DIR/Cra.app`.
+  - Weft: a signed build or a release from GitHub, copied to `$XBENCH_DIR/Weft.app`.
   - Helium: its notarized release, copied to `$XBENCH_DIR/Helium.app`.
   - Arc and Dia: installed in /Applications and signed in to an account. The bench runs offline copies of them on a
     fake home (below), so the account sees nothing.
-  - Optional: Google Chrome in /Applications, as a Speedometer reference, and an older Cra release (below).
+  - Optional: Google Chrome in /Applications, as a Speedometer reference, and an older Weft release (below).
 - About four hours with nobody at the Mac for the full run. Every run waits until there has been no keyboard or
   mouse input for 30 s, and stops being valid if someone uses the Mac during it.
 
-`$XBENCH_DIR` is the bench folder (default `~/CraBench`).
+`$XBENCH_DIR` is the bench folder (default `~/WeftBench`).
 
 ## Setup (once)
 
@@ -34,15 +34,15 @@ and wakeups. Nothing in a browser reports its own numbers. Results stay out of t
 3. `prep.sh arc` and `prep.sh dia`: each offline copy's home, made from the account on this Mac with nothing open.
    Arc keeps its default space with its folders emptied; Dia keeps its profile without tabs, pinned tabs, sessions,
    extensions or caches.
-4. `xbench.py warm <browser>` once for each browser you'll measure (`cra`, `helium`, `arc`, `dia`, plus `chrome`
-   or `craold` if used). This is a first launch, kept as the template that every run starts from, so "cold launch"
+4. `xbench.py warm <browser>` once for each browser you'll measure (`weft`, `helium`, `arc`, `dia`, plus `chrome`
+   or `weftold` if used). This is a first launch, kept as the template that every run starts from, so "cold launch"
    means launching a browser that isn't running, not a first run.
 
 ## Conditions
 
 These change the numbers, so keep them the same for every browser:
 
-- **No other browser running.** That includes your own copy of Cra: an older Cra seeing another Cra running skips
+- **No other browser running.** That includes your own copy of Weft: an older Weft seeing another Weft running skips
   some of its start-up work (it doesn't own the data folder), which makes it look lighter.
 - **The Mac's built-in display only.** Window memory grows with the screen's size and pixel depth: the same build
   used about 80 MB less at one tab, and about 300 MB less at 10 tabs, on a 2560 × 1440 external display than on the
@@ -57,25 +57,25 @@ These change the numbers, so keep them the same for every browser:
 
 | Command | What it does |
 |---|---|
-| `rounds.sh` | Five rounds of Cra, Helium, Arc and Dia, the order rotating each round. Each round is one measured session (below) and one Speedometer session per browser. Results go to `$XBENCH_DIR/results` (`<browser>-<round>` and `sp-<browser>-<round>`). Run it again to fill in sessions that failed; finished ones are kept. |
-| `rounds.sh cra craold` | The same for any list of browsers. |
-| `speedometer.sh [browser...]` | Speedometer only: the browsers one after another, three rounds, all in the same hour. Defaults to `cra craold helium chrome`. Scores go to `results-speedometer/scores.txt`. |
-| `report.py [dir]` | Medians with min–max per browser, as a table and `results.json`. `XBENCH_NAMES="craold cra"` picks the browsers. |
+| `rounds.sh` | Five rounds of Weft, Helium, Arc and Dia, the order rotating each round. Each round is one measured session (below) and one Speedometer session per browser. Results go to `$XBENCH_DIR/results` (`<browser>-<round>` and `sp-<browser>-<round>`). Run it again to fill in sessions that failed; finished ones are kept. |
+| `rounds.sh weft weftold` | The same for any list of browsers. |
+| `speedometer.sh [browser...]` | Speedometer only: the browsers one after another, three rounds, all in the same hour. Defaults to `weft weftold helium chrome`. Scores go to `results-speedometer/scores.txt`. |
+| `report.py [dir]` | Medians with min–max per browser, as a table and `results.json`. `XBENCH_NAMES="weftold weft"` picks the browsers. |
 | `xbench.py session\|speedometer\|probe <browser> <dir>` | One run. |
 
-`XBENCH_OUT` puts results in another folder. `XBENCH_CRA_APP` measures another Cra build than `Cra.app`.
-`XBENCH_CRA_ARGS` adds command-line switches to Cra, for example `--disable-features=<Feature>`.
+`XBENCH_OUT` puts results in another folder. `XBENCH_WEFT_APP` measures another Weft build than `Weft.app`.
+`XBENCH_WEFT_ARGS` adds command-line switches to Weft, for example `--disable-features=<Feature>`.
 
-### Against an older Cra
+### Against an older Weft
 
-1. Download `Cra.dmg` from the release's page (for example
+1. Download `Weft.dmg` from the release's page (for example
    https://github.com/VictorKildahl/cra/releases/tag/v0.1.41).
-2. Copy its app to `$XBENCH_DIR/Cra-old.app`, or point `XBENCH_CRA_OLD_APP` at it.
-3. `xbench.py warm craold`.
-4. `XBENCH_OUT=$XBENCH_DIR/results-old rounds.sh craold cra`.
-5. `XBENCH_NAMES="craold cra" report.py $XBENCH_DIR/results-old`.
+2. Copy its app to `$XBENCH_DIR/Weft-old.app`, or point `XBENCH_WEFT_OLD_APP` at it.
+3. `xbench.py warm weftold`.
+4. `XBENCH_OUT=$XBENCH_DIR/results-old rounds.sh weftold weft`.
+5. `XBENCH_NAMES="weftold weft" report.py $XBENCH_DIR/results-old`.
 
-Both Cras run on a data folder of their own (`CRA_DATA_DIR`), cloned from their templates, with iCloud sync pointed
+Both Wefts run on a data folder of their own (`WEFT_DATA_DIR`), cloned from their templates, with iCloud sync pointed
 at an empty folder.
 
 ## How each browser runs
@@ -117,14 +117,14 @@ Idle CPU and wakeups are the difference between two readings 20 s apart.
 | 90–110 s after | The same again once settled, and memory | … settled; memory, 1 tab |
 | Tabs 2–20 | Return to the page's first contentful paint, for each tab; memory 30 s after the tenth | new tab → first paint (median of 19); memory, 10 tabs |
 | 20 tabs | Idle at once and settled, as for 1 tab | memory, 20 tabs; idle at 20 tabs |
-| ⌃Tab × 10 | The Tab key's press to the shown page's second animation frame. Arc and Cra switch when Control is released (Arc's design), about 12 ms after the press here | tab switch → shown (median) |
+| ⌃Tab × 10 | The Tab key's press to the shown page's second animation frame. Arc and Weft switch when Control is released (Arc's design), about 12 ms after the press here | tab switch → shown (median) |
 | ⌘W × 19 | Memory at 1 tab again, 30 s after | memory, back to 1 tab after 20 |
 | ⌘N | New window to on screen | new window → on screen |
 
 The idle and memory rows published are the settled ones (90–110 s after).
 
 Speedometer 3.1 runs in a session of its own: one cold launch, then
-`speedometer/index.html?startAutomatically=true`, with the score posted by `cra-bench-hook.js`.
+`speedometer/index.html?startAutomatically=true`, with the score posted by `weft-bench-hook.js`.
 
 `xbench.py probe <browser> <dir>` is one tab, settled, with wakeups, CPU and memory per process kind
 (`XBENCH_SELF=1` adds each process's own footprint): where a browser's idle time and memory go.
@@ -148,21 +148,21 @@ Measured 15–16 Nov 2026 on a MacBook Pro (M2 Max, 32 GB, macOS 26.7.2), on its
 
 | Browser | Version | When |
 |---|---|---|
-| Cra | main at 0ea81232, engine 158.0.8127.37-9 | sessions 16 Nov, morning |
-| Cra (Speedometer) | the build before it (4cf04e29, the same engine binary; 0ea81232 only changes how the window draws its grain) | night of 15–16 Nov, and 16 Nov morning with the others below |
+| Weft | main at 0ea81232, engine 158.0.8127.37-9 | sessions 16 Nov, morning |
+| Weft (Speedometer) | the build before it (4cf04e29, the same engine binary; 0ea81232 only changes how the window draws its grain) | night of 15–16 Nov, and 16 Nov morning with the others below |
 | Helium | 0.21.3.1 (Chromium 157.0.8103.78) | 15 Nov, evening |
 | Arc | 1.173.1 | night of 15–16 Nov |
 | Dia | 1.57.1 | 15 Nov, evening |
-| Cra 0.1.41 | the GitHub release `Cra.dmg`, CEF 156.0.27 | 16 Nov, morning |
+| Weft 0.1.41 | the GitHub release `Weft.dmg`, CEF 156.0.27 | 16 Nov, morning |
 | Google Chrome | 157.0.8103.79 | 16 Nov, morning (Speedometer only) |
 
-Cra 0.1.41 (12 Nov) is the last release before the work on speed and memory. Its first two rounds ran on an
+Weft 0.1.41 (12 Nov) is the last release before the work on speed and memory. Its first two rounds ran on an
 external 2560 × 1440 display, so its numbers are the medians of rounds 3–5. Those three rounds ran on the built-in
 display, like the other browsers.
 
-The Speedometer comparison of Cra, Cra 0.1.41, Helium and Chrome comes from `speedometer.sh`: three rounds, all in
+The Speedometer comparison of Weft, Weft 0.1.41, Helium and Chrome comes from `speedometer.sh`: three rounds, all in
 one 15-minute window. Arc's and Dia's Speedometer scores come from their `rounds.sh` sessions.
 
-An installed Cra (0.1.43) was running during the 0.1.41 rounds. 0.1.41 skips some of its start-up work when
-another Cra is running, so its numbers are if anything lower than they would be alone, which makes the improvement
+An installed Weft (0.1.43) was running during the 0.1.41 rounds. 0.1.41 skips some of its start-up work when
+another Weft is running, so its numbers are if anything lower than they would be alone, which makes the improvement
 measured since then smaller, not larger.

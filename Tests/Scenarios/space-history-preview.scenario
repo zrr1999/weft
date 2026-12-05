@@ -8,54 +8,54 @@ arg -AppleICUForce12HourTime
 arg YES
 arg -AppleShowScrollBars
 arg Always
-cra://debug?windowSize=640x420
+weft://debug?windowSize=640x420
 # Keep enough distinct versions to scroll the timeline before saving the two tab layouts below.
-cra://debug?spacesMenuChange=renameFirst&title=Research
-cra://action/saveSpaceVersion
-cra://debug?spacesMenuChange=renameFirst&title=Reading
-cra://action/saveSpaceVersion
-cra://debug?spacesMenuChange=renameFirst&title=Writing
-cra://action/saveSpaceVersion
-cra://debug?spacesMenuChange=renameFirst&title=Design
-cra://action/saveSpaceVersion
-cra://debug?spacesMenuChange=renameFirst&title=Personal
-cra://action/saveSpaceVersion
-cra://open?url=${PAGE}?n=first
+weft://debug?spacesMenuChange=renameFirst&title=Research
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Reading
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Writing
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Design
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Personal
+weft://action/saveSpaceVersion
+weft://open?url=${PAGE}?n=first
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://action/saveSpaceVersion
-cra://debug?dropSplit=${PAGE}?n=second&link=1&x=0.97&y=0.5
+weft://action/saveSpaceVersion
+weft://debug?dropSplit=${PAGE}?n=second&link=1&x=0.97&y=0.5
 wait 1
-cra://action/saveSpaceVersion
-cra://action/restoreSpaceVersion
+weft://action/saveSpaceVersion
+weft://action/restoreSpaceVersion
 wait 1
-cra://debug?spaceRecovery=newest
+weft://debug?spaceRecovery=newest
 expect-log space recovery newest: tabs=2 splits=1 fullTime=true
-cra://debug?key=%EF%9C%81,125,0&target=sheet
+weft://debug?key=%EF%9C%81,125,0&target=sheet
 wait 0.5
-cra://debug?spaceRecovery=previous
+weft://debug?spaceRecovery=previous
 expect-log space recovery previous: tabs=1 splits=0
-cra://debug?key=%EF%9C%80,126,0&target=sheet
+weft://debug?key=%EF%9C%80,126,0&target=sheet
 wait 0.5
-cra://debug?spaceRecovery=again
+weft://debug?spaceRecovery=again
 expect-log space recovery again: tabs=2 splits=1
-cra://debug?key=%EF%9C%81,125,0&target=sheet
+weft://debug?key=%EF%9C%81,125,0&target=sheet
 wait 0.5
-cra://debug?spaceRecovery=restore
+weft://debug?spaceRecovery=restore
 wait 1
-cra://debug?browserWindows=chosen
+weft://debug?browserWindows=chosen
 expect-log browser windows chosen: .*space=Recovered – Personal .*tabs=\[[^]]*n=first\] open=.*n=first
 
 # A version can contain just the Space itself. It still has a usable Restore button.
-cra://debug?spacesMenuChange=add&title=Empty
-cra://action/space3
-cra://debug?browserWindows=empty-source
+weft://debug?spacesMenuChange=add&title=Empty
+weft://action/space3
+weft://debug?browserWindows=empty-source
 expect-log browser windows empty-source: .*space=Empty .*tabs=\[\]
-cra://action/saveSpaceVersion
-cra://action/restoreSpaceVersion
+weft://action/saveSpaceVersion
+weft://action/restoreSpaceVersion
 wait 1
-cra://debug?spaceRecovery=empty
+weft://debug?spaceRecovery=empty
 expect-log space recovery empty: tabs=0 splits=0
-cra://debug?key=%0D,36,0&target=sheet
+weft://debug?key=%0D,36,0&target=sheet
 wait 1
-cra://debug?browserWindows=empty-copy
+weft://debug?browserWindows=empty-copy
 expect-log browser windows empty-copy: .*space=Recovered – Empty .*tabs=\[\]

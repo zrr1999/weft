@@ -60,7 +60,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
    return result;
  }
  
-+// Cra: `image` as a PNG data: URL from its largest scale, empty when it has
++// Weft: `image` as a PNG data: URL from its largest scale, empty when it has
 +// none.
 +std::string PngDataUrl(const gfx::Image& image) {
 +  if (image.IsEmpty()) {
@@ -85,14 +85,14 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +
  }  // namespace
  
-+// Cra: the handlers with action updates on, which also take side panel
++// Weft: the handlers with action updates on, which also take side panel
 +// requests.
 +std::set<ExtensionsHandler*>& SidePanelHandlers() {
 +  static base::NoDestructor<std::set<ExtensionsHandler*>> handlers;
 +  return *handlers;
 +}
 +
-+// Cra: forwards one profile's action changes to the handler.
++// Weft: forwards one profile's action changes to the handler.
 +class ExtensionsHandler::ActionWatch
 +    : public extensions::ExtensionActionDispatcher::Observer {
 + public:
@@ -135,7 +135,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +    return protocol::Response::Success();
 +  }
 +  SidePanelHandlers().insert(this);
-+  extensions::side_panel_util::SetCraSidePanelHandler(
++  extensions::side_panel_util::SetWeftSidePanelHandler(
 +      &ExtensionsHandler::ForwardSidePanelRequest);
 +  ProfileManager* profile_manager = g_browser_process->profile_manager();
 +  if (!profile_manager) {
@@ -202,7 +202,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +  int tab_id = extensions::ExtensionAction::kDefaultTabId;
 +  std::optional<std::string> target_id;
 +  if (web_contents) {
-+    // Cra knows a tab by its page target; one DevTools never listed has none.
++    // Weft knows a tab by its page target; one DevTools never listed has none.
 +    if (!content::DevToolsAgentHost::HasFor(web_contents)) {
 +      return;
 +    }
@@ -264,7 +264,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +bool ExtensionsHandler::ForwardSidePanelRequest(
 +    content::WebContents* web_contents,
 +    const extensions::ExtensionId& extension_id,
-+    extensions::side_panel_util::CraSidePanelRequest request) {
++    extensions::side_panel_util::WeftSidePanelRequest request) {
 +  bool taken = false;
 +  // A copy: a handler can't go away while it reports, but stay safe.
 +  const std::set<ExtensionsHandler*> handlers = SidePanelHandlers();
@@ -281,8 +281,8 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +bool ExtensionsHandler::ReportSidePanelRequest(
 +    content::WebContents* web_contents,
 +    const extensions::ExtensionId& extension_id,
-+    extensions::side_panel_util::CraSidePanelRequest request) {
-+  using Request = extensions::side_panel_util::CraSidePanelRequest;
++    extensions::side_panel_util::WeftSidePanelRequest request) {
++  using Request = extensions::side_panel_util::WeftSidePanelRequest;
 +  if (!frontend_ || !web_contents) {
 +    return false;
 +  }
@@ -330,7 +330,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
      : target_id_(target_id),
        allow_loading_extensions_(allow_loading_extensions) {
    protocol::Extensions::Dispatcher::wire(dispatcher, this);
-+  // Cra: actionUpdated needs a frontend.
++  // Weft: actionUpdated needs a frontend.
 +  frontend_ =
 +      std::make_unique<protocol::Extensions::Frontend>(dispatcher->channel());
  }
@@ -383,7 +383,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
    protocol::DispatchResponse TriggerAction(
        const protocol::String& extendsion_id,
        const protocol::String& target_id) override;
-+  // Cra: actionUpdated for chrome.action.setIcon and friends.
++  // Weft: actionUpdated for chrome.action.setIcon and friends.
 +  protocol::DispatchResponse SetActionUpdatesEnabled(bool enabled) override;
 +  // ProfileManagerObserver:
 +  void OnProfileAdded(Profile* profile) override;
@@ -392,15 +392,15 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
 +  void ReportAction(const extensions::ExtensionAction& action,
 +                    content::WebContents* web_contents,
 +                    content::BrowserContext* context);
-+  // Cra: sidePanelRequested, for every handler with action updates on.
++  // Weft: sidePanelRequested, for every handler with action updates on.
 +  static bool ForwardSidePanelRequest(
 +      content::WebContents* web_contents,
 +      const extensions::ExtensionId& extension_id,
-+      extensions::side_panel_util::CraSidePanelRequest request);
++      extensions::side_panel_util::WeftSidePanelRequest request);
 +  bool ReportSidePanelRequest(
 +      content::WebContents* web_contents,
 +      const extensions::ExtensionId& extension_id,
-+      extensions::side_panel_util::CraSidePanelRequest request);
++      extensions::side_panel_util::WeftSidePanelRequest request);
    void LoadUnpacked(const protocol::String& path,
                      std::optional<bool> enable_in_incognito,
                      std::unique_ptr<LoadUnpackedCallback> callback) override;
@@ -409,7 +409,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
  
    std::unique_ptr<protocol::Extensions::Frontend> frontend_;
 +
-+  // Cra: one observer per profile's ExtensionActionDispatcher.
++  // Weft: one observer per profile's ExtensionActionDispatcher.
 +  class ActionWatch;
 +  std::vector<std::unique_ptr<ActionWatch>> action_watches_;
 +  base::ScopedObservation<ProfileManager, ProfileManagerObserver>
@@ -427,14 +427,14 @@ diff --git a/third_party/blink/public/devtools_protocol/domains/Extensions.pdl b
        # A tab target ID to trigger the default extension action on.
        string targetId
  
-+  # Cra: reports changes to extensions' toolbar actions (chrome.action.setIcon,
++  # Weft: reports changes to extensions' toolbar actions (chrome.action.setIcon,
 +  # setTitle, setBadgeText) in every profile as `actionUpdated`. Turning it on
 +  # first reports each enabled extension's tab-independent state.
 +  command setActionUpdatesEnabled
 +    parameters
 +      boolean enabled
 +
-+  # Cra: an extension changed its toolbar action. Empty values are ones the
++  # Weft: an extension changed its toolbar action. Empty values are ones the
 +  # extension did not set: the manifest's default applies, or for a tab, the
 +  # tab-independent value.
 +  event actionUpdated
@@ -455,7 +455,7 @@ diff --git a/third_party/blink/public/devtools_protocol/domains/Extensions.pdl b
 +      # tab-independent state.
 +      optional string targetId
 +
-+  # Cra: with action updates on, an extension's request to show, hide or toggle
++  # Weft: with action updates on, an extension's request to show, hide or toggle
 +  # its side panel for a page CEF hosts (its toolbar action with
 +  # openPanelOnActionClick, chrome.sidePanel.open or close) comes here instead
 +  # of to Chrome's side panel, which CEF never shows.

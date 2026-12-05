@@ -6,24 +6,24 @@
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 
-cra://open?url=${PAGE}?n=fav
+weft://open?url=${PAGE}?n=fav
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/favoriteTab
-cra://open?url=${PAGE}?n=left
-cra://action/addSplitView
-cra://navigate?url=${PAGE}?n=right
+weft://action/favoriteTab
+weft://open?url=${PAGE}?n=left
+weft://action/addSplitView
+weft://navigate?url=${PAGE}?n=right
 wait 1
-cra://action/favoriteTab
+weft://action/favoriteTab
 wait 1
 
-cra://debug?favoriteMenu=1&label=tab
+weft://debug?favoriteMenu=1&label=tab
 expect-log favorite menu tab: Copy Link\|Share ▸\|──\|Change Icon…\|Tile Color ▸\|Rename…\|Edit Pinned URL…\|Replace Pinned URL with Current \(off\)\|Mute \(off\)\|──\|Open in Split View\|Duplicate\|──\|(Close Tab\|)?Remove Favorite$
-cra://debug?favoriteMenu=1&label=tab-copy&run=Duplicate
+weft://debug?favoriteMenu=1&label=tab-copy&run=Duplicate
 expect-log favorite menu tab-copy favorites: n=fav n=left\+n=right today: n=fav open: n=right$
 wait 1
 
-cra://debug?favoriteMenu=2&label=split
+weft://debug?favoriteMenu=2&label=split
 expect-log favorite menu split: Remove from Favorites\|──\|Share Split View…\|──\|Separate All Tabs\|.*\|Rename…\|──\|Duplicate\|Move to ▸\|──\|Archive Item
-cra://debug?favoriteMenu=2&label=split-copy&run=Duplicate
+weft://debug?favoriteMenu=2&label=split-copy&run=Duplicate
 expect-log favorite menu split-copy favorites: n=fav n=left\+n=right today: n=left\+n=right n=fav open: n=right$

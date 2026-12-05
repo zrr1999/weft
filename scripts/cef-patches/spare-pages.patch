@@ -9,7 +9,7 @@ diff --git a/chrome/browser/extensions/browser_extension_window_controller.cc b/
  #include "chrome/common/extensions/api/tabs.h"
  #include "chrome/common/webui_url_constants.h"
  #include "components/sessions/core/session_id.h"
-+#include "content/public/browser/cra_live_connection.h"
++#include "content/public/browser/weft_live_connection.h"
 +#include "content/public/browser/web_contents.h"
  #include "content/public/common/content_features.h"
  #include "extensions/buildflags/buildflags.h"
@@ -19,11 +19,11 @@ diff --git a/chrome/browser/extensions/browser_extension_window_controller.cc b/
    }
  
 +#if BUILDFLAG(ENABLE_CEF)
-+  // Cra: a spare page (Cra.setSpare) is no tab yet: Cra keeps it ready for the
++  // Weft: a spare page (Weft.setSpare) is no tab yet: Weft keeps it ready for the
 +  // next tab that needs a page, and its window is hidden until then.
 +  if (const TabStripModel* tabs = browser_->GetTabStripModel()) {
 +    for (int i = 0; i < tabs->count(); ++i) {
-+      if (tabs->GetWebContentsAt(i)->GetUserData(content::CraSparePageKey())) {
++      if (tabs->GetWebContentsAt(i)->GetUserData(content::WeftSparePageKey())) {
 +        return false;
 +      }
 +    }

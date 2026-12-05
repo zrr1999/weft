@@ -15,14 +15,14 @@ import time
 from urllib.parse import quote
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--app", default="build/CraDev.app")
+parser.add_argument("--app", default="build/WeftDev.app")
 parser.add_argument("--pause-before-input", action="store_true", help="Wait for a start-input file after focusing the test window.")
 parser.add_argument("--hold", action="store_true", help="Keep the isolated instance for a real MCP client; Ctrl-C cleans up.")
 options = parser.parse_args()
 app = Path(options.app).resolve()
 with (app / "Contents/Info.plist").open("rb") as file:
     executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
-folder = Path(tempfile.mkdtemp(prefix="cra-mcp-integration-", dir="/tmp"))
+folder = Path(tempfile.mkdtemp(prefix="weft-mcp-integration-", dir="/tmp"))
 profile = folder / "data"
 profile.mkdir()
 (profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
@@ -63,7 +63,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Disposition", 'attachment; filename="sample.txt"')
             self.end_headers()
-            self.wfile.write(b"Cra playground: a local synthetic download.\n")
+            self.wfile.write(b"Weft playground: a local synthetic download.\n")
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -82,10 +82,10 @@ def command(value):
 
 def launch(enabled):
     global process
-    environment = dict(os.environ, CRA_DATA_DIR=str(profile), CRA_COMMAND_FILE=str(commands), CRA_TEST_BACKGROUND="1")
+    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
     process = subprocess.Popen([str(executable), "-mcpEnabled", "YES" if enabled else "NO", "-mcpApprovesAgents", "YES", "-mcpAllowsScripts", "YES"],
                                env=environment, stdout=log, stderr=log)
-    marker = ("pid " + str(process.pid) + " reads commands from CRA_COMMAND_FILE").encode()
+    marker = ("pid " + str(process.pid) + " reads commands from WEFT_COMMAND_FILE").encode()
     eventually(lambda: marker in (folder / "browser.log").read_bytes())
     if enabled:
         def listening():
@@ -101,7 +101,7 @@ def launch(enabled):
 
 def quit_browser():
     if process is not None and process.poll() is None:
-        command("cra://debug?quit=1")
+        command("weft://debug?quit=1")
         try:
             process.wait(timeout=20)
         except subprocess.TimeoutExpired:
@@ -116,7 +116,7 @@ class Client:
         self.next_id = 0
         clients.append(self)
         result = self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                         "clientInfo": {"name": "cra-integration", "version": "1"}})
+                                         "clientInfo": {"name": "weft-integration", "version": "1"}})
         assert "result" in result, result
         self.proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         self.proc.stdin.flush()
@@ -162,7 +162,7 @@ try:
     client = Client()
     check("33 tools advertised (history off)", len(client.call("tools/list")["result"]["tools"]) == 33)
     check("socket mode 0600", socket_path.stat().st_mode & 0o777 == 0o600)
-    command("cra://open?url=" + quote(url + "/regression", safe=""))
+    command("weft://open?url=" + quote(url + "/regression", safe=""))
     tab = eventually(lambda: next((t["id"] for t in tabs(client) if t["url"] == url + "/regression"), None))
     eventually(lambda: "/regression" in seen_paths)
     def read_page():
@@ -459,11 +459,11 @@ try:
         if existing:
             value(client.tool("page_navigate", {"tabId": existing["id"], "url": url + "/"}))
         else:
-            command("cra://open?url=" + quote(url + "/", safe=""))
+            command("weft://open?url=" + quote(url + "/", safe=""))
         eventually(lambda: any(t["url"] == url + "/" for t in tabs(client)))
         client.close()
         config = folder / "mcp.json"
-        config.write_text(json.dumps({"mcpServers": {"cra": {"command": str(executable), "args": ["--mcp", str(socket_path)]}}}, indent=2))
+        config.write_text(json.dumps({"mcpServers": {"weft": {"command": str(executable), "args": ["--mcp", str(socket_path)]}}}, indent=2))
         print("CLIENT_CONFIG " + str(config), flush=True)
         print("HOLDING for a real MCP client; Ctrl-C cleans up", flush=True)
         try:

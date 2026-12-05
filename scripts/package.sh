@@ -1,13 +1,13 @@
 #!/bin/bash
 # Packages build/weft.app into build/dist/: a zip, a DMG with the drag-to-install
-# window (resources/dmg), and SHA-256 checksums. Signs the DMG when CRA_SIGN_IDENTITY is set.
+# window (resources/dmg), and SHA-256 checksums. Signs the DMG when WEFT_SIGN_IDENTITY is set.
 #   scripts/package.sh [path/to/weft.app]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="${1:-build/weft.app}"
 [ -d "$APP" ] || { echo "No app at $APP. Run scripts/build.sh first." >&2; exit 1; }
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
-IDENTITY="${CRA_SIGN_IDENTITY:--}"
+IDENTITY="${WEFT_SIGN_IDENTITY:--}"
 DIST="build/dist"
 scripts/check-app-arch.sh "$APP"
 ZIP="$DIST/weft.zip"

@@ -1,0 +1,77 @@
+import WeftCore
+import Foundation
+import Testing
+
+struct MobileAppIconAssetsTests {
+    /// Every icon the iPhone offers is in its asset catalog, as an icon set iOS can switch to and the picture the
+    /// pickers show: 1024 px and without an alpha channel, which App Store Connect refuses. Without its set,
+    /// `setAlternateIconName` fails and the home screen keeps the old icon.
+    @Test func everyIconHasItsSetAndPicture() throws {
+        let catalog = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("iOS/Weft/Resources/Assets.xcassets")
+        for icon in MobileAppIcon.allCases where icon.alternateName != nil {
+            let set = catalog.appendingPathComponent("\(icon.alternateName ?? "AppIcon").appiconset")
+            let contents = try String(contentsOf: set.appendingPathComponent("Contents.json"), encoding: .utf8)
+            #expect(contents.contains(#""filename" : "AppIcon.png""#) && contents.contains(#""size" : "1024x1024""#), "\(icon)")
+            let png = try Data(contentsOf: set.appendingPathComponent("AppIcon.png"))
+            #expect(Self.width(png) == 1024, "\(icon)'s icon is \(Self.width(png)) px")
+            #expect(Self.colourType(png) == 2, "\(icon)'s icon has an alpha channel (PNG colour type \(Self.colourType(png)))")
+        }
+        for icon in MobileAppIcon.allCases {
+            let preview = try Data(contentsOf: catalog.appendingPathComponent("\(icon.previewName).imageset/icon.png"))
+            #expect(Self.width(preview) >= 512, "\(icon)'s picture is \(Self.width(preview)) px")
+        }
+    }
+
+    /// The app's own icon is the Mac's Icon Composer file (resources/AppIcon.icon, #739), so iOS 26 and later draw it in
+    /// the Home Screen's Light, Dark, Clear and Tinted styles, and actool renders the iOS 17–25 picture from it. A
+    /// flat `AppIcon.appiconset` next to it would be a second icon of the same name that stays light in Dark mode.
+    /// The iPhone's is a copy (actool can't export one through a symlink), kept equal by scripts/render-app-icon-preview.sh.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/952"))
+    func theAppsOwnIconIsTheMacsIconComposerFile() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let mac = root.appendingPathComponent("resources/AppIcon.icon")
+        let phone = root.appendingPathComponent("iOS/Weft/Resources/AppIcon.icon")
+        #expect(MobileAppIcon.segments.alternateName == nil)
+        let files = try FileManager.default.subpathsOfDirectory(atPath: mac.path).filter { !$0.hasPrefix(".") }
+        #expect(files.contains("icon.json"))
+        for file in files where !Self.isFolder(mac.appendingPathComponent(file)) {
+            let phoneFile = try? Data(contentsOf: phone.appendingPathComponent(file))
+            #expect(phoneFile == (try Data(contentsOf: mac.appendingPathComponent(file))), "the iPhone's AppIcon.icon differs from the Mac's at \(file): run scripts/render-app-icon-preview.sh")
+        }
+        let icon = try JSONSerialization.jsonObject(with: Data(contentsOf: mac.appendingPathComponent("icon.json"))) as? [String: Any]
+        let platforms = icon?["supported-platforms"] as? [String: Any]
+        #expect(platforms?["squares"] as? String == "shared", "the icon is drawn for the iPhone's square icons too")
+        let flat = root.appendingPathComponent("iOS/Weft/Resources/Assets.xcassets/AppIcon.appiconset")
+        #expect(!FileManager.default.fileExists(atPath: flat.path), "a flat AppIcon.appiconset shadows the adaptive icon")
+    }
+
+    @Test func theLaunchAndWidgetMarksMatchTheMacArtwork() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let mark = try Data(contentsOf: root.appendingPathComponent("resources/brand/weft-mark.svg"))
+        for path in ["iOS/Weft/Resources/Assets.xcassets/LaunchMark.imageset",
+                     "iOS/WeftWidgets/Assets.xcassets/WidgetMark.imageset"] {
+            let folder = root.appendingPathComponent(path)
+            let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("Contents.json"))) as? [String: Any]
+            let entries = try #require(catalog?["images"] as? [[String: String]])
+            let file = try #require(entries.first?["filename"])
+            #expect(entries.count == 1 && (catalog?["properties"] as? [String: Bool])?["preserves-vector-representation"] == true)
+            #expect(try Data(contentsOf: folder.appendingPathComponent(file)) == mark)
+        }
+    }
+
+    private static func isFolder(_ url: URL) -> Bool {
+        var folder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) && folder.boolValue
+    }
+
+    /// The IHDR chunk's width and colour type (2 is RGB without alpha).
+    private static func width(_ png: Data) -> Int { png.count > 24 ? Int(png[16]) << 24 | Int(png[17]) << 16 | Int(png[18]) << 8 | Int(png[19]) : 0 }
+    private static func colourType(_ png: Data) -> Int { png.count > 25 ? Int(png[25]) : -1 }
+}

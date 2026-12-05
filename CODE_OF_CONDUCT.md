@@ -1,8 +1,8 @@
 # Code of Conduct
 
-Cra follows the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
-It applies to the issues, pull requests and discussions on this repository, to Cra's
-Discord and subreddit, and to anyone speaking for Cra in public.
+Weft follows the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
+It applies to the issues, pull requests and discussions on this repository, to Weft's
+Discord and subreddit, and to anyone speaking for Weft in public.
 
 ## Our pledge
 
@@ -57,7 +57,7 @@ offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the
-maintainer at **hello@crabrowser.app**. All complaints will be reviewed and investigated
+[weft maintainer](https://github.com/zrr1999). Ask for a private channel before sharing incident details. Reports will be reviewed and investigated
 promptly and fairly.
 
 The maintainer is obligated to respect the privacy and security of the reporter of any

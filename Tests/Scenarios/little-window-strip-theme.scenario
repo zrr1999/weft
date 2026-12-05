@@ -2,7 +2,7 @@
 # The Little Window's strip doesn't take the space's theme in any space (#549 asked for a green-teal
 # space's theme on it). Since PR #813 (#810, Victor's call, 26 Nov) it is painted in the page's colour,
 # white on this fixture page, where Little Arc drew one dark gradient. Only the space's name in
-# "Open in <Space>" takes the space's colour, darkened to read on the strip (CraCore LittleStripTones).
+# "Open in <Space>" takes the space's colour, darkened to read on the strip (WeftCore LittleStripTones).
 # These colours were not checked until scenario.sh stopped cutting lines at their first #.
 budget rss=700 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
@@ -10,13 +10,13 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 pace 0.5
 
 # Opened from Work, a green-teal space: the page's white strip, and "Work" in its green.
-cra://debug?externalURL=${PAGE}?n=work
+weft://debug?externalURL=${PAGE}?n=work
 wait 2
-cra://debug?littleShown=work
+weft://debug?littleShown=work
 expect-log little shown work: windows=1 space=Work .* gradient=#FFFFFF-#FFFFFF name=#577E5B padlock=
 
 # Picked Home, a yellow space: the same strip, and "Home" in its yellow.
-cra://debug?littleCommit=home
+weft://debug?littleCommit=home
 expect-log little commit home: Focus on Home
-cra://debug?littleShown=home
+weft://debug?littleShown=home
 expect-log little shown home: windows=1 space=Home .* gradient=#FFFFFF-#FFFFFF name=#907206 padlock=

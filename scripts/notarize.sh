@@ -11,7 +11,7 @@
 # The submission id goes next to the file (<file>.submission) as soon as Apple has it. When that
 # file is already there, nothing is uploaded again: the script waits for that submission. So a
 # release that stopped while Apple was still checking (a wait that timed out, a cancelled job)
-# picks the same submission up instead of building and submitting again (Cra 0.1.47, 17 Nov 2026:
+# picks the same submission up instead of building and submitting again (Weft 0.1.47, 17 Nov 2026:
 # Apple took 52 minutes, and the 30-minute wait threw away the build Apple then accepted).
 set -euo pipefail
 FILE="$1"

@@ -18,7 +18,7 @@ enum SidebarCreationMenuTests {
         expect(abs(inked.midX - 7) < 0.001 && abs(inked.midY - 7) < 0.001, "the plus turns about its own centre")
         SidebarPlusMark.turn(mark, open: true, animated: true)
         let turn = mark.animation(forKey: "turn") as? CASpringAnimation
-        // The layer's y runs up: a clockwise turn is a negative angle (#944: Cra turned it the other way).
+        // The layer's y runs up: a clockwise turn is a negative angle (#944: Weft turned it the other way).
         expect(abs(mark.transform.m12 - sin(-.pi / 4)) < 0.0001 && abs(mark.transform.m11 - cos(.pi / 4)) < 0.0001,
                "an open menu leaves the plus turned 45° clockwise into an ×, as Arc turns it")
         expect(turn.map { abs($0.stiffness - pow(2 * .pi / 0.2, 2)) < 0.01 && abs($0.damping - 4 * .pi * 0.5 / 0.2) < 0.01
@@ -152,7 +152,7 @@ enum SidebarCreationMenuTests {
         expect(parent.childWindows?.isEmpty != false && openStates.last == false, "moving the parent dismisses its menu")
         controller.close()
 
-        if let path = ProcessInfo.processInfo.environment["CRA_CREATION_MENU_SNAPSHOT"] {
+        if let path = ProcessInfo.processInfo.environment["WEFT_CREATION_MENU_SNAPSHOT"] {
             let preview = SidebarCreationMenuView(items: items) { _ in }
             parent.setContentSize(preview.frame.size)
             parent.contentView = preview

@@ -8,30 +8,30 @@
 # (#942's screenshots), and its popover hangs from the whole field.
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-env GOOGLE_API_KEY=cra-scenario
-cra://open?url=${PAGE}/../translate-zh.html
+env GOOGLE_API_KEY=weft-scenario
+weft://open?url=${PAGE}/../translate-zh.html
 expect-log loaded 127\.0\.0\.1
 expect-log translate: offer zh-CN→en
 wait 1
-cra://debug?translate=line
+weft://debug?translate=line
 expect-log translate line: Translation Available
-cra://debug?translate=layout
+weft://debug?translate=layout
 expect-log translate layout: height=36 address=14 line=30 addressInk=0\.[56] lineInk=0\.8 underline=hover$
 # The popover hangs from the whole field, as wide as it, as in Arc.
-cra://debug?translate=open
+weft://debug?translate=open
 expect-log translate anchor: url field$
 expect-log translate popover: Translate this page to English\? \| Options, Translate
 # The same press closes it.
-cra://debug?translate=open
+weft://debug?translate=open
 wait 1
-cra://debug?menuShown=next
-expect-log Cra menu shown: waiting
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":300,"button":"right","buttons":2,"clickCount":1}
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":300,"button":"right","buttons":0,"clickCount":1}
-expect-log Cra menu shown: Back\|Forward\|Reload\|Save As…\|Print…\|Cast…\|Translate to English\|View Page Source\|Inspect$
+weft://debug?menuShown=next
+expect-log Weft menu shown: waiting
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":300,"button":"right","buttons":2,"clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":300,"button":"right","buttons":0,"clickCount":1}
+expect-log Weft menu shown: Back\|Forward\|Reload\|Save As…\|Print…\|Cast…\|Translate to English\|View Page Source\|Inspect$
 # An English page: no line, the field still 36 pt, the address back in the primary ink.
-cra://open?url=${PAGE}?n=article
+weft://open?url=${PAGE}?n=article
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 2
-cra://debug?translate=layout
+weft://debug?translate=layout
 expect-log translate layout: height=36 address=[0-9.]+ line=- addressInk=(0\.92|1) lineInk=- underline=none$

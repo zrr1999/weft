@@ -1,7 +1,7 @@
 import AppKit
 
 /// Right-click or hold Back or Forward (GitHub #416): the history menu's real view and window off
-/// screen, and the button's hold. The rows and geometry are CraCore's BackForwardMenu (its own tests).
+/// screen, and the button's hold. The rows and geometry are WeftCore's BackForwardMenu (its own tests).
 @main
 enum BackForwardMenuViewTests {
     private static var checks = 0
@@ -115,7 +115,7 @@ enum BackForwardMenuViewTests {
         expect(!hold.down(control, enabled: true, secondary: { menus += 1 }) && menus == 1 && !hold.up(),
                "a quick ⌃-click is a plain Back, as on Arc's button")
 
-        if let path = ProcessInfo.processInfo.environment["CRA_BACK_FORWARD_MENU_SNAPSHOT"] {
+        if let path = ProcessInfo.processInfo.environment["WEFT_BACK_FORWARD_MENU_SNAPSHOT"] {
             let preview = BackForwardMenuView(items: items) { _ in }
             parent.setContentSize(preview.frame.size)
             parent.contentView = preview

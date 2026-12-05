@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "resources/brand"
-PHONE = ROOT / "iOS/Cra/Resources"
+PHONE = ROOT / "iOS/Weft/Resources"
 CATALOG = PHONE / "Assets.xcassets"
 MARK = BRAND / "weft-mark.svg"
 # Top and bottom of the tile, then the fold, ribbon and shuttle of the W.
@@ -89,7 +89,7 @@ def composer(folder, layers, palette):
 def main():
     layers = [(p.attrib["id"], p.attrib["d"]) for p in ET.parse(MARK).getroot()]
     (BRAND / "weft-mark-mono.svg").write_text(svg(paths(layers, ["000000"] * len(layers)), size=256))
-    for imageset in [CATALOG / "LaunchMark.imageset", ROOT / "iOS/CraWidgets/Assets.xcassets/WidgetMark.imageset"]:
+    for imageset in [CATALOG / "LaunchMark.imageset", ROOT / "iOS/WeftWidgets/Assets.xcassets/WidgetMark.imageset"]:
         shutil.copyfile(MARK, imageset / MARK.name)
 
     desktop = ROOT / "resources/app-icons"

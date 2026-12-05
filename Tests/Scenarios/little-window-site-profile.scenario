@@ -8,19 +8,19 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 pace 0.5
 
 # Nothing picked for the site: the space in use, with its sign-ins.
-cra://debug?externalURL=${PAGE}?n=first
+weft://debug?externalURL=${PAGE}?n=first
 wait 2
-cra://debug?littleShown=first
+weft://debug?littleShown=first
 expect-log little shown first: windows=1 space=Personal profile=Default
 
 # Hobbies picked in the pill: the page moves there.
-cra://debug?littleProfile=Hobbies
+weft://debug?littleProfile=Hobbies
 expect-log little profile Hobbies: Hobbies
 
 # The next link to the site opens on Hobbies, in Random, though the browser window shows Personal.
-cra://debug?externalURL=${PAGE}?n=second
+weft://debug?externalURL=${PAGE}?n=second
 wait 2
-cra://debug?littleShown=second
+weft://debug?littleShown=second
 expect-log little shown second: windows=2 space=Random profile=Hobbies
-cra://debug?themeShown=second
-expect-log Cra theme shown second: space=Personal
+weft://debug?themeShown=second
+expect-log Weft theme shown second: space=Personal

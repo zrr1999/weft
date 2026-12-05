@@ -1,12 +1,12 @@
 #!/bin/bash
-# rounds.sh [browser...]: five rounds of each browser (default: cra helium arc dia), the order rotating each round:
+# rounds.sh [browser...]: five rounds of each browser (default: weft helium arc dia), the order rotating each round:
 # a measured session, then a Speedometer session. Results in $XBENCH_OUT (default $XBENCH_DIR/results); a session
 # already there with a tab switch measured is kept, so the script can be run again to fill in what failed.
 # Each run waits for 30 s without input first (nobody at the Mac; this script's own keys reset the counter, so it
 # pauses 35 s).
-B="${XBENCH_DIR:-$HOME/CraBench}"; HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$B"
+B="${XBENCH_DIR:-$HOME/WeftBench}"; HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$B"
 OUT="${XBENCH_OUT:-$B/results}"; mkdir -p "$OUT"
-NAMES=("$@"); [ ${#NAMES[@]} -gt 0 ] || NAMES=(cra helium arc dia)
+NAMES=("$@"); [ ${#NAMES[@]} -gt 0 ] || NAMES=(weft helium arc dia)
 idle() { ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}'; }
 gate() { sleep 35; for i in $(seq 1 2000); do [ "$(idle)" -ge 30 ] && return; sleep 10; done; }
 n=${#NAMES[@]}

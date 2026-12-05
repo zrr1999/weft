@@ -1,10 +1,10 @@
 #!/bin/bash
 # Compares the CEF pinned in scripts/fetch-cef.sh with the newest stable CEF for
-# macOS arm64 and, when Cra is behind, opens (or updates) one "Chromium engine
-# update" issue saying how to build it. Only for CRA_ENGINE=cef builds now; the daily check is the engine's
+# macOS arm64 and, when Weft is behind, opens (or updates) one "Chromium engine
+# update" issue saying how to build it. Only for WEFT_ENGINE=cef builds now; the daily check is the engine's
 # (scripts/check-engine-update.sh, .github/workflows/ce-engine-updates.yml).
 #   scripts/check-cef-update.sh --dry-run   print instead of touching issues
-#   scripts/check-cef-update.sh --check     exit 1 when Cra is behind (release.sh and the
+#   scripts/check-cef-update.sh --check     exit 1 when Weft is behind (release.sh and the
 #                                            release-tag hook: a release ships the newest CEF)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ cef() { sed 's/+.*//' <<<"$1"; }
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 echo "Pinned: $CEF_VERSION"
 echo "Latest: $LATEST"
-# Chromium decides first: security fixes land there. Cra can pin CEF's branch head on a newer
+# Chromium decides first: security fixes land there. Weft can pin CEF's branch head on a newer
 # Chromium patch than Spotify's build (156.0.27 on .96), and a later CEF on the older patch is not
 # an update: building it would take Chromium back (#355). A newer CEF only counts on the same
 # Chromium. Check its CEF-only commits by hand with
@@ -31,13 +31,13 @@ elif [ "$(chromium "$LATEST")" = "$(chromium "$CEF_VERSION")" ] && newer "$(cef 
   :
 else
   if newer "$(cef "$LATEST")" "$(cef "$CEF_VERSION")"; then
-    echo "CEF $(cef "$LATEST") is on an older Chromium ($(chromium "$LATEST")) than Cra's ($(chromium "$CEF_VERSION")), so it doesn't count."
+    echo "CEF $(cef "$LATEST") is on an older Chromium ($(chromium "$LATEST")) than Weft's ($(chromium "$CEF_VERSION")), so it doesn't count."
   fi
-  echo "Cra is up to date."
+  echo "Weft is up to date."
   exit 0
 fi
 if [ "${1:-}" = --check ]; then
-  echo "Cra is behind the newest stable CEF: build it with scripts/update-cef.sh $LATEST" >&2
+  echo "Weft is behind the newest stable CEF: build it with scripts/update-cef.sh $LATEST" >&2
   exit 1
 fi
 
@@ -48,9 +48,9 @@ else
 fi
 TITLE="Chromium engine update available"
 BODY="$(cat <<EOF
-Cra ships CEF \`$CEF_VERSION\` (Chromium $(chromium "$CEF_VERSION")). The newest stable CEF is **\`$LATEST\`** (Chromium $(chromium "$LATEST")).
+Weft ships CEF \`$CEF_VERSION\` (Chromium $(chromium "$CEF_VERSION")). The newest stable CEF is **\`$LATEST\`** (Chromium $(chromium "$LATEST")).
 
-This is $KIND. Chromium only ships security fixes for its newest version, so Cra should move soon.
+This is $KIND. Chromium only ships security fixes for its newest version, so Weft should move soon.
 
 On the Mac that builds the engine:
 

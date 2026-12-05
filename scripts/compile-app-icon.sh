@@ -9,7 +9,7 @@
 #   scripts/compile-app-icon.sh <out dir>
 # The icon uses macOS 27 features (refraction, the specular highlight inside each ribbon layer) that only Xcode 27's
 # actool and ictool read; Xcode 26's can't open the file. On an older Xcode this builds from a copy without them and
-# says so, for day-to-day builds. A release (CRA_RELEASE=1) refuses: it ships the icon as designed, as
+# says so, for day-to-day builds. A release (WEFT_RELEASE=1) refuses: it ships the icon as designed, as
 # .github/workflows/cd-release.yml does on Xcode 27.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,12 +19,12 @@ OUT="$(cd "$OUT" && pwd)"
 ICON="$PWD/resources/AppIcon.icon"
 ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
 [ -x "$ICTOOL" ] || { echo "compile-app-icon.sh: no ictool at $ICTOOL (Xcode's Icon Composer)" >&2; exit 1; }
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/cra-app-icon.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/weft-app-icon.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 XCODE="$(xcodebuild -version 2>/dev/null | awk 'NR == 1 { print $2 }')"
 if [ "${XCODE%%.*}" -lt 27 ] 2>/dev/null; then
-  if [ "${CRA_RELEASE:-}" = 1 ]; then
+  if [ "${WEFT_RELEASE:-}" = 1 ]; then
     echo "compile-app-icon.sh: a release needs Xcode 27 (this is Xcode $XCODE): it renders the icon's macOS 27 features" >&2
     exit 1
   fi

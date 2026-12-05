@@ -4,10 +4,10 @@
 budget rss=600 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 profile ${FIXTURES}/ArchiveProfile
-cra://open?url=${PAGE}?n=start
+weft://open?url=${PAGE}?n=start
 expect-log loaded 127\.0\.0\.1
 wait 1
-cra://commandbar?query=needle
+weft://commandbar?query=needle
 wait 1
-cra://debug?commandBarRows=needle
-expect-log Cra command bar rows needle: .*archived:https://archive449\.example\.com/
+weft://debug?commandBarRows=needle
+expect-log Weft command bar rows needle: .*archived:https://archive449\.example\.com/

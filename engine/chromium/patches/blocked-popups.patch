@@ -16,7 +16,7 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.cc b/components
  const size_t kMaximumNumberOfPopups = 25;
  
 +namespace {
-+base::RepeatingCallback<void(content::WebContents*)>& CraListChanged() {
++base::RepeatingCallback<void(content::WebContents*)>& WeftListChanged() {
 +  static base::NoDestructor<base::RepeatingCallback<void(content::WebContents*)>>
 +      callback;
 +  return *callback;
@@ -24,14 +24,14 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.cc b/components
 +}  // namespace
 +
 +// static
-+void PopupBlockerTabHelper::SetCraListChangedCallback(
++void PopupBlockerTabHelper::SetWeftListChangedCallback(
 +    base::RepeatingCallback<void(content::WebContents*)> callback) {
-+  CraListChanged() = std::move(callback);
++  WeftListChanged() = std::move(callback);
 +}
 +
-+void PopupBlockerTabHelper::NotifyCraListChanged() {
-+  if (CraListChanged()) {
-+    CraListChanged().Run(web_contents());
++void PopupBlockerTabHelper::NotifyWeftListChanged() {
++  if (WeftListChanged()) {
++    WeftListChanged().Run(web_contents());
 +  }
 +}
 +
@@ -42,7 +42,7 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.cc b/components
    if (!blocked_popups_.empty()) {
      blocked_popups_.clear();
      HidePopupNotification();
-+    NotifyCraListChanged();
++    NotifyWeftListChanged();
  
      // With back-forward cache we can restore the page, but |blocked_popups_|
      // are lost here and can't be restored at the moment.
@@ -50,7 +50,7 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.cc b/components
    auto* raw_delegate = blocked_popups_[id]->delegate.get();
  
    manager_.NotifyObservers(id, raw_delegate->GetURL());
-+  NotifyCraListChanged();
++  NotifyWeftListChanged();
  
    raw_delegate->OnPopupBlocked(web_contents(), GetBlockedPopupsCount());
  }
@@ -58,7 +58,7 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.cc b/components
    blocked_popups_.erase(id);
    if (blocked_popups_.empty())
      HidePopupNotification();
-+  NotifyCraListChanged();
++  NotifyWeftListChanged();
  }
  
  void PopupBlockerTabHelper::ShowAllBlockedPopups() {
@@ -77,10 +77,10 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.h b/components/
  
    blocked_content::UrlListManager* manager() { return &manager_; }
  
-+  // Cra: run with the tab's WebContents whenever its blocked list changes (a
++  // Weft: run with the tab's WebContents whenever its blocked list changes (a
 +  // popup blocked or shown, or the list cleared by a navigation), so the
 +  // embedder can show the list without Chrome's location bar.
-+  static void SetCraListChangedCallback(
++  static void SetWeftListChangedCallback(
 +      base::RepeatingCallback<void(content::WebContents*)> callback);
 +
   private:
@@ -89,8 +89,8 @@ diff --git a/components/blocked_content/popup_blocker_tab_helper.h b/components/
    // Called when the blocked popup notification is hidden.
    void HidePopupNotification();
 +
-+  // Cra: runs the callback SetCraListChangedCallback set, if any.
-+  void NotifyCraListChanged();
++  // Weft: runs the callback SetWeftListChangedCallback set, if any.
++  void NotifyWeftListChanged();
  
    blocked_content::UrlListManager manager_;
  

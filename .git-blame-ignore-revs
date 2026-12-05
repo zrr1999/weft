@@ -1,0 +1,8 @@
+# Enable locally with `git config --local blame.ignoreRevsFile .git-blame-ignore-revs`.
+# To see every change, use `git blame --ignore-revs-file '' -- <path>`.
+
+# ImgBot image optimization and SVG minification (#5)
+cd770b893de6b512829230700fdffb2cf32689c2
+
+# Browser-wide rename to Weft (#15). Replace with the squash commit once merged.
+5d6e26b5a1d346f26eb6d4f12b1c67aed6411613

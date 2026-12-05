@@ -6,35 +6,35 @@ budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 pace 0.5
 
-cra://open?url=file://${FIXTURES}/Pages/sounds.html
+weft://open?url=file://${FIXTURES}/Pages/sounds.html
 expect-log loaded file:
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"track(7)"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"track(7)"}
 expect-log "value":"track:playing"
 wait 1
-cra://debug?nowPlaying=state&label=playing
-expect-log Cra nowPlaying\[playing\] .*playing=1
+weft://debug?nowPlaying=state&label=playing
+expect-log Weft nowPlaying\[playing\] .*playing=1
 
-cra://debug?cdp=Runtime.evaluate&params={"returnByValue":true,"expression":"pauseTrack()"}
+weft://debug?cdp=Runtime.evaluate&params={"returnByValue":true,"expression":"pauseTrack()"}
 expect-log "value":"track:paused"
 wait 7
-cra://debug?nowPlaying=state&label=paused
-expect-log Cra nowPlaying\[paused\] .*playing=0
+weft://debug?nowPlaying=state&label=paused
+expect-log Weft nowPlaying\[paused\] .*playing=0
 
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"ding()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"ding()"}
 expect-log "value":"ding:ended"
 wait 4
-cra://debug?nowPlaying=state&label=dinged
-expect-log Cra nowPlaying\[dinged\] .*playing=0
-reject-log Cra nowPlaying\[dinged\] none
+weft://debug?nowPlaying=state&label=dinged
+expect-log Weft nowPlaying\[dinged\] .*playing=0
+reject-log Weft nowPlaying\[dinged\] none
 
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"resumeTrack()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"resumeTrack()"}
 expect-log "value":"track:playing"
 wait 1
-cra://debug?nowPlaying=state&label=resumed
-expect-log Cra nowPlaying\[resumed\] .*playing=1
+weft://debug?nowPlaying=state&label=resumed
+expect-log Weft nowPlaying\[resumed\] .*playing=1
 
 # About 5 s of the track are left, then the 2.5 s wait.
 wait 10
-cra://debug?nowPlaying=state&label=ended
-expect-log Cra nowPlaying\[ended\] none
+weft://debug?nowPlaying=state&label=ended
+expect-log Weft nowPlaying\[ended\] none

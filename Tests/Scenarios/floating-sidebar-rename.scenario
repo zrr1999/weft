@@ -4,31 +4,31 @@
 # when a click needs it; a click on a row doesn't, so the field showed its name selected while the
 # keys went on to the window and its page, and the tab kept its old name.
 requires screen
-# Cra has to come to the front to have a key window; a background test copy never does.
-env CRA_TEST_BACKGROUND=0
+# Weft has to come to the front to have a key window; a background test copy never does.
+env WEFT_TEST_BACKGROUND=0
 budget rss=800 stalls50=20
 pace 0.4
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://debug?windowSize=1280x800
-cra://open?url=${PAGE}?n=pinned
+weft://debug?windowSize=1280x800
+weft://open?url=${PAGE}?n=pinned
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://action/pinTab
+weft://action/pinTab
 wait 1
-cra://action/toggleSidebar
+weft://action/toggleSidebar
 wait 0.5
-cra://debug?activate=1
+weft://debug?activate=1
 wait 1
-cra://debug?keys=page
+weft://debug?keys=page
 expect-log keys page: window,
-cra://debug?floatingSidebar=hold
+weft://debug?floatingSidebar=hold
 wait 1
-cra://debug?snapshot=TabRowView&out=/dev/null
+weft://debug?snapshot=TabRowView&out=/dev/null
 expect-log snapshot: TabRowView at \d+,\d+ size \d+x40
-cra://debug?clickAt=150,254&clicks=2&target=floating
+weft://debug?clickAt=150,254&clicks=2&target=floating
 expect-log sidebar double-click: rename
 wait 0.5
-cra://debug?keys=rename
+weft://debug?keys=rename
 expect-log keys rename: floating sidebar, to NSTextView
 # Still editing: the field didn't end on its own and save the old name.
 reject-log sidebar rename:
-cra://debug?checkStore=1
+weft://debug?checkStore=1

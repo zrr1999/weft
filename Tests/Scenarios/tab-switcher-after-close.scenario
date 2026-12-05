@@ -5,29 +5,29 @@
 # tab-switcher-favorite-close.
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://open?url=${PAGE}?n=1
+weft://open?url=${PAGE}?n=1
 wait 1
-cra://open?url=${PAGE}?n=2
+weft://open?url=${PAGE}?n=2
 wait 1
-cra://open?url=${PAGE}?n=3
+weft://open?url=${PAGE}?n=3
 wait 1
-cra://open?url=${PAGE}?n=4
+weft://open?url=${PAGE}?n=4
 wait 2
-cra://debug?switcher=1
+weft://debug?switcher=1
 expect-log tab switcher: 4 cards: Fixture 4, Fixture 3, Fixture 2, Fixture 1
-cra://dismiss
+weft://dismiss
 wait 1
-cra://action/closeTab
+weft://action/closeTab
 wait 2
-cra://debug?switcher=1
+weft://debug?switcher=1
 expect-log tab switcher: 3 cards: Fixture 3, Fixture 2, Fixture 1
-cra://dismiss
+weft://dismiss
 wait 1
-cra://action/pinTab
+weft://action/pinTab
 wait 1
-cra://action/closeTab
+weft://action/closeTab
 wait 2
-cra://debug?switcher=1
+weft://debug?switcher=1
 expect-log tab switcher: 2 cards: Fixture 2, Fixture 1
 reject-log tab switcher: 2 cards: .*Fixture 3
-cra://dismiss
+weft://dismiss

@@ -9,48 +9,48 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 pace 0.5
 
 # Open the originating sheet tab in Home (Default profile).
-cra://open?url=${LOCALNET}/page.html?n=sheet
+weft://open?url=${LOCALNET}/page.html?n=sheet
 expect-log loaded nas\.local \(HTTP 200\)
 wait 1
-cra://debug?browserWindows=start
-expect-log Cra browser windows start: kind=normal space=Home .*open=\S*n=sheet
+weft://debug?browserWindows=start
+expect-log Weft browser windows start: kind=normal space=Home .*open=\S*n=sheet
 
 # 1. Popup link with HTTP 302 redirect (unmatched initially via percent-encoded query) routes to Work's profile.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${ORIGIN}/redirect?to=%2Fpage.html%3Fn%3Drouted302'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${ORIGIN}/redirect?to=%2Fpage.html%3Fn%3Drouted302'))","userGesture":true}
 expect-log "GET /page\.html\?n=routed302
 wait 2
-cra://debug?currentSpace=after-302
+weft://debug?currentSpace=after-302
 expect-log current space after-302: Work profile=Work$
-cra://debug?browserWindows=after-302
-expect-log Cra browser windows after-302: kind=normal space=Work .*open=\S*n=routed302
+weft://debug?browserWindows=after-302
+expect-log Weft browser windows after-302: kind=normal space=Work .*open=\S*n=routed302
 
 # Home still retains its originating sheet tab.
-cra://action/previousSpace
+weft://action/previousSpace
 wait 1
-cra://debug?browserWindows=back-home-1
-expect-log Cra browser windows back-home-1: kind=normal space=Home .*open=\S*n=sheet
+weft://debug?browserWindows=back-home-1
+expect-log Weft browser windows back-home-1: kind=normal space=Home .*open=\S*n=sheet
 
 # 2. Popup link with JS location.replace (?go=) redirect within grace window routes to Work's profile.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?go=%2Fredirect%3Fto%3D%252Fpage.html%253Fn%253Droutedjs'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?go=%2Fredirect%3Fto%3D%252Fpage.html%253Fn%253Droutedjs'))","userGesture":true}
 expect-log "GET /page\.html\?n=routedjs
 wait 2
-cra://debug?currentSpace=after-js
+weft://debug?currentSpace=after-js
 expect-log current space after-js: Work profile=Work$
-cra://debug?browserWindows=after-js
-expect-log Cra browser windows after-js: kind=normal space=Work .*open=\S*n=routedjs
+weft://debug?browserWindows=after-js
+expect-log Weft browser windows after-js: kind=normal space=Work .*open=\S*n=routedjs
 
 # Home still retains its originating sheet tab.
-cra://action/previousSpace
+weft://action/previousSpace
 wait 1
-cra://debug?browserWindows=back-home-2
-expect-log Cra browser windows back-home-2: kind=normal space=Home .*open=\S*n=sheet
+weft://debug?browserWindows=back-home-2
+expect-log Weft browser windows back-home-2: kind=normal space=Home .*open=\S*n=sheet
 
 # 3. The settled sheet's own navigation to a routed address stays in its tab in Home, as in Arc: Air Traffic
 # Control moves only a tab a link has just opened.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"(location.href='${PAGE}?n=routedsettled','navigated')","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(location.href='${PAGE}?n=routedsettled','navigated')","userGesture":true}
 expect-log "GET /page\.html\?n=routedsettled
 wait 2
-cra://debug?currentSpace=after-settled
+weft://debug?currentSpace=after-settled
 expect-log current space after-settled: Home profile=
-cra://debug?browserWindows=after-settled
-expect-log Cra browser windows after-settled: kind=normal space=Home .*tabs=\[\S*n=routedsettled\] open=\S*n=routedsettled
+weft://debug?browserWindows=after-settled
+expect-log Weft browser windows after-settled: kind=normal space=Home .*tabs=\[\S*n=routedsettled\] open=\S*n=routedsettled

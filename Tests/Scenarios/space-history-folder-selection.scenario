@@ -2,15 +2,15 @@
 fresh
 pace 0.4
 wait 2
-cra://import?source=arc&archive=0&settings=0
+weft://import?source=arc&archive=0&settings=0
 expect-log imported 2 spaces, [0-9]+ tabs
-cra://debug?selectTab=example.com/news
-cra://action/saveSpaceVersion
-cra://action/restoreSpaceVersion
+weft://debug?selectTab=example.com/news
+weft://action/saveSpaceVersion
+weft://action/restoreSpaceVersion
 wait 1
-cra://debug?spaceRecovery=restore
+weft://debug?spaceRecovery=restore
 wait 1
-cra://debug?browserWindows=restored-folder
+weft://debug?browserWindows=restored-folder
 expect-log browser windows restored-folder: .*space=Recovered – Home .*open=https://example\.com/news
-cra://debug?rowPoint=open
+weft://debug?rowPoint=open
 expect-log row point: -?[0-9]+ -?[0-9]+

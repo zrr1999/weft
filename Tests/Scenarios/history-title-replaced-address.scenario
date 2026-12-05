@@ -4,17 +4,17 @@
 # 1035 ms. The visit history saved for the load takes the title, in that order and in the other, as Chromium's history
 # does for the address the page moved to.
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://open?url=${ORIGIN}/app-title.html?n=zqrep%26after=550%26gap=150%26slug=issue-rep%26title=Issue%20rep
+weft://open?url=${ORIGIN}/app-title.html?n=zqrep%26after=550%26gap=150%26slug=issue-rep%26title=Issue%20rep
 wait 1
-cra://open?url=${ORIGIN}/app-title.html?n=zqtf%26after=550%26gap=150%26slug=issue-tf%26first=title%26title=Issue%20tf
+weft://open?url=${ORIGIN}/app-title.html?n=zqtf%26after=550%26gap=150%26slug=issue-tf%26first=title%26title=Issue%20tf
 wait 4
-cra://debug?chromiumHistory=zqrep
+weft://debug?chromiumHistory=zqrep
 expect-log chromium history zqrep: \S*zqrep\S*&at=issue-rep ⟨Issue rep⟩
-cra://debug?chromiumHistory=zqtf
+weft://debug?chromiumHistory=zqtf
 expect-log chromium history zqtf: \S*zqtf\S*&at=issue-tf ⟨Issue tf⟩
-cra://debug?historyEntries=zqrep
+weft://debug?historyEntries=zqrep
 expect-log history entries zqrep: \S*zqrep\S* ⟨Issue rep⟩
 reject-log history entries zqrep: .*⟨Fixture app⟩
-cra://debug?historyEntries=zqtf
+weft://debug?historyEntries=zqtf
 expect-log history entries zqtf: \S*zqtf\S* ⟨Issue tf⟩
 reject-log history entries zqtf: .*⟨Fixture app⟩

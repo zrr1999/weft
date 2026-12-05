@@ -1,12 +1,12 @@
-# Helpers for recording release-note clips from a test copy of Cra. Source it:
+# Helpers for recording release-note clips from a test copy of Weft. Source it:
 #
-#   source scripts/clips/clip.sh      # builds the tools and CraClip.app on first use
-#   reset                             # fresh demo profile, relaunch CraClip, sets WX WY WW WH
+#   source scripts/clips/clip.sh      # builds the tools and WeftClip.app on first use
+#   reset                             # fresh demo profile, relaunch WeftClip, sets WX WY WW WH
 #   guard && rec reorder 6 && glide w:300 m:$((WX+113)),$((WY+676)),800 d m:...,1400 u; waitrec
 #
 # Then encode with the release website's scripts/release-clip.sh (FPS=120 for these recordings).
-# CraClip is a renamed copy of CRA_CLIP_SOURCE (default /Applications/weft.app) (bundle id dk.kildahl.cra.clip) with its
-# own CRA_DATA_DIR, so it never touches the real Cra; drive it with CRA_COMMAND_FILE lines
+# WeftClip is a renamed copy of WEFT_CLIP_SOURCE (default /Applications/weft.app) (bundle id com.zrr1999.weft.clip) with its
+# own WEFT_DATA_DIR, so it never touches the real Weft; drive it with WEFT_COMMAND_FILE lines
 # (`cmd`), plain keys (`key`), ⌘ shortcuts via cliclick, and the pointer via `glide`.
 # Recording uses the real pointer and keyboard. Reserve the screen before starting.
 
@@ -19,24 +19,24 @@ for tool in record glide key keys-up; do
   [[ "$CLIPS/bin/$tool" -nt "$CLIPS_SRC/$tool.swift" ]] || swiftc -O "$CLIPS_SRC/$tool.swift" -o "$CLIPS/bin/$tool" || return 1
 done
 
-APP="$CLIPS/CraClip.app"
+APP="$CLIPS/WeftClip.app"
 if [[ ! -d "$APP" ]]; then
-  ditto "${CRA_CLIP_SOURCE:-/Applications/weft.app}" "$APP" || return 1
+  ditto "${WEFT_CLIP_SOURCE:-/Applications/weft.app}" "$APP" || return 1
   (
-    cd "$APP/Contents" && mv MacOS/Cra MacOS/CraClip
-    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable CraClip" -c "Set :CFBundleIdentifier dk.kildahl.cra.clip" -c "Set :CFBundleName CraClip" Info.plist
+    cd "$APP/Contents" && mv MacOS/Weft MacOS/WeftClip
+    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable WeftClip" -c "Set :CFBundleIdentifier com.zrr1999.weft.clip" -c "Set :CFBundleName WeftClip" Info.plist
     /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" Info.plist 2>/dev/null
     cd Frameworks
-    for h in "Cra Helper"*.app; do
-      n="${h/Cra Helper/CraClip Helper}" && mv "$h" "$n"
+    for h in "Weft Helper"*.app; do
+      n="${h/Weft Helper/WeftClip Helper}" && mv "$h" "$n"
       mv "$n/Contents/MacOS/${h%.app}" "$n/Contents/MacOS/${n%.app}"
       id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$n/Contents/Info.plist")
       /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable ${n%.app}" -c "Set :CFBundleName ${n%.app}" \
-        -c "Set :CFBundleIdentifier ${id/dk.kildahl.cra/dk.kildahl.cra.clip}" "$n/Contents/Info.plist"
+        -c "Set :CFBundleIdentifier ${id/com.zrr1999.weft/com.zrr1999.weft.clip}" "$n/Contents/Info.plist"
     done
   )
   codesign --force --deep -s - "$APP" >/dev/null 2>&1
-  defaults write dk.kildahl.cra.clip SUEnableAutomaticChecks -bool NO
+  defaults write com.zrr1999.weft.clip SUEnableAutomaticChecks -bool NO
 fi
 
 nap() { perl -e "select(undef,undef,undef,$1)"; }
@@ -44,19 +44,19 @@ cmd() { for c in "$@"; do echo "$c" >> "$CLIPS/commands.txt"; done; }
 glide() { "$CLIPS/bin/glide" "$@"; }
 key() { "$CLIPS/bin/key" "$@"; }
 keys_up() { "$CLIPS/bin/keys-up"; }
-clip_pid() { pgrep -f "CraClip.app/Contents/MacOS/CraClip$"; }
+clip_pid() { pgrep -f "WeftClip.app/Contents/MacOS/WeftClip$"; }
 idle() { ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}'; }
 isfront() { [[ "$(osascript -e 'tell application "System Events" to unix id of first process whose frontmost is true')" == "$PID" ]]; }
 
-# Quits CraClip, writes a fresh demo profile and relaunches it; waits $1 s (default 3) for pages.
+# Quits WeftClip, writes a fresh demo profile and relaunches it; waits $1 s (default 3) for pages.
 reset() {
-  osascript -e 'tell application id "dk.kildahl.cra.clip" to quit' >/dev/null 2>&1
+  osascript -e 'tell application id "com.zrr1999.weft.clip" to quit' >/dev/null 2>&1
   for _ in $(seq 1 15); do clip_pid >/dev/null || break; nap 0.5; done
   rm -rf "$CLIPS/data"
   python3 "$CLIPS_SRC/seed-demo.py" "$CLIPS/data" "{{540, 60}, {1100, 700}}" >/dev/null
   : > "$CLIPS/commands.txt"
-  # Clips are framed for the display in use, not the CRA_TEST_SCREEN one test runs use.
-  (env -u CRA_TEST_SCREEN CRA_DATA_DIR="$CLIPS/data" CRA_COMMAND_FILE="$CLIPS/commands.txt" "$APP/Contents/MacOS/CraClip" > "$CLIPS/craclip.log" 2>&1 &)
+  # Clips are framed for the display in use, not the WEFT_TEST_SCREEN one test runs use.
+  (env -u WEFT_TEST_SCREEN WEFT_DATA_DIR="$CLIPS/data" WEFT_COMMAND_FILE="$CLIPS/commands.txt" "$APP/Contents/MacOS/WeftClip" > "$CLIPS/weftclip.log" 2>&1 &)
   nap 5
   PID=$(clip_pid)
   # The largest window is the main one; Chromium's page windows are AX windows too.
@@ -76,8 +76,8 @@ reset() {
   nap "${1:-3}"
 }
 
-# Makes CraClip's main window key and checks it is frontmost before sending input.
-guard() { cmd "cra://action/stop"; nap 0.6; isfront || { echo "CraClip is not frontmost" >&2; return 1; }; }
+# Makes WeftClip's main window key and checks it is frontmost before sending input.
+guard() { cmd "weft://action/stop"; nap 0.6; isfront || { echo "WeftClip is not frontmost" >&2; return 1; }; }
 
 # rec <name> <seconds> [x,y,w,h]: records in the background; follow with waitrec.
 rec() {
@@ -87,5 +87,5 @@ rec() {
 }
 waitrec() { wait $RECPID; keys_up; }
 
-# Quit CraClip when done; it can come to the front on the recording display.
-clip_quit() { osascript -e 'tell application id "dk.kildahl.cra.clip" to quit' >/dev/null 2>&1; }
+# Quit WeftClip when done; it can come to the front on the recording display.
+clip_quit() { osascript -e 'tell application id "com.zrr1999.weft.clip" to quit' >/dev/null 2>&1; }

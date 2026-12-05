@@ -5,27 +5,27 @@
 budget rss=900 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 pace 0.5
-cra://open?url=${PAGE}?n=other-pane
+weft://open?url=${PAGE}?n=other-pane
 wait 1
-cra://open?url=${PAGE}?n=pin
+weft://open?url=${PAGE}?n=pin
 expect-log loaded 127\.0\.0\.1
 wait 1
 # Something only this page holds: a sessionStorage entry and a second history entry.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"(sessionStorage.setItem('kept','yes'),history.pushState({},'','?n=pin-step2'),'held '+history.length)"}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(sessionStorage.setItem('kept','yes'),history.pushState({},'','?n=pin-step2'),'held '+history.length)"}
 expect-log "value":"held 2"
-cra://action/pinTab
+weft://action/pinTab
 wait 1
-cra://action/addSplitView
+weft://action/addSplitView
 expect-log hands its page to its split copy
 wait 2
-cra://commandbar?query=n%3Dother-pane
+weft://commandbar?query=n%3Dother-pane
 wait 1
-cra://debug?commandBarPick=n=other-pane
+weft://debug?commandBarPick=n=other-pane
 expect-log command bar pick n=other-pane: tab
 wait 1
-cra://debug?paneFocus=pin
+weft://debug?paneFocus=pin
 expect-log page focus \S+: selects its pane
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"sessionStorage.getItem('kept')+' '+history.length+' '+location.search","returnByValue":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"sessionStorage.getItem('kept')+' '+history.length+' '+location.search","returnByValue":true}
 expect-log .*"value":"yes 2 \?n=pin-step2"
 reject-log sleeps: its split copy shows the page

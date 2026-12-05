@@ -13,7 +13,7 @@ diff --git a/ui/base/cocoa/secure_password_input.mm b/ui/base/cocoa/secure_passw
  // Used to protect from out-of-order calls to enabling/disabling functions.
  int g_password_input_counter = 0;
  
-+// Cra: whether this process has Secure Input on. It is on while a password
++// Weft: whether this process has Secure Input on. It is on while a password
 +// field holds the lock and the app is active. TN2150 says to turn it off when
 +// the app is deactivated: keys go to another app then, and Secure Input left
 +// on by a background app stops every other app's global shortcuts (GitHub

@@ -69,7 +69,7 @@ Path(args[args.index('--output')+1]).write_bytes(data)
                 self.assertNotEqual(result.returncode,0)
                 self.assertEqual(data,b'existing archive')
 
-    def test_custom_url_never_falls_back_to_cra_release(self):
+    def test_custom_url_never_falls_back_to_weft_release(self):
         url='https://example.com/custom-cef.tar.bz2'
         result,calls,data=self.run_download('fallback',url)
         self.assertNotEqual(result.returncode,0)

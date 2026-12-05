@@ -20,7 +20,7 @@ class PopupServerTests(unittest.TestCase):
             scripts.mkdir()
             (scripts / "ios.sh").symlink_to(Path(__file__).resolve().parents[2] / "scripts/ios.sh")
             runtime = {"identifier": "test", "platform": "iOS", "buildversion": "1", "isAvailable": True}
-            device = {"name": "Cra iPhone 17", "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+            device = {"name": "Weft iPhone 17", "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
                       "isAvailable": True, "udid": "test-device"}
             (root / "simulators.json").write_text(json.dumps({"runtimes": [runtime], "devices": {"test": [device]}}))
             for name, body in {
@@ -31,9 +31,9 @@ class PopupServerTests(unittest.TestCase):
                 program = scripts / name
                 program.write_text("#!/bin/sh\n" + body + "\n")
                 program.chmod(0o755)
-            selectors = ["CraUITests/OnboardingTests/testSimplifiedChineseOnboarding",
-                         "CraUITests/SettingsTests/testSimplifiedChineseSettingsAndWebsiteTitle"]
-            env = {**os.environ, "PATH": str(scripts) + os.pathsep + os.environ["PATH"], "CRA_IOS_SIM": "Cra iPhone 17"}
+            selectors = ["WeftUITests/OnboardingTests/testSimplifiedChineseOnboarding",
+                         "WeftUITests/SettingsTests/testSimplifiedChineseSettingsAndWebsiteTitle"]
+            env = {**os.environ, "PATH": str(scripts) + os.pathsep + os.environ["PATH"], "WEFT_IOS_SIM": "Weft iPhone 17"}
             run = subprocess.run([scripts / "ios.sh", "test", "--no-fixtures", *selectors], env=env,
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)

@@ -127,7 +127,7 @@ def plugin_keys():
             yield metadata["command"][field], manifest
         entry = manifest.parent / metadata["entry"]
         script = entry.read_text()
-        for literal in re.findall(rf"cra\.localize\(({QUOTED})\)", script):
+        for literal in re.findall(rf"weft\.localize\(({QUOTED})\)", script):
             yield json.loads(literal), entry
         # The canonical folder title is also used to recognize pre-localization folders on disk.
         for literal in re.findall(rf"\bfolderTitle:\s*({QUOTED})", script):
@@ -147,7 +147,7 @@ def main():
                         help="also verify the Chinese resources inside a built .app or .appex")
     args = parser.parse_args()
     mac = ROOT / "resources"
-    ios = ROOT / "iOS/Cra/Resources"
+    ios = ROOT / "iOS/Weft/Resources"
     catalogs = {"Localizable": mac / "Localizable.xcstrings",
                 "Installer": mac / "dmg/Installer.xcstrings",
                 "LiveFolderPlugins": mac / "LiveFolderPlugins.xcstrings",
@@ -168,7 +168,7 @@ def main():
             required += [(name, action[k], path)
                          for k in ("UIApplicationShortcutItemTitle", "UIApplicationShortcutItemSubtitle") if k in action]
     required += [("LiveFolderPlugins", key, path) for key, path in plugin_keys()]
-    bindings = ROOT / "Sources/Cra/App/KeyBindings.swift"
+    bindings = ROOT / "Sources/Weft/App/KeyBindings.swift"
     for title in re.findall(rf"KeyAction\(\s*id:\s*{QUOTED},\s*name:\s*({QUOTED})", bindings.read_text()):
         required.append(("Localizable", json.loads(title), bindings.name))
     for directory in args.stringsdata:
@@ -178,7 +178,7 @@ def main():
         if key not in tables[table] and re.search(r"[A-Za-z]", FORMAT.sub("", key)):
             errors.append(f"{origin}: missing {table} translation for {key!r}")
     # AppKit takes plain strings, so the compiler cannot register these labels.
-    for directory in ("Sources/Cra", "iOS/Cra", "iOS/CraShare", "iOS/CraWidgets"):
+    for directory in ("Sources/Weft", "iOS/Weft", "iOS/WeftShare", "iOS/WeftWidgets"):
         for path in (ROOT / directory).rglob("*.swift"):
             source = path.read_text()
             for match in APPKIT_LITERAL.finditer(source):

@@ -35,7 +35,7 @@ class WebFeaturesTests(unittest.TestCase):
     def layout(self, tsv=MAP, checklist="- web feature: passkey with Touch ID. On webauthn.io…\n", header=HEADER):
         root = Path(tempfile.mkdtemp())
         (root / "Tests/Scenarios").mkdir(parents=True)
-        (root / "Tests/Scenarios/upload-picker.scenario").write_text("cra://open?url=${PAGE}\n")
+        (root / "Tests/Scenarios/upload-picker.scenario").write_text("weft://open?url=${PAGE}\n")
         (root / "Tests/web-features.tsv").write_text(tsv)
         (root / "docs").mkdir()
         (root / "docs/release-checklist.md").write_text(checklist)
