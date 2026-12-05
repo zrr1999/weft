@@ -1,4 +1,4 @@
-// Cra's spare page (SparePages): made ahead for the next tab, with no address, and hidden from
+// Weft's spare page (SparePages): made ahead for the next tab, with no address, and hidden from
 // extensions until a tab takes it. The toolbar button opens
 // <page>?n=tabs-<n>-blank-<n>-windows-<n>: every tab chrome.tabs.query reports, those of them with
 // no address (url and pendingUrl empty or about:blank), and every window chrome.windows.getAll does.

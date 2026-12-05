@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local synthetic fixtures for CraUITests: POST/opener pages (PopupTests), a passkey page
+"""Local synthetic fixtures for WeftUITests: POST/opener pages (PopupTests), a passkey page
 (PasskeyTests), a block list and the script it stops (BlockingTests), a plain-http page and one
 to come back to from a refused address (PlainHTTPTests), two pages to swipe Back between
 (PageGestureTests), links and a script redirect to other
@@ -117,8 +117,8 @@ function createPasskey() {
   let answered = false;
   setTimeout(() => { if (!answered) answer.textContent = 'Passkey request still open'; }, 3000);
   navigator.credentials.create({publicKey: {
-    rp: {name: 'Cra fixture', id: location.hostname},
-    user: {id: new Uint8Array(16), name: 'fixture@cra.test', displayName: 'Fixture'},
+    rp: {name: 'Weft fixture', id: location.hostname},
+    user: {id: new Uint8Array(16), name: 'fixture@weft.test', displayName: 'Fixture'},
     challenge: new Uint8Array(32), pubKeyCredParams: [{type: 'public-key', alg: -7}],
     authenticatorSelection: {residentKey: 'required'}, timeout: 60000}})
     .then(() => { answered = true; answer.textContent = 'Passkey created'; },
@@ -175,7 +175,7 @@ function createPasskey() {
             self.image(triangle_png())
         elif url.path == '/plain':
             # A plain-http page (PlainHTTPTests), opened by a domain name: iOS's App Transport
-            # Security lets IP addresses and plain `localhost` through, but not `cra.localhost`.
+            # Security lets IP addresses and plain `localhost` through, but not `weft.localhost`.
             self.page('<title>Plain HTTP Fixture</title><h1>Plain HTTP Fixture</h1>')
         elif url.path == '/themed':
             # A page with a theme-color, long enough to scroll under the status bar (StatusBandTests, #657).
@@ -219,28 +219,28 @@ function createPasskey() {
             # Links to addresses another app handles (ExternalLinkTests). The simulator has no Mail
             # or Phone app, so mailto: and tel: find no app; Messages takes sms:.
             self.page('<title>Scheme Links</title><h1>Scheme Links</h1>'
-                      '<p><a href="mailto:fixture@cra.test">Write an email</a></p>'
+                      '<p><a href="mailto:fixture@weft.test">Write an email</a></p>'
                       '<p><a href="tel:+4512345678">Call the fixture</a></p>'
                       '<p><a href="sms:+4512345678">Text the fixture</a></p>')
         elif url.path == '/scheme-redirect':
             # A script sends the page to a mailto: address with no tap.
             self.page('<title>Scheme Redirect</title><h1>Scheme Redirect</h1>'
-                      "<script>setTimeout(() => { location.href = 'mailto:fixture@cra.test'; }, 300);</script>")
-        elif url.path == '/cra-570/list.txt':
+                      "<script>setTimeout(() => { location.href = 'mailto:fixture@weft.test'; }, 300);</script>")
+        elif url.path == '/weft-570/list.txt':
             # A block list in Adblock Plus syntax (BlockingTests, #570): a path rule for a script on
-            # a host no list has, a hiding rule, and a scriptlet Cra can't run.
-            self.text('[Adblock Plus 2.0]\n! Title: Cra test list 570\n'
-                      '/cra-570-ads/loader.js$script\n##.cra-570-banner\ncra.localhost##+js(nowoif)\n')
-        elif url.path == '/cra-570/page':
-            # A page asking for that script from cra.localhost (the loopback by another name); its
+            # a host no list has, a hiding rule, and a scriptlet Weft can't run.
+            self.text('[Adblock Plus 2.0]\n! Title: Weft test list 570\n'
+                      '/weft-570-ads/loader.js$script\n##.weft-570-banner\nweft.localhost##+js(nowoif)\n')
+        elif url.path == '/weft-570/page':
+            # A page asking for that script from weft.localhost (the loopback by another name); its
             # title says whether the script loaded or was stopped.
-            script = f'http://cra.localhost:{self.server.server_port}/cra-570-ads/loader.js'
+            script = f'http://weft.localhost:{self.server.server_port}/weft-570-ads/loader.js'
             self.page('<title>waiting</title><h1>Path rule</h1>'
                       f'<script src="{script}" onload="document.title=\'loader-ran\'" '
                       'onerror="document.title=\'loader-stopped\'"></script>')
-        elif url.path == '/cra-570-ads/loader.js':
+        elif url.path == '/weft-570-ads/loader.js':
             # What that path rule stops; let through, it loads.
-            self.text('window.craLoaderRan = true;\n', 'text/javascript')
+            self.text('window.weftLoaderRan = true;\n', 'text/javascript')
         elif url.path == '/untrusted':
             self.page('<title>Untrusted Fixture</title><h1>Untrusted Fixture</h1>')
         elif url.path == '/checkout':

@@ -1,12 +1,12 @@
 import Foundation
 
 /// GitHub #91: the performance recorder on a real main run loop, with its files in a temporary
-/// folder. Stalls are made the way Cra makes them (work blocking the main queue), and the hang
+/// folder. Stalls are made the way Weft makes them (work blocking the main queue), and the hang
 /// file's stack comes from the real /usr/bin/sample.
 @main
 enum PerfTests {
     private static var checks = 0
-    private static let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-perf-tests-\(getpid())")
+    private static let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-perf-tests-\(getpid())")
 
     @MainActor
     static func main() {
@@ -15,7 +15,7 @@ enum PerfTests {
         stallsAreRecordedWithTheirBreadcrumbs()
         aHangIsWrittenWhileItLastsWithItsStack()
         aSessionThatNeverQuitIsAbnormalNextLaunch()
-        aSecondCraWritesNothing()
+        aSecondWeftWritesNothing()
         recordingOffStopsSamplingAndWriting()
         theFacadeWaitsForTheRecorderAndTimesWork()
         aSlowLaunchIsAStallButNotAFreeze()
@@ -37,10 +37,10 @@ enum PerfTests {
     }
 
     @MainActor static func start(_ c: PerfRecorder.Config, owner: Bool = true, recording: Bool = true) {
-        PerfRecorder.configure(owner: owner, recording: recording, config: c, craVersion: "test", chromiumVersion: "0", onboarding: false)
+        PerfRecorder.configure(owner: owner, recording: recording, config: c, weftVersion: "test", chromiumVersion: "0", onboarding: false)
     }
 
-    /// Runs the main run loop, as Cra's does, for `seconds`.
+    /// Runs the main run loop, as Weft's does, for `seconds`.
     static func spin(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 
     @MainActor static func report() -> PerfReport? {
@@ -79,7 +79,7 @@ enum PerfTests {
         spin(0.3)
         var stallEnded = Date.distantPast
         DispatchQueue.main.async {
-            Perf.mark("cra://debug?stall=500")
+            Perf.mark("weft://debug?stall=500")
             usleep(500_000)
             stallEnded = Date()
         }
@@ -92,14 +92,14 @@ enum PerfTests {
         expect(r.mainThread.recent.allSatisfy { $0.mode != "launch" }, "a quick start is no stall")
         let first = r.mainThread.recent.first
         expect(first.map { $0.ms >= 500 && $0.ms < 900 } == true, "the injected 500 ms stall measured as such (\(first?.ms ?? 0))")
-        expect(first?.marks == ["cra://debug"], "with its breadcrumb, cut before the query (\(first?.marks ?? []))")
+        expect(first?.marks == ["weft://debug"], "with its breadcrumb, cut before the query (\(first?.marks ?? []))")
         expect(first?.mode == "default" && first?.freeze == true, "in the default mode: a freeze")
         // Read back from the file, which keeps dates to the second.
         let file = (try? PerfReport.encoder().encode(r)).flatMap { try? PerfReport.decoder.decode(PerfReport.self, from: $0) }
         let drift = file.flatMap { f in f.mainThread.recent.first.map { f.session.startedAt.addingTimeInterval($0.at).timeIntervalSince(stallEnded) } } ?? 99
         expect(abs(drift) < 0.1, "startedAt + at in perf.json is the wall time the stall ended (off by \(drift) s)")
         expect(r.session.uptimeSeconds >= 2 && r.session.uptimeSeconds < 60 && r.session.asleepSeconds < 1,
-               "uptime from Cra's start on the same clock (\(r.session.uptimeSeconds) s)")
+               "uptime from Weft's start on the same clock (\(r.session.uptimeSeconds) s)")
         expect(r.mainThread.passes.count > 2 && r.mainThread.passes.maxMs >= 500, "every pass in the histogram")
         expect(r.processes.contains { $0.kind == .browser && $0.count == 1 && $0.footprintBytes > 0 }, "libproc read this process")
         expect(r.system?.memoryPressure != nil && r.system?.thermalState.isEmpty == false, "the Mac sampled")
@@ -195,11 +195,11 @@ enum PerfTests {
     }
 
     // promise: #91
-    @MainActor static func aSecondCraWritesNothing() {
+    @MainActor static func aSecondWeftWritesNothing() {
         let c = config("second")
         start(c, owner: false)
         spin(0.8)
-        expect(PerfRecorder.shared?.writesFiles == false, "a Cra that doesn't own the data folder records in memory only")
+        expect(PerfRecorder.shared?.writesFiles == false, "a Weft that doesn't own the data folder records in memory only")
         expect(!FileManager.default.fileExists(atPath: c.folder.path), "and makes no folder, no marker, no files")
         PerfRecorder.quit()
         expect(!FileManager.default.fileExists(atPath: c.folder.path), "not even when it quits")

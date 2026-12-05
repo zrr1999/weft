@@ -9,13 +9,13 @@ mkdir -p "$app/MacOS" "$app/Resources"
 scripts/compile-localizations.sh "$app/Resources"
 cp resources/Info.plist "$app/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleExecutable LocalizationTests' "$app/Info.plist"
-core=Packages/CraCore/Sources/CraCore
-source scripts/harness-cracore.sh
-xcrun swiftc -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
-  "${CRACORE[@]}" \
+core=Packages/WeftCore/Sources/WeftCore
+source scripts/harness-weftcore.sh
+xcrun swiftc -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
+  "${WEFTCORE[@]}" \
   "$core"/Mobile/{MobileBrowseForMe,MobileOnboarding,MobileSummary}.swift Tests/InterfaceLocalizationTests.swift \
   -o "$app/MacOS/LocalizationTests"
 for language in zh-Hans en fr; do
   "$app/MacOS/LocalizationTests" -AppleLanguages "($language)" -AppleLocale de_DE "$language"
 done
-[ -z "${CRA_TEST_KEEP:-}" ] || cp "$app/MacOS/LocalizationTests" "$CRA_TEST_KEEP/"
+[ -z "${WEFT_TEST_KEEP:-}" ] || cp "$app/MacOS/LocalizationTests" "$WEFT_TEST_KEEP/"

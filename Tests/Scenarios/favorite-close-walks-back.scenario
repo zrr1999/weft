@@ -5,34 +5,34 @@
 # SidebarStore's per-window ShownTabs and skips Favorites closed with ⌘W (favoritesClosedWithCmdW, as ⌃Tab does, #784).
 budget rss=900 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
-cra://open?url=${PAGE}?n=fav1
+weft://open?url=${PAGE}?n=fav1
 expect-log n=fav1 HTTP
 wait 1
-cra://action/favoriteTab
+weft://action/favoriteTab
 wait 1
-cra://open?url=${PAGE}?n=fav2
+weft://open?url=${PAGE}?n=fav2
 expect-log n=fav2 HTTP
 wait 1
-cra://action/favoriteTab
+weft://action/favoriteTab
 wait 1
-cra://open?url=${PAGE}?n=fav3
+weft://open?url=${PAGE}?n=fav3
 expect-log n=fav3 HTTP
 wait 1
-cra://action/favoriteTab
+weft://action/favoriteTab
 wait 1
-cra://debug?selectedTab=start
+weft://debug?selectedTab=start
 expect-log selected tab start: \S+n=fav3$
-cra://action/closeTab
+weft://action/closeTab
 expect-log close tab: favorite deselected, its page kept
 wait 1
-cra://debug?selectedTab=first
+weft://debug?selectedTab=first
 expect-log selected tab first: \S+n=fav2$
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?selectedTab=second
+weft://debug?selectedTab=second
 expect-log selected tab second: \S+n=fav1$
 reject-log selected tab second: \S+n=fav3$
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?selectedTab=third
+weft://debug?selectedTab=third
 expect-log selected tab third: none$

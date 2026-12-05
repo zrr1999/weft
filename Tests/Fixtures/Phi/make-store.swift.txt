@@ -52,8 +52,8 @@ split.secondaryUrl = URL(string: "https://calendar.google.com/"); split.secondar
 let renamed = row("GitHub · Where software is built", "https://github.com/", 2, 3, space: "S-HOME", profile: "Default")
 renamed.overrideTitle = "Code"
 let local = row("Settings", "chrome://settings/", 2, 4, space: "S-HOME", profile: "Default")
-let craRow = row("Cra Settings", "cra://settings", 2, 5, space: "S-HOME", profile: "Default")
-hr.children = [b2, f1, split, renamed, local, craRow]; for c in hr.children { c.parent = hr }
+let weftRow = row("Weft Settings", "weft://settings", 2, 5, space: "S-HOME", profile: "Default")
+hr.children = [b2, f1, split, renamed, local, weftRow]; for c in hr.children { c.parent = hr }
 f1.children = [b1, f2]; b1.parent = f1; f2.parent = f1
 f2.children = [b3]; b3.parent = f2
 
@@ -68,7 +68,7 @@ let a1 = row("Agent page", "https://example.com/agent", 2, 0, space: "S-AGENT", 
 _ = row("YouTube", "https://www.youtube.com/", 1, 1, space: "S-HOME", profile: "Default")
 _ = row("Gmail", "https://mail.google.com/mail/u/0/", 1, 0, space: "S-HOME", profile: "Default")
 _ = row("Slack", "https://app.slack.com/", 1, 0, space: "S-WORK", profile: "Profile 1")
-_ = row("Downloads", "cra://downloads", 1, 1, space: "S-WORK", profile: "Profile 1")
+_ = row("Downloads", "weft://downloads", 1, 1, space: "S-WORK", profile: "Profile 1")
 _ = row("Profile fav", "https://profile.example/", 1, 0, profile: "Default")
 _ = row("Work profile fav", "https://work-profile.example/", 1, 0, profile: "Profile 1")
 _ = row("App fav", "https://app.example/", 1, 0)

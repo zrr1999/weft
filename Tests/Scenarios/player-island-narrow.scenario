@@ -8,37 +8,37 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 seed windows.json {"sidebarWidth": 210}
 pace 0.5
 
-cra://open?url=${ORIGIN}/now-playing.html
+weft://open?url=${ORIGIN}/now-playing.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"play()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"play()"}
 expect-log "value":"song:playing"
-cra://open?url=${PAGE}?n=other
+weft://open?url=${PAGE}?n=other
 expect-log GET /page\.html\?n=other
 wait 3
 
-cra://debug?nowPlaying=open&label=open
+weft://debug?nowPlaying=open&label=open
 wait 1
-cra://debug?nowPlaying=state&label=narrow
-expect-log Cra nowPlaying\[narrow\] card island h=138 open=1 line="Slow Tides.{2}Harbour Lights" .* layout=beside/40/pip-under
-reject-log Cra nowPlaying\[narrow\] card .* glass
-cra://debug?nowPlaying=fold&label=fold
+weft://debug?nowPlaying=state&label=narrow
+expect-log Weft nowPlaying\[narrow\] card island h=138 open=1 line="Slow Tides.{2}Harbour Lights" .* layout=beside/40/pip-under
+reject-log Weft nowPlaying\[narrow\] card .* glass
+weft://debug?nowPlaying=fold&label=fold
 
-cra://debug?translucentSidebar=on
+weft://debug?translucentSidebar=on
 wait 1
-cra://debug?nowPlaying=state&label=glass
-expect-log Cra nowPlaying\[glass\] tint=theme fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
-expect-log Cra nowPlaying\[glass\] card island h=30 open=0 .* fill=#[0-9A-F]{6} glass times=.* layout=beside/40/pip-under
+weft://debug?nowPlaying=state&label=glass
+expect-log Weft nowPlaying\[glass\] tint=theme fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
+expect-log Weft nowPlaying\[glass\] card island h=30 open=0 .* fill=#[0-9A-F]{6} glass times=.* layout=beside/40/pip-under
 
-cra://debug?nowPlayingTint=arc
+weft://debug?nowPlayingTint=arc
 wait 1
-cra://debug?nowPlaying=state&label=arcglass
-expect-log Cra nowPlaying\[arcglass\] tint=arc fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
-expect-log Cra nowPlaying\[arcglass\] card island h=30 open=0 .* glass times=
-cra://debug?nowPlayingTint=theme
+weft://debug?nowPlaying=state&label=arcglass
+expect-log Weft nowPlaying\[arcglass\] tint=arc fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
+expect-log Weft nowPlaying\[arcglass\] card island h=30 open=0 .* glass times=
+weft://debug?nowPlayingTint=theme
 
-cra://debug?translucentSidebar=off
+weft://debug?translucentSidebar=off
 wait 1
-cra://debug?nowPlaying=state&label=opaque
-expect-log Cra nowPlaying\[opaque\] tint=theme fill=#[0-9A-F]{6}$
-reject-log Cra nowPlaying\[opaque\] card .* glass
+weft://debug?nowPlaying=state&label=opaque
+expect-log Weft nowPlaying\[opaque\] tint=theme fill=#[0-9A-F]{6}$
+reject-log Weft nowPlaying\[opaque\] card .* glass

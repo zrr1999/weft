@@ -1,16 +1,16 @@
-# Developing Cra
+# Developing Weft
 
 Notes for working on the code. How to send a change is in
 [CONTRIBUTING.md](../CONTRIBUTING.md); user-facing docs live in the help centre at
-[crabrowser.app/help](https://crabrowser.app/help).
+[the weft README](../README.md).
 
 ## Build
 
     scripts/build.sh          # fetches the engine on first run, builds build/weft.app
     scripts/build.sh debug    # debug build
     scripts/run.sh            # build if needed, then open; --rebuild [debug] forces a build
-    scripts/dev.sh            # dev loop: debug CraDev.app, rebuilds + relaunches on save (~4 s)
-    scripts/dev.sh --once     # build and launch CraDev.app once, logs in this terminal
+    scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save (~4 s)
+    scripts/dev.sh --once     # build and launch WeftDev.app once, logs in this terminal
 
 `just` lists all of the scripts below with what each does (`brew install just`; the
 [justfile](../justfile) is one recipe per script). A recipe passes its arguments on, so
@@ -20,26 +20,26 @@ you.
 Requirements: macOS 14+ on Apple silicon, Xcode 16+, about 1 GB of disk for the engine and the
 build products. The macOS app runs natively on Apple silicon.
 
-Cra runs on Chrome's own framework with a thin layer of Cra's code built into it: the engine
+Weft runs on Chrome's own framework with a thin layer of Weft's code built into it: the engine
 ([chromium-engine.md](chromium-engine.md)). `scripts/fetch-engine.sh` pins its version and downloads it into
 `vendor/engine` (not committed), from an `engine-*` release that `scripts/publish-engine.sh` publishes.
 `scripts/build-chromium.sh` builds it from a Chrome stable tag (~45 GB, 2–4 h) with the layer and the
-Cra and ungoogled-chromium patches in `engine/chromium`. `apply.sh` rebuilds each affected file from
+Weft and ungoogled-chromium patches in `engine/chromium`. `apply.sh` rebuilds each affected file from
 Chrome's original copy, so it can also run on a previously patched tree.
-`CRA_ENGINE_OUT=<out dir> scripts/build.sh` builds the app on such a local build. `scripts/check-engine-update.sh`
+`WEFT_ENGINE_OUT=<out dir> scripts/build.sh` builds the app on such a local build. `scripts/check-engine-update.sh`
 says when the engine lacks a security fix Chrome stable has shipped (each CVE in Chrome's release posts, traced
 through Chromium's commits) or stable is newer; a release needs every fix.
 
-`CRA_ENGINE=cef scripts/build.sh` still builds on CEF: `scripts/fetch-cef.sh` downloads Cra's CEF build
+`WEFT_ENGINE=cef scripts/build.sh` still builds on CEF: `scripts/fetch-cef.sh` downloads Weft's CEF build
 (`scripts/build-cef.sh`, `scripts/cef-patches`, published by `scripts/publish-cef.sh`) into `vendor/cef`, and
-`Sources/CraCEF/CraCEF.mm` is the bridge.
+`Sources/WeftCEF/WeftCEF.mm` is the bridge.
 
 ## Interface localization
 
 Edit the Apple String Catalogs in Xcode. Mac, iPhone, the widget and the share extension
 use `resources/Localizable.xcstrings`. The Mac’s bundled plugins use
 `resources/LiveFolderPlugins.xcstrings`. Each app has its own `InfoPlist.xcstrings`
-for system prompts. Siri phrases belong in `iOS/Cra/Resources/AppShortcuts.xcstrings`.
+for system prompts. Siri phrases belong in `iOS/Weft/Resources/AppShortcuts.xcstrings`.
 
 Write complete English source messages and supply reviewed Simplified Chinese in the same
 change. Use SwiftUI localizable literals, `String(localized:)` for native control labels,
@@ -50,7 +50,7 @@ shared catalog marked **Manually Managed** so an iOS build can’t mark them sta
 To import keys emitted by the Mac build, run the native catalog sync from the repository root.
 
 ```sh
-CRA_LOCALIZATION_DIR="$PWD/build/mac-strings" scripts/build.sh debug
+WEFT_LOCALIZATION_DIR="$PWD/build/mac-strings" scripts/build.sh debug
 find build/mac-strings -name '*.stringsdata' -exec xcrun xcstringstool sync \
   resources/Localizable.xcstrings --skip-marking-strings-stale --stringsdata {} +
 ```
@@ -65,20 +65,20 @@ describes the editor and plural variations.
 
 ## Layout
 
-- `Sources/Cra` — the app: `App` (delegate, key bindings), `Services` (sidebar store,
+- `Sources/Weft` — the app: `App` (delegate, key bindings), `Services` (sidebar store,
   persistence, import, updates, extensions, live folders), `UI` (sidebar, command bar, split
   view, windows, settings, onboarding)
-- `Sources/CraCEF` — the bridge's header (`include/CraCEF.h`), which Swift sees; on the engine it is
-  implemented inside Chrome's framework (`engine/chromium/cra`), on CEF by `CraCEF.mm`
+- `Sources/WeftCEF` — the bridge's header (`include/WeftCEF.h`), which Swift sees; on the engine it is
+  implemented inside Chrome's framework (`engine/chromium/weft`), on CEF by `WeftCEF.mm`
 - `engine/chromium` — the engine's layer, Chrome hooks, patches and branding
-- `Sources/CraHelper` — CEF's Chromium subprocess (the engine has Chrome's own helpers)
-- `Sources/Cra/Services/WebKit` — the WebKit page that DRM services open in
+- `Sources/WeftHelper` — CEF's Chromium subprocess (the engine has Chrome's own helpers)
+- `Sources/Weft/Services/WebKit` — the WebKit page that DRM services open in
   ([protected-media.md](protected-media.md))
 - `iOS/` — the iPhone app (UIKit on WebKit, matching Arc Search), its widgets, share
   extension and UI tests; [ios.md](ios.md) has its layout and `scripts/ios.sh`
-- `Packages/CraCore` — models and decisions with no AppKit or Chromium (the sidebar model,
+- `Packages/WeftCore` — models and decisions with no AppKit or Chromium (the sidebar model,
   settings and the other data-folder files, Air Traffic Control, live folder data, key chords,
-  space themes, Arc theme import, the favorites grid), visible in every `Sources/Cra` file.
+  space themes, Arc theme import, the favorites grid), visible in every `Sources/Weft` file.
   The layer rules are in [AGENTS.md](../AGENTS.md)
 - `Tests/` — the harnesses that compile production files against fakes, and the smoke test
 - `resources/` — app icon, brand PNGs, the ad and tracker blocklist with its licence notices
@@ -87,59 +87,59 @@ describes the editor and plural variations.
 - `docs/release.md` — signing, notarization and the release workflow
 - `vendor/engine` — the engine (fetched, not committed); `vendor/cef` for CEF builds
 
-Data lives in `~/Library/Application Support/Cra`: the sidebar and archive as JSON,
+Data lives in `~/Library/Application Support/Weft`: the sidebar and archive as JSON,
 `keybindings.json`, each tab's back and forward list in `PageHistory/`, cached favicons, the logs
 and a Chromium profile folder. Delete it to
 start over.
 
 Settings ▸ General ▸ Sync keeps `sidebar.json`, `settings.json` (minus each Mac's own fields,
 `AppSettings.forSync`) and `keybindings.json` the same on the user's Macs, through iCloud
-(`Documents/Cra` in the app's iCloud Documents container; docs/release.md says how the signed
+(`Documents/Weft` in the app's iCloud Documents container; docs/release.md says how the signed
 build gets the entitlement) or through a folder a file provider syncs: `SettingsSyncService`
-writes them with a `manifest.json` into a `Cra` folder there and applies a newer bundle another
-Mac wrote (`SettingsSync` in CraCore decides). A file still downloading is waited for; files
+writes them with a `manifest.json` into a `Weft` folder there and applies a newer bundle another
+Mac wrote (`SettingsSync` in WeftCore decides). A file still downloading is waited for; files
 from different writes (hashes that don't match the manifest, #378) are waited for one to two
 minutes (`SyncMixWait`), then the Mac writes a whole bundle again; a file the manifest names that
 is gone with no placeholder is put right the same way, after one minute on the Mac that wrote the
 manifest and ten on another. A Mac that hasn't synced in the folder yet never writes over another
-Mac's bundle: it waits for that Mac, then asks. A newer Cra's bundle is never written over. Each
+Mac's bundle: it waits for that Mac, then asks. A newer Weft's bundle is never written over. Each
 bundle's manifest names the bundles its Mac had written or applied, newest first (`parentIDs`); a
 Mac that has one of them (`sync-history.json`, the last eight written or applied, `SyncHistory`)
-merges the bundle with what changed here since the newest it has (`SidebarMerge` in CraCore: a tab closed on either Mac stays
+merges the bundle with what changed here since the newest it has (`SidebarMerge` in WeftCore: a tab closed on either Mac stays
 closed, a tab opened on either is on both, an item both changed takes the other Mac's) and writes
-the merge back. A bundle from an older Cra, or from one too far back, is applied whole. Existing Easels files stay in place. When a Mac
+the merge back. A bundle from an older Weft, or from one too far back, is applied whole. Existing Easels files stay in place. When a Mac
 updates an existing bundle, it carries the board index and adds one snapshot ID to its ancestry. An offline
 older Mac can then merge edits from any sidebar snapshot it saw. The next write by a board-capable Mac
 replaces that ancestry with its own. Fresh exports contain only the sidebar, settings, shortcuts and their manifest.
 
 The iPhone pins into a Space without writing the bundle: each phone keeps its own `phone-pins-<device>.json` in the
-folder, requests to pin or unpin (`PhonePins` in CraCore, #829). A Mac whose sidebar holds the folder's latest carries
+folder, requests to pin or unpin (`PhonePins` in WeftCore, #829). A Mac whose sidebar holds the folder's latest carries
 out the requests it hasn't handled at each look (`PhonePins.plan`, `SidebarStore.applyPhonePins`), remembers them in
 `sync.json` and lists them in its next manifest (`phonePins`), written at once when the folder's manifest doesn't list
 them yet. A pinned tab takes the request's id, so two Macs that carry out the same request make one tab.
-`cra://debug?sync=<label>` logs what the last look found. `sync.json` in the data
+`weft://debug?sync=<label>` logs what the last look found. `sync.json` in the data
 folder holds the location, the last bundle written or applied and the phone requests handled. To try it on one Mac, run a second instance on another
-`CRA_DATA_DIR` with `CRA_SYNC_DEVICE=<name>` (a Mac is known in the folder by a hash of its
+`WEFT_DATA_DIR` with `WEFT_SYNC_DEVICE=<name>` (a Mac is known in the folder by a hash of its
 hardware UUID and the macOS user, which two instances run by one user share; two users of one Mac are two Macs);
-`CRA_SYNC_ICLOUD_DIR=<folder>` makes both treat that folder as the iCloud container.
+`WEFT_SYNC_ICLOUD_DIR=<folder>` makes both treat that folder as the iCloud container.
 
-`cra.log` is Cra's own log: each tab's page opening, showing, loading, failing to load (with
+`weft.log` is Weft's own log: each tab's page opening, showing, loading, failing to load (with
 the net error and the extension that set the proxy) and closing, and three seconds after a tab
 comes on screen and its page has loaded, what the page holds (`blank`, `visibility`, element
 and body child counts, `painted` for a first contentful paint, `frameRate` for the animation
-frames it got in half a second, `video` for the first video's dropped/total frames) and where Cra put it (view size, `window=covered` when another
+frames it got in half a second, `video` for the first video's dropped/total frames) and where Weft put it (view size, `window=covered` when another
 window hides it, `display=` the refresh rate of the display it is on). A visible page with
 `frameRate=0` was never asked to draw; frames without `painted` never reached the screen. `chromium.log` holds Chromium's warnings,
 failed page loads and crashed renderers. Each launch keeps the last one's as `*.previous.log`.
 Logs name sites by host only. Help ▸ Export Diagnostics… zips both with the GPU report,
 the displays and their refresh rates, whether Stage Manager is on, the on-screen pages' state, settings, extensions and the last week's crash reports, with
-addresses cut to their host; `cra://debug?exportDiagnostics=<path>` does the same without
+addresses cut to their host; `weft://debug?exportDiagnostics=<path>` does the same without
 the save panel.
 
 ## Tests
 
     scripts/test.sh                  # everything below except the smoke test, in seconds
-    scripts/test.sh core             # only Packages/CraCore
+    scripts/test.sh core             # only Packages/WeftCore
     scripts/test-folder-glyph.sh      # folder emblems: layer projection, colors and Retina resolution
     Tests/smoke-launch.sh            # launches build/weft.app three times, about 30 s
     scripts/scenario.sh all          # user journeys in build/weft.app, about 6 minutes
@@ -157,23 +157,23 @@ The Apple jobs run the coverage gates, build the macOS arm64 app and iPhone simu
 and run a launch smoke test and a browser scenario. Documentation-only changes skip the
 Apple jobs on pull requests and pushes. The merge queue tests the combined tree.
 
-A harness that needs CraCore sources `scripts/harness-cracore.sh` and puts `"${CRACORE[@]}"` on
-its `swiftc` line instead of CraCore's files. CraCore is then built once as a library, with the
-harness's `CRA_TEST_SWIFTC_FLAGS`, and kept in `build/harness-cracore/` until its sources, those
-flags or the compiler change. Compiling CraCore's 370 files inside each harness took most of CI's
+A harness that needs WeftCore sources `scripts/harness-weftcore.sh` and puts `"${WEFTCORE[@]}"` on
+its `swiftc` line instead of WeftCore's files. WeftCore is then built once as a library, with the
+harness's `WEFT_TEST_SWIFTC_FLAGS`, and kept in `build/harness-weftcore/` until its sources, those
+flags or the compiler change. Compiling WeftCore's 370 files inside each harness took most of CI's
 time, on one core.
 
-- `Packages/CraCore` (`swift test --package-path Packages/CraCore`): a package of its own, so
+- `Packages/WeftCore` (`swift test --package-path Packages/WeftCore`): a package of its own, so
   its tests build without `vendor/cef`. Code that decides something without a window or a
   page belongs here, with a test: a layout rule, a mapping from Arc's or Chromium's files,
   a policy. Expected values for anything copied from Arc come from Arc's measurements in
   `docs/arc-reverse-engineering.md`; fixtures hold Arc's own JSON, trimmed to what is read.
-  `Fixtures/Model` holds data-folder files, current and older shapes, each with what Cra
+  `Fixtures/Model` holds data-folder files, current and older shapes, each with what Weft
   saved after loading it (recorded before the model moved here, #51).
 - `Tests/test-browser-manager.sh`, `scripts/test-floating-sidebar.sh`,
   `scripts/test-extension-popup-candidate.sh`, `scripts/test-extension-state.sh`: compile a
   few production files with `swiftc` against fakes (`Tests/BrowserManagerSupport` stands in
-  for CraCEF and the rest of the app). When the manager calls something new from the app, add
+  for WeftCEF and the rest of the app). When the manager calls something new from the app, add
   a stub to `AppServices.swift`.
 - `scripts/test-site-icons.sh`: `SiteIconLoader` and `FaviconCache` against an HTTP server on
   127.0.0.1: a site that never answers, a dropped connection, redirects, the candidate limit, an
@@ -198,13 +198,13 @@ time, on one core.
 - `scripts/test-filter-group-card.sh`: opens and closes a filter group using its accessibility button and checks the visible rows and selected count. The harness accepts the standard coverage flags.
 - `scripts/test-dns-provider-menu.sh`: hosts the DNS over HTTPS popup in AppKit and checks
   the selection binding, provider endpoint tooltips and managed (disabled) state. Runs from
-  `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP` for coverage.
+  `scripts/test.sh` and accepts `WEFT_TEST_SWIFTC_FLAGS` and `WEFT_TEST_KEEP` for coverage.
 - `scripts/test-policies.sh`: the decisions pulled out of the window controllers
   (`ExtensionLaunch`, `DevToolsToggle`, `FeatureFlags`).
 - `scripts/test-skipped-list.sh`: the import window's skipped list (`SkippedList`) off screen: 8,500
   rows open in under 2 s, built as they scroll in, and the list is as tall as its rows up to 280 pt.
 - `scripts/test-content-blocker.sh`: the engine's ad and tracker matching
-  (`Sources/CraCEF/CraContentBlocker.h`) on Cra's own list, through a C shim: sites' own hosts
+  (`Sources/WeftCEF/WeftContentBlocker.h`) on Weft's own list, through a C shim: sites' own hosts
   stay first party, and what a site needs to load isn't on the list (Reddit, #586).
 - `scripts/test-webkit-stores.sh`: `WebKitStores` in a process where nothing has started WebKit
   yet, as at launch: a deleted profile's WebKit data goes without crashing.
@@ -252,7 +252,7 @@ time, on one core.
   Core Animation tiles, with no window-sized backing store, and shows the grain the drawn view did at 1x and 2x.
 - `scripts/test-music-notes.sh`: the production note sprites over fixed white and black backgrounds
   at 1x and 2x, checking light-theme contrast and the dark-theme tint without CEF or a visible window.
-- `scripts/test-live-folder-plugins.sh`: the real `CraPluginHost` (sandboxed JavaScriptCore) and
+- `scripts/test-live-folder-plugins.sh`: the real `WeftPluginHost` (sandboxed JavaScriptCore) and
   the bundled GitHub, GitLab and Jira providers in `resources/live-folder-plugins`, through
   `LiveFolderPluginProcess` with made-up session responses: permissions, timeouts, and each
   provider's parsing and sign-in cases (`Tests/LiveFolderProviderTests.swift`).
@@ -276,38 +276,38 @@ time, on one core.
   `scripts/test.sh` (about 7 minutes a build a round). How to read them: [speed.md](speed.md).
 - `python3 Tests/test_cef_download.py`: offline checks for direct downloads, API fallback,
   checksum and metadata failures, and custom URLs; included in `scripts/test.sh`.
-- `scripts/lint.py`: Cra's own rules (testing.md), checked by `scripts/test.sh`.
+- `scripts/lint.py`: Weft's own rules (testing.md), checked by `scripts/test.sh`.
 - `Tests/smoke-launch.sh [app]`: starts the app on a throwaway data folder with no pages,
   with a page opened, then with it restored, and quits it like ⌘Q after a settings write.
   It fails on a crash, a hang, an error exit or a new crash report, which is how a `CHECK`
-  inside Chromium shows up. Its own data folder lets it run next to your daily Cra.
+  inside Chromium shows up. Its own data folder lets it run next to your daily Weft.
 
 What none of these see: compositing (the sidebar blur), fullscreen spaces, and how real sites
 behave. Check those by hand, and say how in the PR.
 
-Scenario hooks for a command file (`cra://debug?…`): `checkStore=1` logs a fault per broken
+Scenario hooks for a command file (`weft://debug?…`): `checkStore=1` logs a fault per broken
 sidebar link, `pageJS=<js>` runs script in the focused page, `installExtension=<folder>` and
 `removeExtension=<id>`, `extensionAction=<id>`, `sidePanelJS=<js>` (the value in the extension side panel's
-page, to cra.log), `fullscreen=1|0`, `appActive=1|0` (the sidebar drawn as if
-Cra were in front or behind, e.g. the download bin's dimming), `windowSize=1280x800`,
+page, to weft.log), `fullscreen=1|0`, `appActive=1|0` (the sidebar drawn as if
+Weft were in front or behind, e.g. the download bin's dimming), `windowSize=1280x800`,
 `snapshot=<ViewClass[,n]>&out=<png>`, `sleepTabs=<seconds>` (the 10 tabs used last too), `memoryPressure=warning|critical` (one
 memory-pressure sweep at that level, if Settings ▸ Tabs has it on), `sleep=1` (what the Mac going to
 sleep does: notes Chromium's audio service), `wake=1` (what waking the Mac does: the now-playing cards
-re-read their tabs' sound, a tab-sleeping pass runs and cra.log says whether the audio service lived), `stall=<ms>` (blocks the main
+re-read their tabs' sound, a tab-sleeping pass runs and weft.log says whether the audio service lived), `stall=<ms>` (blocks the main
 thread), `perfReport=<path>` (the recorder's perf.json now), `systemAppearance=light|dark|system`
 (the appearance Auto space themes follow, without changing the Mac's), `themeEditor=1` (Edit
-Theme Color… for the focused space), `toolbar=out|in|sample|focus|blur|at:<x>,<y>|<label>` (the floating toolbar of Settings ▸ Tabs ▸ "Hide the toolbar until you need it": put it out or in, look at the pointer once, put the keyboard focus on its first button as Tab does with Full Keyboard Access or take it away, or say what a pointer at that point from the window's top left is to it, then log `toolbar <command>: floats=… out=… inset=… page=… hangs=… focus=…`; `littleToolbar=` takes the same for a Little Window's or Peek's bar, and `away` for one pointer sample off its bar), `findBar=<label>` (whether the find bar shows and how far its panel is from the focused page's top and trailing edges: `findBar <label>: visible=… top=… trailing=… size=…`), `littleFind=<label>` (the newest Little Window's or Peek's own find bar, #577: `little find <label>: visible=… top=… trailing=… child=… focused=… count=… active=… query=…`; `littleFindQuery=<text>` types into it, `key=…&target=littleFind` sends it a key), `littleRow=<text in an address>&typed=<text>` (the newest Little Window's ⌘L bar types `typed`, logs the row for that page, `little row <text>: kind=history|tab|archived trailing=…`, and picks it, #599), `littleKey=<n>` (the nth Little Window, oldest first, picked as Mission Control or App Exposé picks one: brought forward, made key, its page focused, #581), `littleOrder=<label>` (Cra's browser and Little Windows front to back as the window server has them: `little order <label>: little1 little0 main0`), `littleActivation=<label>` (whether the newest Little Window is a non-activating panel, its style and AppKit's own flag, and the kind of Space it is on: `little activation <label>: nonactivating=0 prevents=0 space=desktop`, #581), `appActivated=1` (AppKit's didBecomeActive, as when Cra comes forward; a background copy is refused the real thing), `sidebarShown=<label>` (whether the window shows its sidebar,
+Theme Color… for the focused space), `toolbar=out|in|sample|focus|blur|at:<x>,<y>|<label>` (the floating toolbar of Settings ▸ Tabs ▸ "Hide the toolbar until you need it": put it out or in, look at the pointer once, put the keyboard focus on its first button as Tab does with Full Keyboard Access or take it away, or say what a pointer at that point from the window's top left is to it, then log `toolbar <command>: floats=… out=… inset=… page=… hangs=… focus=…`; `littleToolbar=` takes the same for a Little Window's or Peek's bar, and `away` for one pointer sample off its bar), `findBar=<label>` (whether the find bar shows and how far its panel is from the focused page's top and trailing edges: `findBar <label>: visible=… top=… trailing=… size=…`), `littleFind=<label>` (the newest Little Window's or Peek's own find bar, #577: `little find <label>: visible=… top=… trailing=… child=… focused=… count=… active=… query=…`; `littleFindQuery=<text>` types into it, `key=…&target=littleFind` sends it a key), `littleRow=<text in an address>&typed=<text>` (the newest Little Window's ⌘L bar types `typed`, logs the row for that page, `little row <text>: kind=history|tab|archived trailing=…`, and picks it, #599), `littleKey=<n>` (the nth Little Window, oldest first, picked as Mission Control or App Exposé picks one: brought forward, made key, its page focused, #581), `littleOrder=<label>` (Weft's browser and Little Windows front to back as the window server has them: `little order <label>: little1 little0 main0`), `littleActivation=<label>` (whether the newest Little Window is a non-activating panel, its style and AppKit's own flag, and the kind of Space it is on: `little activation <label>: nonactivating=0 prevents=0 space=desktop`, #581), `appActivated=1` (AppKit's didBecomeActive, as when Weft comes forward; a background copy is refused the real thing), `sidebarShown=<label>` (whether the window shows its sidebar,
 and the View menu's Hide/Show Sidebar row: its title and the key it answers to, an App Shortcut's
 when one names it), `sidebarDensity=arc|compact` (0.1.60's "Compact tabs" switch: Tab height at Arc's 40 or 32, Discussions #637), `tabHeight=<pt>` and `tabTextSize=<pt>` (Settings ▸ Tabs ▸ Tab height / Text size moved there), `showSpaceHeader=on|off` (Settings ▸ Tabs ▸ "Space header" switched), `spaceHeader=<label>` (`space header <label>: header=shown|hidden icons=<n>`, the shown list's header and the dock's space icons), `folderCardsOn=1|0` (Settings ▸ Tabs ▸ "Open folders on cards" switched, #971), `folderCards=<label>` (the cards behind open folders in the shown list: `folder cards <label>: <folder> L<level> x,y wxh | … rows: <row>+<inset>, …`), `sidebarRowMetrics=<label>` (two tabs one under the other in the shown list and its first favorite tile as drawn: `sidebar rows <label>: row=… pitch=… corner=… tile=<w>x<h> text=<title pt>`), `relaunch=1`, `quit=1`, and `nowPlaying=state|toggle|next|previous|pip|dismiss` (the sidebar player's
-newest card, then a `Cra nowPlaying[<label>] <host> playing=… prev=… next=… video=… pip=…` line per card
+newest card, then a `Weft nowPlaying[<label>] <host> playing=… prev=… next=… video=… pip=…` line per card
 on stdout; `&label=` tells checks apart).
 
 ## Running a test instance
 
-`scripts/dev.sh` builds a separate `CraDev.app`, including Sparkle, without a production
-update feed or URL registrations. The script runs it on `build/dev-data` (set `CRA_DATA_DIR`
-for another profile); opened directly from Finder, CraDev uses `~/Library/Application
-Support/CraDev`, never the installed Cra's profile. Ad-hoc development builds use a mock
+`scripts/dev.sh` builds a separate `WeftDev.app`, including Sparkle, without a production
+update feed or URL registrations. The script runs it on `build/dev-data` (set `WEFT_DATA_DIR`
+for another profile); opened directly from Finder, WeftDev uses `~/Library/Application
+Support/WeftDev`, never the installed Weft's profile. Ad-hoc development builds use a mock
 encryption key for fresh profiles; use test data and do not copy a daily browser profile
 or real credentials into them.
 
@@ -315,33 +315,33 @@ The dev bundle records the CEF download source and Sparkle version. Changing eit
 pin refreshes the bundled frameworks, including an engine rebuild with the same CEF
 version but a new release suffix. The watcher notices changes to both fetch scripts.
 Compilation happens before the running dev instance stops; bundle replacement happens
-only after it has quit. Quit any separately launched CraDev before starting another dev
+only after it has quit. Quit any separately launched WeftDev before starting another dev
 script, so it cannot overwrite a framework still in use.
 
-Cra is single-instance and the installed copy receives every `cra://` URL, so test a
-build next to your daily Cra with its own data folder and a command file:
+Weft is single-instance and the installed copy receives every `weft://` URL, so test a
+build next to your daily Weft with its own data folder and a command file:
 
-    CRA_DATA_DIR=/tmp/cra-test CRA_COMMAND_FILE=/tmp/cra-test.cmd build/weft.app/Contents/MacOS/Cra &
-    echo "cra://action/newTab" >> /tmp/cra-test.cmd
+    WEFT_DATA_DIR=/tmp/weft-test WEFT_COMMAND_FILE=/tmp/weft-test.cmd build/weft.app/Contents/MacOS/Weft &
+    echo "weft://action/newTab" >> /tmp/weft-test.cmd
 
-Every line appended to `CRA_COMMAND_FILE` is handled like a `cra://` URL, including the
+Every line appended to `WEFT_COMMAND_FILE` is handled like a `weft://` URL, including the
 scripting hosts below.
 
-To measure smoothness, add `CRA_HITCH_LOG=/tmp/cra-hitch.log`: every main-thread stall of
+To measure smoothness, add `WEFT_HITCH_LOG=/tmp/weft-hitch.log`: every main-thread stall of
 8 ms or more is logged (`<seconds> stall <ms>`), with each command-file line as a
 `mark` between them. The main thread is also Chromium's browser UI thread, so a stall
 there delays input and scrolling too. Compare builds by running the same command
 script against each.
 
-`CRA_TEST_BACKGROUND=1` keeps a test instance behind whatever you are using: its windows
+`WEFT_TEST_BACKGROUND=1` keeps a test instance behind whatever you are using: its windows
 open at the back and it ignores every request to activate (Chromium's included). Launch it
 with `open -g -n --env …` so macOS doesn't bring it forward either. Two command-file hooks
-drive the sidebar without touching the pointer: `cra://debug?swipe=-14,22` plays a space
-swipe (22 trackpad samples of 14 pt) and `cra://debug?scroll=30,30,150,700` scrolls the
+drive the sidebar without touching the pointer: `weft://debug?swipe=-14,22` plays a space
+swipe (22 trackpad samples of 14 pt) and `weft://debug?scroll=30,30,150,700` scrolls the
 scroll view at x 150, y 700 of the window (from its top left) 30 pt a frame for 30 frames.
 Measure them with `sample <pid> 6 1` and compare the main thread's busy time between builds.
 
-`CRA_TEST_SCREEN=<display>` opens every window of a test instance on that display instead of
+`WEFT_TEST_SCREEN=<display>` opens every window of a test instance on that display instead of
 the one you are using: `left`, `right`, `main` (the menu bar's) or a display's name as System
 Settings ▸ Displays shows it (part of it is enough when only one display matches). Export it in
 `~/.zshenv` and every launcher that runs the binary directly passes it on (`scenario.sh`,
@@ -349,42 +349,42 @@ Settings ▸ Displays shows it (part of it is enough when only one display match
 one screen. Saved window frames keep their place relative to their display; `clip.sh` ignores it.
 Unset, or naming no connected display, windows open as usual.
 
-Tidy Tabs needs Apple Intelligence. `CRA_TIDY_FAKE_MODEL=1` stands in a model that groups by
+Tidy Tabs needs Apple Intelligence. `WEFT_TIDY_FAKE_MODEL=1` stands in a model that groups by
 site (after a 1.6 s pause), so a test instance on any Mac shows the button, the squiggle and the
 groups, Tidy Tab Titles names a pinned tab after its title's first part and Tidy Downloads tidies a
-download's file name by hand; `CRA_TIDY_FAKE_MODEL=off` (or `preparing`, `ineligible`, `not-offered`) shows Settings ▸ Max as a Mac
-without Apple Intelligence would. `cra://debug?tidy=1` runs Tidy on the window's space without
-hovering the divider, `cra://debug?undoTidy=1` is ⌘Z's undo and `cra://debug?settingsPane=max`
+download's file name by hand; `WEFT_TIDY_FAKE_MODEL=off` (or `preparing`, `ineligible`, `not-offered`) shows Settings ▸ Max as a Mac
+without Apple Intelligence would. `weft://debug?tidy=1` runs Tidy on the window's space without
+hovering the divider, `weft://debug?undoTidy=1` is ⌘Z's undo and `weft://debug?settingsPane=max`
 opens Settings on a pane.
 
 Opening ⌘T with Instant Links on prewarms a model session, kept until the next Instant Links run. Instant Links (#407) uses the same test model: its plan is `InstantLinks.plainPlan`, the phrase as
-one search, after the 1.6 s pause. `CRA_INSTANT_LINKS_SEARCH=<url with {searchTerms}>` loads that page in the hidden
+one search, after the 1.6 s pause. `WEFT_INSTANT_LINKS_SEARCH=<url with {searchTerms}>` loads that page in the hidden
 search page and reads it with Google's script, as if it were Google (`Tests/Fixtures/Pages/instant-links.html` is
-shaped like Google's results). `CRA_INSTANT_LINKS_FAIL=1` makes the model and the fallback both give no plan,
-so the row shows its error, and `CRA_INSTANT_LINKS_MODEL_FAIL=1` makes the test model throw, so the fallback runs.
-While a scenario runs, `cra://debug?instantLinksFail=none|plan|model` changes both,
-`cra://debug?instantLinksSetting=on|off` is Settings ▸ Max ▸ Instant Links and `cra://debug?instantLinksDismiss=1` is
-the error row's ✕. `cra://debug?instantLinks=<label>` logs the row and the last run: rows, status, current (the
+shaped like Google's results). `WEFT_INSTANT_LINKS_FAIL=1` makes the model and the fallback both give no plan,
+so the row shows its error, and `WEFT_INSTANT_LINKS_MODEL_FAIL=1` makes the test model throw, so the fallback runs.
+While a scenario runs, `weft://debug?instantLinksFail=none|plan|model` changes both,
+`weft://debug?instantLinksSetting=on|off` is Settings ▸ Max ▸ Instant Links and `weft://debug?instantLinksDismiss=1` is
+the error row's ✕. `weft://debug?instantLinks=<label>` logs the row and the last run: rows, status, current (the
 selected-row fill), plan (format/searches/counts), opened, fellback, and Today's and Pinned's items in order (a page's
 `result=` number, `+` between a split's panes, `"title"{…}` for a folder, `*` on the selected tab).
-`cra://debug?key=` now sends the key to the ⌘T bar's panel while it is open, so a scenario can press Shift-Return.
+`weft://debug?key=` now sends the key to the ⌘T bar's panel while it is open, so a scenario can press Shift-Return.
 
-`cra://debug?dragEnd=<text>` ends a drag of the window's tab whose URL holds the text, let go
-with nothing taking it, the way a drag out of the sidebar ends: outside every Cra window it opens
+`weft://debug?dragEnd=<text>` ends a drag of the window's tab whose URL holds the text, let go
+with nothing taking it, the way a drag out of the sidebar ends: outside every Weft window it opens
 in a new Blank Window (`&at=x,y` picks the point, from the screen's top left).
-`cra://debug?blankMoveTo=<n>` picks the nth space in the Blank Window's "Move to…".
-`cra://debug?browserWindows=<label>` logs each browser window's kind (normal, blank, incognito),
-space, tabs, open tab and frame; cra.log gets the kinds and counts only.
+`weft://debug?blankMoveTo=<n>` picks the nth space in the Blank Window's "Move to…".
+`weft://debug?browserWindows=<label>` logs each browser window's kind (normal, blank, incognito),
+space, tabs, open tab and frame; weft.log gets the kinds and counts only.
 
-`cra://debug?menuAt=315,24` opens the menu a click at that window point would open (the
+`weft://debug?menuAt=315,24` opens the menu a click at that window point would open (the
 developer-mode ⌄ here), and `&button=right` the context menu, a tab row's for instance.
 `&target=little` aims at the newest Little Window instead (its profile chip, for one).
-Posted mouse events don't reach Cra's views and the rows have no AX menu action, so this is
+Posted mouse events don't reach Weft's views and the rows have no AX menu action, so this is
 the way to check a menu without the pointer. The menu shows up on screen. While it's open,
 it is an AXMenu child of the app: each item's `AXMenuItemCmdChar`, `AXMenuItemCmdModifiers`
 and `AXMenuItemMarkChar` give its shortcut and checkmark, and AXCancel closes it (a posted
 Esc doesn't). The first menu after a launch can close before AX sees it, so open it again.
-`cra://debug?spaceMenu=<label>` logs the rows of the open space's header menu without showing
+`weft://debug?spaceMenu=<label>` logs the rows of the open space's header menu without showing
 it (`&window=incognito` for the newest incognito window's).
 
 The sidebar's tab list and space pager are AppKit (`UI/Sidebar/List`): rows are plain
@@ -395,15 +395,15 @@ space header, top bar and dock.
 Pages are embedded in their pane cards (`EmbeddedPages.swift`): Chromium's page views move
 from their Chrome window into the card, like Arc and Dia, and the Chrome window stays behind
 empty, click-through and never key. Pages go back into their window while DevTools is open.
-`CRA_EMBED_PAGES=0` (or `defaults write dk.kildahl.cra embedPages -bool NO`) keeps pages in
+`WEFT_EMBED_PAGES=0` (or `defaults write com.zrr1999.weft embedPages -bool NO`) keeps pages in
 their own child windows, the hosting before 0.1.17, for comparing the two.
 
 DevTools are a Chromium window too, made 10 pt square in a corner of the screen. Whoever owns
 the page hangs it over the page's area and lays the page's window over the room the docked
-frontend leaves (`DevToolsPlaceholder` in CraCore, `DevToolsWindowChrome`): `MainWindowController`
+frontend leaves (`DevToolsPlaceholder` in WeftCore, `DevToolsWindowChrome`): `MainWindowController`
 for a pane, `LittleWindowController` for a Little Window and a Peek (#348).
-`cra://debug?inspectAt=x,y` is Inspect in the page's right-click menu (`&target=little` for the
-newest Little Window or Peek) and `cra://debug?devToolsShown=<label>` logs where each Little
+`weft://debug?inspectAt=x,y` is Inspect in the page's right-click menu (`&target=little` for the
+newest Little Window or Peek) and `weft://debug?devToolsShown=<label>` logs where each Little
 Window's DevTools are.
 
 ### Cleaning up after test copies
@@ -411,37 +411,44 @@ Window's DevTools are.
 A renamed test copy leaves files outside its own folder: a 300 MB–1 GB code sign clone in
 the per-user temp folder when it's killed instead of quit, plus caches, preferences and
 LaunchServices entries under its bundle id. Dozens of them filled a 460 GB disk. Give a
-copy a bundle id starting with `dk.kildahl.cra.test.` (or another `dk.kildahl.cra`,
-`dk.kildahl.test.`, `app.crabrowser.` or `dev.cra.` id), quit it through its menu rather
+copy a bundle id starting with `com.zrr1999.weft.test.` (or a `dev.weft.` or `app.weft.` test id), quit it through its menu rather
 than killing it, and delete it when you're done.
 
 Run `scripts/clean-test-leftovers.sh --dry-run` to list unused code-sign clones, inactive
 test-bundle data and stale LaunchServices registrations. Run it without the flag to remove
-the listed leftovers. The cleanup protects the installed browser, CraClip, running apps,
+the listed leftovers. The cleanup protects the installed browser, WeftClip, running apps,
 open files and recent changes.
+
+New installations use `~/Library/Application Support/Weft` (`WeftDev` for the dev bundle).
+When only the old `Cra` or `CraDev` directory exists, the browser continues to use it in place.
+The iPhone sandbox and an existing sync folder follow the same rule. `WEFT_DATA_DIR` selects an
+explicit Mac profile and takes precedence over the previous `CRA_DATA_DIR` override.
+Existing encrypted Chromium profiles and WebKit stores keep their Keychain service and storage IDs.
+A client configured with the old MCP executable can still connect. Updating its entry in Settings
+renames it to `weft` and preserves its options when the bundle path and socket both match.
 
 ## Scripting hooks
 
-Cra registers the `cra://` scheme so it can be driven from a shell:
+Weft registers the `weft://` scheme so it can be driven from a shell:
 
-    open "cra://action/newTab"              # any action id from KeyBindings.swift
-    open "cra://commandbar?query=github"    # open the command bar with text
-    open "cra://open?url=https://example.com&background=1"   # a tab behind; Cra stays where it is
-    open "cra://open?url=https://example.com&little=1"   # in a Little Window
-    open "cra://open?url=https://example.com&space=<space id>"   # in that space (its id in sidebar.json)
-    open "cra://import?source=arc&archive=1&settings=1"  # headless import
-    open "cra://dismiss"                    # close sheets, command bar, find bar
+    open "weft://action/newTab"              # any action id from KeyBindings.swift
+    open "weft://commandbar?query=github"    # open the command bar with text
+    open "weft://open?url=https://example.com&background=1"   # a tab behind; Weft stays where it is
+    open "weft://open?url=https://example.com&little=1"   # in a Little Window
+    open "weft://open?url=https://example.com&space=<space id>"   # in that space (its id in sidebar.json)
+    open "weft://import?source=arc&archive=1&settings=1"  # headless import
+    open "weft://dismiss"                    # close sheets, command bar, find bar
 
 Links from other apps and browsers only reach `commandbar`, `dismiss` and `open` with an
-http(s) URL; pages inside Cra reach none of them. The rest (`action`, `navigate`, `key`,
+http(s) URL; pages inside Weft reach none of them. The rest (`action`, `navigate`, `key`,
 `import`, `debug`) run scripts and DevTools Protocol commands, so they need either
-`defaults write dk.kildahl.cra scriptingURLs -bool YES` or a test instance's
-`CRA_COMMAND_FILE`. See `AppDelegate.isUserFacing` before adding a host.
+`defaults write com.zrr1999.weft scriptingURLs -bool YES` or a test instance's
+`WEFT_COMMAND_FILE`. See `AppDelegate.isUserFacing` before adding a host.
 
 ## Rendering calibration
 
-`open "cra://debug?lift=0&liftInactive=0.75&alpha=1&material=13&state=follows&appearance=dark"`
-changes the vibrancy parameters live (see `Sources/Cra/UI/Tuning.swift`). `material` is the
+`open "weft://debug?lift=0&liftInactive=0.75&alpha=1&material=13&state=follows&appearance=dark"`
+changes the vibrancy parameters live (see `Sources/Weft/UI/Tuning.swift`). `material` is the
 raw `NSVisualEffectView.Material` value, `alpha` scales the gradient opacity.
 
 ## Brand assets
@@ -458,4 +465,4 @@ one-time certificate setup.
 
 ## MCP
 
-See [Agents in Cra (MCP)](mcp.md) for setup, tools and access boundaries.
+See [Agents in Weft (MCP)](mcp.md) for setup, tools and access boundaries.

@@ -3,7 +3,7 @@
 <title>Clear Key fixture</title>
 <style>body { font: 15px -apple-system, sans-serif; margin: 40px; }</style>
 <!-- A player whose licence can be refused, for Tests/Scenarios/widevine-fails.scenario. It plays Clear Key, which
-     every Chromium has: the scenario runs Cra with CRA_WIDEVINE_KEY_SYSTEMS=org.w3.clearkey, so a Clear Key session
+     every Chromium has: the scenario runs Weft with WEFT_WIDEVINE_KEY_SYSTEMS=org.w3.clearkey, so a Clear Key session
      counts as Widevine would (WidevineSignal, docs/protected-media.md). ?n=<name> names it ("Clear Key <name>").
      play('good') answers the licence request with a working key, play('bad') with one the CDM refuses (as Spotify's
      licence server refuses a Chromium without Verified Media Path), play('none') never answers; each says

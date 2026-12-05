@@ -12,15 +12,15 @@ struct LiveFolderPluginProcessTests {
             try LiveFolderPluginProcess.invoke(executable: executable, script: script, method: "run",
                                                input: Data("{}".utf8), origins: [origin], timeout: timeout, fetch: fetch)
         }
-        let data = try invoke("return {run() { return cra.session.fetch('https://example.test/api'); }};") { request in
+        let data = try invoke("return {run() { return weft.session.fetch('https://example.test/api'); }};") { request in
             precondition(request.url == "https://example.test/api")
             return LiveFolderPluginResponse(status: 200, url: request.url, body: "ok")
         }
         let response = try JSONDecoder().decode(LiveFolderPluginResponse.self, from: data)
         precondition(response.body == "ok")
         for script in ["throw new Error('failure')", "return {run() { throw new Error('failure'); }};",
-                       "return {run() { return cra.session.fetch('https://evil.test/api'); }};",
-                       "return {run() { return cra.session.fetch('https://example.test/api', {headers:{Cookie:'secret'}}); }};",
+                       "return {run() { return weft.session.fetch('https://evil.test/api'); }};",
+                       "return {run() { return weft.session.fetch('https://example.test/api', {headers:{Cookie:'secret'}}); }};",
                        "return {run() { return Promise.resolve([]); }};"] {
             do { _ = try invoke(script); fatalError("Invalid plugin succeeded") }
             catch is LiveFolderPluginError {}
@@ -343,7 +343,7 @@ struct LiveFolderPluginProcessTests {
         try process.run()
         defer { process.terminate(); process.waitUntilExit() }
         let invocation = try JSONSerialization.data(withJSONObject: [
-            "script": "return {run() { return cra.session.fetch('https://example.test/'); }};", "method": "run", "input": [:]])
+            "script": "return {run() { return weft.session.fetch('https://example.test/'); }};", "method": "run", "input": [:]])
         try input.fileHandleForWriting.write(contentsOf: invocation + Data([10]))
         var line = Data()
         while !line.contains(10) {

@@ -8,59 +8,59 @@ budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "peekInEveryTab": true}
 
-cra://open?url=${PAGE}?n=hub
+weft://open?url=${PAGE}?n=hub
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://action/pinTab
+weft://action/pinTab
 wait 0.5
 
 # Nothing to ask: the Peek and its page go at once, without a dialog.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=quiet'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=quiet'))","userGesture":true}
 expect-log peek: from
 wait 1.5
-cra://debug?peekClose=quiet&attempt=closeButton
+weft://debug?peekClose=quiet&attempt=closeButton
 wait 1
 expect-log peek close: the page closed
-cra://debug?pageDialogs=quiet
+weft://debug?pageDialogs=quiet
 expect-log page dialogs quiet: n=0
-cra://debug?peeks=quiet
-expect-log Cra peeks quiet: none$
+weft://debug?peeks=quiet
+expect-log Weft peeks quiet: none$
 
 # Unsaved work, and a click in the page: closing it asks.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=draft'))","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=draft'))","userGesture":true}
 wait 1.5
-cra://debug?peeks=draft
-expect-log Cra peeks draft: shown .*n=draft
-cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"window.marker='kept'; addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = '' }); 'marked'"}
+weft://debug?peeks=draft
+expect-log Weft peeks draft: shown .*n=draft
+weft://debug?target=little&cdp=Runtime.evaluate&params={"expression":"window.marker='kept'; addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = '' }); 'marked'"}
 expect-log "value":"marked"
-cra://debug?target=little&cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":300,"button":"left","clickCount":1}
-cra://debug?target=little&cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":300,"button":"left","clickCount":1}
+weft://debug?target=little&cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":300,"button":"left","clickCount":1}
+weft://debug?target=little&cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":300,"button":"left","clickCount":1}
 wait 0.5
-cra://debug?peekClose=draft&attempt=closeButton
+weft://debug?peekClose=draft&attempt=closeButton
 wait 1.5
 expect-log peek close: asking the page
-cra://debug?peeks=asking
-expect-log Cra peeks asking: hidden .*n=draft
-cra://debug?pageDialogs=ask&target=little
+weft://debug?peeks=asking
+expect-log Weft peeks asking: hidden .*n=draft
+weft://debug?pageDialogs=ask&target=little
 expect-log page dialog ask: alert .*buttons=.*Cancel
 # Cancel: the Peek is back, its page as it was.
-cra://debug?pageDialogs=stay&target=little&press=Cancel
+weft://debug?pageDialogs=stay&target=little&press=Cancel
 expect-log page dialogs stay: pressed Cancel
 wait 1
 expect-log peek close: Cancel, the Peek comes back
-cra://debug?peeks=back
-expect-log Cra peeks back: shown .*n=draft
-cra://debug?peekClose=back
+weft://debug?peeks=back
+expect-log Weft peeks back: shown .*n=draft
+weft://debug?peekClose=back
 expect-log peek close back: open=1
-cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'draft '+window.marker"}
+weft://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'draft '+window.marker"}
 expect-log "value":"draft kept"
 
 # ⌘W, and Leave: the Peek is gone.
-cra://debug?peekClose=again&attempt=closeShortcut
+weft://debug?peekClose=again&attempt=closeShortcut
 wait 1.5
-cra://debug?pageDialogs=leave&target=little&press=Leave
+weft://debug?pageDialogs=leave&target=little&press=Leave
 expect-log page dialogs leave: pressed Leave
 wait 1.5
-cra://debug?peeks=left
-expect-log Cra peeks left: none$
+weft://debug?peeks=left
+expect-log Weft peeks left: none$
 reject-log fault:

@@ -1,12 +1,12 @@
-// cover: another app's window over a test copy of Cra's browser window, for scenarios about what Cra raises (#607).
+// cover: another app's window over a test copy of Weft's browser window, for scenarios about what Weft raises (#607).
 //   cover <pid>     waits for that process's largest normal window, puts one of its own over it (same frame) and
-//                   right above it in the window order, so it stays behind every window that was over Cra's;
+//                   right above it in the window order, so it stays behind every window that was over Weft's;
 //                   prints "covering <window number>", then waits until killed
 //   cover <pid> <x,y,w,h>
 //                   its window at that frame instead (points from the top left of the visible frame of that
-//                   window's display, as cra://debug?littleFrame=), clear of Cra's window: Slack beside it (#659)
-// It is the app a link is clicked in (Slack): once Cra hands it the front (cra://debug?yieldTo=<its pid>), SIGUSR1
-// hands the front back to Cra, as LaunchServices brings Cra forward for a link clicked in Slack, before the link
+//                   window's display, as weft://debug?littleFrame=), clear of Weft's window: Slack beside it (#659)
+// It is the app a link is clicked in (Slack): once Weft hands it the front (weft://debug?yieldTo=<its pid>), SIGUSR1
+// hands the front back to Weft, as LaunchServices brings Weft forward for a link clicked in Slack, before the link
 // arrives. macOS lets only the app in front do that. Built by scripts/scenario.sh's `cover` lines.
 #import <AppKit/AppKit.h>
 
@@ -50,7 +50,7 @@ int main(int argc, const char* argv[]) {
     }
     NSWindow* w = [[NSWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskTitled
                                                 backing:NSBackingStoreBuffered defer:NO];
-    w.title = @"Cra Test Cover";
+    w.title = @"Weft Test Cover";
     w.releasedWhenClosed = NO;
     w.backgroundColor = NSColor.windowBackgroundColor;
     [w setFrame:frame display:YES];
@@ -60,14 +60,14 @@ int main(int argc, const char* argv[]) {
     signal(SIGUSR1, SIG_IGN);
     dispatch_source_t link = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
     dispatch_source_set_event_handler(link, ^{
-      NSRunningApplication* cra = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+      NSRunningApplication* weft = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
       printf("link: active=%d\n", NSApp.isActive ? 1 : 0);
       fflush(stdout);
       if (@available(macOS 14.0, *)) {
-        [NSApp yieldActivationToApplication:cra];
-        [cra activateFromApplication:NSRunningApplication.currentApplication options:0];
+        [NSApp yieldActivationToApplication:weft];
+        [weft activateFromApplication:NSRunningApplication.currentApplication options:0];
       } else {
-        [cra activateWithOptions:0];
+        [weft activateWithOptions:0];
       }
     });
     dispatch_resume(link);

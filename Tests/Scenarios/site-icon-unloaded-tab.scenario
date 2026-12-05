@@ -10,4 +10,4 @@ wait 4
 expect-log "GET / HTTP/1\.1"
 expect-log "GET /favicon\.ico HTTP/1\.1"
 reject-log GET /page\.html\?n=never-loaded
-cra://debug?checkStore=1
+weft://debug?checkStore=1

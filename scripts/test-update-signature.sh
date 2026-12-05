@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 app="$work/weft.app"
 mkdir -p "$app/Contents/MacOS"
 sed -e 's/__VERSION__/1.0.0/' -e 's/__BUILD__/200/' resources/Info.plist > "$app/Contents/Info.plist"
-echo 'int main(void) { return 0; }' | xcrun clang -arch arm64 -x c - -o "$app/Contents/MacOS/Cra"
+echo 'int main(void) { return 0; }' | xcrun clang -arch arm64 -x c - -o "$app/Contents/MacOS/Weft"
 xcrun swift - "$work" <<'SWIFT'
 import CryptoKit
 import Foundation

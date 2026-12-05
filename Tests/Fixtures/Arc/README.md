@@ -1,5 +1,5 @@
 A made-up Arc profile in Arc's own file format (Arc 1.170 field names), for the importer
-tests (scripts/test-store.sh) and the onboarding-import scenario (CRA_ARC_DIR). No real
+tests (scripts/test-store.sh) and the onboarding-import scenario (WEFT_ARC_DIR). No real
 browsing data: every web address is on example.com. Two spaces, Home on the default profile and
 Work on "Profile 2" (named "Client" in User Data/Local State), two favorites, a pinned folder,
 a split view in Today, two archived tabs (and an about:blank and a blob: one, which an import

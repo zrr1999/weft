@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import WeftCEF
 
 @MainActor
 final class MainWindowController: NSWindowController {
@@ -19,7 +19,7 @@ final class MainWindowController: NSWindowController {
 
 @MainActor
 final class LittleWindowController: NSWindowController {
-    var browser: CraBrowser?
+    var browser: WeftBrowser?
     weak var peekParent: MainWindowController?
     weak var captureHost: MainWindowController?
     weak var activeCaptureHost: MainWindowController?
@@ -40,10 +40,10 @@ final class CaptureTestBrowsers {
 
 @MainActor
 final class TabRuntime {
-    let browser: CraBrowser
+    let browser: WeftBrowser
     var hostWindow: NSWindow?
 
-    init(browser: CraBrowser) { self.browser = browser }
+    init(browser: WeftBrowser) { self.browser = browser }
 }
 
 enum EmbeddedPages {

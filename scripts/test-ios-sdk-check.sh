@@ -19,27 +19,27 @@ bundle() {
   plutil -create xml1 "$1/Info.plist"
   plutil -insert CFBundleExecutable -string "$2" "$1/Info.plist"
 }
-check() { scripts/ios-sdk-check.sh "$T/Cra.app" > /dev/null 2>&1; }
+check() { scripts/ios-sdk-check.sh "$T/Weft.app" > /dev/null 2>&1; }
 
 # Build 1478: the app linked against the iOS 26.5 SDK.
-bundle "$T/Cra.app" Cra 26.5
+bundle "$T/Weft.app" Weft 26.5
 check && fail "an app linked against the iOS 26.5 SDK (App Store 0.1.2) passed"
 
 # The Duo's own SDK and newer pass, extensions too.
-bundle "$T/Cra.app" Cra 27.1
-bundle "$T/Cra.app/PlugIns/CraWidgets.appex" CraWidgets 27.2
+bundle "$T/Weft.app" Weft 27.1
+bundle "$T/Weft.app/PlugIns/WeftWidgets.appex" WeftWidgets 27.2
 check || fail "an app linked against the iOS 27.1 SDK was refused"
 
 # An extension left on an older SDK is refused, and named.
-bundle "$T/Cra.app/PlugIns/CraShare.appex" CraShare 26.5
+bundle "$T/Weft.app/PlugIns/WeftShare.appex" WeftShare 26.5
 check && fail "an extension linked against the iOS 26.5 SDK passed"
-said="$(scripts/ios-sdk-check.sh "$T/Cra.app" 2>&1 || true)"
-[[ "$said" == *"CraShare.appex (iOS SDK 26.5)"* ]] || fail "the refusal didn't name the extension and its SDK: $said"
+said="$(scripts/ios-sdk-check.sh "$T/Weft.app" 2>&1 || true)"
+[[ "$said" == *"WeftShare.appex (iOS SDK 26.5)"* ]] || fail "the refusal didn't name the extension and its SDK: $said"
 
 # Version order, not text order: 27.10 is newer than 27.1, 27.0 older.
-bundle "$T/Cra.app/PlugIns/CraShare.appex" CraShare 27.10
+bundle "$T/Weft.app/PlugIns/WeftShare.appex" WeftShare 27.10
 check || fail "an extension linked against the iOS 27.10 SDK was refused"
-bundle "$T/Cra.app" Cra 27.0
+bundle "$T/Weft.app" Weft 27.0
 check && fail "an app linked against the iOS 27.0 SDK passed"
 
 echo "iOS SDK check: builds linked before iOS 27.1 (compatibility mode on the iPhone Duo) aren't uploaded"

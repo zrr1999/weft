@@ -6,18 +6,18 @@ pace 0.5
 profile ${FIXTURES}/TwoProfiles
 seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"linkRoutes":[{"id":"E0000000-0000-0000-0000-000000000001","match":"contains","text":"n=routed","destination":{"space":{"_0":"A0000000-0000-0000-0000-000000000002"}}}]}
 
-cra://open?space=A0000000-0000-0000-0000-000000000002&url=${PAGE}?n=work
+weft://open?space=A0000000-0000-0000-0000-000000000002&url=${PAGE}?n=work
 wait 1
-cra://action/newWindow
+weft://action/newWindow
 wait 1
-cra://open?space=A0000000-0000-0000-0000-000000000001&url=${PAGE}?n=home
+weft://open?space=A0000000-0000-0000-0000-000000000001&url=${PAGE}?n=home
 wait 1
-cra://debug?browserWindows=beforeRoute
-expect-log Cra browser windows beforeRoute: kind=normal space=Home .*open=\S*n=home .*active=1
-expect-log Cra browser windows beforeRoute: kind=normal space=Work .*open=\S*n=work .*active=0
+weft://debug?browserWindows=beforeRoute
+expect-log Weft browser windows beforeRoute: kind=normal space=Home .*open=\S*n=home .*active=1
+expect-log Weft browser windows beforeRoute: kind=normal space=Work .*open=\S*n=work .*active=0
 
-cra://debug?externalURL=${PAGE}?n=routed
+weft://debug?externalURL=${PAGE}?n=routed
 wait 1
-cra://debug?browserWindows=afterRoute
-expect-log Cra browser windows afterRoute: kind=normal space=Work .*open=\S*n=routed .*active=1
-expect-log Cra browser windows afterRoute: kind=normal space=Home .*open=\S*n=home .*active=0
+weft://debug?browserWindows=afterRoute
+expect-log Weft browser windows afterRoute: kind=normal space=Work .*open=\S*n=routed .*active=1
+expect-log Weft browser windows afterRoute: kind=normal space=Home .*open=\S*n=home .*active=0

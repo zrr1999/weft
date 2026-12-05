@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """engine/chromium/check-element-checks.py, on made-up Chrome files: it must flag Chrome code that CHECKs it found
-a UI element (Clear browsing data's Cancel crashed Cra 0.1.50 on one, crash-clear-browsing-data-cancel) and leave
+a UI element (Clear browsing data's Cancel crashed Weft 0.1.50 on one, crash-clear-browsing-data-cancel) and leave
 null checks and tests alone. Run by scripts/test.sh."""
 import pathlib
 import subprocess

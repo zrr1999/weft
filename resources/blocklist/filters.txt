@@ -1,7 +1,7 @@
-! Title: Cra ad filters
-! Cra's own rules (MIT, like the rest of Cra), in Adblock Plus syntax, for ads a domain list
+! Title: Weft ad filters
+! Weft's own rules (MIT, like the rest of Weft), in Adblock Plus syntax, for ads a domain list
 ! can't keep up with: networks that serve the same loader from new domains every few days. The
-! iPhone compiles them into its Block Ads rule list (CraCore's FilterList). GitHub #570.
+! iPhone compiles them into its Block Ads rule list (WeftCore's FilterList). GitHub #570.
 !
 ! Monetag (PropellerAds): In-Page Push ("Anna has sent (7) photos"), "The file is ready to
 ! download" and other overlays, and pop-unders, on manga and streaming sites. The loader keeps

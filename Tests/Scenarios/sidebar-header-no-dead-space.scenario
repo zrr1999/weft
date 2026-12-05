@@ -5,17 +5,17 @@
 # The sidebar is 328 pt wide: ← 222–254, → 256–288, ↻ 290–322 (SidebarHeaderLayout), on the 24 pt line.
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://debug?windowSize=1200x800
-cra://open?url=${PAGE}?n=one
+weft://debug?windowSize=1200x800
+weft://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://debug?hitAt=238,24
+weft://debug?hitAt=238,24
 expect-log hit at 238,24: SidebarGlyphButton < SidebarTopBarView
-cra://debug?hitAt=254.5,24
+weft://debug?hitAt=254.5,24
 expect-log hit at 254,24: SidebarGlyphButton < SidebarTopBarView
-cra://debug?hitAt=255.5,24
+weft://debug?hitAt=255.5,24
 expect-log hit at 255,24: SidebarGlyphButton < SidebarTopBarView
-cra://debug?hitAt=288.5,24
+weft://debug?hitAt=288.5,24
 expect-log hit at 288,24: SidebarGlyphButton < SidebarTopBarView
-cra://debug?hitAt=289.5,24
+weft://debug?hitAt=289.5,24
 expect-log hit at 289,24: SidebarGlyphButton < SidebarTopBarView

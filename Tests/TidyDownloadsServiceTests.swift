@@ -130,11 +130,11 @@ private final class MoveGate {
 @main
 enum TidyDownloadsServiceTests {
     static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-download-lifecycle-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-download-lifecycle-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        setenv("CRA_DATA_DIR", root.appendingPathComponent("profile").path, 1)
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_DATA_DIR", root.appendingPathComponent("profile").path, 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         try await replacementDuringEligibility(root)
         try await replacementDuringInference(root)
         try await destinationCallbackOwnership(root)

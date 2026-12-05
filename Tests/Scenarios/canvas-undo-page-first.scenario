@@ -7,28 +7,28 @@
 # (undos=<n>). Only a key window routes it as typing does (a background copy's key monitor takes it first),
 # so this copy takes the screen.
 requires screen
-env CRA_TEST_BACKGROUND=0
+env WEFT_TEST_BACKGROUND=0
 budget rss=700 stalls50=10
-cra://open?url=${PAGE}?n=closed
+weft://open?url=${PAGE}?n=closed
 wait 3
-cra://action/closeTab
+weft://action/closeTab
 wait 1
 
 # A canvas that keeps ⌘Z: its undo runs, the closed tab stays closed.
-cra://open?url=${ORIGIN}/canvas-undo.html
+weft://open?url=${ORIGIN}/canvas-undo.html
 wait 3
-cra://debug?activate=1
+weft://debug?activate=1
 wait 1
-cra://debug?key=z,6,1048576&page=1&app=1
+weft://debug?key=z,6,1048576&page=1&app=1
 wait 1
-cra://debug?browserWindows=kept
+weft://debug?browserWindows=kept
 expect-log browser windows kept: kind=normal .*tabs=\[[^] ]*/canvas-undo\.html\?undos=1\] open=
 
 # A page that leaves it: the press comes back, and the tab closed last returns.
-cra://open?url=${ORIGIN}/canvas-undo.html?plain
+weft://open?url=${ORIGIN}/canvas-undo.html?plain
 wait 3
-cra://debug?key=z,6,1048576&page=1&app=1
+weft://debug?key=z,6,1048576&page=1&app=1
 wait 1
-cra://debug?browserWindows=left
+weft://debug?browserWindows=left
 expect-log browser windows left: kind=normal .*tabs=\[[^]]*/canvas-undo\.html\?plain=&undos=1( |\])
 expect-log browser windows left: kind=normal .*tabs=\[[^]]*/page\.html\?n=closed( |\])

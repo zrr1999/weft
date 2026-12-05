@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The web features whose browser side Cra provides, and the tests that keep them working (docs/web-features.md).
+"""The web features whose browser side Weft provides, and the tests that keep them working (docs/web-features.md).
 
-On the engine Cra shows Chrome's pages in its own windows while each page's Chrome Browser keeps a never-seen
+On the engine Weft shows Chrome's pages in its own windows while each page's Chrome Browser keeps a never-seen
 window of its own. Chrome's code for a page's file picker, print preview, dialogs, prompts and choosers reads
 that window, and 0.1.49 shipped with every file picker cancelled (#571) and print preview 3 pt tall (#574)
 because nothing exercised them. Tests/web-features.tsv lists every way a page reaches its browser: each method

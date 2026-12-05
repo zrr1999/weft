@@ -1,13 +1,13 @@
 #!/bin/bash
 # Stable and New update channels (GitHub #476, docs/release.md "Channels"): scripts/appcast-feeds.py writes a
 # release's feeds from Tests/Fixtures/Appcast (0.1.43's signed item as Stable, a stand-in 0.1.46 as the newest),
-# a local server serves them, and the vendored Sparkle decides, for a stand-in Cra at each build, what it offers.
-# Nothing is downloaded and the real Cra's settings are never touched (the stand-ins have their own bundle id).
+# a local server serves them, and the vendored Sparkle decides, for a stand-in Weft at each build, what it offers.
+# Nothing is downloaded and the real Weft's settings are never touched (the stand-ins have their own bundle id).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-DIR="$(mktemp -d /tmp/cra-channels.XXXXXX)"
-DOMAIN=dk.kildahl.cra.feedcheck
+DIR="$(mktemp -d /tmp/weft-channels.XXXXXX)"
+DOMAIN=com.zrr1999.weft.feedcheck
 PORT=$((20000 + RANDOM % 20000))
 SERVER=""
 cleanup() {
@@ -37,7 +37,7 @@ expect() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$DOMAIN</string>
-<key>CFBundleName</key><string>Cra</string>
+<key>CFBundleName</key><string>Weft</string>
 <key>CFBundleShortVersionString</key><string>$1</string>
 <key>CFBundleVersion</key><string>$2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -57,11 +57,11 @@ PLIST
   fi
 }
 
-expect 0.1.42 202611121000 appcast.xml "FOUND 0.1.43 202611131845" "a Cra on CEF updates to Stable, not to the engine"
-expect 0.1.43 202611131845 appcast.xml "NONE" "Cra 0.1.43 (Stable) stays where it is"
-expect 0.1.44 202611161309 appcast.xml "FOUND 0.1.46 202611180000" "Cra 0.1.44, the first on the engine, takes the newest"
-expect 0.1.45 202611161908 appcast.xml "FOUND 0.1.46 202611180000" "Cra 0.1.45 (no channel switch) takes the newest"
-expect 0.1.46 202611180000 appcast.xml "NONE" "the newest Cra on New has nothing newer"
+expect 0.1.42 202611121000 appcast.xml "FOUND 0.1.43 202611131845" "a Weft on CEF updates to Stable, not to the engine"
+expect 0.1.43 202611131845 appcast.xml "NONE" "Weft 0.1.43 (Stable) stays where it is"
+expect 0.1.44 202611161309 appcast.xml "FOUND 0.1.46 202611180000" "Weft 0.1.44, the first on the engine, takes the newest"
+expect 0.1.45 202611161908 appcast.xml "FOUND 0.1.46 202611180000" "Weft 0.1.45 (no channel switch) takes the newest"
+expect 0.1.46 202611180000 appcast.xml "NONE" "the newest Weft on New has nothing newer"
 expect 0.1.46 202611180000 appcast-stable.xml "NONE" "a Mac switched to Stable is never taken back to an older version"
 expect 0.1.40 202611111200 appcast-stable.xml "FOUND 0.1.43 202611131845" "the Stable feed offers Stable"
 exit $FAILED

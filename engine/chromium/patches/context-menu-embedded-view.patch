@@ -1,6 +1,6 @@
-Cra: show Chrome's own page context menu when the page's view sits in a window
-that is no views widget (Cra's embedded pages), instead of showing nothing.
-Gives Cra the same menu as Chrome and Arc: extension icons, Look Up, Speech,
+Weft: show Chrome's own page context menu when the page's view sits in a window
+that is no views widget (Weft's embedded pages), instead of showing nothing.
+Gives Weft the same menu as Chrome and Arc: extension icons, Look Up, Speech,
 Services, Writing Tools and AutoFill.
 (#466: not ported with the engine switch, so 0.1.44 showed no page menu at all.)
 
@@ -16,7 +16,7 @@ diff --git a/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_m
      return;
    }
  
-+  // Cra: the embedder can move the page's view into a window of its own,
++  // Weft: the embedder can move the page's view into a window of its own,
 +  // which is no views widget. Show the menu there all the same (Chrome's
 +  // native menu, with extension icons and the system's items), with fixed
 +  // badge colours, instead of not at all.

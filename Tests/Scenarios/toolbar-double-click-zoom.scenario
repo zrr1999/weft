@@ -5,7 +5,7 @@
 # click goes through the window as a mouse sends it, where no button is.
 budget rss=600 stalls50=6
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
-cra://open?url=${PAGE}?n=zoom
+weft://open?url=${PAGE}?n=zoom
 wait 3
-cra://debug?toolbarDoubleClick=once
+weft://debug?toolbarDoubleClick=once
 expect-log toolbar double click once: zoomed=1 grew=1

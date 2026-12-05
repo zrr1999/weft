@@ -5,17 +5,17 @@
 # zooms it as macOS is set to. The double click is a real one, through the window server (scripts/hid-click/click.m),
 # 5 pt into the page's empty top.
 requires screen
-env CRA_TEST_BACKGROUND=0
+env WEFT_TEST_BACKGROUND=0
 budget rss=600 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "edgeToEdgeContent": true}
 pace 0.5
-cra://open?url=${PAGE}?n=zoom
+weft://open?url=${PAGE}?n=zoom
 wait 2
-cra://debug?mainFrame=100,100,1000,700
+weft://debug?mainFrame=100,100,1000,700
 wait 1
-cra://debug?activate=1
+weft://debug?activate=1
 wait 1
 click page-top double
 wait 2
-cra://debug?toolbarZoom=page
+weft://debug?toolbarZoom=page
 expect-log toolbar zoom page: zoomed=1 grew=1

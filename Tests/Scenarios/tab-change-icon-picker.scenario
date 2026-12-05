@@ -5,14 +5,14 @@
 # space like a site's glyph; Remove goes back to the site's icon (GitHub #640).
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://open?url=${PAGE}?n=icon
+weft://open?url=${PAGE}?n=icon
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://debug?tabIcon=picker
+weft://debug?tabIcon=picker
 expect-log tab icon picker: shown
-cra://debug?tabIcon=emoji:%F0%9F%8D%95
+weft://debug?tabIcon=emoji:%F0%9F%8D%95
 expect-log tab icon emoji:🍕: key=custom-emoji- dark=- image=1
-cra://debug?tabIcon=symbol:star.fill
+weft://debug?tabIcon=symbol:star.fill
 expect-log tab icon symbol:star.fill: key=custom-symbol- dark=1 image=1
-cra://debug?tabIcon=none
+weft://debug?tabIcon=none
 expect-log tab icon none: key=none dark=- image=0

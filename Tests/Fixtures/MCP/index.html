@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Cra · MCP playground</title>
+<title>Weft · MCP playground</title>
 <style>
-/* Palette and type follow crabrowser.app. Only locally installed fonts: nothing is fetched. */
+/* The demo uses locally installed fonts. */
 :root {
   --paper: #f6f7fb; --card: #fff; --ink: #000000d9; --muted: #0009; --line: #0000001a; --line-soft: #0000000d;
   --hero: #2f55f0; --hero-deep: #1d3ed1; --hero-light: #dfe7ff; --hero-pale: #eef2ff;
@@ -17,7 +17,7 @@
   color-scheme: light; font-family: var(--sans); color: var(--ink); background: var(--paper);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-/* No smooth scrolling, entrance fades, hover transforms or sticky bars: Cra's MCP input
+/* No smooth scrolling, entrance fades, hover transforms or sticky bars: Weft's MCP input
    scrolls a target into view, refuses zero-opacity ancestors and checks that the target
    stays under the pointer, so anything that moves or covers a target breaks the tests. */
 * { box-sizing: border-box; }
@@ -178,7 +178,7 @@ footer a { text-decoration: none; }
 <a class="skip" href="#try">Skip to the playground</a>
 <div class="page">
 <header class="masthead">
-  <div class="wordmark"><span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 6a8 8 0 1 0 0 12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#dfe7ff"/></svg></span><b>Cra</b><span>/ playground</span></div>
+  <div class="wordmark"><span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 6a8 8 0 1 0 0 12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="12" r="2" fill="#dfe7ff"/></svg></span><b>Weft</b><span>/ playground</span></div>
   <div class="masthead-end">
     <nav class="topnav" aria-label="Routes"><a href="/" data-route="/">Playground</a><a href="/regression" data-route="/regression">Edge cases</a></nav>
     <span class="badge"><span class="ring" aria-hidden="true"></span>Local demo</span>
@@ -189,7 +189,7 @@ footer a { text-decoration: none; }
   <div>
     <p class="eyebrow" id="step">A space to explore</p>
     <h1 id="title">MCP integration</h1>
-    <p class="intro">A quiet page for trying an agent you connect to Cra yourself. Cra has no AI built in. Everything here is synthetic and served locally.<a href="#source-note" aria-label="Source note">*</a></p>
+    <p class="intro">A quiet page for trying an agent you connect to Weft yourself. Weft has no AI built in. Everything here is synthetic and served locally.<a href="#source-note" aria-label="Source note">*</a></p>
     <p class="lab-note lab-only">This is the regression route: the same playground, with the edge cases the MCP tests rely on <a href="#lab">at the end of the page</a>.</p>
   </div>
   <nav class="contents" aria-label="On this page">
@@ -310,7 +310,7 @@ footer a { text-decoration: none; }
 </main>
 <footer>
   <p class="session"><span class="ring" aria-hidden="true"></span><span id="session">Checking demo session</span></p>
-  <p class="footnote" id="source-note"><sup>*</sup> Synthetic test data. This page is <code>Tests/Fixtures/MCP/index.html</code>, served on 127.0.0.1 by Cra’s MCP tests; its look follows crabrowser.app. It loads no fonts, images or scripts from the network. <a href="/regression">Edge cases</a> · <a href="/">Playground</a></p>
+  <p class="footnote" id="source-note"><sup>*</sup> Synthetic test data. This page is <code>Tests/Fixtures/MCP/index.html</code>, served on 127.0.0.1 by Weft’s MCP tests. It loads no fonts, images or scripts from the network. <a href="/regression">Edge cases</a> · <a href="/">Playground</a></p>
 </footer>
 </div>
 <script>

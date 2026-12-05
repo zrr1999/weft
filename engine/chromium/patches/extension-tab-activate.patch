@@ -6,7 +6,7 @@ diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/ext
  
  #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 +
-+#include "chrome/browser/cra_engine_hooks.h"
++#include "chrome/browser/weft_engine_hooks.h"
  
  #include "base/memory/weak_ptr.h"
  #include "base/metrics/histogram_functions.h"
@@ -14,10 +14,10 @@ diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/ext
      tab_list.ActivateTab(tab_list.GetTab(tab_index)->GetHandle());
      CHECK_EQ(tab_index, tab_list.GetActiveIndex(), base::NotFatalUntil::M161);
    }
-+  // Cra: Chrome's window never shows, so Cra selects the tab in its own (SwitchyOmega's Options focuses its
++  // Weft: Chrome's window never shows, so Weft selects the tab in its own (SwitchyOmega's Options focuses its
 +  // open settings tab this way).
-+  if (cra::g_page_activation) {
-+    cra::g_page_activation(tab_list.GetTab(tab_index)->GetContents(), /*by_page=*/false);
++  if (weft::g_page_activation) {
++    weft::g_page_activation(tab_list.GetTab(tab_index)->GetContents(), /*by_page=*/false);
 +  }
    return true;
  }

@@ -12,7 +12,7 @@ enum MCPTransportTests {
             _ = try MCPConnection.address(String(repeating: "x", count: 110))
             fatalError("Overlong socket path accepted")
         } catch {}
-        let folder = URL(fileURLWithPath: "/tmp").appendingPathComponent("cra-listener-" + UUID().uuidString)
+        let folder = URL(fileURLWithPath: "/tmp").appendingPathComponent("weft-listener-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
         let path = folder.appendingPathComponent("mcp.sock").path
@@ -66,7 +66,7 @@ enum MCPTransportTests {
     }
 
     // promise: crash-mcp-bridge-closed-stderr
-    /// An agent launched `Cra --mcp` with its stderr closed while Cra's MCP was off (0.1.50 crash
+    /// An agent launched `Weft --mcp` with its stderr closed while Weft's MCP was off (0.1.50 crash
     /// reports): the "unavailable" line went through FileHandle.standardError, whose write raises
     /// on a closed descriptor, and the bridge aborted with a crash report instead of failing.
     static func bridgeWithoutStderr() {
@@ -76,7 +76,7 @@ enum MCPTransportTests {
         posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0)
         posix_spawn_file_actions_addclose(&actions, STDERR_FILENO)
-        let args = [CommandLine.arguments[0], "--mcp", "/tmp/cra-no-mcp-\(UUID().uuidString).sock"]
+        let args = [CommandLine.arguments[0], "--mcp", "/tmp/weft-no-mcp-\(UUID().uuidString).sock"]
         var argv: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) } + [nil]
         defer { argv.forEach { free($0) } }
         var pid: pid_t = 0
@@ -85,17 +85,17 @@ enum MCPTransportTests {
         precondition(waitpid(pid, &status, 0) == pid)
         let signal = status & 0x7f, code = (status >> 8) & 0xff
         precondition(signal == 0 && code == 1, "a bridge without stderr exits 1, not on signal \(signal) (code \(code))")
-        print("MCP bridge without stderr: Cra unavailable exits 1, no crash")
+        print("MCP bridge without stderr: Weft unavailable exits 1, no crash")
     }
 
     // promise: #459
     /// Every agent session keeps its connection for as long as it runs, mostly idle, so eight
-    /// sessions filled Cra and the ninth was closed with no word: its agent showed only
+    /// sessions filled Weft and the ninth was closed with no word: its agent showed only
     /// "Connection closed". Room for many idle sessions, and past the limit the agent and the
     /// bridge's stderr say why.
     static func fullServerSaysWhy() throws {
         precondition(MCPProtocol.clientLimit >= 32)
-        let folder = URL(fileURLWithPath: "/tmp").appendingPathComponent("cra-full-" + UUID().uuidString)
+        let folder = URL(fileURLWithPath: "/tmp").appendingPathComponent("weft-full-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
         let path = folder.appendingPathComponent("mcp.sock").path

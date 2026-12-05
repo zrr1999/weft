@@ -4967,13 +4967,13 @@
         }
       }
     },
-    "Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. weft keeps its files in a “Cra” folder inside it." : {
+    "Choose a folder your Macs share, in Dropbox, OneDrive or a similar service. weft keeps its files in a “Weft” folder inside it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择 Mac 之间通过 Dropbox、OneDrive 等服务共享的文件夹。weft 会在其中的“Cra”文件夹保存同步文件。"
+            "value" : "选择 Mac 之间通过 Dropbox、OneDrive 等服务共享的文件夹。weft 会在其中的“Weft”文件夹保存同步文件。"
           }
         }
       }
@@ -5011,13 +5011,13 @@
         }
       }
     },
-    "Choose the folder that holds the exported “Cra” folder, or that folder itself." : {
+    "Choose the folder that holds the exported “Weft” folder, or that folder itself." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择包含导出的“Cra”文件夹的位置，也可以直接选择该文件夹。"
+            "value" : "选择包含导出的“Weft”文件夹的位置，也可以直接选择该文件夹。"
           }
         }
       }
@@ -5066,12 +5066,12 @@
         }
       }
     },
-    "Choose where to save a “Cra” folder with your sidebar, settings and shortcuts." : {
+    "Choose where to save a “Weft” folder with your sidebar, settings and shortcuts." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择存放「Cra」文件夹的位置，其中包含侧边栏、设置和快捷键。"
+            "value" : "选择存放「Weft」文件夹的位置，其中包含侧边栏、设置和快捷键。"
           }
         }
       }
@@ -8482,13 +8482,13 @@
         }
       }
     },
-    "Exported to %@/Cra." : {
+    "Exported to %@/Weft." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已导出到 %@/Cra。"
+            "value" : "已导出到 %@/Weft。"
           }
         }
       }
@@ -11635,7 +11635,7 @@
         }
       }
     },
-    "Made by a newer Cra (format %lld)." : {
+    "Made by a newer Weft (format %lld)." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -19611,17 +19611,6 @@
         }
       }
     },
-    "Sponsor upstream Cra" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "赞助上游 Cra"
-          }
-        }
-      }
-    },
     "Stable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -19930,13 +19919,13 @@
         }
       }
     },
-    "Support Upstream Cra…" : {
+    "Contributors" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "支持上游 Cra…"
+            "value" : "贡献者"
           }
         }
       }
@@ -22382,35 +22371,35 @@
         }
       }
     },
-    "Upstream Cra Help" : {
+    "weft Help" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上游 Cra 帮助"
+            "value" : "weft 帮助"
           }
         }
       }
     },
-    "Upstream Cra Release Notes" : {
+    "weft Release Notes" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上游 Cra 发行说明"
+            "value" : "weft 发行说明"
           }
         }
       }
     },
-    "Upstream Cra privacy policy" : {
+    "weft privacy policy" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上游 Cra 隐私政策"
+            "value" : "weft 隐私政策"
           }
         }
       }
@@ -23166,7 +23155,7 @@
         }
       }
     },
-    "While another app is in front, one click on a tab in the sidebar brings Cra forward and opens that tab. Off, as in Arc, that click only brings Cra forward and the next one opens the tab." : {
+    "While another app is in front, one click on a tab in the sidebar brings Weft forward and opens that tab. Off, as in Arc, that click only brings Weft forward and the next one opens the tab." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
@@ -23966,17 +23955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "控制和重新编程 MIDI 设备"
-          }
-        }
-      }
-    },
-    "crabrowser.app" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "crabrowser.app"
           }
         }
       }

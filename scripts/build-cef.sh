@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the CEF binary distribution Cra ships, from source, with H.264/AAC.
+# Builds the CEF binary distribution Weft ships, from source, with H.264/AAC.
 #
 # Spotify's prebuilt CEF (cef-builds.spotifycdn.com) leaves proprietary codecs out,
 # so MP4/HLS video (X, Instagram, Reddit, most news sites) never plays. Codecs are a
@@ -77,10 +77,10 @@ cd "$CEF_BUILD_DIR"
 # 0. A CEF update on the same branch (Chromium 156.0.8078.80 → .88): automate-git with
 #    --no-chromium-history never moves an existing checkout, and gclient sync skips
 #    src as an unmanaged solution, so move it here. Reverting src and the repos CEF
-#    patches drops CEF's and Cra's patches; steps 2 and 3 put them back.
+#    patches drops CEF's and Weft's patches; steps 2 and 3 put them back.
 #    The same goes for src/cef: automate-git copies the CEF checkout there only in the
 #    run that moves the CEF commit, so a run that stopped right after that left src/cef
-#    on the old commit with the last round's Cra edits, and every later run built it.
+#    on the old commit with the last round's Weft edits, and every later run built it.
 CHROMIUM_VERSION="${CEF_VERSION##*chromium-}"
 revert_patched() {
   for repo in . $(sed -nE "s/.*'path': '([^']+)'.*/\1/p" chromium/src/cef/patch/patch.cfg | sort -u); do
@@ -106,12 +106,12 @@ fi
 # 1. Check out Chromium + CEF.
 automate --no-build --no-distrib
 # 2. CEF's hook: applies CEF's own patches (patcher.py) and writes the GN projects
-#    from GN_DEFINES. It has to run before Cra's patches, not after them:
+#    from GN_DEFINES. It has to run before Weft's patches, not after them:
 #    gcm-enabled.patch reverses CEF's components_gcm_disable.patch, and every
 #    patcher run re-applies that one. automate --force-build runs this hook right
 #    before ninja, which is why the build below calls autoninja itself.
 (cd chromium/src/cef && python3 tools/gclient_hook.py)
-# 3. Cra's Chromium fixes on top (skipped when already applied).
+# 3. Weft's Chromium fixes on top (skipped when already applied).
 for p in "$PATCHES"/*.patch; do
   if git -C chromium/src apply --check "$p" 2>/dev/null; then
     git -C chromium/src apply "$p" && echo "Applied $(basename "$p")"

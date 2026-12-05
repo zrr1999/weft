@@ -14,16 +14,16 @@ enum StoreTests {
 
     @MainActor
     static func main() throws {
-        let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-store-tests-\(UUID().uuidString)", isDirectory: true)
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent("weft-store-tests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: data) }
         // Before AppPaths and ArcImporter read them: they are fixed for the process.
-        setenv("CRA_DATA_DIR", data.path, 1)
-        setenv("CRA_ARC_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc").path, 1)
-        setenv("CRA_DIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia").path, 1)
-        setenv("CRA_ARDIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Ardia").path, 1)
-        setenv("CRA_YAB_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Yab").path, 1)
-        setenv("CRA_PHI_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Phi").path, 1)
-        setenv("CRA_CREST_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Crest").path, 1)
+        setenv("WEFT_DATA_DIR", data.path, 1)
+        setenv("WEFT_ARC_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc").path, 1)
+        setenv("WEFT_DIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia").path, 1)
+        setenv("WEFT_ARDIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Ardia").path, 1)
+        setenv("WEFT_YAB_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Yab").path, 1)
+        setenv("WEFT_PHI_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Phi").path, 1)
+        setenv("WEFT_CREST_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Crest").path, 1)
 
         try arcImport()
         try arcKeepsAnyAddress()
@@ -43,8 +43,8 @@ enum StoreTests {
         try ardiaImportReport()
         try yabImportReport()
         try yabFavoritesCountAsYabHoldsThem()
-        try arcCraAddressesAreListed()
-        diaSidebarCraAddressesAreListed()
+        try arcWeftAddressesAreListed()
+        diaSidebarWeftAddressesAreListed()
         try diaLegacyLeftOutAreListed()
         chromiumImportReport()
         firefoxImportReport()
@@ -258,7 +258,7 @@ enum StoreTests {
                && saved(news?.tab?.faviconKey) == cached("home-p1") && saved(blog?.tab?.faviconKey) == cached("home-p2"),
                "each tab imported from Arc keeps the icon Arc cached for it")
 
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cra-import-icons-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("weft-import-icons-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         func icon(_ name: String, _ color: NSColor) -> (path: String, data: Data) {
@@ -322,7 +322,7 @@ enum StoreTests {
         expect(savedFavicon(archived?.tab?.faviconKey) == cached, "and it is the icon Arc had for it")
 
         // Arc's Favicons database, for the tabs Arc's sidebar cache has no file for.
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-arc-icons-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-arc-icons-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let userData = root.appendingPathComponent("User Data", isDirectory: true)
         makeChromiumUserData(userData, bookmarks: [], icons: [("http://example.com/", 20)])
@@ -351,7 +351,7 @@ enum StoreTests {
 
     // promise: #768
     /// Arc's domainToProfilePreferences: the profile picked for each site in a Little Arc comes over on the
-    /// Cra profile its folder became.
+    /// Weft profile its folder became.
     @MainActor
     private static func arcSiteProfiles(plan: ImportPlan, store: SidebarStore) {
         let work = store.orderedSpaces.first { $0.title == "Work" }!, home = store.orderedSpaces.first { $0.title == "Home" }!
@@ -361,7 +361,7 @@ enum StoreTests {
                "the profile picked for each site in a Little Arc comes from the fixture's preferences, not this Mac's Arc")
         expect(sites.profile(for: "https://work.example.com/a") == RememberedProfile(id: client?.id)
                && sites.profile(for: "https://www.example.com/") == RememberedProfile(id: nil),
-               "each site keeps its Little Arc profile, on the Cra profile its folder became")
+               "each site keeps its Little Arc profile, on the Weft profile its folder became")
         expect(sites.profile(for: "https://other.example.com/") == nil, "a site on a profile no imported space is on follows the window used last")
         expect(sites.space(for: "https://work.example.com/", lastUsed: home.id, in: store.orderedSpaces) == work.id,
                "so a Little Window on it opens in Work")
@@ -376,7 +376,7 @@ enum StoreTests {
         let work = store.orderedSpaces.first { $0.title == "Work" }!, home = store.orderedSpaces.first { $0.title == "Home" }!
         let client = store.profiles.first { $0.name == "Client" }
         expect(store.profiles.count == 1 && client != nil && work.profileID == client?.id && home.profileID == nil,
-               "the import makes one Cra profile per Arc profile besides Default and puts its spaces on it")
+               "the import makes one Weft profile per Arc profile besides Default and puts its spaces on it")
         expect(store.profileDirectoryName(space: work.id) == client?.directoryName && store.profileDirectoryName(space: home.id) == "Default",
                "pages of Work load in the new profile's folder")
 
@@ -394,7 +394,7 @@ enum StoreTests {
         expect(map.extensionProfiles(sources: ext("Fixture Everywhere").sourceProfiles, allFolders: all) == nil,
                "an extension in every profile loads everywhere, as before")
         expect(map.extensionProfiles(sources: ext("Fixture Client").sourceProfiles, allFolders: all) == [client!.directoryName],
-               "an extension only Client had loads only in its Cra profile")
+               "an extension only Client had loads only in its Weft profile")
         expect(map.extensionProfiles(sources: ext("Fixture Personal Off").sourceProfiles, allFolders: all) == ["Default"],
                "a turned-off extension picked anyway goes where it was installed")
         expect(ExtensionImporter.pinnedIDs(inProfile: ArcImporter.userData.appendingPathComponent("Profile 2")) == [String(repeating: "c", count: 32), String(repeating: "a", count: 32)],
@@ -425,7 +425,7 @@ enum StoreTests {
     // promise: #131
     /// A profile Chromium hasn't opened gets its sign-in databases with Default's schema (#131).
     private static func newProfileDatabases() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-db-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-db-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let template = root.appendingPathComponent("Default/Cookies"), target = root.appendingPathComponent("Profile X/Cookies")
         try? FileManager.default.createDirectory(at: template.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -451,14 +451,14 @@ enum StoreTests {
     }
 
     // promise: #809
-    /// An import brings what was typed in the other browser (Chromium History's typed counts) onto the Cra
+    /// An import brings what was typed in the other browser (Chromium History's typed counts) onto the Weft
     /// profile its spaces landed on, so ⌘T completes "youtube" to youtube.com as Arc did after its own import,
     /// not to one of the YouTube tabs that came over. Chrome's "Profile 1" space lands on Default and brings
     /// Profile 1's typing, not Default's; Arc's Work brings Profile 2's onto Client; Dia's spaces name their profile.
     @MainActor
     private static func importBringsTypedAddresses() throws {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-typed-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-typed-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: root) }
         // 1 November 2026 in Chromium's microseconds since 1601.
         let visited: Int64 = (1_793_491_200 + 11_644_473_600) * 1_000_000
@@ -525,7 +525,7 @@ enum StoreTests {
                "Arc's Profile 2 typing goes on Client: \(arcResult.historySources)")
 
         // Dia 1.55's sidebar: its spaces land on Default and name the Dia profile they were read from.
-        let dia = try DiaImporter.plan(secret: "cra-test-secret")
+        let dia = try DiaImporter.plan(secret: "weft-test-secret")
         expect(!dia.spaces.isEmpty && dia.spaces.allSatisfy { $0.historySource == "Profile 1" && $0.profile == nil },
                "Dia's spaces bring Profile 1's typing: \(dia.spaces.map(\.historySource))")
     }
@@ -534,7 +534,7 @@ enum StoreTests {
     /// fixture's sidebar beside a Favicons made for the test.
     @MainActor
     private static func diaIconsFromItsDatabase() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-dia-icons-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-dia-icons-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let userData = root.appendingPathComponent("User Data", isDirectory: true)
         makeChromiumUserData(userData, bookmarks: [], icons: [("https://example.com/", 21)])
@@ -544,18 +544,18 @@ enum StoreTests {
         for name in ["tabs.db", "tabs.db-wal"] {
             try FileManager.default.copyItem(at: fixture.appendingPathComponent(name), to: profile.appendingPathComponent(name))
         }
-        let plan = try DiaImporter.plan(secret: "cra-test-secret", userData: userData)
+        let plan = try DiaImporter.plan(secret: "weft-test-secret", userData: userData)
         let home = plan.spaces.first { $0.title == "Home" }
         expect(home?.favorites.first?.url == "https://example.com/mail" && pixelsWide(home?.favorites.first?.faviconPath) == 21,
                "a Dia tab comes with its host's icon from Dia's Favicons database")
     }
 
     /// Dia 1.55's encrypted sidebar (Tests/Fixtures/Dia, rebuilt by its make-fixture.py with the
-    /// Safe Storage secret "cra-test-secret").
+    /// Safe Storage secret "weft-test-secret").
     @MainActor
     private static func diaImport() throws {
         expect(DiaImporter.isAvailable && DiaImporter.hasEncryptedSidebar, "a profile with tabs.db counts as Dia data")
-        let plan = try DiaImporter.plan(secret: "cra-test-secret")
+        let plan = try DiaImporter.plan(secret: "weft-test-secret")
         expect(plan.spaces.map(\.title) == ["Home", "Work"], "Dia's spaces come over oldest first")
         let home = plan.spaces[0], work = plan.spaces[1]
         expect(home.theme?.colors.first == "#F8D558" && work.theme == nil, "a named Dia colour becomes a theme, neutral the default")
@@ -601,7 +601,7 @@ enum StoreTests {
 
     /// After an import the tabs, favorites and archive tiles each read "N of M" of their own kind,
     /// on the base each showed before the import, so the numbers match. Arc's profile leaves
-    /// nothing out, and a second import of it counts what Cra already has as copied, not as skipped.
+    /// nothing out, and a second import of it counts what Weft already has as copied, not as skipped.
     @MainActor
     private static func arcImportReport() throws {
         let plan = try ArcImporter.plan()
@@ -617,7 +617,7 @@ enum StoreTests {
         expect(plan.spaces.allSatisfy { $0.favorites.count == 2 } && first.report[.favorites] == ImportReport(.favorites, copied: 2),
                "a space borrowing another profile's favorites counts them in that list, once, as Arc holds them")
         let again = store.apply(plan, includeArchive: true, includeSettings: false)
-        expect(again.archived == 0, "the second import finds the archive already in Cra")
+        expect(again.archived == 0, "the second import finds the archive already in Weft")
         expect(again.report == first.report, "and counts it as copied: the same N of N, nothing listed")
         for id in first.spaceIDs + again.spaceIDs { store.deleteSpace(id) }
 
@@ -627,7 +627,7 @@ enum StoreTests {
         _ = store.apply(favorites, includeArchive: false, includeSettings: false)
         let twice = store.apply(favorites, includeArchive: false, includeSettings: false)
         expect(twice.tabs == 0 && twice.report[.favorites] == ImportReport(.favorites, copied: favorites.favorites.count),
-               "favorites Cra already has count as copied, not as skipped")
+               "favorites Weft already has count as copied, not as skipped")
     }
 
     /// Two Arc spaces on one profile share its favorites: the favorites tile counts the profile's
@@ -657,7 +657,7 @@ enum StoreTests {
         for id in result.spaceIDs { store.deleteSpace(id) }
     }
 
-    /// Cra takes as many of Arc's archived tabs as its own archive keeps; the older ones are listed, and only when the
+    /// Weft takes as many of Arc's archived tabs as its own archive keeps; the older ones are listed, and only when the
     /// archive comes over.
     @MainActor
     private static func arcArchiveBeyondItsLimitIsListed() throws {
@@ -722,7 +722,7 @@ enum StoreTests {
     /// chrome:// one): the page is listed when the archive comes over.
     @MainActor
     private static func diaImportReport() throws {
-        let plan = try DiaImporter.plan(secret: "cra-test-secret")
+        let plan = try DiaImporter.plan(secret: "weft-test-secret")
         expect(plan.archive.map(\.url) == ["https://example.com/archived"]
                && plan.archiveSkipped == [ImportSkip(title: "Settings", url: "chrome://settings/", reason: .notAWebPage, kind: .archive)],
                "a chrome:// page in Dia's archive is left out and listed; its blank and new tab pages were never tabs")
@@ -742,19 +742,19 @@ enum StoreTests {
         for id in without.spaceIDs + with.spaceIDs { store.deleteSpace(id) }
     }
 
-    /// A skip for a tab or bookmark at Cra's own cra: address, which an import leaves behind (#742).
-    private static func cra(_ title: String, _ url: String, _ kind: ImportKind = .tabs) -> ImportSkip {
-        ImportSkip(title: title, url: url, reason: .craAddress, kind: kind)
+    /// A skip for a tab or bookmark at Weft's own weft: address, which an import leaves behind (#742).
+    private static func weft(_ title: String, _ url: String, _ kind: ImportKind = .tabs) -> ImportSkip {
+        ImportSkip(title: title, url: url, reason: .weftAddress, kind: kind)
     }
 
-    /// Ardia's cra: tab and blob: tab (Tests/Fixtures/Ardia) are listed; its empty new tab and blank
+    /// Ardia's weft: tab and blob: tab (Tests/Fixtures/Ardia) are listed; its empty new tab and blank
     /// page were never tabs, and its other addresses come over (#742).
     @MainActor
     private static func ardiaImportReport() throws {
         let plan = try ArdiaImporter.plan()
         let download = ImportSkip(title: "Download", url: "blob:https://design.example.com/5f1c", reason: .onlyInItsBrowser)
-        expect(plan.spaces.map(\.skipped) == [[cra("Cra Settings", "cra://settings")], [download], []],
-               "Ardia's cra: tab and blob: tab are listed in their spaces, nothing else")
+        expect(plan.spaces.map(\.skipped) == [[weft("Weft Settings", "weft://settings")], [download], []],
+               "Ardia's weft: tab and blob: tab are listed in their spaces, nothing else")
         let store = AppComposition(clock: ManualScheduler()).store
         let result = store.apply(plan, includeArchive: false, includeSettings: false)
         let tabs = plan.spaces.reduce(0) { $0 + $1.itemCount }
@@ -778,18 +778,18 @@ enum StoreTests {
     /// theirs once. Both spaces here sign in on one Chromium profile.
     private static func yabFavoritesCountAsYabHoldsThem() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("cra-yab-\(UUID().uuidString)", isDirectory: true)
+        let dir = fm.temporaryDirectory.appendingPathComponent("weft-yab-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: dir) }
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let work = "4D3C2B1A-0000-4000-8000-0000000000AA"
         func write(_ name: String, _ json: Any) throws { try JSONSerialization.data(withJSONObject: json).write(to: dir.appendingPathComponent(name)) }
         let tiles: [[String: Any]] = [["id": "g", "url": "https://github.com/", "title": "GitHub", "pin": "G"],
-                                      ["id": "c", "url": "cra://settings", "title": "Cra Settings", "pin": "C"]]
+                                      ["id": "c", "url": "weft://settings", "title": "Weft Settings", "pin": "C"]]
         try write("spaces.json", [["id": YabImporter.firstID, "name": "Personal"], ["id": work, "name": "Work"]])
         try write("session.json", ["tabs": tiles + [["id": "n", "url": "https://news.example.com/", "title": "News"]]])
         try write("session-\(work).json", ["tabs": tiles + [["id": "d", "url": "https://design.example.com/", "title": "Design"]]])
         try write("session-\(YabImporter.sharedPinsID).json", ["tabs": tiles])
-        let settings = cra("Cra Settings", "cra://settings", .favorites)
+        let settings = weft("Weft Settings", "weft://settings", .favorites)
 
         let own = try YabImporter.plan(supportDir: dir, pinsInEverySpace: false).report(includeArchive: false)[.favorites]
         expect(own.copied == 2 && own.skipped == [settings, settings], "each space's own tiles count for that space: 2 GitHub tiles, 2 rows")
@@ -797,8 +797,8 @@ enum StoreTests {
         expect(shared.copied == 1 && shared.skipped == [settings], "the shared tiles count once, though every space shows them")
     }
 
-    /// Arc's cra: tab, favorite and archived tab are listed, each on its own tile.
-    private static func arcCraAddressesAreListed() throws {
+    /// Arc's weft: tab, favorite and archived tab are listed, each on its own tile.
+    private static func arcWeftAddressesAreListed() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
         var root = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [String: Any]
         var sidebar = root["sidebar"] as! [String: Any]
@@ -812,40 +812,40 @@ enum StoreTests {
             c["childrenIds"] = (c["childrenIds"] as? [String] ?? []) + [id]
             items[at] = c
         }
-        add("home-cra", "cra://settings", "Cra Settings", to: "home-today")
-        add("fav-cra", "cra://downloads", "Downloads", to: "fav")
+        add("home-weft", "weft://settings", "Weft Settings", to: "home-today")
+        add("fav-weft", "weft://downloads", "Downloads", to: "fav")
         containers[main]["items"] = items
         sidebar["containers"] = containers
         root["sidebar"] = sidebar
-        let archive = ["items": [["sidebarItem": ["id": "old-cra", "data": ["tab": ["savedURL": "cra://history", "savedTitle": "History"]]],
+        let archive = ["items": [["sidebarItem": ["id": "old-weft", "data": ["tab": ["savedURL": "weft://history", "savedTitle": "History"]]],
                                   "reason": "auto", "archivedAt": 700000000.0]]]
         let plan = try ArcImporter.plan(sidebar: JSONSerialization.data(withJSONObject: root), archive: JSONSerialization.data(withJSONObject: archive))
         let report = plan.report(includeArchive: true)
-        expect(report[.tabs].skipped == [cra("Cra Settings", "cra://settings")], "a cra: tab is listed on the tabs tile")
-        expect(plan.skipped.isEmpty && report[.favorites].skipped.map(\.url) == ["cra://downloads"] && report[.favorites].total == 3,
-               "a cra: favorite on the favorites tile, once, though Home and Work both show Default's Top Apps")
-        expect(report[.archive].skipped == [cra("History", "cra://history", .archive)], "a cra: archived tab on the archive tile")
-        expect(plan.selecting(spaces: [1], favorites: true).report(includeArchive: false)[.favorites].skipped.map(\.url) == ["cra://downloads"]
+        expect(report[.tabs].skipped == [weft("Weft Settings", "weft://settings")], "a weft: tab is listed on the tabs tile")
+        expect(plan.skipped.isEmpty && report[.favorites].skipped.map(\.url) == ["weft://downloads"] && report[.favorites].total == 3,
+               "a weft: favorite on the favorites tile, once, though Home and Work both show Default's Top Apps")
+        expect(report[.archive].skipped == [weft("History", "weft://history", .archive)], "a weft: archived tab on the archive tile")
+        expect(plan.selecting(spaces: [1], favorites: true).report(includeArchive: false)[.favorites].skipped.map(\.url) == ["weft://downloads"]
                && !plan.selecting(spaces: [], favorites: true).report(includeArchive: false)[.favorites].isShown,
                "it shows with a space that shows its list, and not with none picked")
 
-        // Work's profile with Top Apps of its own, holding the same cra: favorite: Arc holds two.
+        // Work's profile with Top Apps of its own, holding the same weft: favorite: Arc holds two.
         let work: [String: Any] = ["custom": ["_0": ["directoryBasename": "Profile 2", "machineID": "fixture-machine"]]]
-        items += ["fav2", ["id": "fav2", "childrenIds": ["fav2-cra"], "createdAt": 800000000.0,
+        items += ["fav2", ["id": "fav2", "childrenIds": ["fav2-weft"], "createdAt": 800000000.0,
                            "data": ["itemContainer": ["containerType": ["topApps": ["_0": work]]]]] as [String: Any]]
-        items += ["fav2-cra", ["id": "fav2-cra", "childrenIds": [String](), "createdAt": 800000000.0,
-                               "data": ["tab": ["savedURL": "cra://downloads", "savedTitle": "Downloads"]]] as [String: Any]]
+        items += ["fav2-weft", ["id": "fav2-weft", "childrenIds": [String](), "createdAt": 800000000.0,
+                               "data": ["tab": ["savedURL": "weft://downloads", "savedTitle": "Downloads"]]] as [String: Any]]
         containers[main]["items"] = items
         sidebar["containers"] = containers
         root["sidebar"] = sidebar
         let two = try ArcImporter.plan(sidebar: JSONSerialization.data(withJSONObject: root), archive: nil).report(includeArchive: false)[.favorites]
-        expect(two.skipped.map(\.url) == ["cra://downloads", "cra://downloads"], "a left-out favorite counts once per Top Apps container")
+        expect(two.skipped.map(\.url) == ["weft://downloads", "weft://downloads"], "a left-out favorite counts once per Top Apps container")
     }
 
-    /// Dia's sidebar database (a plain one made here, in tabs.db's schema): a cra: tab is listed, a
-    /// cra: favorite on the favorites tile.
-    private static func diaSidebarCraAddressesAreListed() {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("cra-dia-\(UUID().uuidString).db")
+    /// Dia's sidebar database (a plain one made here, in tabs.db's schema): a weft: tab is listed, a
+    /// weft: favorite on the favorites tile.
+    private static func diaSidebarWeftAddressesAreListed() {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("weft-dia-\(UUID().uuidString).db")
         defer { try? FileManager.default.removeItem(at: file) }
         var db: OpaquePointer?
         sqlite3_open(file.path, &db)
@@ -862,20 +862,20 @@ enum StoreTests {
                 (6, 'favorites', 'f', NULL, 1, NULL, 'home'), (7, 'tab', 't-7', 6, 0, NULL, 'home'), (8, 'content_pane', 'p-8', 7, 0, NULL, 'home');
             INSERT INTO content_panes VALUES ('p-3', 3, NULL), ('p-5', 5, NULL), ('p-8', 8, NULL);
             INSERT INTO web_contents (content_pane_id, url, title) VALUES ('p-3', 'https://example.com/open', 'Open'),
-                ('p-5', 'cra://settings', 'Cra Settings'), ('p-8', 'cra://downloads', 'Downloads');
+                ('p-5', 'weft://settings', 'Weft Settings'), ('p-8', 'weft://downloads', 'Downloads');
             """, nil, nil, nil)
         sqlite3_close(db)
         let spaces = SQLiteSnapshot(copying: file).map(DiaSidebar.spaces(in:)) ?? []
         expect(spaces.first?.today.compactMap(\.url) == ["https://example.com/open"], "Dia's web page comes over")
-        expect(spaces.first?.skipped == [cra("Downloads", "cra://downloads", .favorites), cra("Cra Settings", "cra://settings")],
-               "its cra: favorite and cra: tab are listed, each on its own tile")
+        expect(spaces.first?.skipped == [weft("Downloads", "weft://downloads", .favorites), weft("Weft Settings", "weft://settings")],
+               "its weft: favorite and weft: tab are listed, each on its own tile")
     }
 
-    /// Dia's files from before 1.55 (a copy of Tests/Fixtures/Dia with cra: entries added): its open
+    /// Dia's files from before 1.55 (a copy of Tests/Fixtures/Dia with weft: entries added): its open
     /// tabs and favorites, and its bookmarks bar, list what they leave out, each on its tile.
     private static func diaLegacyLeftOutAreListed() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("cra-dia-\(UUID().uuidString)", isDirectory: true)
+        let dir = fm.temporaryDirectory.appendingPathComponent("weft-dia-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: dir) }
         try fm.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia"), to: dir)
         func tab(_ url: String, _ title: String) -> [String: Any] {
@@ -884,16 +884,16 @@ enum StoreTests {
         let containers = dir.appendingPathComponent("StorableProfileContainers.json")
         var root = try JSONSerialization.jsonObject(with: Data(contentsOf: containers)) as! [String: Any]
         var list = root["containers"] as! [[String: Any]]
-        list[0]["tabs"] = (list[0]["tabs"] as! [Any]) + [tab("cra://downloads", "Downloads")]
-        list[1]["tabs"] = (list[1]["tabs"] as! [Any]) + [tab("cra://settings", "Cra Settings")]
+        list[0]["tabs"] = (list[0]["tabs"] as! [Any]) + [tab("weft://downloads", "Downloads")]
+        list[1]["tabs"] = (list[1]["tabs"] as! [Any]) + [tab("weft://settings", "Weft Settings")]
         root["containers"] = list
         try JSONSerialization.data(withJSONObject: root).write(to: containers)
         let bookmarksFile = dir.appendingPathComponent("User Data/Profile 1/Bookmarks")
         var bookmarks = try JSONSerialization.jsonObject(with: Data(contentsOf: bookmarksFile)) as! [String: Any]
         var roots = bookmarks["roots"] as! [String: Any], bar = roots["bookmark_bar"] as! [String: Any]
         var kids = bar["children"] as! [[String: Any]]
-        kids[0]["children"] = (kids[0]["children"] as! [Any]) + [["type": "url", "name": "History", "url": "cra://history"]]
-        kids.append(["type": "url", "name": "Extensions", "url": "cra://extensions"])
+        kids[0]["children"] = (kids[0]["children"] as! [Any]) + [["type": "url", "name": "History", "url": "weft://history"]]
+        kids.append(["type": "url", "name": "Extensions", "url": "weft://extensions"])
         bar["children"] = kids
         roots["bookmark_bar"] = bar
         bookmarks["roots"] = roots
@@ -902,19 +902,19 @@ enum StoreTests {
         let plan = try DiaImporter.plan(supportDir: dir, userData: dir.appendingPathComponent("User Data"))
         let download = ImportSkip(title: "Download", url: "blob:https://example.com/5f1c", reason: .onlyInItsBrowser)
         let all = plan.report(includeArchive: false)
-        expect(all[.favorites].skipped == [cra("Downloads", "cra://downloads", .favorites), cra("Extensions", "cra://extensions", .favorites)]
-               && Set(all[.tabs].skipped.map(\.url)) == ["blob:https://example.com/5f1c", "cra://settings", "cra://history"] && all[.tabs].skipped.count == 4,
+        expect(all[.favorites].skipped == [weft("Downloads", "weft://downloads", .favorites), weft("Extensions", "weft://extensions", .favorites)]
+               && Set(all[.tabs].skipped.map(\.url)) == ["blob:https://example.com/5f1c", "weft://settings", "weft://history"] && all[.tabs].skipped.count == 4,
                "a favorite and the bar's own bookmark go on the favorites tile, open tabs and folders' bookmarks on the tabs tile")
         let dia = plan.spaces.firstIndex { $0.title == "Dia" }, reading = plan.spaces.firstIndex { $0.title == "Reading" }
-        expect(dia.map { plan.spaces[$0].skipped } == [download, cra("Cra Settings", "cra://settings")]
-               && reading.map { plan.spaces[$0].skipped } == [download, cra("History", "cra://history")],
+        expect(dia.map { plan.spaces[$0].skipped } == [download, weft("Weft Settings", "weft://settings")]
+               && reading.map { plan.spaces[$0].skipped } == [download, weft("History", "weft://history")],
                "the open tabs' rows go with the Dia space, a folder's with the space it becomes")
         let nothing = plan.selecting(spaces: [], favorites: false).report(includeArchive: false)
         expect(!nothing[.tabs].isShown && !nothing[.favorites].isShown, "with no space and no favorites picked, nothing is listed")
     }
 
     /// Chrome's file: bookmark and its other addresses come over (#742); its new tab page and closed
-    /// tab were never tabs. A cra: bookmark or tab is listed. A session or Bookmarks file that can't
+    /// tab were never tabs. A weft: bookmark or tab is listed. A session or Bookmarks file that can't
     /// be read is one row.
     @MainActor
     private static func chromiumImportReport() {
@@ -924,7 +924,7 @@ enum StoreTests {
         expect(plan.spaces.count == 1 && plan.spaces.first?.skipped == [download, download],
                "Chrome's blob: bookmark and blob: tab are listed; its new tab page, blank page and closed tab are not")
 
-        // SNSS version 1: one tab at a cra: address. Pickles: uint32 payload size, then 4-byte aligned fields.
+        // SNSS version 1: one tab at a weft: address. Pickles: uint32 payload size, then 4-byte aligned fields.
         func pickle(_ fields: [Data]) -> Data { let body = fields.reduce(Data(), +); return le32(UInt32(body.count)) + body }
         func le32(_ v: UInt32) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
         func string(_ s: String) -> Data { let d = Data(s.utf8); return le32(UInt32(d.count)) + d + Data(count: (4 - d.count % 4) % 4) }
@@ -934,26 +934,26 @@ enum StoreTests {
         }
         func command(_ id: UInt8, _ body: Data) -> Data { withUnsafeBytes(of: UInt16(body.count + 1).littleEndian) { Data($0) } + Data([id]) + body }
         let session = Data("SNSS".utf8) + le32(1)
-            + command(6, pickle([le32(7), le32(0), string("cra://settings"), string16("Cra Settings")]))
+            + command(6, pickle([le32(7), le32(0), string("weft://settings"), string16("Weft Settings")]))
             + command(7, le32(7) + le32(0))
         var rows: [ImportSkip] = []
         _ = ChromiumImporter.parseSession(session, file: "Session_8") { rows.append($0) }
-        expect(rows == [cra("Cra Settings", "cra://settings")], "a cra: tab in the session is listed")
+        expect(rows == [weft("Weft Settings", "weft://settings")], "a weft: tab in the session is listed")
         rows = []
         _ = ChromiumImporter.parseSession(Data("SNSS".utf8) + Data([4, 0, 0, 0]) + Data(repeating: 1, count: 16), file: "Session_9") { rows.append($0) }
         expect(rows == [.unreadable("Open tabs", file: "Session_9")], "an encrypted session is one row")
 
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-unreadable-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-unreadable-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: root) }
         try? fm.createDirectory(at: root.appendingPathComponent("Default"), withIntermediateDirectories: true)
         try? fm.createDirectory(at: root.appendingPathComponent("Profile 1"), withIntermediateDirectories: true)
-        try? Data(#"{"roots":{"bookmark_bar":{"children":[{"type":"url","name":"Docs","url":"https://docs.example.com/"},{"type":"url","name":"Cra Settings","url":"cra://settings"}]}}}"#.utf8)
+        try? Data(#"{"roots":{"bookmark_bar":{"children":[{"type":"url","name":"Docs","url":"https://docs.example.com/"},{"type":"url","name":"Weft Settings","url":"weft://settings"}]}}}"#.utf8)
             .write(to: root.appendingPathComponent("Profile 1/Bookmarks"))
         let bookmarks = root.appendingPathComponent("Default/Bookmarks")
         try? Data("{not json".utf8).write(to: bookmarks)
         let broken = (try? ChromiumImporter.plan(browser: "Chrome", userData: root)) ?? ImportPlan(source: "Chrome")
-        expect(broken.spaces.map(\.skipped) == [[cra("Cra Settings", "cra://settings")]], "a cra: bookmark is listed in its profile's space")
+        expect(broken.spaces.map(\.skipped) == [[weft("Weft Settings", "weft://settings")]], "a weft: bookmark is listed in its profile's space")
         expect(broken.skipped == [.unreadable("Bookmarks", file: bookmarks.path)],
                "a damaged Bookmarks file is one row, kept though the profile brings no space")
         var noSpaces = broken
@@ -966,7 +966,7 @@ enum StoreTests {
     /// A Firefox or Zen profile in a temporary folder: profiles.ini and the given files.
     private static func firefoxProfile(_ files: [String: Data]) -> (root: URL, profile: URL) {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-firefox-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
         let profile = root.appendingPathComponent("abc.default-release", isDirectory: true)
         try? fm.createDirectory(at: profile.appendingPathComponent("sessionstore-backups"), withIntermediateDirectories: true)
         try? Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
@@ -976,12 +976,12 @@ enum StoreTests {
         return (root, profile)
     }
 
-    /// Firefox's cra: and place: bookmarks and cra: and blob: tabs are listed; a session store that
+    /// Firefox's weft: and place: bookmarks and weft: and blob: tabs are listed; a session store that
     /// can't be read is one row.
     private static func firefoxImportReport() {
         let session = (try? mozLz4(["windows": [["tabs": [
             ["entries": [["url": "https://example.com/open", "title": "Open"]], "index": 1],
-            ["entries": [["url": "cra://history", "title": "History"]], "index": 1],
+            ["entries": [["url": "weft://history", "title": "History"]], "index": 1],
             ["entries": [["url": "blob:https://example.com/5f1c", "title": "Download"]], "index": 1],
         ]]]])) ?? Data()
         let (root, profile) = firefoxProfile(["sessionstore.jsonlz4": session])
@@ -991,19 +991,19 @@ enum StoreTests {
         sqlite3_exec(db, """
             CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT, title TEXT);
             CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, dateAdded INTEGER, guid TEXT);
-            INSERT INTO moz_places VALUES (1, 'https://example.com/docs', 'Docs'), (2, 'cra://settings', NULL), (3, 'place:sort=8&maxResults=10', NULL);
+            INSERT INTO moz_places VALUES (1, 'https://example.com/docs', 'Docs'), (2, 'weft://settings', NULL), (3, 'place:sort=8&maxResults=10', NULL);
             INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 0, '', 0, 'root________'), (2, 2, NULL, 1, 0, 'toolbar', 0, 'toolbar_____'),
-                (3, 1, 1, 2, 0, 'Docs', 0, 'b1'), (4, 1, 2, 2, 1, 'Cra Settings', 0, 'b2'), (5, 1, 3, 2, 2, 'Most Visited', 0, 'b3');
+                (3, 1, 1, 2, 0, 'Docs', 0, 'b1'), (4, 1, 2, 2, 1, 'Weft Settings', 0, 'b2'), (5, 1, 3, 2, 2, 'Most Visited', 0, 'b3');
             """, nil, nil, nil)
         sqlite3_close(db)
         let plan = (try? FirefoxImporter.plan(browser: "Firefox", root: root)) ?? ImportPlan(source: "Firefox")
         expect(plan.spaces.first?.pinned.map(\.url) == ["https://example.com/docs"] && plan.spaces.first?.today.map(\.url) == ["https://example.com/open"],
                "Firefox's web pages come over")
-        expect(plan.spaces.first?.skipped == [cra("Cra Settings", "cra://settings"),
+        expect(plan.spaces.first?.skipped == [weft("Weft Settings", "weft://settings"),
                                               ImportSkip(title: "Most Visited", url: "place:sort=8&maxResults=10", reason: .onlyInItsBrowser),
-                                              cra("History", "cra://history"),
+                                              weft("History", "weft://history"),
                                               ImportSkip(title: "Download", url: "blob:https://example.com/5f1c", reason: .onlyInItsBrowser)],
-               "its cra: bookmark, place: query, cra: tab and blob: tab are listed")
+               "its weft: bookmark, place: query, weft: tab and blob: tab are listed")
 
         let (brokenRoot, brokenProfile) = firefoxProfile(["sessionstore.jsonlz4": Data("mozLz40\0garbage".utf8)])
         defer { try? FileManager.default.removeItem(at: brokenRoot) }
@@ -1013,24 +1013,24 @@ enum StoreTests {
                "a session store that can't be read is one row")
     }
 
-    /// Zen's cra: tab is listed, its cra: Essential on the favorites tile; its empty and glance tabs
+    /// Zen's weft: tab is listed, its weft: Essential on the favorites tile; its empty and glance tabs
     /// were never tabs.
     private static func zenImportReport() {
         let sidebar = (try? mozLz4(["spaces": [["uuid": "s1", "name": "Home", "position": 0], ["uuid": "s2", "name": "Work", "position": 1]], "folders": [], "tabs": [
             ["zenWorkspace": "s2", "entries": [["url": "https://example.com/b", "title": "B"]], "index": 1],
             ["zenWorkspace": "s1", "entries": [["url": "https://example.com/a", "title": "A"]], "index": 1],
-            ["zenWorkspace": "s1", "entries": [["url": "cra://downloads", "title": "Downloads"]], "index": 1],
-            ["zenWorkspace": "s1", "zenEssential": true, "entries": [["url": "cra://settings", "title": "Cra Settings"]], "index": 1],
+            ["zenWorkspace": "s1", "entries": [["url": "weft://downloads", "title": "Downloads"]], "index": 1],
+            ["zenWorkspace": "s1", "zenEssential": true, "entries": [["url": "weft://settings", "title": "Weft Settings"]], "index": 1],
             ["zenWorkspace": "s1", "zenIsEmpty": true, "entries": [["url": "about:blank", "title": ""]], "index": 1],
-            ["zenWorkspace": "s1", "zenIsGlance": true, "entries": [["url": "cra://history", "title": "History"]], "index": 1],
+            ["zenWorkspace": "s1", "zenIsGlance": true, "entries": [["url": "weft://history", "title": "History"]], "index": 1],
         ]])) ?? Data()
         let (root, _) = firefoxProfile(["zen-sessions.jsonlz4": sidebar])
         defer { try? FileManager.default.removeItem(at: root) }
         let plan = (try? ZenImporter.plan(root: root)) ?? ImportPlan(source: "Zen")
         expect(plan.spaces.first?.today.map(\.url) == ["https://example.com/a"], "Zen's web page comes over")
-        let settings = cra("Cra Settings", "cra://settings", .favorites)
-        expect(plan.spaces.first?.skipped == [cra("Downloads", "cra://downloads"), settings],
-               "its cra: tab is listed on the tabs tile, its cra: Essential on the favorites tile, the empty and glance tabs nowhere")
+        let settings = weft("Weft Settings", "weft://settings", .favorites)
+        expect(plan.spaces.first?.skipped == [weft("Downloads", "weft://downloads"), settings],
+               "its weft: tab is listed on the tabs tile, its weft: Essential on the favorites tile, the empty and glance tabs nowhere")
         var work = plan
         work.spaces.removeFirst()
         expect(work.spaces.map(\.title) == ["Work"] && work.report(includeArchive: false)[.favorites].skipped == [settings],
@@ -1038,10 +1038,10 @@ enum StoreTests {
         expect(plan.report(includeArchive: false)[.favorites].skipped == [settings], "listed once with both spaces picked")
     }
 
-    /// Safari's exported cra: bookmark is listed. The Reading List isn't bookmarks: nothing in it is.
+    /// Safari's exported weft: bookmark is listed. The Reading List isn't bookmarks: nothing in it is.
     private static func safariImportReport() throws {
         let fm = FileManager.default
-        let folder = fm.temporaryDirectory.appendingPathComponent("cra-safari-\(UUID().uuidString)", isDirectory: true)
+        let folder = fm.temporaryDirectory.appendingPathComponent("weft-safari-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: folder) }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("""
@@ -1049,26 +1049,26 @@ enum StoreTests {
             <DT><H3>Favorites</H3>
             <DL><p>
             <DT><A HREF="https://example.com/docs">Docs</A>
-            <DT><A HREF="cra://settings">Cra Settings</A>
+            <DT><A HREF="weft://settings">Weft Settings</A>
             </DL><p>
             <DT><H3>Reading List</H3>
             <DL><p>
             <DT><A HREF="https://example.com/later">Later</A>
-            <DT><A HREF="cra://history">History</A>
+            <DT><A HREF="weft://history">History</A>
             </DL><p>
             </DL><p>
             """.utf8).write(to: folder.appendingPathComponent("Bookmarks.html"))
         let plan = try SafariImporter.read(folder).plan
         expect(plan.spaces.first?.pinned.map(\.url) == ["https://example.com/docs"]
-               && plan.spaces.first?.skipped == [cra("Cra Settings", "cra://settings")],
-               "Safari's cra: bookmark is listed; the Reading List stays out whole, so nothing in it is")
+               && plan.spaces.first?.skipped == [weft("Weft Settings", "weft://settings")],
+               "Safari's weft: bookmark is listed; the Reading List stays out whole, so nothing in it is")
     }
 
     /// Ardia (X request, 18 Nov): its profiles are its spaces (Tests/Fixtures/Ardia/session.json).
     /// Top Apps become favorites, pinned rows and pinned groups the pinned section with nested
     /// folders, the rest Today; pins mirrored into a second window come over once, and a profile
     /// with no window brings the pins Ardia parked for it. Spaces on their own Chromium profile
-    /// land on a Cra profile, so their sign-ins follow.
+    /// land on a Weft profile, so their sign-ins follow.
     @MainActor
     private static func ardiaImport() throws {
         expect(ArdiaImporter.isAvailable, "a session.json counts as Ardia data")
@@ -1106,8 +1106,8 @@ enum StoreTests {
         expect(result.spaces == 3 && result.folders == 3, "applying adds the spaces and their folders")
         let ids = result.spaceIDs.compactMap { store.space($0) }
         expect(ids[0].profileID == nil && ids[1].profileID != nil && ids[1].profileID == ids[2].profileID
-               && store.profile(ids[1].profileID)?.name == "Work", "Work and Side share one Cra profile, Personal stays on Default")
-        expect(result.profiles.craFolder(forSource: "Profile p-work") != "Default", "Work's cookies go to that profile")
+               && store.profile(ids[1].profileID)?.name == "Work", "Work and Side share one Weft profile, Personal stays on Default")
+        expect(result.profiles.weftFolder(forSource: "Profile p-work") != "Default", "Work's cookies go to that profile")
         expect(store.integrityProblems().isEmpty, "the imported sidebar is sound")
         for id in result.spaceIDs { store.deleteSpace(id) }
     }
@@ -1118,7 +1118,7 @@ enum StoreTests {
     /// spaces; a space's bookmark tree is its pinned section, folders nested and split bookmarks
     /// a page each; pinned tabs are favorites, read in the store's Pinned Tab Scope (a space's own,
     /// a profile's shared by its spaces, or one set for every space). A space on another Chromium
-    /// profile lands on a Cra profile, so its sign-ins follow.
+    /// profile lands on a Weft profile, so its sign-ins follow.
     @MainActor
     private static func phiImport() throws {
         expect(PhiImporter.isAvailable, "a LocalStore.sqlite under Phi/users counts as Phi data")
@@ -1136,10 +1136,10 @@ enum StoreTests {
                && docs[1].children.compactMap(\.url) == ["https://developer.apple.com/"], "folders nest")
         expect(home.pinned[4].customTitle == "Code" && home.pinned[4].pageTitle == "GitHub · Where software is built"
                && home.pinned[2].pageTitle == "Calendar", "a renamed bookmark keeps its name; a split's second page its own title")
-        expect(home.skipped == [cra("Cra Settings", "cra://settings")], "a cra: bookmark is listed")
+        expect(home.skipped == [weft("Weft Settings", "weft://settings")], "a weft: bookmark is listed")
         expect(home.emoji == "🏠" && home.profile == nil && home.theme?.accent == "#3A6FF8",
                "an emoji icon, the Default profile, the space's colour as its theme")
-        expect(work.favorites.compactMap(\.url) == ["https://app.slack.com/"] && work.skipped == [cra("Downloads", "cra://downloads", .favorites)]
+        expect(work.favorites.compactMap(\.url) == ["https://app.slack.com/"] && work.skipped == [weft("Downloads", "weft://downloads", .favorites)]
                && work.pinned.compactMap(\.url) == ["https://linear.app/"], "each space has its own favorites and pinned section")
         expect(work.profile == ImportedProfile(folder: "Profile 1", name: "Work") && work.emoji == "" && work.symbol == nil,
                "a space on \"Profile 1\" signs in there; a Phi artwork icon is a dot")
@@ -1167,7 +1167,7 @@ enum StoreTests {
         expect(result.spaces == 3 && result.folders == 2, "applying adds the three spaces and the two folders")
         let spaces = result.spaceIDs.compactMap { store.space($0) }
         expect(spaces[0].profileID == nil && spaces[1].profileID != nil && spaces[2].profileID == nil,
-               "Work goes on a Cra profile of its own, Home and Reading stay on Default")
+               "Work goes on a Weft profile of its own, Home and Reading stay on Default")
         expect(store.integrityProblems().isEmpty, "the imported sidebar is sound")
         for id in result.spaceIDs { store.deleteSpace(id) }
     }
@@ -1177,9 +1177,9 @@ enum StoreTests {
     /// Crest's own format, see make-session.txt). Spaces come in Crest's order; tile-row tabs are
     /// favorites and saved tabs the pinned section, both at the page they were saved with, saved
     /// folders nested; current tabs are Today, a current folder's tabs on their own. Crest's own
-    /// pages and blank tabs stay behind, cra: addresses are listed, and archived tabs come over
-    /// newest first. The first Space stays on Default; the others land on a Cra profile for their
-    /// "Crest-<id>" Chromium folder, Spaces sharing one on the same Cra profile.
+    /// pages and blank tabs stay behind, weft: addresses are listed, and archived tabs come over
+    /// newest first. The first Space stays on Default; the others land on a Weft profile for their
+    /// "Crest-<id>" Chromium folder, Spaces sharing one on the same Weft profile.
     @MainActor
     private static func crestImport() throws {
         expect(CrestImporter.isAvailable, "ControlPlane/session.sqlite counts as Crest data")
@@ -1188,7 +1188,7 @@ enum StoreTests {
         let work = plan.spaces[0], personal = plan.spaces[1], side = plan.spaces[2]
         expect(work.favorites.compactMap(\.url) == ["https://mail.example.com/"] && work.favorites[0].pageTitle == "Inbox",
                "a tile-row tab is a favorite, at the page it was saved with")
-        expect(work.skipped == [cra("Cra Settings", "cra://settings", .favorites)], "a cra: favorite is listed")
+        expect(work.skipped == [weft("Weft Settings", "weft://settings", .favorites)], "a weft: favorite is listed")
         expect(work.pinned.map { $0.url ?? "folder " + $0.pageTitle } == ["folder Projects", "https://status.example.com/now"],
                "saved tabs are the pinned section, a folder where its first tab is; Crest's own Settings page stays behind")
         let projects = work.pinned[0].children
@@ -1224,10 +1224,10 @@ enum StoreTests {
         expect(result.spaces == 3 && result.folders == 2 && result.archived == 2, "applying adds the Spaces, their folders and the archive")
         let spaces = result.spaceIDs.compactMap { store.space($0) }
         expect(spaces[0].profileID == nil && spaces[1].profileID != nil && spaces[1].profileID == spaces[2].profileID,
-               "Personal and Side share one Cra profile, Work stays on Default")
-        expect(result.profiles.craFolder(forSource: "Crest-B0000000-0000-4000-8000-00000000000B") != "Default"
-               && result.profiles.craFolder(forSource: "Crest-A0000000-0000-4000-8000-00000000000A") == "Default",
-               "Personal's cookies go to its Cra profile, Work's to Default")
+               "Personal and Side share one Weft profile, Work stays on Default")
+        expect(result.profiles.weftFolder(forSource: "Crest-B0000000-0000-4000-8000-00000000000B") != "Default"
+               && result.profiles.weftFolder(forSource: "Crest-A0000000-0000-4000-8000-00000000000A") == "Default",
+               "Personal's cookies go to its Weft profile, Work's to Default")
         expect(store.integrityProblems().isEmpty, "the imported sidebar is sound")
         for id in result.spaceIDs { store.deleteSpace(id) }
     }
@@ -1286,9 +1286,9 @@ enum StoreTests {
         let composition = AppComposition(clock: ManualScheduler())
         let result = composition.store.apply(plan, includeArchive: false, includeSettings: false)
         expect(result.spaces == 2 && result.folders == 2, "applying adds the spaces and their folders")
-        expect(result.profiles.craFolder(forSource: "space-9C6B1E52-3D1F-4C2B-8E37-5A0F1D2C3B4A") != "Default"
-               && result.profiles.craFolder(forSource: "space-00000000-0000-0000-0000-000000000001") == "Default",
-               "the Work space's cookies go to its Cra profile, the shared ones to Default")
+        expect(result.profiles.weftFolder(forSource: "space-9C6B1E52-3D1F-4C2B-8E37-5A0F1D2C3B4A") != "Default"
+               && result.profiles.weftFolder(forSource: "space-00000000-0000-0000-0000-000000000001") == "Default",
+               "the Work space's cookies go to its Weft profile, the shared ones to Default")
         expect(composition.store.integrityProblems().isEmpty, "the imported sidebar is sound")
     }
 
@@ -1298,10 +1298,10 @@ enum StoreTests {
     private static func yabOwnIcons() throws {
         // A copy of the fixture with a second tab on news.example.com, at the page with an icon of its own.
         let fixture = YabImporter.supportDir
-        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("cra-yab-icons-\(UUID().uuidString)", isDirectory: true)
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("weft-yab-icons-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.copyItem(at: fixture, to: copy)
-        setenv("CRA_YAB_DIR", copy.path, 1)
-        defer { setenv("CRA_YAB_DIR", fixture.path, 1); try? FileManager.default.removeItem(at: copy) }
+        setenv("WEFT_YAB_DIR", copy.path, 1)
+        defer { setenv("WEFT_YAB_DIR", fixture.path, 1); try? FileManager.default.removeItem(at: copy) }
         let session = copy.appendingPathComponent("session.json")
         guard var root = try JSONSerialization.jsonObject(with: Data(contentsOf: session)) as? [String: Any], var tabs = root["tabs"] as? [[String: Any]] else {
             return expect(false, "the Yab fixture's session.json reads")
@@ -1378,7 +1378,7 @@ enum StoreTests {
     /// Chromium's Favicons and Firefox's favicons.sqlite hold icons by page address. A tab finds its
     /// host's under http or https, on any port, with www. added or dropped, but never a sibling's.
     private static func faviconDatabaseLookup() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-favicon-db-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-favicon-db-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let rows: [(page: String, side: Int)] = [
             ("http://plain.example.com/page", 11), ("https://ported.example.com:8443/", 12), ("https://bare.example.com/", 13),
@@ -1404,7 +1404,7 @@ enum StoreTests {
 
     /// Chrome-family and Firefox imports bring each tab's icon from the profile's favicon database.
     private static func chromiumAndFirefoxPlansBringIcons() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-favicon-plans-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-favicon-plans-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let pages = ["https://plain.example.com/", "https://drive.example.com/"], icons: [(page: String, side: Int)] = [("http://plain.example.com/page", 11)]
         let chromium = root.appendingPathComponent("Chromium", isDirectory: true), firefox = root.appendingPathComponent("Firefox", isDirectory: true)
@@ -1569,7 +1569,7 @@ enum StoreTests {
         expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK, "the test's database \(file.lastPathComponent) is written")
     }
 
-    /// The icon a key has in Cra's Favicons folder.
+    /// The icon a key has in Weft's Favicons folder.
     @MainActor
     private static func savedFavicon(_ key: String?) -> Data? {
         key.flatMap { try? Data(contentsOf: AppPaths.favicons.appendingPathComponent(FaviconCache.fileName($0))) }
@@ -1585,7 +1585,7 @@ enum StoreTests {
     /// imported comes over pinned, at the page it shows. A copy of Tests/Fixtures/Yab with such tabs.
     private static func yabKeepsAnyAddress() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("cra-yab-\(UUID().uuidString)", isDirectory: true)
+        let dir = fm.temporaryDirectory.appendingPathComponent("weft-yab-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: dir) }
         try fm.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Yab"), to: dir)
         let session = dir.appendingPathComponent("session.json")
@@ -1705,14 +1705,14 @@ enum StoreTests {
             INSERT INTO visits VALUES(8,14,50,1,0,0,5,0);
             UPDATE visits SET from_visit=8 WHERE id=10;
             """)
-        let bookmarks = #"{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[{"type":"folder","name":"Research","children":[{"type":"url","name":"Board","url":"CRA-EASEL:private-board"},{"type":"url","name":"Article","url":"https://work.example/a"}]}]}}}"#
+        let bookmarks = #"{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[{"type":"folder","name":"Research","children":[{"type":"url","name":"Board","url":"WEFT-EASEL:private-board"},{"type":"url","name":"Article","url":"https://work.example/a"}]}]}}}"#
         try Data(bookmarks.utf8).write(to: source.appendingPathComponent("Bookmarks"))
         let work = UUID(), dest = target.appendingPathComponent("Profile " + work.uuidString, isDirectory: true)
         // A previous build staged this batch before the user restarted the browser.
         let pending = inbox.appendingPathComponent(UUID().uuidString).appendingPathComponent(dest.lastPathComponent)
         try fm.createDirectory(at: pending, withIntermediateDirectories: true)
         writeSQLite(pending.appendingPathComponent("old.sqlite"), """
-            CREATE TABLE pages AS SELECT 1 AS id,'CRA-EASEL:pending-board' AS url,'Board' AS title,1 AS visit_count,0 AS typed_count,0 AS hidden;
+            CREATE TABLE pages AS SELECT 1 AS id,'WEFT-EASEL:pending-board' AS url,'Board' AS title,1 AS visit_count,0 AS typed_count,0 AS hidden;
             CREATE TABLE events AS SELECT 1 AS id,1 AS url,20 AS visit_time,0 AS transition,0 AS from_visit,0 AS opener,5 AS duration;
             """)
         let oldBookmarks = #"{"other":[{"type":"url","name":"Board","url":"easel:pending-board"}]}"#
@@ -1759,7 +1759,7 @@ enum StoreTests {
     // promise: #928
     /// A bookmarks file another browser exported (Chrome's Bookmark Manager ▸ Export bookmarks, here with a German bookmarks
     /// bar): one space of its bookmarks. The bookmarks bar's own items lead, as a Chrome import's do; the rest follow, a
-    /// folder each; a bookmark at an address Cra can't open is left out and listed (#928).
+    /// folder each; a bookmark at an address Weft can't open is left out and listed (#928).
     private static func bookmarksFileImport() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/BookmarksFile/bookmarks_11_28_26.html")
         let export = try BookmarksFileImporter.read(file)
@@ -1777,11 +1777,11 @@ enum StoreTests {
         expect(space?.skipped.map(\.url) == ["blob:https://example.com/5f1c"], "the blob: bookmark is listed as left out: \(space?.skipped.map(\.url) ?? [])")
 
         // Anything else is refused with a reason.
-        let notHTML = FileManager.default.temporaryDirectory.appendingPathComponent("cra-bookmarks-\(UUID().uuidString).txt")
+        let notHTML = FileManager.default.temporaryDirectory.appendingPathComponent("weft-bookmarks-\(UUID().uuidString).txt")
         try Data("hello".utf8).write(to: notHTML)
         defer { try? FileManager.default.removeItem(at: notHTML) }
         expect((try? BookmarksFileImporter.read(notHTML)) == nil, "a file that isn't .html is refused")
-        let empty = FileManager.default.temporaryDirectory.appendingPathComponent("cra-bookmarks-\(UUID().uuidString).html")
+        let empty = FileManager.default.temporaryDirectory.appendingPathComponent("weft-bookmarks-\(UUID().uuidString).html")
         try Data("<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p></DL><p>".utf8).write(to: empty)
         defer { try? FileManager.default.removeItem(at: empty) }
         expect((try? BookmarksFileImporter.read(empty)) == nil, "a file with no bookmarks is refused")
@@ -1800,7 +1800,7 @@ enum StoreTests {
     /// places.sqlite, Firefox's session store and Zen's sidebar file, each with tabs and
     /// bookmarks at every kind of address.
     private static func firefoxRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-firefox-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
         let profile = root.appendingPathComponent("abc.default-release", isDirectory: true)
         try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
         try Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
@@ -1853,42 +1853,42 @@ enum StoreTests {
     /// are. Requiring the app too left a Chrome switcher with only Safari (X DM, 12 Nov).
     private static func deletedBrowserStillImports() {
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
-        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.cra.tests.not-installed", kind: .chromium,
+        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium,
                                   dataDir: fixtures.appendingPathComponent("Chromium"))
         expect(!chrome.isInstalled && chrome.isAvailable, "a Chrome profile without the app is offered")
-        let firefoxRoot = FileManager.default.temporaryDirectory.appendingPathComponent("cra-firefox-\(UUID().uuidString)", isDirectory: true)
+        let firefoxRoot = FileManager.default.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: firefoxRoot) }
         try? FileManager.default.createDirectory(at: firefoxRoot.appendingPathComponent("abc.default-release"), withIntermediateDirectories: true)
         try? Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
             .write(to: firefoxRoot.appendingPathComponent("profiles.ini"))
         FileManager.default.createFile(atPath: firefoxRoot.appendingPathComponent("abc.default-release/places.sqlite").path, contents: Data())
-        let firefox = ImportSource(id: "firefox", name: "Firefox", bundleID: "app.cra.tests.not-installed", kind: .firefox, dataDir: firefoxRoot)
+        let firefox = ImportSource(id: "firefox", name: "Firefox", bundleID: "app.weft.tests.not-installed", kind: .firefox, dataDir: firefoxRoot)
         expect(!firefox.isInstalled && firefox.isAvailable, "a Firefox profile without the app is offered")
-        let empty = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.cra.tests.not-installed", kind: .chromium,
+        let empty = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium,
                                  dataDir: firefoxRoot.appendingPathComponent("none"))
         expect(!empty.isAvailable, "no profile, nothing to offer")
     }
 
-    /// Current macOS can keep Chrome's and Brave's folders from other apps. Cra listed only the
+    /// Current macOS can keep Chrome's and Brave's folders from other apps. Weft listed only the
     /// browsers it could read, so Chrome vanished from the picker while Ardia, which asks for
     /// Full Disk Access instead, imported it (X DM, 15 Nov). A folder that is there but refused
     /// is offered, flagged as needing Full Disk Access.
     private static func protectedBrowserAsksForFullDiskAccess() {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-protected-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-protected-\(UUID().uuidString)", isDirectory: true)
         try? fm.createDirectory(at: root.appendingPathComponent("Default"), withIntermediateDirectories: true)
         fm.createFile(atPath: root.appendingPathComponent("Default/History").path, contents: Data())
-        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.cra.tests.not-installed", kind: .chromium, dataDir: root)
+        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium, dataDir: root)
         expect(chrome.isAvailable && !chrome.needsFullDiskAccess, "a readable Chrome folder needs nothing more")
         try? fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
         defer {
             try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
             try? fm.removeItem(at: root)
         }
-        expect(chrome.isAvailable, "a Chrome folder macOS won't let Cra read is still offered")
+        expect(chrome.isAvailable, "a Chrome folder macOS won't let Weft read is still offered")
         expect(chrome.needsFullDiskAccess, "and it asks for Full Disk Access")
-        let missing = ImportSource(id: "brave", name: "Brave", bundleID: "app.cra.tests.not-installed", kind: .chromium,
-                                   dataDir: root.deletingLastPathComponent().appendingPathComponent("cra-none-\(UUID().uuidString)"))
+        let missing = ImportSource(id: "brave", name: "Brave", bundleID: "app.weft.tests.not-installed", kind: .chromium,
+                                   dataDir: root.deletingLastPathComponent().appendingPathComponent("weft-none-\(UUID().uuidString)"))
         expect(!missing.isAvailable && !missing.needsFullDiskAccess, "a browser never used is neither offered nor asks")
     }
 
@@ -1899,35 +1899,35 @@ enum StoreTests {
     /// nothing readable in it is offered; reading it waits until it's picked.
     private static func importListReadsNothingInsideABrowsersFolder() {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-757-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-757-\(UUID().uuidString)", isDirectory: true)
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         try? fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
         defer {
             try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
             try? fm.removeItem(at: root)
         }
-        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.cra.tests.not-installed", kind: .chromium, dataDir: root)
+        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium, dataDir: root)
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
         expect(chrome.isAvailable, "an empty Chrome folder that's there is offered: whether it holds a profile shows once it's picked")
         try? fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
-        expect(chrome.isAvailable, "and so is one macOS won't let Cra read")
-        let arcHome = fm.temporaryDirectory.appendingPathComponent("cra-757-arc-\(UUID().uuidString)", isDirectory: true)
+        expect(chrome.isAvailable, "and so is one macOS won't let Weft read")
+        let arcHome = fm.temporaryDirectory.appendingPathComponent("weft-757-arc-\(UUID().uuidString)", isDirectory: true)
         try? fm.createDirectory(at: arcHome, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: arcHome) }
-        let arc = ImportSource(id: "arc", name: "Arc", bundleID: "app.cra.tests.not-installed", kind: .arc,
+        let arc = ImportSource(id: "arc", name: "Arc", bundleID: "app.weft.tests.not-installed", kind: .arc,
                                dataDir: arcHome.appendingPathComponent("User Data"), ownFolder: arcHome)
         expect(arc.isAvailable, "Arc is offered from its own folder, not from StorableSidebar.json inside it")
-        let gone = ImportSource(id: "brave", name: "Brave", bundleID: "app.cra.tests.not-installed", kind: .chromium,
+        let gone = ImportSource(id: "brave", name: "Brave", bundleID: "app.weft.tests.not-installed", kind: .chromium,
                                 dataDir: root.appendingPathComponent("never-made"))
         expect(!gone.isAvailable, "a browser whose folder isn't there is listed dimmed")
     }
 
     /// Chrome signed in to a Google account keeps the bookmarks saved there in AccountBookmarks,
-    /// and Local State lists every profile folder. Ardia reads both; Cra looked only for
+    /// and Local State lists every profile folder. Ardia reads both; Weft looked only for
     /// Bookmarks, History, Cookies and Login Data in folders named Default or "Profile N".
     private static func signedInChromeProfileImports() {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("cra-signed-in-\(UUID().uuidString)", isDirectory: true)
+        let root = fm.temporaryDirectory.appendingPathComponent("weft-signed-in-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: root) }
         let profile = root.appendingPathComponent("Work", isDirectory: true)
         try? fm.createDirectory(at: profile, withIntermediateDirectories: true)
@@ -1940,13 +1940,13 @@ enum StoreTests {
         expect(profiles.map(\.id) == ["Work"] && profiles.first?.name == "Work", "a profile Local State lists is found by its folder")
         expect(ChromiumImporter.bookmarks(profile: profile).bar.map(\.url) == ["https://docs.example.com/"],
                "bookmarks saved to the Google account come over")
-        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.cra.tests.not-installed", kind: .chromium, dataDir: root)
+        let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium, dataDir: root)
         expect(chrome.isAvailable, "a signed-in Chrome with only account bookmarks is offered")
     }
 
     // promise: #228
     /// Chrome 139 and later turn every Manifest V2 extension off (disable reason 1 << 23);
-    /// Cra runs them (extensions-manifest-v2.patch), so an import from Chrome brings uBlock
+    /// Weft runs them (extensions-manifest-v2.patch), so an import from Chrome brings uBlock
     /// Origin over turned on unless the person had turned it off too.
     private static func chromiumManifestV2Import() {
         let profile = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Chromium/Default")
@@ -2126,8 +2126,8 @@ enum StoreTests {
         let clock = ManualScheduler()
         let store = AppComposition(clock: clock).store
         guard let folder = store.createLiveFolder(.github, inSpace: store.focusedSpaceID) else { return expect(false, "a live folder is made") }
-        let one = LivePullRequest(owner: "cra", repo: "cra", number: 1, title: "One")
-        let two = LivePullRequest(owner: "cra", repo: "cra", number: 2, title: "Two")
+        let one = LivePullRequest(owner: "weft", repo: "weft", number: 1, title: "One")
+        let two = LivePullRequest(owner: "weft", repo: "weft", number: 2, title: "Two")
         store.applyLiveResults([one, two], to: folder.id, ssoOrganizations: [])
         expect(store.item(folder.id)?.liveFolder?.lastFetch == clock.now && store.children(of: folder.id).count == 2,
                "a refresh fills the folder and stamps the fetch with the clock")
@@ -2592,7 +2592,7 @@ enum StoreTests {
 
     // promise: #1019
     /// A Little Window's archived page keeps the profile it was on, so another profile's ⌘T doesn't suggest it; one
-    /// archived before Cra kept it is still suggested everywhere. Tabs closed in a space go by that space's profile.
+    /// archived before Weft kept it is still suggested everywhere. Tabs closed in a space go by that space's profile.
     @MainActor
     private static func littleWindowArchiveKeepsItsProfile() {
         let store = AppComposition(clock: ManualScheduler()).store
@@ -2621,18 +2621,18 @@ enum StoreTests {
     private static func aLateTitleRetitlesTheVisit() {
         let clock = ManualScheduler()
         let store = AppComposition(clock: clock).store
-        let url = "https://linear.app/cra/issue/CRA-12/command-bar-jumps"
+        let url = "https://linear.app/weft/issue/WEFT-12/command-bar-jumps"
         store.recordVisit(url: url, title: "Linear", profile: nil)
         let visited = store.history[url]
         clock.advance(by: 1)
-        store.retitleVisit(url: url, title: "CRA-12 Command bar jumps")
-        expect(store.history[url]?.title == "CRA-12 Command bar jumps", "the visit takes the title the page set after its load")
+        store.retitleVisit(url: url, title: "WEFT-12 Command bar jumps")
+        expect(store.history[url]?.title == "WEFT-12 Command bar jumps", "the visit takes the title the page set after its load")
         expect(store.history[url]?.visitCount == visited?.visitCount && store.history[url]?.lastVisit == visited?.lastVisit,
                "and stays one visit, at the time it was made")
-        store.retitleVisit(url: "https://linear.app/cra/issue/CRA-13/other", title: "CRA-13 Other")
-        expect(store.history["https://linear.app/cra/issue/CRA-13/other"] == nil, "an address the page moved to is no visit")
+        store.retitleVisit(url: "https://linear.app/weft/issue/WEFT-13/other", title: "WEFT-13 Other")
+        expect(store.history["https://linear.app/weft/issue/WEFT-13/other"] == nil, "an address the page moved to is no visit")
         store.retitleVisit(url: url, title: "")
-        expect(store.history[url]?.title == "CRA-12 Command bar jumps", "an empty title leaves it")
+        expect(store.history[url]?.title == "WEFT-12 Command bar jumps", "an empty title leaves it")
     }
 
     // promise: #609
@@ -2670,7 +2670,7 @@ enum StoreTests {
         JSONStore<[HistoryEntry]>("history.json").saveNow(urls.map(old))
         let store = AppComposition(clock: ManualScheduler()).store
         let work = store.createProfile(name: "Work")
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-chromium-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-chromium-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         func history(_ folder: String, _ pages: [String]) {
             let dir = root.appendingPathComponent(folder, isDirectory: true)
@@ -2710,16 +2710,16 @@ enum StoreTests {
 
     /// A file that can't be read or written says so (a fault) instead of failing silently.
     private static func persistenceFaults() {
-        let before = CraLog.faultCount
+        let before = WeftLog.faultCount
         try? Data("{ not json".utf8).write(to: AppPaths.file("broken.json"))
         let loaded = JSONStore<[String]>("broken.json").load(or: { ["fallback"] })
         expect(loaded == ["fallback"] && FileManager.default.fileExists(atPath: AppPaths.file("broken.json.corrupt").path),
                "a corrupt file is set aside and the fallback used")
-        expect(CraLog.faultCount == before + 1, "and the log has a fault for it")
+        expect(WeftLog.faultCount == before + 1, "and the log has a fault for it")
         JSONStore<[Double]>("nan.json").saveNow([.nan])
-        expect(CraLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
+        expect(WeftLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
         JSONStore<[String]>("missing-folder/x.json").saveNow(["x"])
-        expect(CraLog.faultCount == before + 3, "a write that fails is a fault")
+        expect(WeftLog.faultCount == before + 3, "a write that fails is a fault")
     }
 
     @MainActor
@@ -2740,7 +2740,7 @@ enum StoreTests {
     // promise: #620
     /// Each Chrome profile has its own incognito: an incognito window opened from a space with a profile of
     /// its own loads in that profile's off-the-record one, with its extensions and their "Allow in Incognito".
-    /// Cra put every incognito window in Default's, so a profile's extensions found nothing to work on there.
+    /// Weft put every incognito window in Default's, so a profile's extensions found nothing to work on there.
     @MainActor
     private static func incognitoKeepsItsSpacesProfile() {
         let store = AppComposition(clock: ManualScheduler()).store
@@ -2763,7 +2763,7 @@ enum StoreTests {
 
     // promise: #954
     /// Arc's Blank Window takes the profile of the space it was opened from (measured in Arc 1.174.3, discussion
-    /// #728): from a space on Work its pages load in Work's cookies. Cra opened every Blank Window on Default.
+    /// #728): from a space on Work its pages load in Work's cookies. Weft opened every Blank Window on Default.
     @MainActor
     private static func blankWindowKeepsItsSpacesProfile() {
         let store = AppComposition(clock: ManualScheduler()).store
@@ -2784,7 +2784,7 @@ enum StoreTests {
 
     // promise: #412
     /// Chrome keeps chrome://extensions, settings, history and the password manager out of
-    /// incognito; Cra built the incognito page for chrome://extensions and quit (#412). From an
+    /// incognito; Weft built the incognito page for chrome://extensions and quit (#412). From an
     /// incognito window they open in the normal window in use last, which becomes the active one;
     /// pages Chrome allows there stay.
     @MainActor
@@ -2874,7 +2874,7 @@ enum StoreTests {
     }
 
     // promise: #979
-    /// Arc's split views come over as Cra splits, panes in Arc's order with its orientation, widths,
+    /// Arc's split views come over as Weft splits, panes in Arc's order with its orientation, widths,
     /// focused pane and name, pinned ones staying pinned. They arrived as a folder named "Split" holding
     /// the tabs (#979). A split Arc has with no tabs left is left out, not an empty folder.
     @MainActor
@@ -2989,7 +2989,7 @@ enum StoreTests {
 
     // promise: #215
     /// Arc's GitHub live folder (a `list` with `automaticLiveFolderData`, Arc 1.170's shape) imports
-    /// as a Cra live folder with its filter, hidden repositories and closed pull requests, so it
+    /// as a Weft live folder with its filter, hidden repositories and closed pull requests, so it
     /// refreshes and has the live folder's menu. It used to arrive as a plain folder holding the
     /// pull requests of import day, which never changed again (#215).
     @MainActor
@@ -3056,7 +3056,7 @@ enum StoreTests {
 
     // promise: #252
     /// An Arc space with no `customInfo.iconType` (Remove Icon in Arc's picker) is a dot in Arc's
-    /// dock, and imports with no icon so Cra's dock draws the same dot. It used to come over as 🗂️.
+    /// dock, and imports with no icon so Weft's dock draws the same dot. It used to come over as 🗂️.
     /// A space with an icon the importer can't read still gets 🗂️ rather than a dot (#252).
     @MainActor
     private static func arcSpaceWithoutAnIconImportsAsADot() throws {
@@ -3086,8 +3086,8 @@ enum StoreTests {
     }
 
     /// An Arc space with a glyph from the Icon tab of Arc's picker (`iconType.icon`, e.g. "star")
-    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not 🗂️, so nobody picks it
-    /// again. A name Cra has no symbol for (Arc's "github") still gets 🗂️.
+    /// imports with the SF Symbol in the same slot of Weft's Icon tab, not 🗂️, so nobody picks it
+    /// again. A name Weft has no symbol for (Arc's "github") still gets 🗂️.
     @MainActor
     private static func arcSpaceIconTabGlyphImports() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -3110,7 +3110,7 @@ enum StoreTests {
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
         let icons = ids.map { store.space($0)?.icon }
-        expect(icons == [.symbol("star.fill"), .emoji("🗂️")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as 🗂️ (\(icons))")
+        expect(icons == [.symbol("star.fill"), .emoji("🗂️")], "Arc's Icon-tab star imports as Weft's star, an unknown glyph as 🗂️ (\(icons))")
         for id in ids { store.deleteSpace(id) }
     }
 
@@ -4428,7 +4428,7 @@ enum StoreTests {
     // promise: #601
     /// Settings ▸ Tabs ▸ "Reopen tabs from this Space only" (#601, not in Arc). The issue's steps:
     /// Tab 1 closed in Space A, Tab 2 in Space B, then ⇧⌘T back in Space A. Arc switches to Space B
-    /// for Tab 2, and so does Cra by default; with the switch on, Tab 1 comes back in Space A.
+    /// for Tab 2, and so does Weft by default; with the switch on, Tab 1 comes back in Space A.
     @MainActor
     private static func reopenClosedTabInThisSpaceOnly() {
         let clock = ManualScheduler()
@@ -4750,13 +4750,13 @@ enum StoreTests {
         expect(one == many && one == [2, 1, 0], "a batch archives in the order one-by-one archiving did (\(one) vs \(many))")
     }
 
-    /// Two macOS users on one MacBook, each with its own Cra and the same folder synced by OneDrive (Discord #help,
+    /// Two macOS users on one MacBook, each with its own Weft and the same folder synced by OneDrive (Discord #help,
     /// 30 Nov): the hardware alone named both, so each took the other's bundle for its own and wrote over it. Now the
-    /// second user is asked about the first's bundle and the two keep each other's changes. A bundle an older Cra wrote
+    /// second user is asked about the first's bundle and the two keep each other's changes. A bundle an older Weft wrote
     /// here, under the hardware alone, stays this Mac's own after the update; the other user's is applied.
     @MainActor
     private static func twoUsersOfOneMacSync() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let hw = "6B29FC40-CA47-1067-B31D-00DD010662DA"
@@ -4786,13 +4786,13 @@ enum StoreTests {
         syncP.disable()
 
         // After the update: a Mac's last bundle in the folder names the hardware alone.
-        let upgraded = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let upgraded = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: upgraded, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: upgraded) }
         let mac = SidebarStore(clock: clockW)
         let older = SettingsSyncService(store: mac, clock: clockW, device: "MacBook Pro",
                                         deviceID: SettingsSyncService.deviceID(seed: SettingsSync.legacyDeviceSeed(hardwareUUID: hw)))
-        expect(older.enable(folder: upgraded) == .synced, "an older Cra wrote its bundle under the hardware alone")
+        expect(older.enable(folder: upgraded) == .synced, "an older Weft wrote its bundle under the hardware alone")
         older.flushSaves()
         clockW.advance(by: 10)
         let updated = SettingsSyncService(store: mac, clock: clockW, device: "MacBook Pro", hardware: (hw, 501))
@@ -4800,7 +4800,7 @@ enum StoreTests {
         let revision = mac.revision
         updated.poll()
         expect(updated.isEnabled && updated.otherDevices == known && mac.revision == revision,
-               "the updated Cra knows its own last bundle and doesn't apply it")
+               "the updated Weft knows its own last bundle and doesn't apply it")
         older.disable()
         updated.disable()
     }
@@ -4809,7 +4809,7 @@ enum StoreTests {
     /// the other on its next look, a Mac never applies its own write, a half-synced bundle waits.
     @MainActor
     private static func settingsSync() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -4822,15 +4822,15 @@ enum StoreTests {
         let bundle = folder.appendingPathComponent(SettingsSync.folderName)
         expect(FileManager.default.fileExists(atPath: bundle.appendingPathComponent(SettingsSync.manifestName).path)
                && FileManager.default.fileExists(atPath: bundle.appendingPathComponent(SettingsSync.sidebarName).path),
-               "the bundle sits in a Cra folder inside the chosen one")
+               "the bundle sits in a Weft folder inside the chosen one")
         expect(syncA.isEnabled && syncA.lastSync == clockA.now, "sync is on and dated by the app's clock")
         let relaunched = SettingsSyncService(store: a, clock: clockA, device: "Studio", deviceID: "studio")
         expect(relaunched.folder?.standardizedFileURL == bundle.standardizedFileURL,
-               "after a relaunch the bundle still goes to the Cra folder, never over the chosen folder's own files")
+               "after a relaunch the bundle still goes to the Weft folder, never over the chosen folder's own files")
         try? FileManager.default.removeItem(at: bundle)
         syncA.poll()
         expect(FileManager.default.fileExists(atPath: bundle.appendingPathComponent(SettingsSync.manifestName).path),
-               "a Cra folder deleted from the provider is written again on the next look")
+               "a Weft folder deleted from the provider is written again on the next look")
 
         let b = SidebarStore(clock: clockB)
         b.settings.setDownloadLocation(DownloadLocation(askWhereToSave: true), profileID: nil)
@@ -4924,8 +4924,8 @@ enum StoreTests {
         syncKeepsATabSeenHereThatTheOtherMacArchivedFirst()
         retiredEaselsStayInExistingBundles()
         oldBoardTabsLeaveWebPagesRestorable()
-        syncWritesThroughACraLinkTheUserMade()
-        syncWritesThroughACraLinkSetUpOnAnOlderCra()
+        syncWritesThroughAWeftLinkTheUserMade()
+        syncWritesThroughAWeftLinkSetUpOnAnOlderWeft()
         bundleReadWaitsOnNoFIFOSwappedInAfterItsCheck()
         flushWritesASaveThatWaitsOutItsDelay()
         syncCarriesOutPinsFromThePhone()
@@ -4938,7 +4938,7 @@ enum StoreTests {
     /// since then is kept, and a tab closed on either stays closed.
     @MainActor
     private static func syncKeepsAClosedTabClosed() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-closed-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-closed-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -4990,7 +4990,7 @@ enum StoreTests {
     /// names the bundle before that, which the first Mac has, and the merge is against that one.
     @MainActor
     private static func syncKeepsAClosedTabClosedAfterTwoWritesThere() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-twice-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-twice-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5035,7 +5035,7 @@ enum StoreTests {
     /// field against the bundle both Macs had, as the sidebar is.
     @MainActor
     private static func syncKeepsASettingChangedBeforeTheOtherMacWrote() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-settings-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-settings-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5082,7 +5082,7 @@ enum StoreTests {
     /// look, archived the tab, and the close went back to the first Mac, where it was gone and in neither Archive there.
     @MainActor
     private static func syncKeepsATabSeenOnTheOtherMac() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-seen-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-seen-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5138,7 +5138,7 @@ enum StoreTests {
     /// Mac then gets it back, out of its Archive.
     @MainActor
     private static func syncKeepsATabSeenHereThatTheOtherMacArchivedFirst() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-seen-here-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-seen-here-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5182,22 +5182,22 @@ enum StoreTests {
     }
 
     /// iCloud is the same bundle in the app's container, with two differences a test folder can
-    /// stand in for (CRA_SYNC_ICLOUD_DIR): the bundle goes to `Documents/Cra`, and a file iCloud
-    /// has not downloaded is a placeholder, which Cra waits for instead of writing over it.
+    /// stand in for (WEFT_SYNC_ICLOUD_DIR): the bundle goes to `Documents/Weft`, and a file iCloud
+    /// has not downloaded is a placeholder, which Weft waits for instead of writing over it.
     @MainActor
     private static func iCloudSync(first a: SidebarStore, firstClock clockA: ManualScheduler) {
-        let container = FileManager.default.temporaryDirectory.appendingPathComponent("cra-icloud-\(UUID().uuidString)", isDirectory: true)
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent("weft-icloud-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: container) }
-        setenv("CRA_SYNC_ICLOUD_DIR", container.path, 1)
-        defer { unsetenv("CRA_SYNC_ICLOUD_DIR") }
+        setenv("WEFT_SYNC_ICLOUD_DIR", container.path, 1)
+        defer { unsetenv("WEFT_SYNC_ICLOUD_DIR") }
 
         let syncA = SettingsSyncService(store: a, clock: clockA, device: "Studio", deviceID: "studio")
         expect(syncA.iCloudAvailable, "with a container the iCloud switch is offered")
         expect(syncA.enableICloud() == .synced && syncA.location == .iCloud, "the first Mac turns iCloud on and writes its bundle")
-        let bundle = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let bundle = container.appendingPathComponent("Documents/Weft", isDirectory: true)
         expect(FileManager.default.fileExists(atPath: bundle.appendingPathComponent(SettingsSync.manifestName).path),
-               "the bundle sits in Documents/Cra of the container, where iCloud Drive shows it")
+               "the bundle sits in Documents/Weft of the container, where iCloud Drive shows it")
 
         // iCloud delivered the manifest but not yet the sidebar: a placeholder stands in for it.
         let sidebar = bundle.appendingPathComponent(SettingsSync.sidebarName)
@@ -5219,7 +5219,7 @@ enum StoreTests {
         expect(b.orderedSpaces.map(\.title) == a.orderedSpaces.map(\.title) && syncB.isEnabled, "Use That Sidebar: the second Mac takes the first's spaces")
 
         // Since macOS 14 a file iCloud has not downloaded keeps its name (a dataless file), and
-        // reading it waits for the download on the main thread: Cra asks for it and looks again.
+        // reading it waits for the download on the main thread: Weft asks for it and looks again.
         let clockC = ManualScheduler(now: clockA.now)
         let syncC = SettingsSyncService(store: SidebarStore(clock: clockC), clock: clockC, device: "Mini", deviceID: "mini")
         var downloaded = false
@@ -5243,7 +5243,7 @@ enum StoreTests {
     /// main thread waited instead, three launch hangs of up to 7.8 s (#957).
     @MainActor
     private static func syncWaitsForTheFolderOffTheMainThread() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-wait-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-wait-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clock = ManualScheduler()
@@ -5278,7 +5278,7 @@ enum StoreTests {
     /// change; a tab switch alone (last-active times) waits for the look, as before.
     @MainActor
     private static func syncWritesSoonAfterAChange() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-soon-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-soon-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clock = ManualScheduler()
@@ -5318,7 +5318,7 @@ enum StoreTests {
     /// changed here still goes up at the next look, encoded once and to the same bytes as before.
     @MainActor
     private static func syncLooksWithoutEncodingWhatDidNotChange() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-idle-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-idle-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let shortcuts = AppPaths.file(SettingsSync.keybindingsName)
@@ -5385,16 +5385,16 @@ enum StoreTests {
     }
 
     /// The question comes once, when sync is turned on. After the answer a bundle from the other
-    /// Mac is applied by itself, also when iCloud delivers it in parts. Cra 0.1.38 took every
+    /// Mac is applied by itself, also when iCloud delivers it in parts. Weft 0.1.38 took every
     /// later download for the first one: it asked again (only seen in Settings) and synced
     /// nothing until the answer.
     @MainActor
     private static func syncGoesOnWithoutAsking() {
-        let container = FileManager.default.temporaryDirectory.appendingPathComponent("cra-icloud-later-\(UUID().uuidString)", isDirectory: true)
+        let container = FileManager.default.temporaryDirectory.appendingPathComponent("weft-icloud-later-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: container) }
-        setenv("CRA_SYNC_ICLOUD_DIR", container.path, 1)
-        defer { unsetenv("CRA_SYNC_ICLOUD_DIR") }
+        setenv("WEFT_SYNC_ICLOUD_DIR", container.path, 1)
+        defer { unsetenv("WEFT_SYNC_ICLOUD_DIR") }
         // Every store here loads settings.json from the one data folder, as the test before this one
         // left it once its 0.4 s save landed: with HTTPS-Only on. Under load it had landed, the second
         // Mac's change below changed nothing, and the third Mac was offered the first Mac's bundle
@@ -5441,7 +5441,7 @@ enum StoreTests {
         // the third Mac's save and its relaunch.
         syncA.disable(); syncB.disable()
 
-        // Cra quit while the first download was still coming in: the question is still asked.
+        // Weft quit while the first download was still coming in: the question is still asked.
         // The third Mac shares the first two's data folder here, and their 0.4 s saves of a sidebar
         // with the tab could land before it loads (under load, 18 Nov 2026): they are on disk now,
         // and the third Mac starts from a sidebar of its own, as it would on its own disk.
@@ -5458,7 +5458,7 @@ enum StoreTests {
         expect(relaunched.pendingChoice?.device == "MacBook" && !c.document.items.contains { $0.id == tab.id },
                "after a relaunch the first bundle still waits for the answer")
         relaunched.disable()
-        unsetenv("CRA_SYNC_ICLOUD_DIR")
+        unsetenv("WEFT_SYNC_ICLOUD_DIR")
 
         // The same in a folder a provider syncs (Dropbox, OneDrive): the manifest lands before a
         // file it names, then the file. No question, and the bundle is applied.
@@ -5490,11 +5490,11 @@ enum StoreTests {
     /// Two writes that crossed leave the folder with one write's settings and the other's manifest
     /// (two Macs at once, or a provider that keeps one Mac's file and the other Mac's manifest).
     /// No download is coming, so after a short wait the Mac whose manifest it is writes its whole
-    /// bundle again, with the tab opened meanwhile, and the other Mac applies it. Cra 0.1.40 took
+    /// bundle again, with the tab opened meanwhile, and the other Mac applies it. Weft 0.1.40 took
     /// the mix for a download and both Macs stopped syncing for good.
     @MainActor
     private static func syncPutsAMixedBundleRight() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-mixed-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-mixed-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let bundle = root.appendingPathComponent(SettingsSync.folderName, isDirectory: true)
@@ -5545,7 +5545,7 @@ enum StoreTests {
         clockB.advance(by: 90)
         expect(b.document.items.contains { $0.id == tab.id }, "the tab opened during the mix reaches the other Mac")
 
-        // The writer is gone (asleep, Cra quit): the other Mac puts the mix right itself, later.
+        // The writer is gone (asleep, Weft quit): the other Mac puts the mix right itself, later.
         syncA.disable()
         mixIn(httpsOnly: !b.settings.httpsOnly)
         let before = clockB.now
@@ -5558,8 +5558,8 @@ enum StoreTests {
                && (try? decoder.decode(SidebarDocument.self, from: Data(contentsOf: bundle.appendingPathComponent(SettingsSync.sidebarName))))?
                 .items.contains { $0.id == tabB.id } == true, "with its own changes in it")
 
-        // A newer Cra's bundle, which this Cra can't read, is never written over.
-        let unreadable = Data(#"{"newTabsAtTop": {"a later Cra's": "shape"}}"#.utf8)
+        // A newer Weft's bundle, which this Weft can't read, is never written over.
+        let unreadable = Data(#"{"newTabsAtTop": {"a later Weft's": "shape"}}"#.utf8)
         try? unreadable.write(to: settingsURL)
         if var m = manifest() {
             m.files[SettingsSync.settingsName] = SHA256.hash(data: unreadable).map { String(format: "%02x", $0) }.joined()
@@ -5569,14 +5569,14 @@ enum StoreTests {
         _ = b.createTab(url: "https://example.com/opened-after-the-update")
         for _ in 0..<10 { clockB.advance(by: 30) }
         expect((try? Data(contentsOf: settingsURL)) == unreadable && manifest()?.deviceID == "mini",
-               "a whole bundle this Cra can't read is left for the newer Cra")
+               "a whole bundle this Weft can't read is left for the newer Weft")
         expect(syncB.error != nil, "and Settings says why this Mac stopped syncing")
         syncB.disable()
     }
 
     /// A sync folder in a temporary directory, and what its bundle holds, for the tests below.
     private struct SyncFolder {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         var bundle: URL { root.appendingPathComponent(SettingsSync.folderName, isDirectory: true) }
         func url(_ name: String) -> URL { bundle.appendingPathComponent(name) }
         func data(_ name: String) -> Data? { try? Data(contentsOf: url(name)) }
@@ -5682,7 +5682,7 @@ enum StoreTests {
     /// the Mac never comes back while the phone's file still holds it.
     @MainActor
     private static func syncCarriesOutPinsFromThePhone() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5846,15 +5846,15 @@ enum StoreTests {
             try sync.export(to: fresh)
             let files = try FileManager.default.contentsOfDirectory(atPath: fresh.appendingPathComponent(SettingsSync.folderName).path)
             expect(Set(files) == Set(SettingsSync.fileNames + [SettingsSync.manifestName]), "a fresh export contains only browser settings and sidebar files")
-            let clean = try JSONSerialization.jsonObject(with: Data(contentsOf: fresh.appendingPathComponent("Cra/manifest.json"))) as! [String: Any]
+            let clean = try JSONSerialization.jsonObject(with: Data(contentsOf: fresh.appendingPathComponent("Weft/manifest.json"))) as! [String: Any]
             expect(clean["easels"] == nil && clean["easelParentIDs"] == nil, "a fresh export carries no board references")
         } catch { expect(false, "legacy bundle compatibility: \(error)") }
     }
 
-    /// Whether sync, set up by `setUp` with the folder `<dir>/Sync` whose `Cra` links to `target`, writes its bundle into `target`.
+    /// Whether sync, set up by `setUp` with the folder `<dir>/Sync` whose `Weft` links to `target`, writes its bundle into `target`.
     @MainActor
     private static func syncWritesIntoTheLinkedFolder(_ target: String, setUp: (SettingsSyncService, _ picked: URL) -> Void) -> Bool {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-linked-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-linked-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let real = dir.appendingPathComponent(target, isDirectory: true), picked = dir.appendingPathComponent("Sync", isDirectory: true)
         try? FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
@@ -5867,20 +5867,20 @@ enum StoreTests {
         return FileManager.default.fileExists(atPath: real.appendingPathComponent(SettingsSync.manifestName).path)
     }
 
-    /// The user picked a folder whose `Cra` links to a folder named otherwise, or picked that link itself: every bundle
-    /// write failed, or went to a new `Cra` inside the target.
+    /// The user picked a folder whose `Weft` links to a folder named otherwise, or picked that link itself: every bundle
+    /// write failed, or went to a new `Weft` inside the target.
     @MainActor
-    private static func syncWritesThroughACraLinkTheUserMade() {
+    private static func syncWritesThroughAWeftLinkTheUserMade() {
         let throughFolder = syncWritesIntoTheLinkedFolder("Dropbox/Settings") { sync, picked in _ = sync.enable(folder: picked) }
         let throughLink = syncWritesIntoTheLinkedFolder("Dropbox/Settings") { sync, picked in
             _ = sync.enable(folder: picked.appendingPathComponent(SettingsSync.folderName))
         }
-        expect(throughFolder && throughLink, "sync writes into the folder the Cra link points at (picked its folder: \(throughFolder), the link: \(throughLink))")
+        expect(throughFolder && throughLink, "sync writes into the folder the Weft link points at (picked its folder: \(throughFolder), the link: \(throughLink))")
     }
 
-    /// Sync set up on v0.1.58 with a folder whose `Cra` is a link: after the update, every bundle write failed.
+    /// Sync set up on v0.1.58 with a folder whose `Weft` is a link: after the update, every bundle write failed.
     @MainActor
-    private static func syncWritesThroughACraLinkSetUpOnAnOlderCra() {
+    private static func syncWritesThroughAWeftLinkSetUpOnAnOlderWeft() {
         let written = syncWritesIntoTheLinkedFolder("Dropbox/\(SettingsSync.folderName)") { sync, picked in
             sync.disable()
             // sync.json as v0.1.58 saved it: the picked folder, links unresolved.
@@ -5891,14 +5891,14 @@ enum StoreTests {
             relaunched.poll()
             relaunched.disable()
         }
-        expect(written, "sync set up on an older Cra writes into the folder its Cra link points at")
+        expect(written, "sync set up on an older Weft writes into the folder its Weft link points at")
     }
 
     /// A peer swapped a bundle file for a FIFO after its check: the file coordinator opened it before the read and waited
     /// for a writer for ever, on the main thread. A read that waits stops the suite here.
     @MainActor
     private static func bundleReadWaitsOnNoFIFOSwappedInAfterItsCheck() {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cra-bundle-fifo-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("weft-bundle-fifo-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let path = SettingsSync.settingsName, file = dir.appendingPathComponent(path)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -5927,7 +5927,7 @@ enum StoreTests {
     /// no panes: a row with only a close button that did nothing, synced to every Mac.
     @MainActor
     private static func syncKeepsASplitMadeWhileTheOtherMacLooked() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clockA = ManualScheduler(), clockB = ManualScheduler(now: clockA.now)
@@ -5964,7 +5964,7 @@ enum StoreTests {
     }
 
     // promise: #921
-    /// A split with no panes, or one, as a Cra before the fix synced to every Mac: it goes when the
+    /// A split with no panes, or one, as a Weft before the fix synced to every Mac: it goes when the
     /// sidebar loads or a bundle is applied, its pane in its place, so the row that could not be closed
     /// is gone.
     @MainActor
@@ -6007,7 +6007,7 @@ enum StoreTests {
     /// from the other Mac leaves this one's Blank Windows and their tabs alone.
     @MainActor
     private static func syncLeavesBlankWindowsOnTheirMac() {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-blank-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("weft-sync-blank-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let clock = ManualScheduler()
@@ -6163,7 +6163,7 @@ enum StoreTests {
 
     // promise: #288
     /// A tab torn off a space on another profile keeps that profile (#288): in Arc the window it
-    /// opens in stays with the space's profile and the page stays signed in. Cra put the Blank
+    /// opens in stays with the space's profile and the page stays signed in. Weft put the Blank
     /// Window on Default, so BrowserManager closed the page and loaded it again signed out.
     @MainActor
     private static func tornOffTabKeepsItsProfile() {
@@ -6573,7 +6573,7 @@ enum StoreTests {
     /// Tabs let go on a folder's row go in at the top, in their order, and the folder stays as it
     /// was: Arc 1.172 (offline copy, real drag, 9 Nov 2026) saved a Today tab dropped on a closed
     /// folder as its first child and left the folder closed, the dropped tab, open, in sight under
-    /// it. Cra added them at the bottom and opened the folder (#266).
+    /// it. Weft added them at the bottom and opened the folder (#266).
     @MainActor
     private static func dropIntoFolderGoesOnTop() {
         let store = AppComposition(clock: ManualScheduler()).store

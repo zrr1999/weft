@@ -7,7 +7,7 @@ import WebKit
 enum AskOnPageContentTests {
     private static var checks = 0
     // Keep the named world alive across evaluations so the lookup lease survives until its effect.
-    private static let world = WKContentWorld.world(name: "cra.ask-test")
+    private static let world = WKContentWorld.world(name: "weft.ask-test")
 
     private static func expect(_ value: Bool, _ message: String) {
         checks += 1

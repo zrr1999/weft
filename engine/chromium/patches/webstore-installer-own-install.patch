@@ -13,11 +13,11 @@ diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webst
      bool is_update) {
    CHECK(ExtensionsBrowserClient::Get()->IsSameContext(browser_context_,
                                                        browser_context));
-+  // Cra: only the store's own install (INTERNAL) is this installer's. A copy of
++  // Weft: only the store's own install (INTERNAL) is this installer's. A copy of
 +  // the same extension loaded from a folder (--load-extension, or that copy
 +  // reloading) is not: taking it for one reported success while the download
 +  // was still under way, and the download's next step reported a failure on
-+  // top (CHECK(failure_callback_), a Cra 0.1.48 crash report).
++  // top (CHECK(failure_callback_), a Weft 0.1.48 crash report).
 +  if (extension->location() != mojom::ManifestLocation::kInternal) {
 +    return;
 +  }
@@ -28,7 +28,7 @@ diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webst
                                        const base::FilePath& file) {
    DCHECK_CURRENTLY_ON(BrowserThread::UI);
  
-+  // Cra: the install already ended (ReportSuccess or ReportFailure ran while
++  // Weft: the install already ended (ReportSuccess or ReportFailure ran while
 +  // the download path was being made): nothing left to download.
 +  if (!success_callback_ && !failure_callback_) {
 +    return;
@@ -41,7 +41,7 @@ diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webst
  
  void WebstoreInstaller::ReportFailure(const std::string& error,
                                        FailureReason reason) {
-+  // Cra: an install reports once; a late second report does nothing (it used
++  // Weft: an install reports once; a late second report does nothing (it used
 +  // to fail this CHECK and Release() a second time).
 +  if (!success_callback_ && !failure_callback_) {
 +    return;
@@ -53,7 +53,7 @@ diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webst
  }
  
  void WebstoreInstaller::ReportSuccess() {
-+  // Cra: an install reports once (see ReportFailure).
++  // Weft: an install reports once (see ReportFailure).
 +  if (!success_callback_ && !failure_callback_) {
 +    return;
 +  }

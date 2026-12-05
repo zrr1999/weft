@@ -1,4 +1,4 @@
-# Arc reverse-engineering findings (for Cra)
+# Arc reverse-engineering findings (for Weft)
 
 Target: /Applications/Arc.app, version 1.168.0 (build 88413), bundle id company.thebrowser.Browser, min macOS 13.
 Method: REA CLI (rea-agents 6.4.0) `decode-interface-builder`, `inspect-asset-catalog`; `strings` on the arm64 slice;
@@ -12,13 +12,13 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   SpaceStyleEditor, TypeTravel, LittleBrowser, HoverCards...). UI is AppKit: SidebarViewController, SidebarDockViewController,
   NSCollectionView layouts, CommandBarTextField, SuggestionsView.
 - [O] Web content is embedded Chromium ("User Data/Default" is a Chrome profile: History, Cookies, Extensions, Preferences).
-- [I] So Arc = native chrome + Chromium engine. Cra does the same, with Chromium through CEF.
+- [I] So Arc = native chrome + Chromium engine. Weft does the same, with Chromium through CEF.
 
 ## Sidebar data model (StorableSidebar.json)
 - [O] `sidebar.containers` = [ {global}, {spaces, topAppsContainerIDs, items} ]. Lists are flat [id, object, id, object...].
 - [O] SpaceModel: id, title, profile, containerIDs = ["pinned", <id>, "unpinned", <id>], customInfo.iconType {emoji_v2, emoji}
   or {icon: <SymbolIconType>} (the Icon tab: star, bookmark … train in picker order, plus rss, github, linear, figma, search)
-  or {symbol}; Cra maps them in CraCore `ArcSpaceIcon`,
+  or {symbol}; Weft maps them in WeftCore `ArcSpaceIcon`,
   customInfo.windowTheme = blendedGradient { baseColors[2], overlayColors, modifiers{noiseFactor,intensityFactor,overlay:"grain"},
   wheel: analogous|complimentary, translucencyStyle light|dark } with appearanceBased light/dark variants, plus a
   semanticColorPalette (foregroundPrimary/Secondary/Tertiary, backgroundExtra, maxContrastColor...).
@@ -29,7 +29,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   - itemContainer { containerType: topApps{profile} | spaceItems{spaceID} }
   - [O strings only] easel, splitView, arcDocument, tabGroup also exist.
 - [O] Favorites = the "topApps" container, one per profile, shared by all spaces (StorableSidebar.topAppsContainerIDs).
-  Cra keeps favorites per space by default; Settings ▸ Tabs ▸ "Share Favorites across Spaces with the same profile"
+  Weft keeps favorites per space by default; Settings ▸ Tabs ▸ "Share Favorites across Spaces with the same profile"
   (#154) does it Arc's way (see "Favorites per profile").
 - [O] Every space owns one pinned container and one unpinned ("Today") container; ordering = childrenIds; folders nest via parentID.
 - [O] A pinned tab keeps savedURL/savedTitle as its home; strings: resetTab, resetCurrentTab, replacePinnedTab,
@@ -42,7 +42,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   a separate spaceHeaderContextMenu, analytics event pinnedSectionToggled, onResetVisiblePinnedTabsRequested.
   StorableWindows.json keeps windows[].spacesWithCollapsedPinnedSections (per window). [I] Clicking the space
   name toggles it and the active pinned tab stays visible; not observed live (Arc's window sat on another
-  macOS Space and ignored synthetic input, 26 Oct). Cra: WindowPrefs.collapsedPinnedSpaces, SpaceHeader.
+  macOS Space and ignored synthetic input, 26 Oct). Weft: WindowPrefs.collapsedPinnedSpaces, SpaceHeader.
   [O 1 Nov] A click on the name does toggle it (see "Space header row" below).
 
 ## Window state (StorableWindows.json)
@@ -60,8 +60,8 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
 - [O] Actions: viewArchive, clearArchive, reopenClosedTab, resetSpace, archiveTab.
 - [O] Archive menu, Arc 1.172 MainMenu.nib (19 Nov 2026, #590): View History ⌘Y is action `viewHistory`
   (command bar "Show History; History"), selector `showAllHistory:`, Chromium's history page; View Archive is
-  `viewArchive` ("Archive"), with no key. Cra keeps the id `viewArchive` for its ⌘Y row (keybindings.json) and
-  calls Arc's View Archive `showArchive` (CraCore `HistoryPage`).
+  `viewArchive` ("Archive"), with no key. Weft keeps the id `viewArchive` for its ⌘Y row (keybindings.json) and
+  calls Arc's View Archive `showArchive` (WeftCore `HistoryPage`).
 
 ## Command bar (ARC_CommandBar.bundle + strings + StorableCommandBarAdditionalRanking.json)
 - [O live] ⌘T (9 Nov 2026, Arc 1.172.1 offline copy, 1x sRGB captures + AX, PR #268): panel 766 wide, radius
@@ -74,7 +74,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   Unselected: titles (214,214,214), "Switch to Tab" / URLs (117,117,117), arrow (189,189,189) on a white-5 % tile
   12 pt from the row's edge. "Switch to Tab" shows before typing. The info badge is a 24 pt circle 21 pt from the
   edge in the space's backgroundExtra and stays while typing. It is a button, not a picture (#314).
-  Cra: CommandBarView, CraCore CommandBarTones.
+  Weft: CommandBarView, WeftCore CommandBarTones.
 - [O live] The (i) badge (10 Nov 2026, Arc 1.172.1 offline copy, real clicks, 2x captures, #314) is the
   search-suggestions notice (`CommandBar.SearchSuggestionsPrivacyView`), not a Site Control Center button (the
   binary's "placeholder button that opens site control center" is another `CommandBarPlaceholderButtonsView`
@@ -86,12 +86,12 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   apart and 10 pt from the edge, corners ≈5, fill (48,47,99) inside a (99,98,174) outline on the default theme
   (focus (70,77,219)), labels (235,235,239). Dismiss writes `commandBarSearchSuggestionsPrivacyHasBeenExplicitlyDismissed`
   = 1 and the badge never comes back. Not seen: whether an undismissed banner reopens with the bar, and the
-  badge with search suggestions off. Cra: CraCore SearchSuggestionsNotice, CommandBarView.
+  badge with search suggestions off. Weft: WeftCore SearchSuggestionsNotice, CommandBarView.
 - [O] Entry points: keyboardShortcutT, keyboardShortcutL, keyboardShortcutFocusSidebar, keyboardShortcutCommandOptionG,
   sidebarDoubleClick, sidebarNewTabButton, placeholderClick, littleArcPlaceholderClick, topbar, appMenu*,
   toggleBetweenTypeTravelAndCommandBar. The 1.172 binary also has sidebarEmptySpaceDoubleClick and
   onDidDoubleClickSidebarBackground: a double click on the sidebar's empty space opens the New Tab bar (#446).
-  Cra: SpaceListDocument.mouseDown, scenario sidebar-empty-double-click.
+  Weft: SpaceListDocument.mouseDown, scenario sidebar-empty-double-click.
 - [O] Result archetypes: tab (switch to open tab; carries customTitle), chromiumHistory, chromiumSearchWhatYouTyped,
   chromiumSearchSuggestion, chromiumNavigateWhatYouTyped, chromiumSearchHistory, chromiumNavigateSuggestion, chromiumBookmark,
   chromiumSearchOtherEngine, chromiumSearchCalculatorAnswer, topDomain (bundled popularDomains.json), typeTravel
@@ -112,29 +112,29 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   (Gmail's keyword is mail.google.com). Tab (not Space: the space trigger flag is off) puts a 73×23 pt round pill
   in the site's colour (hard-coded, e.g. YouTube #FF0000, GitHub #743FC7; glow in the same colour) before the
   field, placeholder "Search…", rows reduced to the typed search tinted with that colour. Backspace on the empty
-  field drops the pill and puts back what was typed; Escape returns to how the bar opened. Cra: SiteSearch.all.
+  field drops the pill and puts back what was typed; Escape returns to how the bar opened. Weft: SiteSearch.all.
 - [O] Site Search colour key (19 Nov, Arc 1.173.1, `strings` on the binary; PR #562): the command bar's state keeps
   `autoActivatedEngineURLToPrimaryColor` and `_siteSearchDominantColor`, an `(NSColor?, isFromAutoActivatedList: Bool)`
   filled by a `loadedSiteSearchDominantColor` action from `FaviconDominantColorFetcher.fetchColor`. So the hard-coded
   colour follows the engine's URL, not its keyword: YouTube with its keyword edited to `yt` keeps its red. Any other
-  engine takes its favicon's dominant colour. Cra keys its palette on the search URL's host (`SiteSearch.init(_:)`,
+  engine takes its favicon's dominant colour. Weft keys its palette on the search URL's host (`SiteSearch.init(_:)`,
   subdomains included) and gives engines outside it the space's colour.
   [U] Arc's favicon colour algorithm, and whether its URL match is exact or by host.
 - [O] Scopes (1 Nov, Arc 1.171 Swift field names): `ScopedSearchType` has two cases, `siteSearch` and `typeTravel`;
   there is no tab scope. The bar's state keeps `scopedSearchType`, `scopedSearchColor`,
   `queryBeforeEnteringScopedSearch` (what Backspace puts back) and `postScopedSearchRestoration` (Escape); the
   pill is `CommandBarInputScopedSearchPillView`. `migratedToTabOnlySiteSearchTrigger` and
-  `siteSearchSpaceTriggerEnabled` show Space was a trigger once and Tab is the only one now. Cra's "%" tab scope
+  `siteSearchSpaceTriggerEnabled` show Space was a trigger once and Tab is the only one now. Weft's "%" tab scope
   (#49, Zen's idea) reuses all of it: "%" offers "Search Tabs  Tab", the pill takes the space's colour (Arc has no
-  colour for a scope that isn't a site), rows are the bar's own tab rows. Cra: TabSearchScope, CommandBarScope.
+  colour for a scope that isn't a site), rows are the bar's own tab rows. Weft: TabSearchScope, CommandBarScope.
 - [O] Actions scope (6 Nov, Arc 1.171, ⌘T then Tab posted to the main window, AX + window captures; GitHub #195):
   Tab on the EMPTY field enters `typeTravel` ("title for scoped search of browser actions in Arc"): an "Actions"
   pill in the space's colour before the field, placeholder "Search…", no "Search …  Tab" hint before it. Rows are
   actions only, each with its shortcut (Archive Tab ⌘W, an extension, Close Window ⇧⌘W, Hide Sidebar ⌘S, Next Tab
   ⌥⌘↓: recently used, from typeTravelUsage); typing narrows them ("spl": Add Split View, Add Top/Left/Right/Bottom
   Split) and the glyph before the field becomes the row's. Backspace on the empty field leaves it, Escape returns
-  to how the bar opened, a second Escape closes. Neither New Tab nor the command bar itself is listed. Cra:
-  ActionSearchScope, CommandBarScope.actions (most used first, then menu order: Cra keeps counts, not times).
+  to how the bar opened, a second Escape closes. Neither New Tab nor the command bar itself is listed. Weft:
+  ActionSearchScope, CommandBarScope.actions (most used first, then menu order: Weft keeps counts, not times).
 - [O] Entering and leaving a scope (3 Nov, Arc 1.171, disassembly of `CommandBar.CommandBarContainer` + a 120 fps
   recording of Little Arc, "youtube" Tab): the container's layer gets `arc_commandBarBounce`, a CASpringAnimation on
   `transform` toward scale 0.95 about the centre (damping ratio 0.9, response 0.7: stiffness ≈ 80.57, damping ≈ 16.16,
@@ -143,16 +143,16 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   rounded rectangle, `.blur(radius:)` 0 → 150 and `.opacity` 1 → 0 under `.animation(.easeOut(duration: 1.2))`; on
   screen a haze of the site's colour spreads past the bar over the page and fades. Leaving the scope bounces again and
   drops the splash. Measured side by side (100 fps, same crops, 3 Nov): the bar's edge moves in 0.96% (Arc) / 1.0%
-  (Cra) peaking at 80/90 ms on Tab, 1.04/1.07% on Backspace; red 60–140 pt above the bar starts at ~150 ms and peaks at
+  (Weft) peaking at 80/90 ms on Tab, 1.04/1.07% on Backspace; red 60–140 pt above the bar starts at ~150 ms and peaks at
   10.3 at 450 ms in both, gone by 1 s, within 0.5 at every 50 ms. Arc's splash also shows through the bar: its inside
-  goes from (26, 26, 26) to (47, 20, 19) at once, holds for 0.17 s, then fades by 1 s. Cra's material can't see the
+  goes from (26, 26, 26) to (47, 20, 19) at once, holds for 0.17 s, then fades by 1 s. Weft's material can't see the
   panel under it, so the inside is a layer of the colour under the bar's tint keyed to that curve (within 2 levels).
-  Cra: CommandBarView.scopeChanged.
+  Weft: CommandBarView.scopeChanged.
 - [O] Search engines (3 Nov): Settings ▸ Profiles has "Default Search Engine" and "Search Settings" (Chromium's page).
   Arc's bar is Chromium's omnibox, so the profile's default (`default_search_provider_data.template_url_data`, kept in
   Secure Preferences with a MAC) and its keywords (Web Data `keywords`) are what it searches with. Chromium adds sites
-  it sees as inactive keywords (`safe_for_autoreplace` 1, `is_active` 0); those never take Tab. Cra kept its own engine
-  list until 3 Nov (reported on X: custom engines and edited built-in ones did nothing). Cra: ChromiumSearchEngine,
+  it sees as inactive keywords (`safe_for_autoreplace` 1, `is_active` 0); those never take Tab. Weft kept its own engine
+  list until 3 Nov (reported on X: custom engines and edited built-in ones did nothing). Weft: ChromiumSearchEngine,
   SearchEngines (reads Web Data as `immutable=1`, Chromium holds it with an exclusive lock), SiteSearch.match.
 - [O] Folder glyph (3 Nov, `FolderIcon.FolderIconView` disassembled, checked against AX-toggled folders captured at
   1x): 16 × 16, r = round(W/7), line px(1.25), tab height px(round(H·0.25)), shoulder floor(tab/1.5); back path (r,0) →
@@ -161,9 +161,9 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   back, −30° on the front (half for peeked open). Shading gradients black 0 → 0.36 (back, 0,0 → 0.6,1, opacity 0.2
   closed / 1 open) and 0 → 0.15 (front, 0.1,0 → 0.9,1, 0 / 1). No animation of its own: the state change runs in a
   CATransaction with actions on, so Core Animation's implicit 0.25 s (recorded: 50% at ~95 ms, 90% at ~165 ms in Arc;
-  ~105 / ~175 ms in Cra). Colours come from outside (`ColorSpec`): on one
+  ~105 / ~175 ms in Weft). Colours come from outside (`ColorSpec`): on one
   gold theme the back was #E9B300, the front #FCEDBC and every edge black at ~26%; how the back colour follows the
-  theme is worked out in the next entry. Cra: FolderGlyphView. Cra masks the back with the front panel's shape
+  theme is worked out in the next entry. Weft: FolderGlyphView. Weft masks the back with the front panel's shape
   (`frontHole`, turned with the front's transform) for the translucent White and Black icon styles.
   The live folder's mark (7 Nov, PR #234, Arc 1.171's ivars and disassembly): `customIconImage` sets
   `_customIconLayer`, which is inserted at index 0 of the front path layer (`insertSublayer:atIndex:0`), so it
@@ -175,14 +175,14 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   theme's primaryColorPalette. Back = midTone on every theme. Light themes: front tintedLight (#E4F2F8 exact),
   outline shadedDark (#00607D against #005F7D). Dark themes swap them: front shadedDark (#1F2AFF exact),
   outline tintedLight (#ECEDFF exact). The back reads a little darker under its 0 → 0.36 shade (midTone #8389FF
-  shows #797FEF). Cra had a translucent white front on dark themes (white 0.14 over the sidebar; an X report on
+  shows #797FEF). Weft had a translucent white front on dark themes (white 0.14 over the sidebar; an X report on
   4 Nov said the open folder looked see-through next to light mode) and cream on both light panels.
   Palette rule: see "The space's primary palette" below (#490; the OKLab gamut-edge fits from these three
-  palettes painted every colour of a hue the same). Cra: FolderTones.
+  palettes painted every colour of a hue the same). Weft: FolderTones.
 - [O] Sidebar glyphs (29 Oct, 1x and 2x captures, fitted pixel by pixel): the tab row's hover ✕ is two 2 pt
   round-capped strokes 4.25 pt out from a centre on a whole point, white 0.6 over the hover fill; at 1x it is
   perfectly symmetric (176/142/85), which no SF Symbol size reproduces (xmark 13.5 bold is closest at 2x but
-  lands between pixels at 1x). Cra strokes it with a CAShapeLayer (SidebarSymbols.closeMark); an NSImage drawn
+  lands between pixels at 1x). Weft strokes it with a CAShapeLayer (SidebarSymbols.closeMark); an NSImage drawn
   the same way rendered thinner and off-centre at 1x. New Tab's plus fits SF plus 14.5 medium at both scales,
   in the label's colour. The New Space plus is a custom square-ended glyph (14 pt, 2 pt stroke).
 - [S] ⌘T in a Peek and hover in the bar (12 Nov 2026, Arc 1.172.2's Swift field metadata, `__swift5_fieldmd` of the
@@ -190,19 +190,19 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   the same `LittleWindowViewController` as Little Arc (`presentedModally`, its own `commandBarInstanceID` and
   `commandBarViewStateInstance`). The bar's `CommandBarDestinationType` is `overrideCurrentTab(showCurrentURL:)`,
   `createNewTab` or `noop`. Which one ⌘T gives in a Peek isn't in the metadata, and no Peek was opened live (it
-  needs a click in a pinned tab). Little Arc's ⌘T is ⌘L (Arc 1.168, live, above). Cra (#379, its own until Arc is
+  needs a click in a pinned tab). Little Arc's ⌘T is ⌘L (Arc 1.168, live, above). Weft (#379, its own until Arc is
   checked): ⌘T in a Peek opens the browser window's New Tab bar, with its tabs; ⌘L edits the Peek; a Little Window
-  keeps ⌘T as ⌘L (CraCore `CommandBarOpening`; scenario peek-command-t).
+  keeps ⌘T as ⌘L (WeftCore `CommandBarOpening`; scenario peek-command-t).
   The row view `CommandBar.CommandBarSuggestionRowView` keeps `isHovered` and a `trackingArea`, and its `Theme` has
   a `hoveredColor` (asset `CommandBarRowHoverBackgroundColor`) beside the selection colour, so hover in Arc's bar
-  is its own fill and not the selection. Cra's hover selects the row, and since #382 only after the pointer moves
-  from where it was when the rows last changed (CraCore `HoverGate`). Not done: Arc's separate hover fill.
+  is its own fill and not the selection. Weft's hover selects the row, and since #382 only after the pointer moves
+  from where it was when the rows last changed (WeftCore `HoverGate`). Not done: Arc's separate hover fill.
 - [O capture] "Focus on <space>" (28 Nov 2026, Arc 1.176.0, the 2x capture on PR #911, measured by pixel): a
   space's row is the arrow tile (24 pt, 10 pt in, white with the arrow in the row's colour when selected), "Focus on"
   where a title starts, then the space in a pill 10 pt after it: 24 pt tall, centred, the tiles' corners (4 pt
   continuous), white at 13 % over the selected row (#AD789B over #A1638C); the space's icon (11 × 10 pt) 6.5 pt in,
   its name 10 pt after the icon in the title's font, 9 pt to the pill's end ("FINANCE": 91 pt). Nothing at the row's
-  end. The binary's string is "Focus on <space>". Cra: CommandBarSpaceRow (the emoji stands in for Arc's icon); the
+  end. The binary's string is "Focus on <space>". Weft: CommandBarSpaceRow (the emoji stands in for Arc's icon); the
   unselected pill's fill was not seen.
 
 ## Key bindings (StorableKeyBindings.json + strings)
@@ -257,7 +257,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   space color. (Re-measured 9 Nov 2026: input row 64, rows 46 on a 50 pt pitch; see the ⌘T entry.) ⌘L with the toolbar visible edits inline: dropdown hangs under the toolbar across the content width
   (corrected 22 Nov 2026: that is a local page's developer bar; on an ordinary site ⌘L opens the centred bar, see
   "The address panel from the sidebar").
-  Arc draws the bar inside the window, so it is light or dark with the space's theme; Cra's bar is a child panel,
+  Arc draws the bar inside the window, so it is light or dark with the space's theme; Weft's bar is a child panel,
   which takes macOS' appearance unless given the window's (it was dark over light spaces on a dark Mac until 4 Nov).
 
 ## Dia 1.54 (company.thebrowser.dia)
@@ -283,15 +283,15 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   `window` node per window (open tabs; closed windows have deleted_at). `tabs`, `tab_groups(title, icon JSON, behavior)`,
   `content_panes(custom_title, variant web_content | new_tab_page)`, `web_contents(content_pane_id, url, title)`; a split
   is a tab with several content panes. Dates are GRDB text in UTC. Recent edits often sit only in tabs.db-wal.
-  Cra reads it in Services/Import/DiaSidebar.swift.
+  Weft reads it in Services/Import/DiaSidebar.swift.
 
-## Other observed features (not in Cra's first scope)
+## Other observed features (not in Weft's first scope)
 - Little Arc (LittleBrowser), Peek, Easels, Boosts, split view, hover cards, site control center, sidebar banners,
   sync via CloudKit + Firebase, Chromium extensions, "Tidy", Ask Arc.
 
 ## Rendering recipe fitted to Victor's Arc captures (24 Oct 2026)
 - [O] Light "Victor" theme (isVibrant, intensity 0.25) renders as #93926A–#AA9470 on this desktop: gradient at 25% over the
-  blurred desktop. Cra reproduces it with a behind-window NSVisualEffectView, a 22% white lift and gradient alpha = intensity.
+  blurred desktop. Weft reproduces it with a behind-window NSVisualEffectView, a 22% white lift and gradient alpha = intensity.
 - [O] Dark "JYSK" theme renders #292538 from base #01021F/#1A001F: about 27% of the colour over #2B2632.
 - [O] Toolbar strip = first theme colour at 46% (#72601D), URL #E4E0D4 12pt monospaced starting 40pt from the card edge.
 - [O] Title row centre 24pt (traffic lights at x 19/43/67, sidebar toggle at 93, nav ← → ↻⌄ at 236/270/299/314).
@@ -314,15 +314,15 @@ Measured on the "Victor" theme (Arc base #F8D558 / #A4F454, overlay → #FF7567,
 |---|---|---|
 | Arc sidebar, top | 206 200 160 | 124 118 77 |
 | Arc sidebar, bottom | 212 181 141 | 154 124 82 |
-| Cra (final) top | 199 192 152 | 124 117 76 |
-| Cra (final) bottom | 213 184 142 | 154 125 82 |
+| Weft (final) top | 199 192 152 | 124 117 76 |
+| Weft (final) bottom | 213 184 142 | 154 125 82 |
 
-Cra's recipe for light vibrant themes: `NSVisualEffectView` `.hudWindow`, dark appearance,
+Weft's recipe for light vibrant themes: `NSVisualEffectView` `.hudWindow`, dark appearance,
 `state` driven explicitly from app activation (`.active` / `.inactive`; the key-window
 heuristic left the blur half flat), no white lift while active, 0.75 lift while inactive.
 Gradient top → bottom, stop opacity `intensity·1.8 → intensity·2.33`; stops from the Arc
 theme: top = mix(mix(base0, base1, 0.15), white, 0.30), bottom =
-mix(mix(base0, overlayEnd ?? base1, 0.30), white, 0.20). Over a dark backdrop Cra is within
+mix(mix(base0, overlayEnd ?? base1, 0.30), white, 0.20). Over a dark backdrop Weft is within
 2/255 of Arc at every height; over pure white the top is 7–8 darker (the HUD material
 passes ~55 % of the backdrop, Arc's blur a little more). Dark vibrant themes keep the
 earlier `.underWindowBackground` + 15 % lift calibration.
@@ -339,7 +339,7 @@ and gaps; the yellow/black dashed ring (2 pt, systemYellow, 6/6 black dashes) is
 keyboard-focus indicator, shown on a tab chosen without the mouse, never on clicked ones.
 Re-measured 29 Oct (issue #12, ScreenCaptureKit frames every ~60 ms): an AppleScript select
 of a tab in another space switched the space and drew the ring ~0.4 s later, still there
-2.5 s on; a select within the shown space drew none. Cra rings only a tab switcher pick
+2.5 s on; a select within the shown space drew none. Weft rings only a tab switcher pick
 that changed space; next/previous tab and ⌘1–9 stay in the space and show no ring. Host subtitles: wrongly read
 here as "a pinned tab that left its host"; Arc's code (3 Nov, #139) shows the host only for a site in
 developer mode, and ahrefs.com is in Victor's StorableDeveloperModeState.json.
@@ -348,18 +348,18 @@ developer mode, and ahrefs.com is in Victor's StorableDeveloperModeState.json.
 
 `ShowDevTools` with a `SetAsChild` window info (which forces Alloy style on macOS) hits a
 CHECK inside CEF 154 regardless of the parent view (tested with the real host and with a
-hidden temp window). An Alloy-style top-level DevTools window works, so Cra creates that
+hidden temp window). An Alloy-style top-level DevTools window works, so Weft creates that
 hidden (`windowInfo.hidden`), then attaches CEF's window as a borderless child window over
 the dock area and keeps its frame in sync from `ShellView.layoutContentChildren`. Moving the
-DevTools NSView into Cra's window would be unsafe: CEF closes `view.window` when DevTools
+DevTools NSView into Weft's window would be unsafe: CEF closes `view.window` when DevTools
 closes.
 
 ### Measuring while the Mac is in use (lessons)
 
-A TCC prompt left behind by a Cra instance launched from the agent's shell blocked every
+A TCC prompt left behind by a Weft instance launched from the agent's shell blocked every
 GUI helper spawned from that shell (they never reached `applicationDidFinishLaunching`),
 which silently invalidated three colour runs; `killall UserNotificationCenter` cleared it.
-Run the app from outside ~/Documents (`CRA_INSTALL_DIR=<dir> scripts/build.sh` copies it there) so no prompt appears.
+Run the app from outside ~/Documents (`WEFT_INSTALL_DIR=<dir> scripts/build.sh` copies it there) so no prompt appears.
 Animations were verified with `screencapture -V` recordings and a per-frame difference
 tool: space switch 11 consecutive 60 Hz frames, sidebar hide 10 frames with a fast start
 and soft landing, command bar fade-in 7 frames; the 80 ms fade-out still lands in one frame.
@@ -369,7 +369,7 @@ and soft landing, command bar fade-in 7 frames; the 80 ms fade-out still lands i
 Arc shows Chrome's docked DevTools (close button, device toggle, rounded card corner).
 In CEF 154 the docked frontend (`can_dock=true`) reserves a 150 px "inspected page"
 placeholder inside its own window and, after a second navigation, loses its target
-connection (empty Elements panel, blue toolbar). Cra therefore keeps the undocked frontend
+connection (empty Elements panel, blue toolbar). Weft therefore keeps the undocked frontend
 (fills the pane, stays connected) and injects a plain HTML close button after the ⋮ menu in
 the main toolbar; that button and `InspectorFrontendHost.closeWindow()` reach the shell as a
 console message, which calls `CloseDevTools()`. The CEF window is non-opaque with its right
@@ -383,7 +383,7 @@ Arc's View ▸ Developer submenu (read via Accessibility): View Source ⌥⌘U, 
 site" ⌃D. ⇧⌘D is Hide Toolbar and ⌘D is Pin/Unpin Tab. Developer Mode is per site and
 swaps the toolbar: default = nav buttons left, centred host (path dim with Show Full URL)
 behind a link glyph, sidebar toggle right; developer = lock + full monospace URL left,
-copy/capture/DevTools/source icons right, nav buttons in the sidebar's title row. Cra
+copy/capture/DevTools/source icons right, nav buttons in the sidebar's title row. Weft
 stores the hosts in `AppSettings.developerHosts`.
 
 Local servers are in Developer Mode before anyone turns it on (8 Nov 2026, #228). Arc's
@@ -394,27 +394,27 @@ Victor's hidden Arc 1.172 (AppleScript new tab, then the AX tree; a sidebar row'
 example.com from `enabledHosts`): `127.0.0.1:47188` and `app.localhost:47188` showed it,
 `[::1]:47188` didn't, and localhost didn't because Victor had turned it off. The
 `(localhost|127\.0\.0\.1)` regex in ARCFoundationBase's String+URL is URL detection, not this.
-Cra: `AppSettings.isDefaultDeveloperHost` and `disabledDefaultDeveloperHosts`; scenario runs
+Weft: `AppSettings.isDefaultDeveloperHost` and `disabledDefaultDeveloperHosts`; scenario runs
 start with 127.0.0.1 turned off so ${PAGE} keeps the normal bar.
 
 The ⌄ after ↻ in that title row (GitHub #89, Arc screenshot from vrubzov1957): "✓ Reload ⌘R",
 "Refresh (Ignore Cache) ⇧⌘R", a separator, "Clear Cookies and Refresh". Arc's context menus show
-the shortcut glyphs of rows that have one. Cra's chevron lists Refresh ✓ ⌘R, Force Refresh ⇧⌘R |
+the shortcut glyphs of rows that have one. Weft's chevron lists Refresh ✓ ⌘R, Force Refresh ⇧⌘R |
 Clear Cookies, Clear Cache | View Source ⌥⌘U, Developer Tools ⌥⌘I in the menu bar's words, and
 every context-menu row for a KeyBindings command shows its keys, overrides included
 (`MenuItems.add(_:action:)`, `NSMenuItem.showShortcut(of:)`). The split row's per-pane submenus don't:
 each pane has one and the keys act on the focused pane.
 
-Cra's own, not in Arc (PR #517, a deviation Victor agreed to on 17 Nov 2026): a right-click or ⌃-click on the
+Weft's own, not in Arc (PR #517, a deviation Victor agreed to on 17 Nov 2026): a right-click or ⌃-click on the
 toolbar's ↻ opens the same menu (`ReloadMenu`), in every mode, not only Developer Mode. Arc shows it only from the ⌄.
 A split pane's ↻ has it too: the right-click focuses that pane first, since the menu's rows act on the
 focused page (`ToolbarComposition.reloadMenu`).
 
 Extensions: CEF 154 has no extension API for Alloy-style browsers. A spike
-(`cra://debug?chromeSpike=<url>`) proved the alternative: a Chrome-style Views window
+(`weft://debug?chromeSpike=<url>`) proved the alternative: a Chrome-style Views window
 (`CefWindow` + `CefBrowserView`, `GetChromeToolbarType = CEF_CTT_NONE`, frameless, runtime
 style CHROME) attached as a child window over the content area loads unpacked extensions
-from `~/Library/Application Support/Cra/Extensions/*` via `--load-extension` (an MV3
+from `~/Library/Application Support/Weft/Extensions/*` via `--load-extension` (an MV3
 content script rendered its banner). Chrome style also docks DevTools natively. Moving the
 page browsers to that hosting is the route to extensions; one Chrome-style window per tab.
 
@@ -540,13 +540,13 @@ No decompiler, so property names and types are observed; the algorithms are infe
 - [O] Sidebar side: dragging a tab over another tab's left/right half (`SidebarDropTargetRegion = left|right`,
   `TabSplitViewPosition = left|right`) shows `SplitDragPreviewView` (title, favicon, "tab info" and "empty"
   background containers) after `splitDropTargetDelaySatisfied`; dropping makes a split item. #942: the wait is
-  "1-2 seconds" by the reporter (his recording never holds long enough to show it); Cra takes 1 s
+  "1-2 seconds" by the reporter (his recording never holds long enough to show it); Weft takes 1 s
   (SidebarSplitHold), and the row's halves reorder until then. The same recording: Arc's dragged row keeps the
-  row's size (title 317 px against 317) where Cra's shrank to 83 %: AppKit shrinks a drag's `.icon` image component to 200 pt once the pointer leaves its source view (SidebarDragImage). Flags:
+  row's size (title 317 px against 317) where Weft's shrank to 83 %: AppKit shrinks a drag's `.icon` image component to 200 pt once the pointer leaves its source view (SidebarDragImage). Flags:
   `drag-to-combine-tabs-into-split-enabled`, `sidebar-drag-to-split-preview-ui-enabled`, `win-drag-to-split-enabled`.
   Onboarding copy: "Drag a tab from your sidebar into the middle of the screen to create a Split View."
 
-- [M] Measured in Arc 1.173.1 (13 Nov 2026, live Arc, Blank Window, real HID drags; Cra `SplitDropProposal`):
+- [M] Measured in Arc 1.173.1 (13 Nov 2026, live Arc, Blank Window, real HID drags; Weft `SplitDropProposal`):
   - A sidebar tab over a lone page: the region opens on the side of the nearest edge (left/right → side by side,
     top/bottom → stacked), half the pane, at once (no delay). Over the first ~25 pt next to the sidebar nothing
     opens (50 pt does). The open region keeps the drag while the pointer is on it, so the middle of the page shows
@@ -565,7 +565,7 @@ No decompiler, so property names and types are observed; the algorithms are infe
   switchThreshold: Double }`, `Direction = next | previous` (Swift field metadata, Arc 1.17x arm64, 17 Nov 2026).
   `SidebarDragRegionWindow` (an NSDraggingDestination window with `dragPositionUpdateHandler` and `dragExitedHandler`)
   feeds it while the pointer is off the sidebar. [U] The threshold's value, the edge band and wrapping are not measured;
-  Cra's `SidebarEdgeDrag` uses 0.5 s, 6 pt in and 30 pt out, and stops at the ends.
+  Weft's `SidebarEdgeDrag` uses 0.5 s, 6 pt in and 30 pt out, and stops at the ends.
 
 ### Commands, menus, entry points
 - [O] `WindowAction.SplitViewAction`: `addPanel(index: InsertionLocation, showCommandBar: Bool)`,
@@ -613,16 +613,16 @@ No decompiler, so property names and types are observed; the algorithms are infe
   icon-split-add-left/right/top/bottom, icon-split-horizontal/vertical, icon-split-move-*, icon-separate-from-split,
   icon-split-share-*, icon-split-x; colour asset SplitViewLeftBackground.
 
-### Plan for Cra (design, not observation)
+### Plan for Weft (design, not observation)
 1. Model: add `ItemData.split(SplitData)` to SidebarModel with `widthFactors: [UUID: Double]`,
    `orientation`, `focusTabID`; children = the pane tabs (reuse `childrenIds`/`parentID` like folders). Store
    per-window `splitState { paneTabIDs, focusedTabID }` in WindowPrefs; rebuild widths from the item.
 2. Engine: a `SplitPaneLayout` value type (panes with widthFactor, min width, handle width, orientation,
    pixel snap) → frames; a `SplitContainerView` in ShellView's `webContainer` that owns one pane view and one
-   handle view per visible tab. Cra's CEF browsers are child windows positioned by
+   handle view per visible tab. Weft's CEF browsers are child windows positioned by
    `MainWindowController.positionPageWindows`, so each pane needs its own screen rect: change
    `BrowserManager.show` to a set of visible tabs and `onWebFrame` to deliver per-tab rects.
-3. Resize: pan on the handle updates factors; during the drag freeze each page window's size (Cra already
+3. Resize: pan on the handle updates factors; during the drag freeze each page window's size (Weft already
    has `frozenWebBounds`) and only move it, resize once on mouse-up (Arc's lockContentWidth/throttle);
    double-click = equal widths; snap at 50/50.
 4. Creation: ⌃⇧= adds an empty pane (placeholder with dashed border + command bar); drag a sidebar tab onto
@@ -638,7 +638,7 @@ Pages are now Chrome-style CEF browsers (`CefBrowserView` in a frameless `CefWin
 windows over the content card and positioned from `ShellView.onWebFrame` (animated with the
 sidebar through `onAnimateWebFrame`). The status bubble, toasts and find bar moved into a
 transparent overlay panel above the page windows. This is what makes Chrome extensions work:
-folders under `~/Library/Application Support/Cra/Extensions` are passed with
+folders under `~/Library/Application Support/Weft/Extensions` are passed with
 `--load-extension` at start-up (verified with an MV3 content script on a real tab). Popups
 come through `GetDelegateForPopupBrowserView`/`OnPopupBrowserViewCreated` and are hosted
 the same way; Chrome's DevTools popup is caught with `OnBeforeDevToolsPopup` and docked by
@@ -647,27 +647,27 @@ the shell like before. Chrome's session restore had to be switched off
 session's window as a framed Chrome window. The old embedded (Alloy) hosting stays behind
 Settings → "Chrome engine for pages" for comparison; it has no extension support in CEF 154.
 
-### Animation timing, Arc vs Cra (measured 24 Oct, VFR screen recordings)
+### Animation timing, Arc vs Weft (measured 24 Oct, VFR screen recordings)
 
-Space switch: Arc ≈ 0.17 s of visible motion (4 distinct frames), Cra ≈ 0.18 s (11 frames
+Space switch: Arc ≈ 0.17 s of visible motion (4 distinct frames), Weft ≈ 0.18 s (11 frames
 at 60 Hz, `.snappy(0.24)`). Sidebar hide: Arc changes the sidebar strip in 2 frames
-(≈33 ms) and settles over ≈150 ms; Cra now runs a 0.14 s ease-out (≈4 frames of motion plus
-a short settle), down from 0.22 s. Command bar: Cra fades in over 7 frames; Arc's bar also
+(≈33 ms) and settles over ≈150 ms; Weft now runs a 0.14 s ease-out (≈4 frames of motion plus
+a short settle), down from 0.22 s. Command bar: Weft fades in over 7 frames; Arc's bar also
 appears in a single frame.
 
 ### Final state (24 Oct, late)
 
 With a 3 % lift the sidebar sits within ±6/255 of Arc at every sampled height over both
-white and black backdrops (top over white: Cra 201 194 154 vs Arc 206 200 160; top over
+white and black backdrops (top over white: Weft 201 194 154 vs Arc 206 200 160; top over
 black: 128 121 80 vs 124 118 77). Sidebar hide now completes in 2–3 frames like Arc's
 (0.08 s ease-out); the command bar appears and disappears in a single frame, like Arc's. What cannot be matched
-from Cra's side: Arc's signed-in favorites and page state, its "Ahrefs / ahrefs.com"
+from Weft's side: Arc's signed-in favorites and page state, its "Ahrefs / ahrefs.com"
 subtitle (no visible rule), and the DevTools device-mode toggle (Chrome only offers it when
 it docks the frontend itself, which CEF does not allow for these windows).
 
 ## Chrome metrics re-measured (Arc 1.170.0, 24 Oct 2026, evening, window-id captures)
 
-Measured with `screencapture -l<id>` of Arc's main window against Cra's shell window at the
+Measured with `screencapture -l<id>` of Arc's main window against Weft's shell window at the
 same 1728×1084 frame, probing pixel runs at 2x:
 - Content card: 10 pt inset (card top at y=20 px), corner fits a circular 12 px radius
   → `contentCornerRadius` 6 pt (was 10). The card starts at the sidebar's right edge with
@@ -680,12 +680,12 @@ same 1728×1084 frame, probing pixel runs at 2x:
   the sidebar (same as the hover fill) with a 2 pt rim of black ≈ 17 % inside the edge.
   No dashed ring on a clicked tab (the yellow/black ring stays keyboard-only).
 - Sidebar glyphs (sidebar toggle, library, +) render at ≈ 26 % black over the sidebar
-  (toggle 179/173/144 over 229/221/184); Cra had them at 58 %. Arc's library icon is a
-  filled box with a confetti puff above it; Cra uses `archivebox.fill` (no puff). (Superseded: see "Library button glyph on hover".)
+  (toggle 179/173/144 over 229/221/184); Weft had them at 58 %. Arc's library icon is a
+  filled box with a confetti puff above it; Weft uses `archivebox.fill` (no puff). (Superseded: see "Library button glyph on hover".)
 - Not verified here: hover fills and animation timings. Window-id captures cannot show
   hover states, and the Mac was in use (Dia full screen in front), so no pointer was moved.
 
-### Little Arc (24 Oct, night) → Cra's Little Windows
+### Little Arc (24 Oct, night) → Weft's Little Windows
 
 Observed live in Arc 1.168 (`open -a Arc <url>` with Arc in the background opens a Little
 Arc; window captured with `screencapture -l`, hover states by moving the pointer with
@@ -698,7 +698,7 @@ Window 1688×1010 (Victor's size), corners 10pt. One 46pt strip, no sidebar, pag
 edge below it. Colours are the default profile's dark palette even with the light "Victor"
 space focused (bar #0C091C = JYSK's toolbar colour, so the strip is theme-derived but not
 from the focused space). That was a dark Mac: 1.174.3 draws a light strip on a light Mac (below, after
-1.172.1's measurements), and Cra paints the strip in the page's colour (`LittleChromeTones`):
+1.172.1's measurements), and Weft paints the strip in the page's colour (`LittleChromeTones`):
 - traffic lights at x 17/39/61, 12pt muted grey discs (#565660) that colour only while the
   pointer is over them;
 - search pill x 83 → 10pt before the button, y 8…38 (30pt, radius 8), fill #252234, hover
@@ -727,13 +727,13 @@ from the focused space). That was a dark Mac: 1.174.3 draws a light strip on a l
   #161734 across the full width. The list (an AXScrollArea) is at most 350 pt and scrolls. The
   space "Open in" names is the first row and highlighted, the rest follow in sidebar order (Work,
   Victor, Alpha… with sidebar order Victor, Work, Alpha…). ↓ moves the highlight but doesn't
-  scroll the list to it (Cra does). Typing shrinks the menu to the matches ("al" → 46 + 46 pt);
+  scroll the list to it (Weft does). Typing shrinks the menu to the matches ("al" → 46 + 46 pt);
   with none, "No results" 13 pt centred in 64 pt. ⇧⌘O opens the same menu. With one space the
   real ⌄ (the second `openInSpaceExpander`) isn't there: the button is "Open in Work ⌘O" alone.
-  Cra: `LittleMoveMenu` (CraCore) and `LittleSpacesPopup`.
+  Weft: `LittleMoveMenu` (WeftCore) and `LittleSpacesPopup`.
 - [O] Arc 1.174.3 (25 Nov 2026, screenshots of the menu with three icon spaces, light and dark Mac): on a light Mac
   the menu is white and each tile a pale tint of the space colour carrying the icon in a dark shade of it; on a dark
-  Mac the tile is the space colour and the icon white, which barely shows on a light green or a peach. Cra keeps its
+  Mac the tile is the space colour and the icon white, which barely shows on a light green or a peach. Weft keeps its
   menu (navy under a dark strip, Arc's light one under a light strip, below) and the space colour, and draws the
   icon white only where white reads on the tile (4.5:1), else the tile's hue darkened until it does
   (`LittleMoveMenu.iconColor`).
@@ -747,7 +747,7 @@ window is key and the pointer is elsewhere; the puzzle, link and chevron control
 own tooltip after ~0.4 s, a 28pt pill (#0A0D4B, 1px #22255D border, radius 10) hugging the
 strip's bottom edge, 14pt semibold #DEDFFD text, shortcut key caps 20pt (#D3D4FD, glyphs
 #282EFC): "Extensions", "Copy URL ⇧ ⌘ C", "More Spaces" (the latter right-aligned to the
-window edge). The "Open in" halves have no tooltip. Cra reproduces all of it in
+window edge). The "Open in" halves have no tooltip. Weft reproduces all of it in
 LittleWindowController (LittleTooltip); hover is tracked by AppKit with an activeAlways
 tracking area because SwiftUI's onHover sleeps while the Chrome page window is the key
 window.
@@ -759,10 +759,10 @@ Arc 1.172.1 (build 90370), re-measured on 10 Nov 2026 from 2x window captures
   pill is a lighter wash over it (about #38394A on the left, #43394B on the right, white at
   9–10 %). The traffic lights are grey discs (about #6A6A74) until the pointer is over the
   group, with the window in front;
-- the pill reads the host only (`cra-measure.lvh.me` for `http://cra-measure.lvh.me:47110/page?e=link1`),
+- the pill reads the host only (`weft-measure.lvh.me` for `http://weft-measure.lvh.me:47110/page?e=link1`),
   and for a page that isn't served over https an open padlock (orange, strokes about #E93700) on a
   22 pt tile, 4 pt in from the pill's left and top, orange at about 10 %, replaces the magnifier;
-  while a first response is awaited the magnifier is back. Cra: `LittleAddress` (CraCore).
+  while a first response is awaited the magnifier is back. Weft: `LittleAddress` (WeftCore).
 
 Arc 1.174.3, 25 Nov 2026, 2x window captures of a Little Arc over a white (#FFFFFF), a navy (#1E2A44) and a green
 (#2E7D32) test page, with macOS set to Light and then Dark:
@@ -774,25 +774,25 @@ Arc 1.174.3, 25 Nov 2026, 2x window captures of a Little Arc over a white (#FFFF
   #9496A3, the badge #1E2141. So the strip is not dark on every Mac, as #549 and 1.172.1's notes above took it;
 - [O] the "Open in" menu on a light Mac: #FDFDFF with a #F6F6F8 highlight, names #313334, the magnifier #BFBFC0,
   "Search Spaces..." #919192;
-- Cra paints the strip the page's colour, as a browser window's toolbar and Peek's bar (ToolbarColor, #629), and
+- Weft paints the strip the page's colour, as a browser window's toolbar and Peek's bar (ToolbarColor, #629), and
   draws its controls and the menu with the light-Mac set on a light strip and the dark set on a dark one (the
   toolbar's own light-or-dark test); the address and icons are taken further from the strip where Arc's inks
   don't read on a page's colour (a red, a mid grey), and the http padlock's orange where it doesn't reach 3:1 (on a
   red page). Before the page has a colour, the strip is Arc's for the Mac's appearance; it takes the page's
   background as soon as the engine reports it, about 40 ms before the corner's reading lands. The menu has Arc's
   soft shadow drawn in its own transparent window: the window server's shadow drew a grey rim round the light menu.
-  Cra: `LittleChromeTones` and `LittleStripColor` (CraCore), `scripts/scenario.sh little-window-strip-site-colour`.
+  Weft: `LittleChromeTones` and `LittleStripColor` (WeftCore), `scripts/scenario.sh little-window-strip-site-colour`.
 
 ### Live re-fit against Victor's full-screen screenshots (24 Oct, 20:21)
 
-Victor's side-by-side screenshots (Cra and Arc both at 1728×1084, each with the other
-browser behind it) showed Cra's sidebar 6–17/255 darker and more saturated than Arc's at
-every height except the very top, and Cra's row text pure black where Arc's is warm.
+Victor's side-by-side screenshots (Weft and Arc both at 1728×1084, each with the other
+browser behind it) showed Weft's sidebar 6–17/255 darker and more saturated than Arc's at
+every height except the very top, and Weft's row text pure black where Arc's is warm.
 Sampled at x=500 px (2x), y = 160 / 700 / 1200 / 1700:
 - Arc live: 134 131 98 · 149 139 102 · 151 136 99 · 163 139 103
-- Cra before (lift 0.03): 128 121 86 · 137 125 89 · 143 127 91 · 146 126 90
-- Cra after (lift 0.12): 139 134 100 · 152 141 106 · 160 143 108 · 162 141 108
-Changes: `CraTuning.liftActive` 0.03 → 0.12; light-theme `textPrimary` = first theme colour
+- Weft before (lift 0.03): 128 121 86 · 137 125 89 · 143 127 91 · 146 126 90
+- Weft after (lift 0.12): 139 134 100 · 152 141 106 · 160 143 108 · 162 141 108
+Changes: `WeftTuning.liftActive` 0.03 → 0.12; light-theme `textPrimary` = first theme colour
 at 13.5 % brightness (`SpaceTheme.inkColor`, Victor → 33/28/11; Arc samples 32/26/0);
 `textSecondary` black 0.58 → 0.50 (Arc's space header samples 75/74/57 over 150/138/100).
 Folders: Arc draws `folder.fill` in the theme colour pulled 80 % to white (250/238/194)
@@ -825,7 +825,7 @@ the Extensions ▸ Picture in Picture menu item and the page's own `requestPictu
   display, first shown 10 pt from the top and right of the visible frame. `LastPiPPosition`
   (defaults, JSON) stores `{"screen":{"_0":{"topRight":{}},"_1":[782,440],"_2":0}}` and switches to
   `{"absolute":{"_0":[[x,y],[w,h]]}}` (bottom-left origin) once the window has been handled.
-  Cra (#316) saves the display too (`CraPictureInPictureDisplay`, its CGDisplay UUID, and that display's frame):
+  Weft (#316) saves the display too (`WeftPictureInPictureDisplay`, its CGDisplay UUID, and that display's frame):
   the next video opens on the display it was left on, even when Chromium opens its window on another one and after
   the displays are rearranged; with that display unplugged, Arc's top-right corner of the display in use.
 - [O] Appears in a single frame (120 Hz recording: luminance over the window area jumps from
@@ -834,42 +834,42 @@ the Extensions ▸ Picture in Picture menu item and the page's own `requestPictu
   entering with slow and fast pointer sweeps, after clicking the window (it becomes key; a 10×10
   helper window appears at 0,1107) and after pausing with Space are pixel-identical to idle apart
   from the video. The tooltips above prove controls exist; whatever reveals them was not found
-  with synthetic input, so Cra draws nothing on hover either. [U] Their layout.
+  with synthetic input, so Weft draws nothing on hover either. [U] Their layout.
 - [O] Closes as soon as the window its tab lives in becomes key again (also for a PiP the page
   started itself). The AX tree of the window is empty (AXSystemDialog, no children).
 - [O] Arc's Extensions ▸ Picture in Picture does nothing on a page whose video has not started.
 
-Cra: Chromium's PiP window (class NativeWidgetMac…, title "Picture in Picture", level 3, default
+Weft: Chromium's PiP window (class NativeWidgetMac…, title "Picture in Picture", level 3, default
 384×216 bottom-right, Chrome's hover controls) is reshaped by `PictureInPictureChrome`: opaque off,
 6 pt continuous corner mask on the content view, Arc's frame, and a transparent child window on top
 that swallows the pointer (so Chrome's controls never appear) and does dragging / aspect-locked edge
-resizing; the frame is remembered in UserDefaults like Arc's LastPiPPosition. Measured on Cra: the
+resizing; the frame is remembered in UserDefaults like Arc's LastPiPPosition. Measured on Weft: the
 corner alpha ramp and the shadow extents are identical to Arc's capture, pixel for pixel.
 Chrome's own window ignores the pointer and has `preventKeyWindow` set (2 Nov): it keeps a 4 pt
 resize band outside its frame that the overlay doesn't cover, and once key (a drag on that band, or
-AppKit picking it when a click activates Cra) Chrome shows its ±10 s controls on focus and on every
-mouse move, under Cra's ±15 s ones.
-Pressing the overlay (3 Nov, #134, `PictureInPictureGesture` in CraCore): the buttons take clicks
+AppKit picking it when a click activates Weft) Chrome shows its ±10 s controls on focus and on every
+mouse move, under Weft's ±15 s ones.
+Pressing the overlay (3 Nov, #134, `PictureInPictureGesture` in WeftCore): the buttons take clicks
 whether or not the controls are faded in, a press moves or resizes only past 3 pt of travel (a click
 on play used to nudge the window by its drift), edges are 8 pt deep with 16 pt corners like
 Chromium's, and a resize keeps the opposite edge or corner where it was (the vertical anchors were
 inverted, so the top edge stayed put while the bottom was dragged). The cursor comes from a tracking
 area over the same zones (cursor rects only work in a key window, and the overlay never is one), and
-while the pointer is over the window Cra sets "SetsCursorInBackground" on its WindowServer
+while the pointer is over the window Weft sets "SetsCursorInBackground" on its WindowServer
 connection, so the resize cursors show with another app in front too (verified with `screencapture
--C` over each edge and corner, Finder in front and Cra in front). A press with Cra in the background
-already reached the overlay (acceptsFirstMouse lets it through; since #206 it no longer activates Cra);
+-C` over each edge and corner, Finder in front and Weft in front). A press with Weft in the background
+already reached the overlay (acceptsFirstMouse lets it through; since #206 it no longer activates Weft);
 without the cursor it only looked dead. Drags are measured from each
-event's own screen location; `cra.log` gets `pip: move`, `pip: resize <edge> from W×H`, `pip: resized
+event's own screen location; `weft.log` gets `pip: move`, `pip: resize <edge> from W×H`, `pip: resized
 <edge> W×H → W×H` (with "asked" when Chromium kept another size) and `pip: overlay has no parent window`.
 Swiping (4 Nov, reported on X): Arc's PiP follows two fingers on the trackpad and is thrown into a screen corner;
 its placement enum is `screen(corner) | offscreen | absolute(rect)` with corners topLeft/topRight/bottomLeft/
 bottomRight next to spring presets firm/firmSlow/springy… (strings, Arc 1.171). [U] Its spring and how far a
-throw carries were not measured. Cra (`PictureInPictureThrow`, `PictureInPictureFlight` in CraCore): the window
+throw carries were not measured. Weft (`PictureInPictureThrow`, `PictureInPictureFlight` in WeftCore): the window
 follows the scroll deltas (direction from `isDirectionInvertedFromDevice`), the speed of the last 80 ms projects
 the resting point with UIKit's 0.998/ms deceleration, the nearest corner of that screen's visible frame (10 pt
 in) is the target, and a critically damped spring (response 0.4 s) flies it there from the fingers' speed.
-AppKit's momentum events are ignored; a plain wheel moves nothing. `cra.log`: `pip: swipe to <corner> at N pt/s`.
+AppKit's momentum events are ignored; a plain wheel moves nothing. `weft.log`: `pip: swipe to <corner> at N pt/s`.
 Swipe and keys measured on Arc 1.174.3 (29 Nov 2026, GitHub #886; Victor's Arc, a 60 s file:// video in a Little
 Arc, PiP opened by a posted key, HID click on the window, HID keys, phased scroll events posted at the window):
 - [O] Moved with two fingers and let go with them still, the window stays where they left it: (10, 821) → (210, 701)
@@ -879,8 +879,8 @@ Arc, PiP opened by a posted key, HID click on the window, HID keys, phased scrol
   went to the bottom-left corner, not where its speed would have carried it. The corner throw above holds only then.
 - [O] Clicked, the window becomes key (AXSystemDialog, also with Arc already in front). Space then plays or pauses,
   → skips ahead and ← back 15 s (39.7 → 54.4 within 0.3 s), as its skip buttons; Chromium's own window would move 10.
-Cra (#886): the lift settles the window where the fingers left it (`PictureInPictureThrow.rest`), and a momentum
-scroll beginning within 0.1 s of the lift (`isFlick`) throws it as before. `cra.log`: `pip: swipe let go at x,y`.
+Weft (#886): the lift settles the window where the fingers left it (`PictureInPictureThrow.rest`), and a momentum
+scroll beginning within 0.1 s of the lift (`isFlick`) throws it as before. `weft.log`: `pip: swipe let go at x,y`.
 The keys came with PR #969.
 Over another app's full-screen Space (6 Nov, GitHub #206):
 - [O static] Arc's `PictureInPicture.PIPWindowController` subclasses `ARCUI.MovableWindowController`, and
@@ -900,8 +900,8 @@ Over another app's full-screen Space (6 Nov, GitHub #206):
   every top-level window managed (Document PiP's had 37: canJoinAllSpaces, managed, participatesInCycle). Flags
   changed while the window is on screen take effect at the next Space switch. If the full-screen Space is already
   in front, they take effect only once the window is ordered again (`orderFrontRegardless`).
-- Cra (`CraCEFRuntime.floatOverFullScreenSpaces`): Chromium's recipe without `.managed` on its video PiP window
-  (from `PictureInPictureChrome.style`) and its Document PiP window (found from the ownerless CraClient's
+- Weft (`WeftCEFRuntime.floatOverFullScreenSpaces`): Chromium's recipe without `.managed` on its video PiP window
+  (from `PictureInPictureChrome.style`) and its Document PiP window (found from the ownerless WeftClient's
   OnAfterCreated), with canHide kept on so ⌘H still hides it. The window is ordered again when visible, and the
   overlay is a borderless non-activating NSPanel. Measured on a test copy with a full-screen stand-in app in
   front: main had video and Document PiP off that Space. Now both are on it, so is a video PiP opened while that
@@ -910,8 +910,8 @@ Chrome's origin strip (8 Nov, GitHub #246): Chrome draws its title strip (favico
 for 5 s after the window appears and then keeps it until a click or key press reaches its window,
 unless the page is trusted for media playback (file://, or high media engagement;
 `VideoOverlayWindowViews::UpdateControlsVisibility`). The 24 Oct captures used a file:// page, so
-the strip went after about two seconds; on YouTube it never went, because Cra's overlay takes every
-click. CraCEF enables `VideoPipForceTrustedForMediaPlaybackForTesting` (it only feeds that check), so
+the strip went after about two seconds; on YouTube it never went, because Weft's overlay takes every
+click. WeftCEF enables `VideoPipForceTrustedForMediaPlaybackForTesting` (it only feeds that check), so
 the strip never shows: on an http page it is absent at 0.5 s and after 10 s (captures of a test copy).
 Arc 1.172 binary (otool/llvm-objdump on the arm64 slice, 8 Nov, #246):
 - [O static] Position keys are now `LastVideoPIPPosition` / `LastDocumentPIPPosition`. No fixed default
@@ -934,62 +934,62 @@ Arc 1.172 binary (otool/llvm-objdump on the arm64 slice, 8 Nov, #246):
   minimizing this PIP window, but .shouldHidePIP has not been received yet" and `userRequestedMinimize`
   say it leaves PiP and the video plays on; the sidebar card (`isBackToPIPButtonEnabled`,
   `backToPipClicked`) then has it. The #246 reporter's Arc windows had no Minimize at 224 and 277 pt
-  wide and had it at 396. Cra (#434): Minimize 6 pt left of Close at every window size (from 280 pt
+  wide and had it at 396. Weft (#434): Minimize 6 pt left of Close at every window size (from 280 pt
   until #462, when the maintainer chose to show it on tiny windows too, which have the room); it leaves PiP without pausing and without selecting the tab (`exitPictureInPicture`), so
   the tab's card comes back in the sidebar player. No per-site switch, and no `offscreen` stash.
 - [O static] Scrubber: 5 pt capsule (15 pt drag area) 8 pt above the bottom (4 when tiny), white over
-  white 30 %; dragging upwards slows seeking by 2^round(dy / 60 pt), down to 1/16. Cra draws it
-  (`PictureInPictureScrubber` in CraCore, 12 Nov) for a video with an end, and a press goes to that
+  white 30 %; dragging upwards slows seeking by 2^round(dy / 60 pt), down to 1/16. Weft draws it
+  (`PictureInPictureScrubber` in WeftCore, 12 Nov) for a video with an end, and a press goes to that
   spot. [I] The side insets (12 pt tiny, 16 otherwise, as the other controls) and the press-to-seek
-  are not from the binary. Cra's band leaves the bottom 8 pt to the window's resize edge.
+  are not from the binary. Weft's band leaves the bottom 8 pt to the window's resize edge.
   [O static] (12 Nov, PR #384 review) Arc's `BasicScrubber` (module PictureInPicture) keeps
   `dragStartTime`, `dragStartLocation`, `relativeTranslation`, `totalTranslation`,
   `wasPlayingAtDragBegin`, `_scrubSpeed`, `barHeight`, `draggableHeight`, `_hovered`; a
-  `ScrubSpeedLabel` view sits with `PlayControls`, and the per-site config has `_scrubEnabled`. Cra
+  `ScrubSpeedLabel` view sits with `PlayControls`, and the per-site config has `_scrubEnabled`. Weft
   pauses a playing video while the scrubber is held and plays it on after (from
   `wasPlayingAtDragBegin`). [I] The relative translations suggest a drag moves from where the video
   was rather than jumping to the press; whether a plain press seeks, and the speed label's words
   and look, are not settled: Arc's hover controls don't show while a script drives the pointer with
   Arc in the background, and its PiP window hides when Arc is made active.
-Cra follows the limits, the scrim, the fade, the insets and the Back to Tab words
-(`PictureInPictureLayout` in CraCore) and keeps its 782×440-on-1728×1117 opening size.
-Size and displays (12 Nov, the maintainer's decision; not Arc's numbers): Cra's window can grow to
+Weft follows the limits, the scrim, the fade, the insets and the Back to Tab words
+(`PictureInPictureLayout` in WeftCore) and keeps its 782×440-on-1728×1117 opening size.
+Size and displays (12 Nov, the maintainer's decision; not Arc's numbers): Weft's window can grow to
 the display's whole visible frame, not Arc's 61.7 % of the screen's width. It always rests on one
 display: let go across two, it slides onto the one most of it is on; dragged to another display, it
 takes the same share of that display's width; a display unplugged or changed, it goes back onto one
 (`PictureInPictureLayout.rest`). Past the screen's edge it still springs into the corner (#332).
 [U] A user reports that Arc shows the window on one display at a time during a drag and moves it
-back when it is let go out of bounds; not observed here. `cra.log`: `pip: onto one display, …`.
+back when it is let go out of bounds; not observed here. `weft.log`: `pip: onto one display, …`.
 Chromium's cap (Chromium 156 `VideoOverlayWindowViews::UpdateMaxSize`, read in the source, 12 Nov):
 Chromium keeps its own maximum of 80 % of the work area. It cuts the window down to it when that
 maximum changes (the window's display changes, or its work area does), each side on its own, and
 when the video's natural size changes (`CalculateAndUpdateWindowBounds`, in the video's shape). A
-size set from AppKit is otherwise left alone. Cra puts its own size back after either cut
-(`PictureInPictureLayout.undoingChromiumCap`, scenario `pip-full-display`); `cra.log`:
+size set from AppKit is otherwise left alone. Weft puts its own size back after either cut
+(`PictureInPictureLayout.undoingChromiumCap`, scenario `pip-full-display`); `weft.log`:
 `pip: Chromium cut …`. A swipe onto another display takes the same share of its width as a drag.
 Double click (11 Nov, reported by a user): a double click on Arc's window returns to the video's tab.
 [O live] Arc 1.172.2, 12 Nov (PR #383 review): a real double click (cliclick) on a 242×136 PiP window
 of a playing file:// video took the window away and the page's video played on; a single click on
-the same window just before did nothing. Cra (`PictureInPictureGesture.returnsToTab`): the second click of a double click that stayed
-a click, anywhere outside the buttons, does what Back to Tab does; `cra.log` gets `pip: double click,
+the same window just before did nothing. Weft (`PictureInPictureGesture.returnsToTab`): the second click of a double click that stayed
+a click, anywhere outside the buttons, does what Back to Tab does; `weft.log` gets `pip: double click,
 back to tab`.
 Centre controls (8 Nov, GitHub #262, from the #246 reporter's Arc crops): play/pause only, glyph
 about 23.5 pt, at 224 and 277 pt wide; the ±15 pair in ~31 pt circles and a 37–40 pt play/pause at
-396 and 801 pt, so the skips arrive with the small size class (280 pt). Cra: play 28 pt symbol
+396 and 801 pt, so the skips arrive with the small size class (280 pt). Weft: play 28 pt symbol
 (22 × 26 pt of ink) when tiny, 44 pt (35 × 39) from 280, skips 28 pt (30 × 32.5)
-(`PictureInPictureLayout.centreControls`). Chromium's own controls showed under Cra's when its
-window became key: `NativeWidgetMacNSWindow.preventKeyWindow`, which Cra sets, is also written by
+(`PictureInPictureLayout.centreControls`). Chromium's own controls showed under Weft's when its
+window became key: `NativeWidgetMacNSWindow.preventKeyWindow`, which Weft sets, is also written by
 Chromium (`orderFrontKeepWindowKeyState` sets it, and clears it after the next Space change), and
-`VideoOverlayWindowViews::OnNativeFocus` shows the controls. Cra sets it again on activation, Space
+`VideoOverlayWindowViews::OnNativeFocus` shows the controls. Weft sets it again on activation, Space
 changes and resizes, and hands the key back if the window takes it anyway (logged as `pip:
 Chromium's window became key`).
 
 Chromium only enters PiP from a page holding a user activation. `CefBrowserHost::SendKeyEvent`
-never reached the page in Chrome-style hosting (CEF 154), so Cra sends an F19 key down/up straight
+never reached the page in Chrome-style hosting (CEF 154), so Weft sends an F19 key down/up straight
 to Chromium's `RenderWidgetHostViewCocoa` (the view AppKit gives real key presses to); the page sees
 `keydown F19` with `navigator.userActivation.isActive = true`, and the injected script requests PiP
 once activation is reported. (Until 26 Oct test videos had to be VP9/Opus WebM: Spotify's CEF build
-has no H.264/AAC. Cra now ships its own CEF build with them; see docs/release.md.)
+has no H.264/AAC. Weft now ships its own CEF build with them; see docs/release.md.)
 
 Document Picture in Picture let go past the edge (Arc 1.173, live, 23 Nov 2026, GitHub #702). Victor's Arc,
 a file:// page that calls `documentPictureInPicture.requestWindow({width: 400, height: 240})` on a key
@@ -1001,29 +1001,29 @@ CGWindowList (top-left coordinates, 1728 × 1117 display, menu bar 33 pt). Arc o
   kept. So it slides back the shortest way, 10 pt in from the edge it crossed, at its own size; unlike
   a video's PiP it doesn't go into a corner.
 - [O] Reopened, it came back where it was last left (10, 186): `LastDocumentPIPPosition`. Not built.
-- [O] Victor's Rectangle snaps Cra's Document PiP to half the screen when the pointer reaches the
+- [O] Victor's Rectangle snaps Weft's Document PiP to half the screen when the pointer reaches the
   screen's edge in a drag; it left Arc's alone in the same drag. Not looked into.
-- Cra: `DocumentPictureInPictureDrag` (CraCore) decides; `DocumentPictureInPictureSpring` watches the window
+- Weft: `DocumentPictureInPictureDrag` (WeftCore) decides; `DocumentPictureInPictureSpring` watches the window
   move with the button held and, once it's up, slides it on the video PiP's spring. Real drags on
-  Cra land on the same numbers (10 / 1107 / 1318).
+  Weft land on the same numbers (10 / 1107 / 1318).
 
 ### Hover, toolbar colour, library glyph (24 Oct, late evening)
 
 - Row hover (pointer moved onto "Google Search Console", screen capture, same backdrop):
-  Arc 220/210/171 → 210/200/163, i.e. the row darkens by ≈4.5 % black. Cra's `hoverFill`
+  Arc 220/210/171 → 210/200/163, i.e. the row darkens by ≈4.5 % black. Weft's `hoverFill`
   was white 38 % (lightening); now black 4.5 % on light themes. The active favourite keeps
   its white 38 % fill explicitly.
 - Toolbar colour: Arc tints the bar from the page (theme-color meta, else the page
-  background). Corrected 20 Nov (#629): it reads the page's top-right corner and ignores theme-color. Cra's probe had an unreachable body/html fallback (a `__none__` sentinel was
+  background). Corrected 20 Nov (#629): it reads the page's top-right corner and ignores theme-color. Weft's probe had an unreachable body/html fallback (a `__none__` sentinel was
   set first), so pages without a meta tag got the space tint. Fixed: meta → body
-  background → html background → white. Cra's New Tab page now gives a 34/34/34 bar.
+  background → html background → white. Weft's New Tab page now gives a 34/34/34 bar.
 - Library glyph: `LibraryButton` composes `archivebox.fill` with a cloud, dot and triangle
   puff; Arc's box has no lid line, otherwise the same silhouette at 14 pt.
 - `liftActive` settled at 0.10 (0.12 read 2–9 lighter than Arc mid-sidebar).
 
 ### Split View, observed live (Arc 1.170, 24 Oct 2026, late evening)
 
-Window captures of Arc's main window while driving it (menu clicks, synthetic drags), compared with Cra's
+Window captures of Arc's main window while driving it (menu clicks, synthetic drags), compared with Weft's
 isolated test instance; composites in docs/screenshots/compare-*.png.
 - [O] "Add Split View" on a selected tab: the new empty pane appears fully laid out within one frame (window
   frames at 27 fps); the command bar fades in over the new pane, horizontally centred on it but kept inside the
@@ -1037,7 +1037,7 @@ isolated test instance; composites in docs/screenshots/compare-*.png.
 - [O] Hovering the gap between panes shows no handle. Dragging from the gap did not resize in our runs: Arc
   entered its pane-drag mode (whole window content scaled down, a translucent drop region with a thin border
   opened at the target slot) and on release a duplicate pane was inserted. Divider resize therefore remains
-  [U] for exact feel; Cra resizes with a plain pan, snaps at 50/50 and resets on double-click (from the
+  [U] for exact feel; Weft resizes with a plain pan, snaps at 50/50 and resets on double-click (from the
   recovered PaneResizeState).
 - [O] Dragging a sidebar tab over the content: the entire window content shrinks (~0.92) and a lighter,
   bordered drop-region card opens at the edge nearest the pointer; dropping inserts the tab as a pane.
@@ -1046,12 +1046,12 @@ isolated test instance; composites in docs/screenshots/compare-*.png.
   moves). While a new pane is still empty the sidebar shows it as a plain "New Tab" row in Today; the split
   cell appears once the pane has a page.
 - [I] The pinned tab a split copied goes to sleep in Arc, so its video doesn't also open in Picture in Picture
-  (a user's report on X, 4 Nov, ⌥Return in the command bar on a pinned YouTube tab; not observed here). Cra discards
+  (a user's report on X, 4 Nov, ⌥Return in the command bar on a pinned YouTube tab; not observed here). Weft discards
   the pinned tab's page when its copy comes on screen (`BrowserManager.hibernate`, sleep reason `splitCopy`,
   scenario split-pinned-video).
 - [O] Sidebar split cell: one row, white rounded selected background, child segments (favicon + title) separated
   by hairlines, ✕ per child on hover.
-- Cra status (this session): item model, store operations, multi-pane shell with per-pane toolbars and page
+- Weft status (this session): item model, store operations, multi-pane shell with per-pane toolbars and page
   windows, divider resize/snap/reset, Add/Close/Separate/Flip actions + View menu + ⌃⇧= / ⌃⇧−, command bar over
   the new pane, pinned/favorite anchors become Today copies, sidebar split row with per-child close and
   Option-click to unsplit, drop-on-row-right-half to split. Not yet: the drop-region placeholder over the
@@ -1082,12 +1082,12 @@ descriptions and frames) at window widths 1400 → 926 (Arc's minimum), plus win
 - [O] Ring: 2 pt (4 px at 2x), solid, along the card's rounded edge and over the bar's edge, in the space's
   `primaryColorPalette.shadedDark` (#6B5709 measured on Victor's yellow space, P3 capture; #B60222 vs Arc's stored
   #B70021 on the reporter's red space). None on the unfocused pane or on a lone pane.
-- Cra: ToolbarComposition (`hovered`, essentials only on an unfocused, unhovered pane), ToolbarRoom (pins, then ↻,
+- Weft: ToolbarComposition (`hovered`, essentials only on an unfocused, unhovered pane), ToolbarRoom (pins, then ↻,
   then the sliders and the copy glyph below a 100 pt address: 114 pt at Arc's 325 pt pane, 82 at 292),
   PaneCardView.focusRing (theme.shadedDark), and a ring panel over a page that lives in its own window (DevTools
   docked). A control on an unfocused pane focuses it first, as Arc's Reload does. ShellView.panesShowBars keeps
   the bars in a split with the toolbar hidden. CardShadowView: a 9-slice image, 31 % with a 6.5 pt Core
-  Graphics blur (CG's blur is softer than its nominal sigma; refitted on Cra's capture to within ~2 % of Arc's
+  Graphics blur (CG's blur is softer than its nominal sigma; refitted on Weft's capture to within ~2 % of Arc's
   profile per side). Pins before ↻ is from the non-split bar (ten pins, ↻ kept); the offline copy loads no
   extensions (`--load-extension` is ignored).
 
@@ -1117,11 +1117,11 @@ sidebar hidden, content 1708 pt wide.
   pane above a divider counts the 10 pt divider in its 220 (each stacked pane carries its own
   SplitViewBottomDraggerHandleView); the bottom pane has 220 of its own.
 - [O] Add Split View on an expanded split (focus on the 1478 pane): the new pane takes a third of the
-  focused pane's room (979 | 220 | 489, the new one at the end). Not built: Cra adds panes its own way.
-- Cra: SplitPaneLayout moved into CraCore; `expanding(_:in:)` gives 1 and 0, the minimum is Arc's 220 (was
+  focused pane's room (979 | 220 | 489, the new one at the end). Not built: Weft adds panes its own way.
+- Weft: SplitPaneLayout moved into WeftCore; `expanding(_:in:)` gives 1 and 0, the minimum is Arc's 220 (was
   200), stacked panes above a divider keep 210, and a divider drag starts from the lengths on screen.
   MainWindowController.expandSplitPane stores the factors (`setSplitWidthFactors`, like a drag), no
-  animation. `cra://debug?paneLengths=<label>` logs the pane lengths; scenario expand-current-split.
+  animation. `weft://debug?paneLengths=<label>` logs the pane lengths; scenario expand-current-split.
 
 ### Pinned splits and the split menu (Arc 1.171, 30 Oct)
 Observed live on a throwaway Today split (example.com | example.org), archived afterwards.
@@ -1130,13 +1130,13 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   Pinned → Today moved both panes as one item. A pane never leaves by dragging; only through the menu or ⌥✕.
 - [O] File ▸ Close Tab on an open pinned split closes the whole split (both panes stay pinned, nothing selected).
   The open pinned split's hover button is a minus (like an open pinned tab); a closed one shows ✕. The button
-  sits once at the row's trailing end, not per pane (Cra still draws it per pane).
+  sits once at the row's trailing end, not per pane (Weft still draws it per pane).
 - [O] Right-click anywhere on a split row (either pane) shows one menu: Share Split View… | Separate All Tabs,
   Add Tab… (disabled while the split is closed), Convert to Vertical Split View | "Tab Options" header, one
   submenu per pane titled with its page (Separate from Split View | Share ▸, Mute, Copy Link, Copy link as
   Markdown | Archive Item) | Change Icon…, Rename… | Duplicate, Move to ▸ (spaces with a check on the current
   one, New Space…) | Archive Item, Archive Tabs Below (Today only). No Pin item.
-- Cra (30 Oct): split rows drag as one item, ⌘D pins/unpins the split, ⌘W closes a pinned split as a whole,
+- Weft (30 Oct): split rows drag as one item, ⌘D pins/unpins the split, ⌘W closes a pinned split as a whole,
   the menu follows Arc's minus Share/Change Icon (Duplicate added 19 Nov, #600), pinning makes each pane's page its home, and a new
   pane in a pinned split takes its first page as home.
 
@@ -1146,10 +1146,10 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
 - [O live] A Today tab: the copy goes right after it in Today. A pinned tab: the copy is pinned, right after it.
 - [O live] A favorite: the copy is a Today tab at the top of Today (where new tabs go), not a favorite.
 - [O live] A split: a new split right after it, new tabs for the panes in order, same `layoutOrientation` and
-  `itemWidthFactors`, `focusItemID` nil. A favorite split was not tried; Cra sends its copy to Today too.
+  `itemWidthFactors`, `focusItemID` nil. A favorite split was not tried; Weft sends its copy to Today too.
 - [O live] The copy never opens: duplicating the open tab or the open split leaves the original open, the copy in
-  the background. (Tabs ▸ Duplicate Tab from the menu bar was not tried; Cra's opens its copy.)
-- Cra (#600): SidebarStore.duplicateTab/duplicateSplit do the same, from the tab, favorite and split menus.
+  the background. (Tabs ▸ Duplicate Tab from the menu bar was not tried; Weft's opens its copy.)
+- Weft (#600): SidebarStore.duplicateTab/duplicateSplit do the same, from the tab, favorite and split menus.
 - [O live] Tab menus (AX rows, ⌥ alternates found by two rows sharing one frame):
   - Today tab: Copy Link, Share ▸ (AirDrop, Mail, Notes) | Change Icon…, Rename…, Mute (dimmed unless the page
     plays), Customize Page… (open tab only) | Open in Split View (Add Split View on the open tab), Duplicate,
@@ -1162,7 +1162,7 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   - The menu bar has no Duplicate: Tabs is New Tab…, Pin/Unpin Tab, Open Little Arc or Peek in…, New Folder… |
     Next Tab, Previous Tab, Reveal Tab in Sidebar | Clear Today, Reset all tabs in this Space. The command bar's
     Duplicate Current Tab leaves the copy in the background, right after the original.
-- Cra (#600, Victor: menus 1:1 with Arc): SidebarMenus.tab and the favorite tile's menu follow these rows. Cra keeps
+- Weft (#600, Victor: menus 1:1 with Arc): SidebarMenus.tab and the favorite tile's menu follow these rows. Weft keeps
   Use Site Icon, Use Page Title and Tile Color ▸, which have no other way in; Pin/Unpin Tab, Add to Favorites, Move
   to Folder ▸, New Folder with Tab, Back to Pinned Page and Close and Keep Pinned are gone (⌘D, drag, the menu bar,
   ⌘W). Tabs ▸ Duplicate Tab and its command-bar row leave the copy in the background.
@@ -1177,7 +1177,7 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   shows a trash button.
 - [O live] Share Split View… shows the share warning sheet: "Send this Split View to anyone, on any browser.",
   "Anyone with this link can view your Split View. …", Cancel / Copy Link to Split View (offline, no link made).
-- Cra (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon (SpaceIconPicker without
+- Weft (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon (SpaceIconPicker without
   its Image tab); the share link is FolderShareLink's, toast "Copied Folder URL".
 
 ### Clear cookies / cache (Arc 1.171, 30 Oct)
@@ -1189,7 +1189,7 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   "clear" in a main window → Clear Unpinned Tabs. Pages/history follow a confidence rule not reproduced.
 
 ### Space header ••• and the space menu (Arc 1.171, live, 1 Nov, issue #40)
-- [O] Header hover: the row's geometry, glyphs and colours are under "Space header row" (#39) below, and Cra
+- [O] Header hover: the row's geometry, glyphs and colours are under "Space header row" (#39) below, and Weft
   follows those. Here also: `sidebarSpaceEditButton` (AX "More", 2×26 pt until hovered, then 26×26) is the •••,
   centred 18.5 pt from the fill's trailing edge on a 24 pt hover tile; fill, chevron and button appear in one
   frame, no fade. An Icon-tab glyph sits in the emoji's 26 pt box 5 pt in.
@@ -1197,9 +1197,9 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   at 683,150 put the menu window at 684,144): Change Space Icon…, Rename Space…, Edit Theme Color…, Set Profile ▸
   (profiles, ✓ on the space's, then New Profile…) | New Folder, Live Folders ▸ (GitHub ✓ when present) |
   Share Space…, Export “<name>” into Folder ▸ (every space, its own disabled) | Manage Spaces… | Delete Space.
-  The header keeps its hover look while the menu is open. Cra leaves out Share Space… (Arc's servers).
+  The header keeps its hover look while the menu is open. Weft leaves out Share Space… (Arc's servers).
 - [O] Rename Space…: the name turns into a selected text field and the ••• into a grey "Done" (10 pt semibold,
-  `Sidebar space header done button`, 32×26). Cra addition (X request, 27 Nov): a double-click on the name
+  `Sidebar space header done button`, 32×26). Weft addition (X request, 27 Nov): a double-click on the name
   (past the icon box) opens the same field; its first click has already toggled the pinned tabs, so the second
   puts them back (ToggleRowClick). Export … into Folder deletes the space afterwards
   (`completeDeleteSpace`, "Space turned into folder"). Delete alert: "Delete your <name> Space?" / "This will
@@ -1260,14 +1260,14 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
 - [O] Once, when the load ends (#84: white while a load is held open): scrolling the header away
   (300 pt) and a header recoloured by script 3 s after load both left the bar as it was. A plain page had
   its colour within ~0.1 s of the AppleScript returning.
-- Cra: ToolbarSample (2 × 12 pt at the corner, left of a classic scroll bar) on an unclipped
+- Weft: ToolbarSample (2 × 12 pt at the corner, left of a classic scroll bar) on an unclipped
   Page.captureScreenshot at load end (ToolbarSampler); a page that loaded behind is read when shown. The
   engines no longer report theme-color. Peek's bar is read the same way (Arc's Peek not measured).
 
 ### One space (Arc 1.171, static)
 - [O strings] Defaults key `showSpaceHeaderOnSingleUnnamedSpaces` (+ `…DidChange` action); the space context
   menu has "Show Space Header" / "Hide Space Header" ("Menu item to toggle space header visibility").
-  Cra: Hide Space Header on the header's menu with one space, Show Space Header on the list's menu, and
+  Weft: Hide Space Header on the header's menu with one space, Show Space Header on the list's menu, and
   Settings ▸ Tabs ▸ "Show the space header with only one space"; hidden also drops the dock's lone icon.
 - [O] One-space Arc, run live 31 Oct without risking sync: `CFFIXED_USER_HOME=<fake home>` with a trimmed
   StorableSidebar.json (one untitled space, nothing pinned) plus the Storable{AuthState,FeatureFlags,
@@ -1285,9 +1285,9 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
   tiles' bottom, or with none from the URL field's; the favorites block (8 pt gap + tiles) takes no room
   when empty. Divider line below that point: header shown 54.5 pt; hidden 15.5 pt (no favorites) or
   18.5 pt (favorites). Header cap tops 21.5 pt below it either way. Every pinned row takes 41 pt, the
-  first one too; nothing pinned takes none. Line → first Today row 11.5 pt. Cra matches all eight
+  first one too; nothing pinned takes none. Line → first Today row 11.5 pt. Weft matches all eight
   combinations of header × pinned × favorites to the pixel (SpaceColumnView.place, SpaceListView.layoutRows).
-  Left: Arc's header title sits ~1 pt lower and reads slightly larger than Cra's (fixed 1 Nov: 13 pt semibold, header fill 36 pt).
+  Left: Arc's header title sits ~1 pt lower and reads slightly larger than Weft's (fixed 1 Nov: 13 pt semibold, header fill 36 pt).
 
 ### Favorites empty state (Arc 1.171, live, 3 Nov, issue #157)
 - [O] Offline two-space Arc (fake home, no favorites), sidebar 228 and 300 pt, 2x window captures. A profile with
@@ -1307,7 +1307,7 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
 - [O] A multi-tab selection's menu has no Add to Favorites (Copy Links, Share 2 Items…, Change Icon…, Mute, Open
   in Split View, Duplicate, Move to, New Folder with 2 Items, Archive Tabs…). Issue #356's screenshot of two
   Today tabs, in sections: Open in Split View, Duplicate | Copy URLs ⇧⌘C, Share 2 Items… | Move to ›, New Folder
-  with 2 Items | Change Icon › (dimmed), Mute | Archive Tabs. Cra: PickedTabsMenu.
+  with 2 Items | Change Icon › (dimmed), Mute | Archive Tabs. Weft: PickedTabsMenu.
 - [O strings] Arc 1.17x binary: Share N Items… strings: "Generating Link...", the toast "Copied Shared URL" (live it said "Copied Folder URL")
   ("Letting user know that the sharable URL has been copied"; `itemsToShare`); Move to is "Menu Item that shows a
   user's root spaces in a submenu" (SidebarMenu+MoveMenu.swift, which also has "Move selected items to a new folder
@@ -1333,7 +1333,7 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
   ⌘-picked): View ▸ Add Split View (⌃⇧=) ignores the picks. It adds an empty pane beside the open tab and opens the
   command bar, as with nothing picked; the picks stay picked, and Esc closes the bar and the empty pane. Arc has no
   key for the picks: Open in Split View in their menu is the only way to split them. Esc doesn't clear Arc's picks.
-  Cra: ⌃⇧= unchanged; the menu row is pinned by Tests/Scenarios/picked-tabs-split.scenario.
+  Weft: ⌃⇧= unchanged; the menu row is pinned by Tests/Scenarios/picked-tabs-split.scenario.
 - [O strings] The warning is Arc's Dialogs.SheetWindow (`showDialogSheetDeprecated(message:buttonTitle:icon:
   cancelButtonText:suppressionButtonText:informativeText:)`), "Alert title on privacy confirmation window for sharing
   tab collections": "Send this <type> to anyone, on any browser." with the type "Folder" for a folder and for picked
@@ -1344,7 +1344,7 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
   #6362A3 border with ~5 pt corners, 4 pt round-capped V flap, a 15 pt #6D6C96 postmark with two thin motion
   lines); title ink 120.5–138 from x 49; message 14 pt #888B98, ink 149.5 and 167.5, 18 pt pitch, wraps at 463 pt;
   checkbox 16 pt #2D3243 rounded square at 49.5, 195.5, label 13 pt #DBDCDF from x 79.5; buttons 243–281.5 tall
-  38.5, Cancel 237–346.5 and Copy Link to Folder 354.5–532 (blue #3339F1). Cra: AppDialog.shareLink (`older`
+  38.5, Cancel 237–346.5 and Copy Link to Folder 354.5–532 (blue #3339F1). Weft: AppDialog.shareLink (`older`
   layout, ShareEnvelopeIcon, DialogCheckbox) lands within 0.5 pt everywhere (SwiftUI snaps the text rows to whole
   points); Arc's title runs ~3 pt wider.
 - [O] Arc 1.17x live, 12 Nov 2026 (Victor's Arc, throwaway tabs, settings exported before and diffed after):
@@ -1352,11 +1352,11 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
     nothing (no defaults key changed, the sheet came back on the next Share).
   - Copy Link to Folder copies `https://arc.net/folder/<UUID>` and the toast says "Copied Folder URL" (top
     right), for picked tabs too; no "Generating Link..." was seen. The page is titled "2 Items" with "A Folder
-    from <display name>" under it and the two links. Cra: FolderShareLink.picked titles its page "N Items".
+    from <display name>" under it and the two links. Weft: FolderShareLink.picked titles its page "N Items".
   - With a picked tab playing sound, Mute is enabled; after Mute the row says Unmute.
 - [?] Not measured: the drag-over fill on a dark theme, coloured dark themes (the star's colour there), 1x.
-- Cra: FavoritesEmptyCard, dismissed per favorites container (WindowPrefs.favoritesEmptyStateDismissed, since
-  Cra's favorites are per space). Badge, title, subtitle and × land within 1 px of Arc's at 2x. The dashed line
+- Weft: FavoritesEmptyCard, dismissed per favorites container (WindowPrefs.favoritesEmptyStateDismissed, since
+  Weft's favorites are per space). Badge, title, subtitle and × land within 1 px of Arc's at 2x. The dashed line
   runs on the fill's outer point, not just outside it: the card sits at the top of the space pager, which clips,
   so a line outside the fill lost its top edge.
 
@@ -1373,17 +1373,17 @@ javascript` to scroll), window captures by id (Display P3, 2x), the bar read at 
   favicon column (25.75 pt); title text starts at 44.5 pt. ••• hover square 24 pt, radius ~6, 6 pt in
   from the fill's right end, its own hover fill stacked on the row's. No tooltip on ••• after 2.8 s.
 - [O] Pixel fits against SF Symbols / system font: chevron = chevron.down 12.5 pt bold (SSE 1.96; 12 bold
-  4.18), ••• = ellipsis 13 pt semibold (SSE 0.07), title = system 13 pt semibold (SSE 0.02; Cra had
+  4.18), ••• = ellipsis 13 pt semibold (SSE 0.07), title = system 13 pt semibold (SSE 0.02; Weft had
   14 medium). Dark tones (white alpha over the sidebar): title 0.45, chevron and ••• 0.59.
 - [O] ••• opens the space menu at the pointer like a context menu: Change Space Icon…, Rename Space…,
   Edit Theme Color…, Set Profile ▸ | New Folder, Live Folders ▸ | Share Space…, Export "<space>" into
-  Folder ▸ | Manage Spaces… | Delete Space. Cra's ••• opens its existing space menu (same as right-click).
+  Folder ▸ | Manage Spaces… | Delete Space. Weft's ••• opens its existing space menu (same as right-click).
 - [?] Not measured: light-theme header tones, a space without an icon, 1x rendering (no 1x display
   attached), whether the fill needs the app active (one inactive-window frame showed chevron and •••
   without the fill).
-- Cra: SpaceHeaderView matches all four states (rest, hover, collapsed, collapsed + hover) to within
+- Weft: SpaceHeaderView matches all four states (rest, hover, collapsed, collapsed + hover) to within
   1 px at 2x; the ••• square sits 0.5 pt off so its dots land on Arc's.
-- Cra deviation (4 Nov, X DM): collapsed, Cra keeps the space icon at rest and shows the right-pointing
+- Weft deviation (4 Nov, X DM): collapsed, Weft keeps the space icon at rest and shows the right-pointing
   chevron only on hover, so the icon is always visible. A space without an icon keeps Arc's resting chevron.
 
 ### DevTools docking, Arc's way (25 Oct)
@@ -1397,11 +1397,11 @@ It runs Chrome's DevToolsWindow: the frontend runs with `can_dock=true`, draws t
 dock-side menu and the device toolbar itself, and tells the browser where the page goes
 (`InspectorFrontendHost.setInspectedPageBounds`); the browser lays the page over that rect.
 
-Cra does the same with CEF 154, which only offers DevTools as an undockable popup:
+Weft does the same with CEF 154, which only offers DevTools as an undockable popup:
 
-- The Chrome-style DevTools popup is reloaded once with `can_dock=true` (CraCEF `DevToolsClient::Prepare`).
+- The Chrome-style DevTools popup is reloaded once with `can_dock=true` (WeftCEF `DevToolsClient::Prepare`).
 - `setInspectedPageBounds` and `setIsDocked` are mirrored to the shell as console messages
-  (`__cra_devtools_bounds:` / `__cra_devtools_docked:`); `setIsDocked` is acknowledged in JS and never
+  (`__weft_devtools_bounds:` / `__weft_devtools_docked:`); `setIsDocked` is acknowledged in JS and never
   reaches Chrome, so Chrome does not try to move the contents itself.
 - The DevTools window spans the card body under the page; the page window is laid over the reported
   placeholder (`MainWindowController.pageRect(forBody:tab:)`), which keeps the placeholder's edge
@@ -1409,7 +1409,7 @@ Cra does the same with CEF 154, which only offers DevTools as an undockable popu
   in 0.45 s, page reflowed live). Device mode, dock right/bottom/left all work; "Undock into separate
   window" turns the DevTools window into a normal floating window and the page fills the card again.
 - Frontend helper popups (`device_mode_emulation_frame.html`) are blocked; a popup whose client is
-  not a page client is no longer cast blindly (that cast crashed Cra on undock).
+  not a page client is no longer cast blindly (that cast crashed Weft on undock).
 
 Two hosting bugs found on the way, both affecting every page, not just DevTools:
 
@@ -1420,33 +1420,33 @@ Two hosting bugs found on the way, both affecting every page, not just DevTools:
   `ChromiumWindowCorners` overrides the frame view's corner queries for docked page/DevTools windows
   only; the content layer's mask then gives the card's 6 pt bottom corners.
 
-Debug aids: `defaults write dk.kildahl.cra devToolsLog -bool YES` logs the DevTools life cycle to
-`$TMPDIR/cra-devtools.log`; `cra://debug?devtoolsjs=<script>` runs a script in the current tab's
+Debug aids: `defaults write com.zrr1999.weft devToolsLog -bool YES` logs the DevTools life cycle to
+`$TMPDIR/weft-devtools.log`; `weft://debug?devtoolsjs=<script>` runs a script in the current tab's
 DevTools frontend (used to toggle device mode, dock sides and drag the splitter in tests).
 
 ### Sidebar icons and the Ahrefs subtitle (25 Oct)
 
 - Arc's `SidebarItemsFaviconCache` names each 32x32 PNG `md5(sidebar item id)` (218 of 226 tabs matched);
-  Cra's Arc importer already copies these. Once a tab loads, both browsers show the live page's icon,
-  so Gmail/Calendar favourites show Google's "G" in Cra only because Cra is not signed in to Google
-  (the tabs sit on accounts.google.com). Signing in inside Cra fixes it; nothing to fake.
+  Weft's Arc importer already copies these. Once a tab loads, both browsers show the live page's icon,
+  so Gmail/Calendar favourites show Google's "G" in Weft only because Weft is not signed in to Google
+  (the tabs sit on accounts.google.com). Signing in inside Weft fixes it; nothing to fake.
 - Arc shows "ahrefs.com" under the renamed Ahrefs pin and nothing under TradeTracker. Arc's stored
   data for both is alike (custom title, savedURL equal to the live URL, no extra keys), the pointer
-  was not hovering, so the rule depends on live state Arc does not persist; still unknown. Cra shows
+  was not hovering, so the rule depends on live state Arc does not persist; still unknown. Weft shows
   "id.tradetracker.com" under TradeTracker because, signed out, that tab redirects to the login host.
 
 Chrome runtime session restore (25 Oct): after a run that did not quit cleanly (SIGTERM from a
 test script, a crash) the profile keeps `profile.exit_type = "Crashed"` plus Default/Sessions, and
 the Chrome runtime restores the last session into a stock Chrome window (title bar, location bar,
 1200×1084 at 22,33) as soon as the first browser is created; marking the profile clean alone does
-not stop it. CraCEF now deletes Default/Sessions and writes exit_type Normal before CefInitialize
+not stop it. WeftCEF now deletes Default/Sessions and writes exit_type Normal before CefInitialize
 (verified: SIGTERM, relaunch, no stray window). Verification captures for PiP live in
-build/pip-verification (arc_/cra_ idle, hover, shadow, and compare_*.png).
+build/pip-verification (arc_/weft_ idle, hover, shadow, and compare_*.png).
 
-### Same-backdrop calibration, 25 Oct 2026 (CraVis test instance, solid white/black behind)
+### Same-backdrop calibration, 25 Oct 2026 (WeftVis test instance, solid white/black behind)
 
-Method: a renamed copy of build/Cra.app (`CraVis`, own `CRA_DATA_DIR` with Victor's prefs)
-launched from the shell with `CRA_TUNING="lift=…&alpha=…&alphaTop=…&alphaBottom=…&material=N"`,
+Method: a renamed copy of build/Weft.app (`WeftVis`, own `WEFT_DATA_DIR` with Victor's prefs)
+launched from the shell with `WEFT_TUNING="lift=…&alpha=…&alphaTop=…&alphaBottom=…&material=N"`,
 a full-screen solid window ordered directly behind the measured window, `screencapture -R`
 of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
 - Arc 1.170, Victor theme — white: 204/197/164 · 215/208/167 · 218/201/160 · 219/193/159 ·
@@ -1459,28 +1459,28 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   and contentBackground opaque. Nothing passes more than hudWindow dark, and nothing bright
   passes much at all, so Arc's 32 % with a 123-level intercept is not reachable exactly.
 - Final: hudWindow dark, lift 0.14, gradient opacity intensity×1.44 (0.36) at the top and
-  ×2.22 (0.56) at the bottom, stops = the theme colours unchanged. Cra — white: 190/185/157 ·
+  ×2.22 (0.56) at the bottom, stops = the theme colours unchanged. Weft — white: 190/185/157 ·
   204/193/161 · 208/192/159 · 208/188/154 · 211/188/152; black: 118/114/87 · 135/124/94 ·
   144/128/96 · 150/132/98 · 157/135/99. Within 5 of Arc over black, 7–15 darker over pure
   white (≈6–8 over a mid-tone desktop). An additive (CIAdditionCompositing) lift was tried
   and misbehaves over the vibrancy layer (k jumped to 0.48); keep the alpha-white lift.
 - Hover (pointer moved, same backdrop): Arc row 220/210/171 → 210/200/163, favourite tile
-  207/194/166 → 197/184/158; Cra row 207/198/160 → 198/189/154 (same Δ), tile hover now
+  207/194/166 → 197/184/158; Weft row 207/198/160 → 198/189/154 (same Δ), tile hover now
   black 9 % (was equal to the resting tile).
 - Toolbar: white until the page gives a colour, as Arc (since #629 the page's top-right corner
   once its load ends, not theme-color or body/html background).
 - Sidebar toggle (⌘S) recorded at 60 fps with `screencapture -V`, per-frame mean |Δ| on the
   sidebar strip: Arc moves for 5 frames (108, 34, 15, 6, 1 → 66 % of the travel in the first
-  frame, then a soft landing); Cra 5 frames (59, 160, 35, 13, 10; the first value is a
+  frame, then a soft landing); Weft 5 frames (59, 160, 35, 13, 10; the first value is a
   frame cut by the keypress, so 79 % in the first two frames). Same length, same ease-out.
 - Toolbar on the same page (example.com, 25 Oct): Arc's bar reads 34/34/34, i.e. the page's
-  own colour, not a fixed white; Cra derives it the same way (meta → body → html → white).
+  own colour, not a fixed white; Weft derives it the same way (meta → body → html → white).
 - Final sidebar numbers (balanced): black 120/116/89 · 135/124/94 · 144/128/96 · 152/133/99
   · 160/137/100; white 193/188/159 · 204/193/162 · 209/193/159 · 211/191/156 · 214/190/155.
   Blend-mode lifts (CIAdditionCompositing above or below the gradient) blow out: in-process
   compositing never sees the window-server blur, so only alpha blending composes correctly.
-- Same page in both (example.com via `cra://navigate` in the test instance, AppleScript
-  `make new tab` in Arc): Cra's bar 34/34/34 over rows 20–100 px, Arc's 34/34/34 over 20–83
+- Same page in both (example.com via `weft://navigate` in the test instance, AppleScript
+  `make new tab` in Arc): Weft's bar 34/34/34 over rows 20–100 px, Arc's 34/34/34 over 20–83
   with its 1 px 45/45/45 hairline. Library glyph redrawn as a lid-less 13×10 box with a slot
   under the confetti puff.
 
@@ -1499,14 +1499,14 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   rows; at scroll value 1 the first pinned rows (Kildash, Phantom, Umami) sat above the viewport top while
   the header stayed. No sticky pinned section: no class implements `tableView:isGroupRow:` /
   `floatsGroupRows` (only a selector reference exists). Arc's way to keep a long pinned list out of the way
-  is collapsing it from the space name. Cra keeps the single list (a pinned/Today split was tried and dropped).
-- [?] Dark-theme hairline colour (no dark Arc sidebar on screen; Cra uses 7% white) and whether Arc keeps
-  each space's scroll offset across space switches (Cra currently resets to the top).
-- Cra: favorites and `SpaceHeader` are outside the `ScrollView`; its viewport measures 0,168 284×899 in
+  is collapsing it from the space name. Weft keeps the single list (a pinned/Today split was tried and dropped).
+- [?] Dark-theme hairline colour (no dark Arc sidebar on screen; Weft uses 7% white) and whether Arc keeps
+  each space's scroll offset across space switches (Weft currently resets to the top).
+- Weft: favorites and `SpaceHeader` are outside the `ScrollView`; its viewport measures 0,168 284×899 in
   AX, identical to Arc, and the hairlines land on the same pixel rows (270/271 and 2066/2067 @2x).
-- Toolbar hairline: Cra now draws Arc's 1 px line under the bar on the card (white 5 % on
-  dark bars, black 5 % on light ones); on example.com Cra reads 34 with 45 at rows 82–83,
-  Arc 34 with 45 at rows 84–85 (Cra's line sits inside the 32 pt strip, Arc's just under it).
+- Toolbar hairline: Weft now draws Arc's 1 px line under the bar on the card (white 5 % on
+  dark bars, black 5 % on light ones); on example.com Weft reads 34 with 45 at rows 82–83,
+  Arc 34 with 45 at rows 84–85 (Weft's line sits inside the 32 pt strip, Arc's just under it).
 
 ### Closing vs removing pinned tabs (Arc 1.170, 27 Oct 2026, field metadata + live hover recordings)
 - [O static] `SharedWindowFeature.SidebarCellCloseButtonConfiguration { action, tooltip: String }` with
@@ -1523,7 +1523,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   current tab; the one capture of a not-yet-current Temp Mail showed ✕). Not confirmed: Arc stopped
   taking synthetic input before that test finished.
 - [?] Arc's pinned-tab context-menu titles (short Swift literals are inline in code, not in `strings`).
-- Cra (TabRow): current pinned → `minus`, "Close and Keep Pinned (⌘W)", unload + reset + select the
+- Weft (TabRow): current pinned → `minus`, "Close and Keep Pinned (⌘W)", unload + reset + select the
   most recently active tab that is still open (closed pinned tabs are skipped, else two of them ping-pong); other pinned → ✕, "Archive this tab",
   `archiveTab`. Context menu: "Close and Keep Pinned" (only when open/loaded) and "Archive Tab". The URL
   tooltip moved from the row to the title so the buttons' tooltips show. No attention ring yet.
@@ -1538,7 +1538,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   the text, 10 pt to the end; the 1x widths left out the ring's pixel on each side). Button tips hang off the bottom-trailing
   corner of a 16 pt box around the glyph (fill top-left = glyph centre + (8, 7)); row tips ("Canteen plan",
   the title) follow the cursor at +(13, 14).
-- Cra: `ArcTooltip.swift` (`.arcTooltip(help)`, one shared non-activating child panel, `(⌘W)` suffixes
+- Weft: `ArcTooltip.swift` (`.arcTooltip(help)`, one shared non-activating child panel, `(⌘W)` suffixes
   become caps) on SidebarIconButton, ToolbarIcon and ToolbarImageButton. Measured against Arc on the
   same 1x screen: delay 1.63 s, widths 198/109, height within 1 px; a click dismisses and the next tip waits
   for idle again. Toolbar/header placement uses the same rule but was not compared with Arc's toolbar. Row
@@ -1552,28 +1552,28 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   this page", "Capture the full page", copy URL, new Boost, share, ad-blocker states, extension add/pin/unpin),
   PiP (back to tab, close, minimise), Little Arc copy URL/extensions. Short values (< 16 bytes) are inline in
   code, so only their comments are listed.
-- Cra (27 Oct): every sidebar/toolbar/Site Control Center/PiP tooltip now uses `.arcTooltip`; tab rows,
+- Weft (27 Oct): every sidebar/toolbar/Site Control Center/PiP tooltip now uses `.arcTooltip`; tab rows,
   favorites, split rows and URL fields use the cursor anchor and show the title (Arc) instead of the URL;
   the innermost hovered control owns the tip; the Today "Clear" button got "Clear Today tabs".
 - Clear keeps tabs (GitHub #406, 13 Nov 2026): Arc 1.173.1's strings "Clear unselected Today tabs" and
   "Tooltip; Clear unselected tabs in this list" say the selected tab stays, and the reporter saw a tab
-  playing media stay too (Arc's tab model has `isAudible`). Cra's `TodayClear` keeps each window's
+  playing media stay too (Arc's tab model has `isAudible`). Weft's `TodayClear` keeps each window's
   selected tab and the speaker's audible tabs, with the split or tab group around them.
 - Added after that: a muted tab's speaker is a button ("Unmute Tab"); a red dot "This tab is using your
-  camera or microphone" from CEF's OnMediaAccessChange (CraBrowser.isCapturingMedia →
+  camera or microphone" from CEF's OnMediaAccessChange (WeftBrowser.isCapturingMedia →
   SidebarUIState.capturingTabIDs); the split close button reads "Separate from Split View" while ⌥ is held
   (Arc's allowedModifierKeys / option-click-to-unsplit); "Double-click to rename" as a second line of the
-  row tip, once (Arc: WindowData+RenameHints, `renameHintItemID`, `setRenameHint`, `didShowRenameHint`; Cra
+  row tip, once (Arc: WindowData+RenameHints, `renameHintItemID`, `setRenameHint`, `didShowRenameHint`; Weft
   shows it on the first row tip of a tab without a custom name, then sets `didShowRenameHint`). Long
   titles wrap at 280 pt, up to 3 lines (Arc has `maxWidth`, value unknown). Looks of the dot, the mute glyph
-  and the two-line tip are Cra's; Arc's weren't observed. Arc shows the speaker for audible tabs too; CEF
-  has no audible callback short of an audio handler that takes over playback, so Cra shows it when muted.
+  and the two-line tip are Weft's; Arc's weren't observed. Arc shows the speaker for audible tabs too; CEF
+  has no audible callback short of an audio handler that takes over playback, so Weft shows it when muted.
   A live Arc sweep (toolbar back/forward/reload, Site Control Center, split menu, favorites, space header,
   folder) failed: a stuck hover-preview card blocked all of Arc's tooltips, so whether those controls show
   a tip in Arc is still open.
 - Testing notes: in Arc, still captures taken ~1 s after a pointer move often show the previous hover
   state; record `screencapture -V` instead. AX `AXScroll*ByPage` on Arc's list scrolled the drawing out of
-  step with the hit-testing, so later clicks landed on other rows. In Cra, `cliclick c:` is too fast for
+  step with the hit-testing, so later clicks landed on other rows. In Weft, `cliclick c:` is too fast for
   the row's SwiftUI tap; `dd: w:80 du:` selects.
 
 ### A pinned tab away from its page (Arc 1.171, 3 Nov 2026, GitHub #139, field metadata + disassembly)
@@ -1599,7 +1599,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   "Ahrefs" row shows ahrefs.com because ahrefs.com is in `StorableDeveloperModeState.json`.
 - [O reporter, 2x screenshots] Nested rows: Arc's fill starts after the indent (24 pt for depth 1 against 5 pt
   at the top level), so a folder's gutter stays empty.
-- Cra (TabRowView): the slash replaces the trailing ↩ button, and the icon region (the fill's edge to just past the
+- Weft (TabRowView): the slash replaces the trailing ↩ button, and the icon region (the fill's edge to just past the
   slash) shows the hover subtitle and resets on click. `TabData.homeTitle` keeps the pinned page's title, and
   going back restores that title and the home's favicon key. The developer ring is `FocusRingLayer(developer:)` on
   the open tab. Each row's fill starts `depth × 18` pt in (23 pt against Arc's 24). The capturing and synced
@@ -1629,7 +1629,7 @@ so test pages must not use it). Live HID clicks and hovers at 1x, plus a static 
 
 - [O reporter, 2x screenshots, GitHub #243] With the button shown, a long name's ink ends 20.5 pt before the ✕'s
   ink (✕ centred 18 pt from the fill's end), so its box ends ~13.5 pt before the button. At rest the rows look the
-  same as Cra's 21 pt tail (not measured). Cra (`TabRowTrailing`): the name's box 15 pt before the first trailing
+  same as Weft's 21 pt tail (not measured). Weft (`TabRowTrailing`): the name's box 15 pt before the first trailing
   control (13 pt from the label's widened box), 21 pt before the row's end with none; it was 26 pt, kept from the
   old trailing ↩ button.
 - [O live] ⌘W on several picked tabs closes them all; [O static] a Today tab among them archives every one,
@@ -1669,8 +1669,8 @@ carries `history.length`.
   first.
 - [U] Not measured: a pinned tab closed from the background (the minus on a row that isn't open), a pinned split,
   and whether the stack survives a relaunch.
-- Cra (#566): SidebarStore.closePinnedTab records the panes' pages when the closed tab was the open one;
-  reopenLastClosed picks among closed pinned tabs, the archive and a closed Peek (ReopenClosedTab, CraCore) and
+- Weft (#566): SidebarStore.closePinnedTab records the panes' pages when the closed tab was the open one;
+  reopenLastClosed picks among closed pinned tabs, the archive and a closed Peek (ReopenClosedTab, WeftCore) and
   puts the pages back; the tab's saved back list (PageHistory, #273) opens with it because it ends on that page.
   In memory only: a relaunch forgets closed pinned tabs.
 
@@ -1685,12 +1685,12 @@ Arc 1.176.0 driven by hand, one space with five Today tabs, each step read from 
 - [O live, by hand, screenshots] Today A, B, C, D, E. C closed, a new tab opened with ⌘T at the top (N, A, B, D, E),
   then ⇧⌘T: N, A, C, B, D, E. The old index counts from the top of Today, not from the bottom.
 - [U] Not measured: a pinned tab, a tab in a folder, and the command bar's archive rows. The tester's right-click menu
-  in Arc 1.176.0 showed no "Remove Pin" row, so ⇧⌘T after one was not compared. Cra's Pinned follows the Today rule
+  in Arc 1.176.0 showed no "Remove Pin" row, so ⇧⌘T after one was not compared. Weft's Pinned follows the Today rule
   by choice.
-- Cra: SidebarStore.archiveOne records the tab's index in its folder, or right in Today or Pinned (sourceIndex), and
+- Weft: SidebarStore.archiveOne records the tab's index in its folder, or right in Today or Pinned (sourceIndex), and
   ⇧⌘T (reopenLastClosed) puts it back there, or at the end of a list that got shorter. The Library's restore and the
   command bar's archive rows put a Today tab at the top of Today, as View Archive does, and a pinned tab at the end of
-  Pinned, as Cra did before. A tab in a folder goes back to its place in the folder on every path; one whose folder
+  Pinned, as Weft did before. A tab in a folder goes back to its place in the folder on every path; one whose folder
   or space is gone goes to the top of Today or the end of Pinned.
 
 ### Pressing a sidebar row (Arc 1.172.1, 11 Nov 2026, static: method lists and disassembly)
@@ -1700,11 +1700,11 @@ Arc 1.176.0 driven by hand, one space with five Today tabs, each step read from 
   response 0.2, held while pressed. Tabs and splits press only on `clickCount == 1`; New Tab on every press.
   Folder and section headers don't press.
 - [O] Favorites: `AppTrayItemViewAppKit.isPressed`, the same spring to 0.99 on every press, the whole tile.
-- [I] Nothing found springs a row back when a press becomes a drag; Cra does it when the drag starts.
+- [I] Nothing found springs a row back when a press becomes a drag; Weft does it when the drag starts.
 - [O] Live (Arc 1.173.1, offline copy, 12 Nov 2026, real presses held over AX reads): a plain press switches the
   tab on the press. 250 ms into a held press the window's title is already the pressed tab's, and a press that
   becomes a drag has switched as well. A ⌘-press changes nothing until the release.
-- Cra: CraCore SidebarRowPress (`selectsOnPress`: a plain single press on a tab row), `NSView.springPress`.
+- Weft: WeftCore SidebarRowPress (`selectsOnPress`: a plain single press on a tab row), `NSView.springPress`.
   Picks, renames and a pinned tab's icon away from home act on the release.
 
 ### Backdrop-layer blur for light vibrant themes (25 Oct 2026, final)
@@ -1718,11 +1718,11 @@ Model: out = a·G + (1−a)·[L·255 + (1−L)(1−D)·blur]. Baked: D 0.23, L 0
 (bottom), gradient opacity intensity×1.65 (0.42) → ×2.30 (0.58). Measured on the baked
 build, five heights, R/G/B:
 - white — Arc 204/197/164 · 215/208/167 · 218/201/160 · 219/193/159 · 218/188/154;
-  Cra 201/196/165 · 213/202/168 · 219/203/167 · 218/198/161 · 217/193/156.
+  Weft 201/196/165 · 213/202/168 · 219/203/167 · 218/198/161 · 217/193/156.
 - black — Arc 123/116/83 · 139/124/90 · 146/129/89 · 154/128/94 · 159/129/95;
-  Cra 126/121/90 · 140/129/95 · 149/133/97 · 154/134/97 · 155/131/94.
+  Weft 126/121/90 · 140/129/95 · 149/133/97 · 154/134/97 · 155/131/94.
 Every channel within 8 levels, red within 4, at every height over both backdrops.
-`CRA_TUNING` keys for the path: `dim`, `lift`, `liftBottom`, `alphaTop`, `alphaBottom`.
+`WEFT_TUNING` keys for the path: `dim`, `lift`, `liftBottom`, `alphaTop`, `alphaBottom`.
 - Baked constants after the last fit: dim 0.19, lift 0.16 → 0.18, gradient opacity
   intensity×1.70 (0.43) → ×2.35 (0.59). Measured (c7 run): white 207/202/169 · 217/206/171 ·
   217/201/165 · 218/198/162; black 125/120/87 · 138/127/92 · 143/127/91 · 152/132/96 at
@@ -1730,18 +1730,18 @@ Every channel within 8 levels, red within 4, at every height over both backdrops
   over black twice: identical to the level, so the capture noise floor is ≈1.
 - Sidebar hidden (⌘S): Arc keeps the rounded card in its 10 pt inset (card edge at 20 px
   after the hide) and puts a sidebar toggle first in the bar, centred 30 pt from the card
-  edge, then ← → ↻ at 37 pt pitch. Cra used to go edge to edge; it now keeps the inset and
+  edge, then ← → ↻ at 37 pt pitch. Weft used to go edge to edge; it now keeps the inset and
   shows the toggle. Hide trajectory (card edge, px per 60 fps frame): Arc 568 → 204 → 90 →
-  42 → 24 → 20; Cra 568 → 202 → 70 → 32 → 22 → 20 (duration 0.08 s, curve 0.2/0.85/0.25/1).
+  42 → 24 → 20; Weft 568 → 202 → 70 → 32 → 22 → 20 (duration 0.08 s, curve 0.2/0.85/0.25/1).
 - Confirmation on the installed build (baked3 run, y = 160/700/1200/1700): white
   203/199/166 · 216/205/170 · 217/201/166 · 220/199/163 vs Arc 204/197/164 · 215/208/167 ·
   218/201/160 · 219/193/159; black 121/117/84 · 137/126/91 · 143/127/92 · 154/133/97 vs
   Arc 123/116/83 · 139/124/90 · 146/129/89 · 154/128/94. Max |Δ| 6, median 2, noise ≈1–2.
 - Hide easing refitted to Arc's per-frame progress (66 / 87 / 96 / 99 %): duration 0.085 s,
-  curve 0.15/0.7/0.3/1. Two Cra recordings: 568 → 200 → 74 → 36 → 22 → 20 and 568 → 200 →
-  74 → 26 → 20; Arc 568 → 204 → 90 → 42 → 24 → 20. Run-to-run spread between the two Cra
+  curve 0.15/0.7/0.3/1. Two Weft recordings: 568 → 200 → 74 → 36 → 22 → 20 and 568 → 200 →
+  74 → 26 → 20; Arc 568 → 204 → 90 → 42 → 24 → 20. Run-to-run spread between the two Weft
   takes (10 px on frame 3) is the keypress phase relative to the 60 Hz capture, so the
-  remaining Arc/Cra gap on frames 2–3 (16 / 6–16 px) is at the measurement's resolution.
+  remaining Arc/Weft gap on frames 2–3 (16 / 6–16 px) is at the measurement's resolution.
 
 ### Sidebar translucency, re-fitted 25 Oct 2026 (11:30)
 
@@ -1749,9 +1749,9 @@ The CABackdropLayer path had been calibrated while its blur filter was inert (a 
 `filters` is ignored for the backdrop capture), so the window behind showed through sharply.
 With Core Animation's own gaussianBlur (radius 40) in place, Arc 1.170 (active, Victor theme,
 upper sidebar, same screen) measures 184/177/137 over 50 % grey stripes and 213/206/167 over
-white: pass-through k ≈ 0.21, ≈158/151/111 over black. Cra with lift 0.35→0.37 and dim 0.36:
+white: pass-through k ≈ 0.21, ≈158/151/111 over black. Weft with lift 0.35→0.37 and dim 0.36:
 185/175/140, 213/203/168, 159/149/114 (k 0.21). Arc's blur also erases a 60 pt stripe pattern
-completely; Cra's does too (residual amplitude ≤ 1/255).
+completely; Weft's does too (residual amplitude ≤ 1/255).
 
 ### Picture in Picture hover controls (25 Oct)
 
@@ -1763,23 +1763,23 @@ then left with ⌃Tab did not open Arc's auto PiP on this Mac either, so the set
 off here; it is not stored in any readable file (Arc's Storable*.json, Chromium Preferences or
 defaults). [U] Arc's control layout and styling.
 
-Cra's controls, built from Arc's control inventory (strings above): close (top-left, "closes
+Weft's controls, built from Arc's control inventory (strings above): close (top-left, "closes
 the pip window"), back to tab (top-right, "returns to the original tab", `pip.exit`), play/pause
 centred between "Skip back 15 seconds" / "Skip ahead 15 seconds". White SF Symbols, translucent
 disc on hover (white 20 %, 32 % pressed), a black scrim (45 % at the edges, 15 % in the middle)
 that fades in over 0.15 s when the pointer enters and out over 0.25 s when it leaves or rests for
-2.5 s. Verified in a scratch Cra: controls appear on hover, pause stops the video (frame counter
+2.5 s. Verified in a scratch Weft: controls appear on hover, pause stops the video (frame counter
 froze 5 frames after the click), back to tab brings the source window up and returns the video.
-Captures: build/pip-verification/cra_ctrl_*.png. To be calibrated against a capture of Arc's
+Captures: build/pip-verification/weft_ctrl_*.png. To be calibrated against a capture of Arc's
 hovered PiP.
 - Inactive window (25 Oct, 12:10): Arc drops the backdrop and shows a flat 149/143/104 regardless
-  of what is behind. Cra used to switch to a 0.75 white lift (244/234/199 over white, 211/201/166
+  of what is behind. Weft used to switch to a 0.75 white lift (244/234/199 over white, 211/201/166
   over black), which made the sidebar flip between dark-translucent and pale on every app switch.
   Now dim 1.0 + lift 0.28 while inactive: 149/139/104 over both white and black.
 
 ## Dia import onboarding (Dia 1.54.2, 25 Oct 2026)
 
-Source of Cra's import window (Sources/Cra/UI/Onboarding). Evidence: strings and Swift reflection
+Source of Weft's import window (Sources/Weft/UI/Onboarding). Evidence: strings and Swift reflection
 metadata (`__swift5_fieldmd`) of `Dia.app/Contents/MacOS/Dia`, asset catalogs read with
 `Bundle.image(forResource:)` / `NSColor(named:bundle:)`, and window captures of Dia's own flow
 opened from Dia ▸ Import from Another Browser… (stopped before "Begin Importing", nothing imported).
@@ -1813,13 +1813,13 @@ opened from Dia ▸ Import from Another Browser… (stopped before "Begin Import
   LoadingSubtitle .3 / .4; Background white / black.
 - [O] Extensions in Arc and Dia: `User Data/<profile>/Secure Preferences` → extensions.settings;
   location 1 (Web Store) manifests keep `key`, so a copy loaded with --load-extension keeps its ID.
-  Cra copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Cra's prefs);
+  Weft copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Weft's prefs);
   verified: 21 of Arc's extensions load with Arc's IDs. [U] Extension storage (Local Extension
   Settings) is not copied, so sign-ins inside extensions start fresh.
 - [O] Since GitHub #203 a copy of a Web Store extension (the store's `update_url`, folder named
   after the ID its `key` gives) becomes the store's own install in each profile it loads in, as
   Dia's `ExtensionsController` installs from the store: the first page a profile loads sends
-  `Cra.installFromWebStore` (scripts/cef-patches/freezing-vote.patch, WebstoreInstaller, the
+  `Weft.installFromWebStore` (scripts/cef-patches/freezing-vote.patch, WebstoreInstaller, the
   signed CRX), which lands as location 1 with `from_webstore`; the copy then stops loading there
   and is deleted once no profile loads it. The store's version may not ask for more permissions
   than the copy. Before, a copy that reloaded itself (`chrome.runtime.reload()`) came back as
@@ -1830,7 +1830,7 @@ opened from Dia ▸ Import from Another Browser… (stopped before "Begin Import
 - Not reproduced: the Arc space step and the extensions step were not opened in Dia (the menu flow
   goes browser → "Unlock your data" → import; the space and extension steps belong to first-run
   onboarding), so their layout follows the reflection metadata and the measured browser step.
-  Exposure and Dia's paintings are not shipped; Cra uses New York and draws its own art (badge
+  Exposure and Dia's paintings are not shipped; Weft uses New York and draws its own art (badge
   ring after `RebrandImportScreenshot`, window mock after `RebrandArcImportPreviewScreenshot`).
 
 ## Default browser (Arc menu, Dia 1.54.2 onboarding, 25 Oct 2026)
@@ -1841,23 +1841,23 @@ Static only: strings and `__swift5_fieldmd` of `Dia.app/Contents/MacOS/Dia`, art
 - [O] Arc app menu (user screenshot): Settings… ⌘, / Share Arc / Set as Default Browser with ⌘♡
   as its key equivalent (no key types ♡), then a separator before Import from Another Browser….
 - [O] Dia's onboarding `Flow` enums list `newDefaultBrowser` ahead of `disclosure`, `import` and
-  `importProgress`; Cra shows the step first on a fresh install, before the import.
+  `importProgress`; Weft shows the step first on a fresh install, before the import.
 - [O] `NewDefaultBrowserContentView`: two-line title "Fast, secure, and packed with all your browser
   essentials", rows `setAsDefaultRow`, `addToDockRow`, `launchAtLoginRow` (plus a trial checkbox
-  Cra drops), each a `DefaultBrowserCheckboxRow` (checkBox over `rebrandBackgroundView`), and a
+  Weft drops), each a `DefaultBrowserCheckboxRow` (checkBox over `rebrandBackgroundView`), and a
   button bar. Copy: "Set Dia as default browser" / "Open links and web pages in Dia by default";
   "Add Dia to Dock" / "Quick access to Dia whenever you need it"; "Open Dia at login" /
   "Automatically open Dia when you sign in".
 - [O] `NewDefaultBrowserController` uses DefaultBrowserClient, DockClient (`getDockData`,
   `writeDockData`, `addCurrentApp`, order `beforeDefaultBrowser` / `afterDefaultBrowser`) and
   LaunchAtLoginClient; `Options` = defaultBrowser, addToDock, launchAtLogin; `isShowingPrompt`
-  while the system dialog is up. Cra inserts its Dock tile after the current default browser's.
+  while the system dialog is up. Weft inserts its Dock tile after the current default browser's.
 - [O] Art `RebrandDefaultBrowserScreenshot` (476×544 pt): the app tile (144 pt) raised out of a
   glass Dock strip (y 205–372) between two blank tiles (106 pt), running dot at (266, 338), on a
-  warm painting. Cra draws it with its own icon and shows the current default browser as the
+  warm painting. Weft draws it with its own icon and shows the current default browser as the
   left neighbour.
 - [U] Which checkboxes Dia ticks by default, its skip button title and which Dock order it uses.
-  Cra ticks default browser and Dock, leaves login off, and labels the secondary button Skip.
+  Weft ticks default browser and Dock, leaves login off, and labels the secondary button Skip.
 
 ## Dia onboarding steps and multi-browser import (Dia 1.54.2, 25 Oct 2026)
 
@@ -1869,15 +1869,15 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
 
 - [O] Dia's onboarding `Flow` order: `newDefaultBrowser, connectedApps, atlassianFirstParty,
   disclosure, import, importProgress, importPasswordsAndCookiesResult, pinnedTabs, personalization,
-  safariExportedData, extensions, outro` (`OnboardingStepName` adds welcome/auth/account). Cra runs:
+  safariExportedData, extensions, outro` (`OnboardingStepName` adds welcome/auth/account). Weft runs:
   cover → default browser → privacy (disclosure) → import (source → Safari export / unlock → spaces →
-  extensions → progress → passwords result) → pinned tabs → personalization → outro. Cra drops Dia's
+  extensions → progress → passwords result) → pinned tabs → personalization → outro. Weft drops Dia's
   AI-tied steps (connected apps, Atlassian, ChatGPT memory opt-in, the "try for a week" trial).
-- [O] Cover (`Auth flow cover page`): wordmark, one-line pitch, "Get Started" + "Sign In". Cra uses
+- [O] Cover (`Auth flow cover page`): wordmark, one-line pitch, "Get Started" + "Sign In". Weft uses
   its own site tagline ("A calmer way to browse").
 - [O] Privacy (`DisclosureView` / `DisclosureContentView`: `adBlockerRow`, `shareDataRow`): title
   "Privacy in Dia, you're in control"; "Block third-party ads and trackers" / "You won't see them.
-  And they won't see you." Cra keeps the ad-blocker row (see "Third-party ad and tracker blocking")
+  And they won't see you." Weft keeps the ad-blocker row (see "Third-party ad and tracker blocking")
   and drops Dia's share-usage-data row.
 - [O] Unlock (`ImportProfilePickerView`): "Unlock your data for import" / "Some data is encrypted, so
   macOS will ask for your computer password …" with a per-profile picker when a browser has several.
@@ -1885,15 +1885,15 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   available …"; failure "Something went wrong" with Try Again / Skip.
 - [O] Safari export (`SafariExportedDataView`): "Import from Safari", numbered steps (File ▸ Export
   Browsing Data to File), and a "Choose .zip file or drag it here" drop well; validator messages
-  ("Please select a folder or zip file.", "The folder is missing required files …"). Cra reuses the
+  ("Please select a folder or zip file.", "The folder is missing required files …"). Weft reuses the
   drop well for Firefox's exported passwords CSV.
 - [O] Pinned tabs (`PinnedTabsView` / `PinnedTabButton`): "Keep your favorites handy" / "Pin important
   apps …", a grid of preset apps (`PinnedTabs/Icons/*`: Gmail, Calendar, Slack, Notion, GitHub,
-  Figma, YouTube, Spotify, Drive, Docs, Linear, Canva…) seeded from `rankedTopSitesTask`. Cra fills it
+  Figma, YouTube, Spotify, Drive, Docs, Linear, Canva…) seeded from `rankedTopSitesTask`. Weft fills it
   from the imported browser's most-visited hosts (History/places.sqlite) plus the presets, with
   favicons from the source's Favicons DB.
 - [O] Personalization (`PersonalizationView`): "Pick the theme color and layout that feel right for
-  you.", colour swatches + a tab-layout picker ("Classic"/qualifier). Cra maps the swatches to
+  you.", colour swatches + a tab-layout picker ("Classic"/qualifier). Weft maps the swatches to
   `SpaceTheme.presets` and the layout to the toolbar setting.
 - [O] Outro (`RebrandOutroView`): "Welcome to your new home on the internet" (older build: "Welcome
   to a better work day"), animated logo honouring Reduce Motion.
@@ -1906,13 +1906,13 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
 - [O] Passwords and cookies (`CredentialImport`). macOS Chromium v10 blobs = AES-128-CBC, key =
   PBKDF2-SHA1(secret, "saltysalt", 1003, 16), IV = 16×0x20; the secret is the login-Keychain item
   "<Name> Safe Storage" (one OS password prompt per browser). Cookies DB version ≥ 24 prefixes the
-  plaintext with SHA-256(host_key) — checked to confirm the key, and re-added for Cra's own profile.
-  Cra re-encrypts every row with its own key (the secret in Cra's "Cra Safe Storage" item,
+  plaintext with SHA-256(host_key) — checked to confirm the key, and re-added for Weft's own profile.
+  Weft re-encrypts every row with its own key (the secret in Weft's "Cra Safe Storage" item,
   `SafeStorage.swift`) and stages them to `pending-credentials.json` (0600); `main.swift` writes them into
   the profile's `Cookies` / `Login Data` before CEF starts (both are locked while Chromium runs) and
   only when no other instance is up, then deletes the file. Verified end-to-end against this Mac's Dia
   profile (1 login + 3052 cookies decrypted, staged, applied on relaunch, idempotent on re-run).
-- [O] Cra's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Cra ran Chromium with
+- [O] Weft's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Weft ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
   moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):
   `scripts/cef-patches/keychain-service-name.patch`, and for the cef-156.0.14-codecs2 framework a
@@ -1920,12 +1920,12 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   into a `std::string` (`mov wN, #0x15` at 0x215fe50 / 0x215ff8c), and builds the 8-byte account
   "Chromium" from `movk` immediates. Padding a shorter name with NULs is therefore not enough: the
   lengths must be patched too, and the account cannot be renamed that way. Before Chromium starts, a
-  signed Cra creates the item (16 random bytes, base64, as Chromium does) and, the first time, re-encrypts
+  signed Weft creates the item (16 random bytes, base64, as Chromium does) and, the first time, re-encrypts
   every mock-keychain BLOB in each profile's Cookies / Login Data / Web Data databases and the staged
   import. Unsigned dev builds stay on the mock keychain for profiles that never used the Keychain.
-  `Sessions_Encrypted` is not migrated (Cra does not use Chromium's session restore).
+  `Sessions_Encrypted` is not migrated (Weft does not use Chromium's session restore).
 - [U] Dia's exact top-sites ranking, its default checkbox states, and the encrypted SNSS v2/v4 session
-  format. Firefox saved logins are not read from `logins.json`/`key4.db`; Cra takes Firefox passwords
+  format. Firefox saved logins are not read from `logins.json`/`key4.db`; Weft takes Firefox passwords
   only via its own exported CSV, like Safari.
 
 ## Dia nav-bar status (Dia 1.54.2, 25 Oct 2026)
@@ -1939,9 +1939,9 @@ Static only (strings of `Dia.app/Contents/MacOS/Dia`, no decompiler; not observe
   clipboard (link), copied (clean, tracker-free) URL(s), Copied login code, Cannot Add New Pane
   (split limit; `rectangle.portrait.split.2x1.slash` sits next to the view), extension installed,
   password saved, import progress/result, '<shortcut> again to <action>', trace status.
-- Unknown: display duration and transition (no runtime capture). Cra shows the status for 2 s
+- Unknown: display duration and transition (no runtime capture). Weft shows the status for 2 s
   with a 0.15 s fade in / 0.2 s fade out (`SidebarUIState.flashStatus`). Replaced 2 Nov 2026: Arc shows these
-  ("Copied Current URL", "Cannot Add New Pane") as its toast, one component for every confirmation, and Cra now
+  ("Copied Current URL", "Cannot Add New Pane") as its toast, one component for every confirmation, and Weft now
   does too (`ShinyToast`, see the #85 section).
 
 ## Dia Extensions menu (Dia 1.54.2, 25 Oct 2026)
@@ -1952,7 +1952,7 @@ ordinal order ("dataslayer" after "Vercel"), then a separator, "+ Add Extension�
 Extensions…", "Pin Extensions…" (strings "A menu item to add a browser extension" / "manage browser
 extensions" / "pin extensions"; capture of the open menu). Items run the extension's action
 (`BrowserExtensionActionsProxy.executeAction`). [U] What Add Extension… opens and the layout of the
-pin UI. Cra: UI/ExtensionsMenu.swift. An item runs the extension's action on the current tab
+pin UI. Weft: UI/ExtensionsMenu.swift. An item runs the extension's action on the current tab
 (MainWindowController.runExtensionAction: Extensions.triggerAction over the DevTools pipe, Chrome's
 real popup with activeTab); without the pipe it opens the popup page in a Little Window, else the
 options page. Pin Extensions… is a checklist submenu backed by `ExtensionStore.pinnedIDs`.
@@ -1965,29 +1965,29 @@ options page. Pin Extensions… is a checklist submenu backed by `ExtensionStore
   (`aeblfdk…` 1Password, `pfjdepj…` Detailed SEO). Binary strings: `contentToolbarOpenExtensionsButton`,
   `extensionsMenu`, `didDismissExtensionsMenu`, "Open pinned extensions picker.", "Manage Extensions",
   `pinExtension:` / `unpinExtension:`; the Extensions button opens a menu, not a web popover.
-- Cra: `ContentToolbarView.trailingButtons` (pinned icons from `ExtensionStore.pinnedIDs`, the menu
+- Weft: `ContentToolbarView.trailingButtons` (pinned icons from `ExtensionStore.pinnedIDs`, the menu
   bar's Extensions menu under the button, Split View → addSplitView).
 - Running an action (CEF 154 has no extension API): `Extensions.triggerAction` over a private
-  `--remote-debugging-pipe` (fd 3/4 held by Cra, `--enable-unsafe-extension-debugging`; CEF's own
+  `--remote-debugging-pipe` (fd 3/4 held by Weft, `--enable-unsafe-extension-debugging`; CEF's own
   per-browser DevTools client gets "Method not allowed"). It needs the *tab* target (page →
   tab via `Target.attachToTarget` + `setAutoAttach` on each tab target) and a Chrome toolbar:
   with `CEF_CTT_NONE` Chromium segfaults (null extensions container), so page windows get
-  `CEF_CTT_NORMAL` with the toolbar view hidden (`CRA_NO_CHROME_TOOLBAR=1` opts out). Chrome's
+  `CEF_CTT_NORMAL` with the toolbar view hidden (`WEFT_NO_CHROME_TOOLBAR=1` opts out). Chrome's
   real popup appears (activeTab granted; Detailed SEO analysed the page) anchored to the hidden
-  toolbar; `ExtensionActions` moves it under Cra's button and keeps it there on resize.
+  toolbar; `ExtensionActions` moves it under Weft's button and keeps it there on resize.
 
 ## Third-party ad and tracker blocking (Dia onboarding privacy step, 25 Oct 2026)
 
 Dia's onboarding checkbox "Block third-party ads and trackers" ("You won't see them. And they
 won't see you.") maps to `AppSettings.blockAdsAndTrackers` (default on; Settings > Privacy).
-`CraClient::GetResourceRequestHandler` attaches a `CefResourceRequestHandler` whose
+`WeftClient::GetResourceRequestHandler` attaches a `CefResourceRequestHandler` whose
 `OnBeforeResourceLoad` returns `RV_CANCEL` when the request host, or a parent domain of it, is on
 the bundled list and the request is third-party to the tab's top-level page (the page is not on the
 listed domain and the two hosts are not the same site, eTLD+1 approximated without the PSL).
-Main-frame navigations and downloads always load; subframes (ad iframes) can be blocked. Every Cra
-tab, popup and Little Window, Alloy or Chrome-style, uses `CraClient`; DevTools does not. Matching
-lives in `Sources/CraCEF/CraContentBlocker.h` (lock-free: an immutable set behind an atomic
-pointer, plus an atomic switch), the API is `+[CraCEFRuntime setContentBlockingEnabled:]`,
+Main-frame navigations and downloads always load; subframes (ad iframes) can be blocked. Every Weft
+tab, popup and Little Window, Alloy or Chrome-style, uses `WeftClient`; DevTools does not. Matching
+lives in `Sources/WeftCEF/WeftContentBlocker.h` (lock-free: an immutable set behind an atomic
+pointer, plus an atomic switch), the API is `+[WeftCEFRuntime setContentBlockingEnabled:]`,
 `setBlockedDomains:`, `loadBlockedDomainsFromFile:completion:`, `shouldBlockRequestURL:onPageURL:`.
 
 The list is `resources/blocklist/domains.txt` (22,510 domains, copied into
@@ -2021,18 +2021,18 @@ search results) or cosmetic ad slots; requests from service workers and extensio
 - [O] No `trackSwipeEvent` use: Dia reads raw scroll events. It imports `SwiftUI.Spring(duration:bounce:)` and
   `Spring.update(value:velocity:target:deltaTime:)`; the one sampler found passes `bounce: 0`, but its callers are
   physics code (atan2, pendulum), so the paging spring's own duration was not recovered.
-- [I] Cra copies the structure: `SidebarRootView` pages every space side by side, `MainWindowController` locks the
+- [I] Weft copies the structure: `SidebarRootView` pages every space side by side, `MainWindowController` locks the
   axis after 6 pt, tracks 1:1 with a 0.5 x rubber band past the ends, ticks `.alignment` haptics per page, and
   settles with `interpolatingSpring(duration: 0.4, bounce: 0, initialVelocity:)` seeded from the last 80 ms of
   deltas (flick > 0.8 pages/s or past half a page changes space). `PagedSpaceBackground` mixes the two spaces'
   gradients by progress. 0.4 s is a design choice, not a Dia measurement.
 - [O] Window buttons: Dia's `Window.PlatformWindow` overrides only key/main bookkeeping, `styleMask` (pass-through)
-  and `_usesCustomDrawing` (returns NO); no active-appearance override. Cra keeps its buttons coloured while
+  and `_usesCustomDrawing` (returns NO); no active-appearance override. Weft keeps its buttons coloured while
   inactive by overriding AppKit's private `_hasActiveAppearanceForStandardWindowButton:` (checked on a test window).
 
 ## Arc Settings window (Arc 1.172.2 build 90755, 11 and 12 Nov 2026)
 
-First measurement of Arc's own Settings window (GitHub #372); until then Cra's was Dia's (next section). Arc ▸ Settings… opened
+First measurement of Arc's own Settings window (GitHub #372); until then Weft's was Dia's (next section). Arc ▸ Settings… opened
 through the menu with Accessibility, tabs switched with `AXPress`, 1728 × 1117 pt display, dark and light. Frames, strings and
 fonts from the accessibility tree (fonts through `AXAttributedStringForRange`), window captures with `screencapture -l` (size
 checked: 2736 × 2600 px for 684 × 650 pt), colours from the PNG's raw bytes (Display P3), motion from ScreenCaptureKit
@@ -2063,7 +2063,7 @@ from the binary (static strings, metadata and its key table; nothing run), marke
   `(222, 126, 133)` / `(255, 161, 164)`. The window follows the system appearance.
 - [O] Motion: opening is the standard AppKit scale-in (first frame already 98.8 % of the size, full after 5 frames ≈ 100 ms, opacity
   steady), closing 3 frames (scale to ≈ 89 %, opacity 89 → 44 → 10 → 4 %); **a tab switch is instant** (one frame changes, no fade,
-  no resize); a sheet opens in ≈ 240 ms with the window behind it darkening and closes in ≈ 210 ms. Cra's window has the same
+  no resize); a sheet opens in ≈ 240 ms with the window behind it darkening and closes in ≈ 210 ms. Weft's window has the same
   opening, closing and instant switch.
 - [O] **General**: "Automatically update my Arc" ⓘ, "Warn before quitting" (card), "Previews" with Previews Settings… and "Manage your
   default search engine, Auto-Archive, and downloads in Profile Settings." with Profile Settings… (card). Previews Settings… is a 422 pt
@@ -2076,11 +2076,11 @@ from the binary (static strings, metadata and its key table; nothing run), marke
   (per profile, titles through Tidy Tab Titles), left out: `notion.so/samlauthcallback`, `…/externalintegrationauthcallback`,
   `…/googlepopupcallback`, `…/oauth2callback`, `figma.com/files/recent`. Empty lines "Recent Linear projects and issues appear
   here.", "Recent Notion docs appear here.", "Recent Figma files appear here.", "Recent Confluence pages appear here."; the ＋ opens
-  linear.app/new, notion.so/new, figma.com/new, confluence.new. The card itself wasn't seen (no accounts); Cra's (CraCore
+  linear.app/new, notion.so/new, figma.com/new, confluence.new. The card itself wasn't seen (no accounts); Weft's (WeftCore
   RecentPagesPreview) lists favicon, title and age in the Gmail card's style, on favorites and pinned tabs.
   Notion Calendar has no fetcher of its own in the binary (only `calendar.notion.so`/`.com` and `…/event/create`): its card is
-  the Google Calendar preview. Outlook's empty mail line shares Gmail's string. Cra reads Outlook without Arc's Graph sign-in:
-  CraCore OutlookPreview borrows the sign-in headers of a hidden Outlook page's own `/owa/service.svc` requests (FindItem,
+  the Google Calendar preview. Outlook's empty mail line shares Gmail's string. Weft reads Outlook without Arc's Graph sign-in:
+  WeftCore OutlookPreview borrows the sign-in headers of a hidden Outlook page's own `/owa/service.svc` requests (FindItem,
   GetCalendarView).
 - [O] **Profiles**: a line on profiles, a list on the left ("Your Profiles", "Default — 5 Spaces", + − and rename under it, 205 pt wide)
   and the chosen profile's cards on the right: Search engine, Manage search (Search Settings…), Include search engine suggestions ·
@@ -2110,8 +2110,8 @@ from the binary (static strings, metadata and its key table; nothing run), marke
   listener cancels ⌘M, ⌘H, ⌘Q and ⌃⌘F and writes what it saw into its title; keys posted to Arc's pid with CGEvent): ⌘M never reached the
   page and minimized the Little Arc window, not the main window; ⌘Q never reached it and Arc quit. ⌃⌘F reached the page, which kept it:
   nothing went full screen. ⌘H wasn't measured. Chrome reserves Quit always and Full Screen only in full screen
-  (`BrowserCommandController::IsReservedCommandOrKey`). Cra runs Quit, Hide, Hide Others and Minimize before the page, and Full Screen
-  only to leave it, unless the user gave the keys a shortcut of Cra's (GitHub #480, PR #485).
+  (`BrowserCommandController::IsReservedCommandOrKey`). Weft runs Quit, Hide, Hide Others and Minimize before the page, and Full Screen
+  only to leave it, unless the user gave the keys a shortcut of Weft's (GitHub #480, PR #485).
 - [O] **Icon**: a radio list of the alternate icons (64 pt picture, 14 pt name, "CURRENT ICON" under the chosen one, rows 81 pt): The
   Original Arc, Candy Arc by Dmitry Novikov, Hologram, Neon, Fluted Glass, Schoolbook, Colorful. [binary] They unlock by inviting
   friends ("Refer %d friend(s) to unlock"); a remote flag opens them all.
@@ -2120,9 +2120,9 @@ from the binary (static strings, metadata and its key table; nothing run), marke
   Toolbar is enabled", "Enable Shared Quotes when highlighting text." · "Enable Picture in Picture when you leave a video tab", "Allow
   websites to get your theme data", "Enable Boosts on websites you visit" — then More Settings… (`arc://settings`), Reset Translated-site
   Prompts (`resetTranslateSettings`) and Export Data (a Markdown file of every Space and tab, "Arc Data Export.md").
-- [O] **Account**: the user's card, "Account" with the email, "Sync Sidebar", "Gift Arc to a Friend". Cra has no account; its sync is the
+- [O] **Account**: the user's card, "Account" with the email, "Sync Sidebar", "Gift Arc to a Friend". Weft has no account; its sync is the
   first tab.
-- Cra's window is Arc's since GitHub #372; Tabs, Privacy, Extensions, Plugins and Performance, which Arc has no tab for, are Cra's own:
+- Weft's window is Arc's since GitHub #372; Tabs, Privacy, Extensions, Plugins and Performance, which Arc has no tab for, are Weft's own:
   Privacy and Extensions after Advanced, the rest inside General, Extensions and Advanced.
 
 ## Dia Settings window (Dia 1.54.2, 25 Oct 2026)
@@ -2185,9 +2185,9 @@ Dark mode only; light mode was not observed.
   Reconnect, "Request an App". Defaults seen in ~/Library/Preferences/company.thebrowser.dia:
   nativeAdBlockEnabled, tabReorderingHapticsDisabled, shouldWarnBeforeQuitting,
   autoCleanInactiveTabsEnabled, windowRestorationSetting, shouldShareUsageData.
-- Cra: `Sources/Cra/UI/Settings/` reproduces the window (NSSplitViewController + unified toolbar
+- Weft: `Sources/Weft/UI/Settings/` reproduces the window (NSSplitViewController + unified toolbar
   with `.sidebarTrackingSeparator`, SwiftUI panes) with panes General, Tabs, Privacy,
-  Extensions, Shortcuts, Advanced; Account, Profiles, Skills and Apps have no Cra counterpart.
+  Extensions, Shortcuts, Advanced; Account, Profiles, Skills and Apps have no Weft counterpart.
   New settings: `hapticFeedbackOnReorder`, `warnBeforeQuitting` (NSAlert in
   `applicationShouldTerminate`, skipped on engine relaunch), `autoArchiveEnabled`.
 - [U] Light-mode colours, the popup option lists, the Shortcuts details pane, hover states
@@ -2195,7 +2195,7 @@ Dark mode only; light mode was not observed.
 - [O] Dia 1.55.1 (9 Nov 2026, AX + 2x window capture, PR #269): the sidebar is now an inset rounded panel
   (x 8…204, 8 from the top) in a 778×600 window. AX rows are still 196×28 (the panel's width); the selected
   fill is 10 pt inside the panel on both sides (x 18…194), 28 tall, corner ≈7, (0,141,255) sRGB; glyph 20×20
-  at +20 from the row, label at +49 (cap height 10 ≈ 14 pt). Cra keeps the full-height sidebar and maps
+  at +20 from the row, label at +49 (cap height 10 ≈ 14 pt). Weft keeps the full-height sidebar and maps
   the same relationship onto it: the fill 10 pt inside the sidebar, the glyph 10 pt into the fill.
 
 ## Sidebar header with the toolbar hidden (Arc 1.170, 26 Oct 2026)
@@ -2227,7 +2227,7 @@ the arm64 slice. [O] = observed, [I] = inferred.
 
 ## Dia personalization tab-layout picker (Dia 1.54.2, 26 Oct 2026, static)
 
-- [O] Strings: title "Make it yours" (Cra's), subtitle "Pick the theme color and layout that feel right for you.",
+- [O] Strings: title "Make it yours" (Weft's), subtitle "Pick the theme color and layout that feel right for you.",
   section "Choose how you would like to view your tabs:", plus a classic-layout title and qualifier (short
   literals inlined in code, not recovered). Views: `Onboarding.PersonalizationView`, `PersonalizationContentView`,
   `PersonalizationColorButton`, `PersonalizationTabLayoutButton`.
@@ -2239,7 +2239,7 @@ the arm64 slice. [O] = observed, [I] = inferred.
   pane x 70…220, y 10…170 (white / #1F1F1F). The top-of-window variant has a 19 pt tab strip at black 10%.
 - [O] The art panel swaps whole screenshots per colour and layout: `RebrandPersonalization<Colour>Sidebar|TopBar`
   (448×544) in BoostBrowser_Unboxing.bundle.
-- Cra draws its own tiles to these measurements (no Dia artwork): the first sidebar row or a strip across the
+- Weft draws its own tiles to these measurements (no Dia artwork): the first sidebar row or a strip across the
   page marks where the address bar sits.
 
 ## Software updates (Arc 1.170, 26 Oct 2026, static + one live check)
@@ -2280,16 +2280,16 @@ the arm64 slice. [O] = observed, [I] = inferred.
   detected" and "… one of the web contents reported unsaved work". Little Arc windows are restored only after an
   auto-update restart. Settings: "Automatically update my Arc" (`automaticallyUpdateArc`) with "Learn more about
   auto-updating". [U] the flag values (remote).
-- Cra: `Services/SoftwareUpdater.swift` (Sparkle 2.10 from vendor/sparkle, same Info.plist keys, feed
+- Weft: `Services/SoftwareUpdater.swift` (Sparkle 2.10 from vendor/sparkle, same Info.plist keys, feed
   github.com/VictorKildahl/cra/releases/latest/download/appcast.xml written by scripts/appcast.sh), the updater window
   (`UI/Updates/UpdaterWindow.swift`, pixel-matched to the capture above), sidebar banners (`UI/Updates/UpdateBanner.swift`,
-  Arc's copy, Cra's card style since Arc's was not captured), Cra menu ▸ Check for Updates… after the import item,
-  Settings ▸ Advanced ▸ "Automatically update Cra". The automatic restart waits for 10 min in the background with
+  Arc's copy, Weft's card style since Arc's was not captured), Weft menu ▸ Check for Updates… after the import item,
+  Settings ▸ Advanced ▸ "Automatically update Weft". The automatic restart waits for 10 min in the background with
   2 min without input, or 30 min without input, and holds off for downloads, sheets, Little Windows, Picture in
-  Picture, the import and any power assertion Cra holds (Chromium's media wake locks); the relaunch doesn't take focus.
-  Verified with local appcasts (renamed CraUpd test bundle, LSEnvironment for the relaunch): background download →
-  banner → idle restart, auto-download off → "New Cra Version Available" → Download → Install and Relaunch, and the
-  "Cra Updated!" banner after each, all ad-hoc signed.
+  Picture, the import and any power assertion Weft holds (Chromium's media wake locks); the relaunch doesn't take focus.
+  Verified with local appcasts (renamed WeftUpd test bundle, LSEnvironment for the relaunch): background download →
+  banner → idle restart, auto-download off → "New Weft Version Available" → Download → Install and Relaunch, and the
+  "Weft Updated!" banner after each, all ad-hoc signed.
 
 ## Air Traffic Control (Arc 1.170, 26 Oct 2026, live via AX + window captures)
 
@@ -2334,26 +2334,26 @@ the arm64 slice. [O] = observed, [I] = inferred.
     editor shows that destination blank. The payload only picks a profile.
 - [U] what several conditions in one rule mean (any vs all; the UI never creates them), the ⓘ help article URL
   (built at run time, `featuresForLinkRouting`), the empty-list state.
-- Cra: `Packages/CraCore/Sources/CraCore/LinkRouting.swift` (Arc's matching above, checked against every observed case; first match wins; the
+- Weft: `Packages/WeftCore/Sources/WeftCore/LinkRouting.swift` (Arc's matching above, checked against every observed case; first match wins; the
   Google Meet route is seeded once), `AppSettings.linkRoutes` / `defaultLinkDestination` (the Little Window checkbox is a view of the
   default; old `openExternalLinksInLittleWindow` values migrate), `AppDelegate.openExternalURL`, Settings ▸ Tabs ▸
   Links ▸ "Air Traffic Control…" (`UI/Settings/AirTrafficControlView.swift`, Arc's geometry within 1 pt, 440 tall to
-  fit Cra's Settings window, the window's own background instead of Arc's navy). The Arc import brings the routes
+  fit Weft's Settings window, the window's own background instead of Arc's navy). The Arc import brings the routes
   and default along, matching spaces by title. Compare: docs/screenshots/compare-air-traffic-control.png.
   Past Arc (#258): a Little Window destination can name a space, `littleWindow(space:)`, picked in a second popup
   under "Little Window"; the page loads in that space's profile and "Open in" / ⌘O names it. Saved as
-  `{"littleWindow": {"space": "<id>"}}` (`{}` without one, as before), which older Cra reads as a plain Little
+  `{"littleWindow": {"space": "<id>"}}` (`{}` without one, as before), which older Weft reads as a plain Little
   Window. An imported `littleArc(space(id))` keeps its space.
 - [O, Arc 1.173.1, reporter of #421 via AppleScript] A URL typed in ⌘T goes through the routes too: a `meet.google.com`
   or `youtube.com` route to Personal, typed from Homelab, switched the window to Personal with the tab there. A typed
   URL that matches nothing stays in the space in use (the Little Arc default does not apply). Not checked: ⌘L on an
-  open tab, the sidebar address pill, a typed URL whose first match is a Little Arc route. Cra
+  open tab, the sidebar address pill, a typed URL whose first match is a Little Arc route. Weft
   (`AppSettings.space(forTypedURL:)`, `MainWindowController.handleCommit`) routes the ⌘T new-tab case only, and only
   to a space; scenario `command-bar-route`.
-- Cra, past Arc (#868): a link a page opens in a new tab goes through the routes too, also through redirects: until
+- Weft, past Arc (#868): a link a page opens in a new tab goes through the routes too, also through redirects: until
   the new tab's first page has loaded, and for 2 s after it so a client redirect (google.com/url?q=…, `<meta
   refresh>`, `location.replace`) still counts, an address matching a route to a space moves the tab there once
-  (`LinkRedirectRouting` in CraCore; scenarios `link-route`, `link-redirect-route`). A navigation inside a tab that
+  (`LinkRedirectRouting` in WeftCore; scenarios `link-route`, `link-redirect-route`). A navigation inside a tab that
   is already open stays in that tab and space, as in Arc.
 
 ## Extension popups and extension windows (Arc 1.170, 26 Oct 2026, static)
@@ -2371,9 +2371,9 @@ Arc's popup this time, so geometry is not measured.
   unlock window, and its live Space membership, were not measured. `ADKApplication.didCreateNewBrowser:`
   (`0x1004bc9b4`) wraps the browser and passes it to a Swift delegate through an indirect call.
   Read again in the review of #351: the stub's selector reference resolves to `setCollectionBehavior:`, and the
-  shared path at `0x1002c7290`–`0x1002c72c8` ORs `0x100`, ANDs out `0x80` and ORs `0x2`, in that order. Cra does
-  the three only for a window that opens over a full-screen Cra: Chromium never takes a `.fullScreenAuxiliary`
-  window full screen (`gfx::SetNSWindowCanFullscreen` returns early), so over a windowed Cra the window stays
+  shared path at `0x1002c7290`–`0x1002c72c8` ORs `0x100`, ANDs out `0x80` and ORs `0x2`, in that order. Weft does
+  the three only for a window that opens over a full-screen Weft: Chromium never takes a `.fullScreenAuxiliary`
+  window full screen (`gfx::SetNSWindowCanFullscreen` returns early), so over a windowed Weft the window stays
   as Chrome made it (scenario `extension-popup-own-fullscreen`).
 - [O] ArcCore's browser delegate hands the toolbar popup to the Swift shell as web contents:
   `browser:didOpenExtensionPopup:webContents:`, `browser:didResizeExtensionPopup:size:`,
@@ -2392,24 +2392,24 @@ Arc's popup this time, so geometry is not measured.
 - [O] Arc ships a list of password-manager extension IDs (`PasswordManagerExtensionID`: 1Password, its beta and
   nightly builds, Bitwarden, Dashlane, LastPass, iCloud Passwords, Keeper, RoboForm, NordPass), plus a hard-coded
   `chrome-extension://pejdijmoenmkgeppbflobdenhhabjlaj/page_popup.html?popupWindow=1` ([I] iCloud Passwords).
-- Cra (Chromium side, observed with a probe extension and the DevTools port):
-  - CEF creates every `CefBrowserView` browser as `TYPE_POPUP` (trusted). To extensions every Cra tab therefore
+- Weft (Chromium side, observed with a probe extension and the DevTools port):
+  - CEF creates every `CefBrowserView` browser as `TYPE_POPUP` (trusted). To extensions every Weft tab therefore
     sits in a `"popup"` window (`windows.getAll()` returns only popups), and `chrome.action.openPopup()` fails with
     "Browser window has no toolbar." (`PopupBrowserSupportsWindowFeature(kFeatureToolbar)` is false). 1Password
     calls `openPopup()` from its inline menu and checks `windows.getCurrent().type === "popup"`; its
-    `windows.onCreated` handler treats every new Cra tab as a sign-in popup from the previous tab.
+    `windows.onCreated` handler treats every new Weft tab as a sign-in popup from the previous tab.
     `scripts/cef-patches/extensions-normal-windows.patch` reports `IsViewsHosted()` browsers as `"normal"` and lets
     them open popups (needs a CEF build; not in the CEF 154 codecs1 build).
-  - `windows.create({type: "popup"})` used to become a Cra tab (StrayBrowserClient). Chrome gives tabbed windows
+  - `windows.create({type: "popup"})` used to become a Weft tab (StrayBrowserClient). Chrome gives tabbed windows
     `NSWindowStyleMaskFullSizeContentView` (BrowserNativeWidgetMac::PopulateCreateWindowParams) and popups a plain
-    titled window, so Cra now keeps the latter as Chrome's own window (`+[CraCEFRuntime isExtensionWindow:]`, ⌘W
+    titled window, so Weft now keeps the latter as Chrome's own window (`+[WeftCEFRuntime isExtensionWindow:]`, ⌘W
     closes it). The window does not exist yet in OnAfterCreated (GetWindowHandle is nil); it does by OnBeforeBrowse.
-  - Popups Cra did not open itself (shortcut, `openPopup()`) are found through `Target.setDiscoverTargets`: the
+  - Popups Weft did not open itself (shortcut, `openPopup()`) are found through `Target.setDiscoverTargets`: the
     target is created as `"other"` with no URL and gets the popup URL in `targetInfoChanged`; Chrome creates the
     bubble window hidden before that, so placement looks for a newly *visible* borderless window. Without this the
     popup hangs off Chrome's hidden toolbar (x ≈ 174 pt from the left).
   - [U] Not reproduced from Arc: the popup window's chrome (shadow, corner radius, drag handle) and where it reopens
-    after being dragged; Cra still uses Chrome's bubble.
+    after being dragged; Weft still uses Chrome's bubble.
 
 ## Site Control Center and pinned extensions (Arc 1.170, 26 Oct 2026, live via AX + captures)
 
@@ -2419,7 +2419,7 @@ Arc's popup this time, so geometry is not measured.
   edge, centred 53 and 21), the sliders 4 pt before them (89) and the pins on from there (125, 161); an unfocused
   or empty pane keeps only the close, centred 21; the developer bar has Extensions Menu, pinned extensions, Split
   View Menu as 28 pt boxes edge to edge (centred 103, 75, 47, 19 with two pins), 16.5 pt after Inspect Element.
-  Cra matches all three (toolbar-pinned-extensions scenario).
+  Weft matches all three (toolbar-pinned-extensions scenario).
 - [O] The toolbar's sliders button is "Site Control Center" (32×28 at the bar's right end, after the pinned extension
   icons at a 36 pt pitch; `SiteControlCenterView` in ARC_SiteControlCenter). It opens an `AXPopover` 262 wide whose
   content column is 236 wide, inset 13; the popover's top sits 4 pt above the bar's bottom edge.
@@ -2437,9 +2437,9 @@ Arc's popup this time, so geometry is not measured.
   closes the popover and opens the ringed extension's popup (one press and let go: the first pinned extension's).
   Ring: 2 pt in the accent colour (#FAEEC2 in a cream theme, the pin badge's), centred on the tile's edge; the tile's
   fill is unchanged. Past the last tile: no ring was visible, and a later tap opened an extension popup while ⌘ was
-  still held; not pinned down (Cra goes round to the first). Release notes: 2022 "Hold CMD and tap E to cycle through
-  your extensions", 2023 "Hold CMD and hit E to toggle through and open pinned extensions". Cra: `ExtensionPicker`
-  (CraCore), GitHub #709.
+  still held; not pinned down (Weft goes round to the first). Release notes: 2022 "Hold CMD and tap E to cycle through
+  your extensions", 2023 "Hold CMD and hit E to toggle through and open pinned extensions". Weft: `ExtensionPicker`
+  (WeftCore), GitHub #709.
 - [O] Pinning: each tile carries a 14 pt `pin.fill` badge at (+37, +21) from its top-left. Pinned tiles always show
   it (#F0F1FE, AX "Unpin"); an unpinned tile shows it on hover only (#7F7E85, AX "Pin"). The badge glyph is the
   popover's background colour.
@@ -2453,24 +2453,24 @@ Arc's popup this time, so geometry is not measured.
   within 3.5 s), 1Password's button closes Detailed SEO's popup and opens nothing (one plain click opens it), and
   Split View Menu opens no menu (it does on a plain click). The developer bar's Extensions Menu did act on that
   click (popup closed and the Site Control Center opened); its Detailed SEO tile then did nothing on the first
-  click. Cra: `FirstClick` (CraCore), GitHub #87. [U] Back/reload/URL: Arc's popup covered them.
-- Cra: `UI/SiteControlCenter.swift` (same geometry; Cra's popover lands at Arc's exact screen coordinates), the
+  click. Weft: `FirstClick` (WeftCore), GitHub #87. [U] Back/reload/URL: Arc's popup covered them.
+- Weft: `UI/SiteControlCenter.swift` (same geometry; Weft's popover lands at Arc's exact screen coordinates), the
   second action is Copy URL (no Boosts), Capture = visible page, Capture full page = DevTools
   `Page.captureScreenshot` with `captureBeyondViewport`; Clear Cookies = `Storage.clearDataForOrigin`, Clear Cache =
   `Network.clearBrowserCache`, both reload. Pins live in `pinned-extensions.json`; when that file does not exist yet
-  Cra takes Arc's (then Dia's, then Chrome's) `extensions.pinned_extensions`. The popup frame is
+  Weft takes Arc's (then Dia's, then Chrome's) `extensions.pinned_extensions`. The popup frame is
   `UI/Windows/ExtensionPopupWindow.swift` (Chrome's bubble as a child; the frame never becomes key, since Chrome
-  closes popups that lose focus, so its traffic lights are drawn by Cra).
-- [U] Arc's "disabled" subtitle wording for Picture-in-Picture (Cra says "Disabled"); the Secure pill's click action.
+  closes popups that lose focus, so its traffic lights are drawn by Weft).
+- [U] Arc's "disabled" subtitle wording for Picture-in-Picture (Weft says "Disabled"); the Secure pill's click action.
 - Popup size (Arc inherits Chrome's rule): the popup page's own size, at least 25×25 and at most 800×600, following
-  the page as it changes. When Cra has no page to hang Chrome's real popup on (no tab open, no DevTools pipe) it used
+  the page as it changes. When Weft has no page to hang Chrome's real popup on (no tab open, no DevTools pipe) it used
   to load the popup page into a 1000×700 Little Window; it now uses `ExtensionPageWindow` (same frame, the page's
   max-content width and its height at that width, re-measured every 250 ms, closes when it loses focus).
-- Chrome-style page windows that Cra re-parents keep Chrome's `BridgedContentView` at y −22 (where the title bar ended):
+- Chrome-style page windows that Weft re-parents keep Chrome's `BridgedContentView` at y −22 (where the title bar ended):
   the page is drawn 22 pt low and its bottom cut off unless the content view is reset to the full window frame
   (MainWindowController.fillContentView did this for tabs; Little Windows and the popup window now do too).
 
-## Downloads and Chrome's download bubble (Arc 1.170, 27 Oct 2026, static strings + Cra test)
+## Downloads and Chrome's download bubble (Arc 1.170, 27 Oct 2026, static strings + Weft test)
 
 - Arc never shows Chromium's download UI. Downloads go through ADK (`ADK.ContextDownloadDelegate`,
   `ArcBrowserContextDownloadsDelegate`, `ADKClient/DownloadManager.swift`) into Arc's own views:
@@ -2478,41 +2478,41 @@ Arc's popup this time, so geometry is not measured.
   `DownloadsContentView`, filter by profile), Little Arc's `LittleBrowserDownloadsTrayViewController`, plus Tidy
   Downloads renaming (`DownloadRenamedToastContentView`). Arc's Chromium profile sets no `download_bubble.*` pref:
   Chrome's toolbar UI simply isn't there.
-- Cra (CEF Chrome style) handles every download itself (OnBeforeDownload returns true), but Chrome's bubble still
+- Weft (CEF Chrome style) handles every download itself (OnBeforeDownload returns true), but Chrome's bubble still
   popped up when a download finished: a window titled "Recent Download History" (320×120 for one item), invisible
-  with no toolbar to anchor to, which swallowed the next click on the page. Cra turns it off the way Chrome's
+  with no toolbar to anchor to, which swallowed the next click on the page. Weft turns it off the way Chrome's
   "Show downloads when they're done" setting does: `download_bubble.partial_view_enabled` = false on the global and
-  incognito request contexts (CraCEF.mm HideDownloadBubble). Verified in a test instance: no bubble window, the first
+  incognito request contexts (WeftCEF.mm HideDownloadBubble). Verified in a test instance: no bubble window, the first
   click after a download reaches the page.
 - Arc has no download toast. A running download, a failed one ("Failed to Download") and paused or cancelled ones are
-  rows in its downloads list, with a speed ("e.g. 3 MB/s"); finished ones read "54 seconds ago". Cra's bottom-right
+  rows in its downloads list, with a speed ("e.g. 3 MB/s"); finished ones read "54 seconds ago". Weft's bottom-right
   download cards (its only other toast design) are gone (2 Nov 2026, #85 follow-up): the hover list shows running,
   failed and cancelled downloads too (DownloadHistory.live, DownloadRow). [U] Arc's exact wording and icon for a
-  running or failed row (Cra: "81.3 MB of 104.9 MB — 30.1 MB/s", the file type's icon) — to capture live.
+  running or failed row (Weft: "81.3 MB of 104.9 MB — 30.1 MB/s", the file type's icon) — to capture live.
 - Acting on a download (Arc 1.172.1, 9 Nov 2026, #272; strings of 15 bytes or fewer decoded from the mov/movk
   immediates of `otool -tV`):
   - "Download Context Menu" (ContextMenus): `Open %@`, `Copy %@`, Show in Finder, separator, Cancel Download,
     separator, Hide from Arc, Move to Trash. %@ is the file's kind from ARCFoundationBase's URL+DownloadDestination,
     tested in order with UTType.conforms: Image, Disk Image, PDF, Movie, Audio, Zip Archive, Archive; with no match
-    it is the file's extension as it is (`URL.pathExtension`, "Open txt"). Cra: CraCore `DownloadMenu`, the tray and
-    Library ▸ Downloads share it (DownloadRowMenu); "Hide from Cra". Which items each state gets was not read; Cra
+    it is the file's extension as it is (`URL.pathExtension`, "Open txt"). Weft: WeftCore `DownloadMenu`, the tray and
+    Library ▸ Downloads share it (DownloadRowMenu); "Hide from Weft". Which items each state gets was not read; Weft
     gives finished files the first and third groups, running ones Show in Finder and Cancel Download.
-  - Paused rows read "Paused" ("Subtitle copy for a paused download"); no item pauses one. Cra adds Pause Download /
-    Resume Download beside Cancel Download (CEF's CefDownloadItemCallback, kept per id in CraCEF.mm).
+  - Paused rows read "Paused" ("Subtitle copy for a paused download"); no item pauses one. Weft adds Pause Download /
+    Resume Download beside Cancel Download (CEF's CefDownloadItemCallback, kept per id in WeftCEF.mm).
   - Quitting while downloads run (`applicationShouldTerminate`): "Downloads in progress", "There are downloads in
     progress. Closing the application will cancel them.", buttons "Close " + the app's name and "Keep browsing".
-    Cra: `QuitPrompt` asks it instead of "Quit Cra?", and before Install and Relaunch.
+    Weft: `QuitPrompt` asks it instead of "Quit Weft?", and before Install and Relaunch.
   - The automatic update restart waits for downloads ("Auto update was cancelled because in progress download was
-    detected."); Cra has done so since 0.1.x (`autoUpdateBlocker`).
+    detected."); Weft has done so since 0.1.x (`autoUpdateBlocker`).
   - `DownloadProgressBadge` (BaseHomeComponents): fields progress, colorPalette, reduceMotion, progressRingOpacity,
     overallOpacity, overallScale, completionScale, completionOpacity, iconName, iconSize; the track colour asset is
     DownloadProgressBarBackground. A ring with an icon, a completion mark that scales in, the whole badge scaling and
-    fading. [U] Where Arc draws it and its sizes: Cra puts a 16 pt one on the download bin's corner
+    fading. [U] Where Arc draws it and its sizes: Weft puts a 16 pt one on the download bin's corner
     (DownloadProgressBadgeView) and keeps the bin up while downloads run — to compare live.
 - Chrome's download-started animation (DownloadBubbleStartedAnimationViews, Chromium 156.0.8078.48): a views popup
   parented to the page, `accept_events = false`, 2 × kIconBackgroundRadius 32 = 64×64 pt, 500 ms, flying to the hidden
   toolbar's download button. Only reduced motion turns it off (CEF_CTBT_DOWNLOAD is deprecated: downloads became a
-  pinned toolbar action). Cra orders that window out as it appears (ChromeDownloadAnimation, a 2 s watch after each
+  pinned toolbar action). Weft orders that window out as it appears (ChromeDownloadAnimation, a 2 s watch after each
   new download); verified: every sighting of the 64×64 window was off screen.
 
 ### Arc's download animation (DownloadsUI.DownloadToLibrary, live, 60 fps app-only ScreenCaptureKit captures)
@@ -2534,7 +2534,7 @@ iconOffsetXAnimator, iconBounceAnimator, lazy g / vx0 / vy0 / projectileMotionDu
   the background, white when it is key. It leaves 30 s after the glyph lands (appeared 8.47 s, faded 39.37-39.53 s
   in a 60 fps capture), fading over 0.15 s, the same with Arc in front or behind.
 - With Tidy Downloads on, Arc also shows a "Download renamed to:" card above the bin (see "Tidy Downloads").
-- Cra: DownloadFlight (overlay panel, Core Animation keyframes sampled from the same projectile) and DownloadBin in
+- Weft: DownloadFlight (overlay panel, Core Animation keyframes sampled from the same projectile) and DownloadBin in
   SpaceDock. Verified side by side with fixed-source test builds.
 - Tidy Downloads card (only with Arc Max's renaming): see "Tidy Downloads" below (built 4 Nov 2026).
 
@@ -2543,13 +2543,13 @@ iconOffsetXAnimator, iconBounceAnimator, lazy g / vx0 / vy0 / projectileMotionDu
 - Rows for the recent downloads still on disk, oldest at the top, the newest ending 2 pt below the list viewport
   (just above the dock). Rows 56 pt apart: 40 pt thumbnail (Quick Look, 6 pt corners) at x 8, the file name at
   x 61 in 14 pt white 82 %, "54 seconds ago" (RelativeDateTimeFormatter, full) in 12 pt white 50 %. Four rows were
-  observed with four downloads available; the maximum is unknown (Cra shows five).
+  observed with four downloads available; the maximum is unknown (Weft shows five).
 - The tab list behind is hidden from 3 pt above the first row and fades back in linearly over the 170 pt above it.
 - Opens 0.2 s into the hover: rows fade in and rise 5 pt in ~0.12 s, bottom row first, ~25 ms apart; the fade comes
   in over ~0.18 s. Closes ~0.07 s after the pointer leaves: rows gone within ~0.05 s (bottom first), the fade
   out over ~0.13 s. Arc's own "View Library ⇧⌘L" tooltip shows meanwhile (beside the button, see "Space dock
   tooltip").
-- Cra: DownloadsTray / DownloadsTrayMask (sidebar), DownloadHistory (downloads.json). The mask must be a single
+- Weft: DownloadsTray / DownloadsTrayMask (sidebar), DownloadHistory (downloads.json). The mask must be a single
   GeometryReader gradient: fixed-height layers in it raised the sidebar's minimum height and the window grew.
 
 ## Tab switcher (Arc 1.170, 27 Oct 2026, live: 100 fps region recordings + 1× stills)
@@ -2562,14 +2562,14 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
   JYSK space's top four plus one more JYSK tab, skipping a newer one in another space). The current tab is card 0.
 - **A tab opened in the background** (⌘-click) is card 1 at once: ⌃Tab goes to it and a second tap comes back
   ([O live] contributor, PR #394, 12 Nov 2026). Arc's StorableSidebar.json agrees that `timeLastActiveAt` is set when
-  a tab is created: tabs there carry it equal to `createdAt` to the microsecond. Cra stamps a tab opened with
+  a tab is created: tabs there carry it equal to `createdAt` to the microsecond. Weft stamps a tab opened with
   `select: false` when it opens and keeps the window's current tab first (`SidebarStore.recentTabs`), scenario
   `tab-switcher-background-tab`.
 - **A split is one card** ([O live] Arc 1.172, 18 Nov 2026, 2× capture of a Blank Window with Delta, Gamma and an
   Alpha | Beta split; issue #554). The switcher lists sidebar items: StorableSidebar.json gives a split its own
   `timeLastActiveAt`. The thumbnail's rectangle becomes a frame filled #161616 (selected or not), each pane's own
   thumbnail inside it 4 pt from its edges and 4 pt apart, as wide as the pane's share (146 + 145 px for 50/50),
-  corners ≈ 4.5. The row under it has only each pane's favicon, centred under its pane: no titles. Cra:
+  corners ≈ 4.5. The row under it has only each pane's favicon, centred under its pane: no titles. Weft:
   `RecentTabOrder.cards`, `SwitcherSplitLayout`; a split pane's thumbnail is taken in its place's shape
   (`BrowserManager.snapshotAspect`); scenario `tab-switcher-split`.
 - **Keys:** ⌃Tab opens on card 1 and moves on; ⇧Tab, ← and → move too. All of them wrap at both ends. Releasing ⌃
@@ -2585,9 +2585,9 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
 - **Colours (dark):** panel #1C1B1A, 1 px outer line #030303, 1 px inner line #504F4F (white 23%). Empty thumbnail
   #1C1C1C. Missing favicon: a rounded square, white 14%. Selected card: the space's semantic `hover` colour
   (JYSK dark: extended sRGB 0.360/0.392/1.019 at α 0.48, measured 58/61/136 over the panel). In Arc's data both
-  spaces' dark `hover` sit at OKLab L ≈ 0.60 in the theme's hue near sRGB's maximum chroma; Cra derives it that way
-  from the theme accent. Light appearance not observed (the Mac runs dark); Cra's light colours are a guess.
-- **Cra test (CraTK, pid-targeted keys):** geometry, borders, text and favicon position match Arc's captures to the
+  spaces' dark `hover` sit at OKLab L ≈ 0.60 in the theme's hue near sRGB's maximum chroma; Weft derives it that way
+  from the theme accent. Light appearance not observed (the Mac runs dark); Weft's light colours are a guess.
+- **Weft test (WeftTK, pid-targeted keys):** geometry, borders, text and favicon position match Arc's captures to the
   pixel. Thumbnails come from `Page.captureScreenshot` of the visible viewport (Chromium draws nothing for hidden
   pages), taken 1 s after a tab shows or finishes loading and again for the current tab when the switcher opens.
 
@@ -2617,12 +2617,12 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
 - [O live, 120 Hz] The dock tip shows ~0.6 s after the pointer stops (0.62–0.65 s in two recordings), sooner
   than a control's 1.6 s. Moving along the icons replaces it in place in one frame. The cell's hover fill fades
   in over ~0.2 s.
-- Cra: `ArcTooltipController.tones` (AppDelegate: the window's focused space → CraCore `TooltipTones`, nil and
+- Weft: `ArcTooltipController.tones` (AppDelegate: the window's focused space → WeftCore `TooltipTones`, nil and
   Little Arc's navy elsewhere); `SpaceTheme.shadedDark` rebuilds Arc's shade from the theme colour (10 % luminance
   at the colour's own P3 hue and saturation, "The space's primary palette"); `SpaceCellView` gives the name, the profile and
   `space<N>`'s keys; `ProfilePill` / `ProfileAvatarView` (the smiley redrawn as a path, fitted to the image's
   pixels at RMS 1.7/255). Compared side by side with Arc in both themes: widths within 1 px at 2x, tones
-  within ~5/255 where Arc's shade stays in the sRGB gamut. The dock's timer is 0.55 s: with a real pointer Cra's
+  within ~5/255 where Arc's shade stays in the sRGB gamut. The dock's timer is 0.55 s: with a real pointer Weft's
   tip reached the screen 0.69 s after the last move at 0.6. The dock enters the new cell before leaving the
   others, so the tip is replaced in place either way (it used to fade one out while the next popped in, moving
   right). Not done: the cell's hover-fill fade.
@@ -2650,13 +2650,13 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
   hover at 0.48 over it, shortcuts subtitle, disabled (121,120,129); titles 13 pt semibold white 51 pt in,
   shortcuts end 21 pt from the edge. Timings (static, disassembly): open 0.1 s scale from 0.95 + 0.05 s fade,
   close 0.07 s, curve (0.215, 0.61, 0.355, 1). The + (14×14, 2 pt arms) turns 45° into × with ≈13 % overshoot,
-  settled ≈0.18 s. Glyphs for Space, Tab, Split and Boost are Arc's own PDFs; Cra uses the nearest SF Symbols.
-  Cra: SidebarCreationMenu, CraCore ArcMenuTones.
+  settled ≈0.18 s. Glyphs for Space, Tab, Split and Boost are Arc's own PDFs; Weft uses the nearest SF Symbols.
+  Weft: SidebarCreationMenu, WeftCore ArcMenuTones.
 - [O live, 26 Nov 2026, Arc 1.174.2 offline copy, #822] The + menu follows the Mac's appearance, not only the space: the same
   light gold space opened it dark in Dark mode and light in Light mode (the copy run with -NSRequiresAquaSystemAppearance YES).
   Light: fill light.backgroundExtra (254,253,253), separators light.hover (226,220,198), shortcuts light.subtitle, titles and
   glyphs black, disabled rows ARC_ArcMenu.bundle's MenuDisabledText light value (171,171,171) (dark (121,120,129)).
-  Cra: ArcMenuTones(theme:dark:) from SystemAppearance, scenario plus-menu-appearance.
+  Weft: ArcMenuTones(theme:dark:) from SystemAppearance, scenario plus-menu-appearance.
 - [S, 27 Nov 2026, Arc 1.174.3, #822 follow-up] The other menus follow the appearance too. ARC_Capture.bundle's Assets.car
   (`assetutil --info`) gives every capture-menu colour a light and a dark value: Background white / (18,15,46), TextColor
   black / white 90 %, TextFieldBackground black / white 7 %, SeeMoreEaselTextColor black / white 45 %, ButtonText black 30 %
@@ -2664,25 +2664,25 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
   17 Nov "dark whatever the theme" ran in Dark mode only, as the + menu's had. Back and Forward's history menu
   (BackForwardListMenuManager) and the narrow header's ••• are ArcMenu too (the ••• measured the + menu's own dark fill and
   hover on both spaces), so they take the light palette in Light mode. Not measured live in Light mode.
-  Cra: CraCore CaptureMenuTones, SidebarMoreMenu.tones(theme:dark:), ArcMenuTones for the history menu; scenario
+  Weft: WeftCore CaptureMenuTones, SidebarMoreMenu.tones(theme:dark:), ArcMenuTones for the history menu; scenario
   arc-menus-appearance.
 - [O capture, Victor's screenshot] pressed cell: 34×32, ~6 pt circular corners, fill 39,33,51 over 21,14,34, i.e. white
   at ~7.8%.
 - [U] Arc's hover fill could not be recorded (live pointer runs were cut short while Victor was at the Mac); the pressed
   value is used for hover too, and the light-theme fill (black 5%) is a guess. Arc's drag image follows the pointer
-  freely (system drag session); Cra keeps the dragged icon on the dock's row.
-- Cra: `SpaceDock` draws 34×32 contiguous cells in SwiftUI; an AppKit view over the strip (`SpaceDockMouse`) takes
+  freely (system drag session); Weft keeps the dragged icon on the dock's row.
+- Weft: `SpaceDock` draws 34×32 contiguous cells in SwiftUI; an AppKit view over the strip (`SpaceDockMouse`) takes
   the mouse like Arc's item view: `mouseDownCanMoveWindow` false (a press there never moves the window), hover from
   its own tracking area, click on mouse-up inside the pressed cell, horizontal drag reorders (neighbours slide a cell
   aside, the icon settles, then `moveSpace`), right-click menu via `menu(for:)`. 0.1.13 used a SwiftUI
-  `DragGesture(minimumDistance: 0)` per cell plus a `CraWindow` press guard instead; that dropped every other click
+  `DragGesture(minimumDistance: 0)` per cell plus a `WeftWindow` press guard instead; that dropped every other click
   (the window got the press, the gesture never began), so spaces needed a double click. Verified on a renamed test
   bundle with real HID clicks: five clicks in a row each switch, a shaky click switches, a release off the cell
   doesn't, a reorder is saved, the window never moves from the strip, and a drag on empty sidebar background does.
 
 ## Library (Arc 1.170, 27 Oct 2026, AX tree + window captures + 60 fps app-only recording + Swift metadata)
 
-GitHub issue #3: Cra's Library was a separate window, so a click elsewhere sent it behind the browser, and the
+GitHub issue #3: Weft's Library was a separate window, so a click elsewhere sent it behind the browser, and the
 Library button's hover list (downloads) and its click (the archive) showed different things.
 
 - [O static] Arc's Library is window state, not a window: `Browser/Windows/Store/WindowState+Library.swift`, pages in
@@ -2709,12 +2709,12 @@ Library button's hover list (downloads) and its click (the archive) showed diffe
 - [O live AX, Arc 1.172, 10 Nov 2026, #302] The Library is 417 pt whatever the tab sidebar's width: offline Arc
   with `sidebarWidth` 200 and 450 in StorableWindows.json, Library opened by AXPress on the sidebar's Home
   button; both read sidebar group 417, search field x 164 w 235, list scroll area x 124 w 281. So at 450 the
-  Library is narrower than the tab list. Cra had added 70 pt to the user's width (`LibraryWidth` now).
+  Library is narrower than the tab list. Weft had added 70 pt to the user's width (`LibraryWidth` now).
 - [O] Arc's narrowest window is 926 pt (split pane bars, 4 Nov), so the page always keeps at least 509 pt beside
-  the 417 pt Library and Arc never has to shrink it. Cra's window goes down to 640 pt: below 926 its Library gives
+  the 417 pt Library and Arc never has to shrink it. Weft's window goes down to 640 pt: below 926 its Library gives
   way so the page keeps 509, down to 320 pt (a 207 pt list), and follows the window while it resizes (franvz9, #302).
-- [U] Whether Arc lets the Library's edge be dragged (not tried; Cra keeps it fixed). The open animation's exact curve.
-- Cra: `LibraryView` in the sidebar (Downloads and Archived Tabs; Cra has no Media, Easels, Spaces or Boosts pages),
+- [U] Whether Arc lets the Library's edge be dragged (not tried; Weft keeps it fixed). The open animation's exact curve.
+- Weft: `LibraryView` in the sidebar (Downloads and Archived Tabs; Weft has no Media, Easels, Spaces or Boosts pages),
   `SidebarUIState.libraryPage` per window, `MainWindowController.showLibrary/closeLibrary`. The Library button and
   ⇧⌘L toggle it on the last page, ⇧⌘J opens Downloads, "View Archive" opens Archived Tabs, Esc and the back arrow
   leave. Opening it from a hidden sidebar shows the sidebar until it closes. Unlike Arc's quick slide-and-fade, the
@@ -2734,14 +2734,14 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
   "BlurredBackground" colour asset.
 - [U] not observed live (two Arc windows need keyboard focus): the blur radius, whether text sits on the
   placeholder, and exactly when the untargeted reparent fires.
-- Cra: both windows keep the tab selected (SidebarStore no longer clears the other window's selection). The window
+- Weft: both windows keep the tab selected (SidebarStore no longer clears the other window's selection). The window
   in use holds the page; another window that has the tab open shows a blurred copy of its last snapshot
   (`PaneCardView.elsewhereSnapshot`, the tab switcher's thumbnail) and takes the page back when it becomes key or
   main. Windows restored at launch leave the page to the window in use, else the first one. Verified on a renamed
   test bundle with two windows on the same tab: page and blur swap each time the other window becomes main.
 
 ### Folder icon picker (7 Nov 2026, user-supplied Arc captures)
-- Cra addition (X request, 27 Nov): a double-click on a folder's name renames it as the space header's does
+- Weft addition (X request, 27 Nov): a double-click on a folder's name renames it as the space header's does
   (ToggleRowClick): the second click puts the folder back open or closed. Clicks on the glyph only toggle.
 - [O] A regular folder's context menu has Change Icon… before Rename…. Its popover points to the
   folder glyph and shows the title Icon, a trash button, and 24 glyphs in three rows of eight.
@@ -2749,15 +2749,15 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
 - [O] Row order: star, bookmark, heart, lightning, triangle, asterisk, bell, lightbulb;
   chat, people, tools, egg, circle, moon, planet, leaf;
   cloud, paw, cutlery, airplane, music, video, code, skull.
-- Cra: a 272 × 144 pt transient popover, 31 pt cell pitch, using the space picker's existing
+- Weft: a 272 × 144 pt transient popover, 31 pt cell pitch, using the space picker's existing
   spacing. These dimensions are inferred from the supplied captures. Picking or removing a glyph
   saves `SidebarItem.folderSymbol` and closes the popover; `folderIcon` keeps the color as before.
-  The symbol is a key of its own so `folderIcon` stays a string: Cra 0.1.35 fails the whole
+  The symbol is a key of its own so `folderIcon` stays a string: Weft 0.1.35 fails the whole
   sidebar.json on any other type there and starts with an empty sidebar (checked 8 Nov 2026).
   Symbols use the existing `FolderEmblem` renderer, including its front-panel transform and tint;
   GitHub and GitLab live folders keep their source marks. The glyphs are Ionicons, also present in Arc's
   `ARCClients_Icons.bundle/Contents/Resources/ionicons.ttf`; SF Symbols have different silhouettes.
-  Cra bundles that Ionicons font in `resources/fonts/Ionicons.ttf` (264,432 bytes, SHA-256
+  Weft bundles that Ionicons font in `resources/fonts/Ionicons.ttf` (264,432 bytes, SHA-256
   `97087b7a242d8a246ee02c556da9ee0a904e04004b203ff91c4013294604709a`). Its MIT license ships in
   `resources/licenses/Ionicons.txt`. CoreText loads the bundled font directly, without system registration.
   All 24 symbols use a 16 pt font, centered by the attributed string's measured size inside a 16 × 16 pt
@@ -2772,7 +2772,7 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
   field offset stored in `0x104642d80`. The layout routine (`0x101674994`) uses that same offset at
   `0x101674f80`, computes `min(front.bounds.width, front.bounds.height) - 2.5` at `0x101674fc0`–
   `0x101674fe8`, centers the square, and calls `setFrame:` at `0x101675004` (selector in `0x104548cc8`).
-  This is 9.5 × 9.5 pt for the 16 × 12 pt front panel, including live folder images. Cra applies
+  This is 9.5 × 9.5 pt for the 16 × 12 pt front panel, including live folder images. Weft applies
   the same formula in `FolderGlyphView.layoutEmblem`; an explicit relative size still overrides it.
 - [O static, installed Arc, ARM64] The custom layer is `ARCUI.TintableImageLayer` (descriptor
   `0x103d52f60`), with `image`, a lazy `maskLayer`, and `tintColor`. Its image update
@@ -2796,16 +2796,16 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
 - [O asset + runtime, 8 Nov 2026] `ARCClients_BaseAssets.bundle` contains `GithubFavicon`, sourced
   from `github-black.svg` / `github-white.svg`, with 32 px and 64 px renditions plus preserved vector
   data. Loading it with `Bundle.image(forResource:)` reports a 32 × 32 pt image; the getter above
-  returns a 32 × 32 px CGImage with nil context. Cra's live folder SVG marks now use that 32 pt
-  source canvas; their menu copies stay at 16 pt. Cra keeps the Octicons contour (MIT) on that
+  returns a 32 × 32 px CGImage with nil context. Weft's live folder SVG marks now use that 32 pt
+  source canvas; their menu copies stay at 16 pt. Weft keeps the Octicons contour (MIT) on that
   canvas rather than copy Arc's SVG, which comes with no license. The GitLab canvas follows the same size.
-- Cra uses the same alpha-mask and background-color composition for template emblems, keeping
+- Weft uses the same alpha-mask and background-color composition for template emblems, keeping
   the exact centered square from the formula above. It obtains the CGImage using the image's own
   size, with nil context and hints, then fits it through Core Animation. Color changes, display-size
   changes, backing-scale changes and opening reuse the source; changing the image replaces it.
   This shared path handles all picker symbols and GitHub/GitLab live folder marks. Original-color
   emblems use the image directly with `resizeAspect`. All manually created folder layers and masks
-  follow the backing scale. The earlier intermediate 32 px source was a Cra-specific choice and
+  follow the backing scale. The earlier intermediate 32 px source was a Weft-specific choice and
   has been removed. Final visual parity still requires checking in the running app.
 
 ### Favorites grid columns and Peek (Arc 1.170, 29 Oct 2026, issue #12)
@@ -2817,14 +2817,14 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
   the most columns up to 4 keeping a tile ≥ 47 pt (3 at 200, 2 at 140, 1 at 100); then the fewest columns
   that need no more rows: 1 → one full-width tile, 2 → halves, 3 → thirds, 5 → 3 + 2, 6 → 3 × 2, 7 → 4 + 3,
   9 → 3 × 3; 4 at 200 → 2 × 2. A short last row keeps the tile width, left-aligned. Tile x is rounded to the
-  half point (84.75 → 85, 254.25 → 254.5); widths are not. Cra (`FavoritesGridView.columns(forWidth:)`)
+  half point (84.75 → 85, 254.25 → 254.5); widths are not. Weft (`FavoritesGridView.columns(forWidth:)`)
   matches all 41 measured cases exactly.
 - [O static] Peek is a Little Arc presented modally (`littleWindowViewController`, `presentModally`,
   `modalState`, `peekedModalControlsAlternateOrderEnabled`). Links ▸ "Open a Peek window when clicking on links to
   other sites" (note: "This only affects Favorites and Pinned tabs"; key `modalEnabled`) and "Open a Peek window
   when clicking on links with Shift held" (`shiftClickModalEntryPointEnabled`); "Exit the current context. Such
   as closing a Peek window"; "Undo prompt for re-opening a closed Peek". Not seen live (needs a real click).
-- Cra: a Little Window docked over the page area (6 %/5 % inset), a 25 % black shade over the browser window
+- Weft: a Little Window docked over the page area (6 %/5 % inset), a 25 % black shade over the browser window
   that closes it on click, Escape the page didn't use closes it (one the page keeps asks first, #520), "Open in
   <space>" makes it a tab. Same site =
   registrable domain (`SiteKey`). Verified on a test bundle with a CDP click in a favorite: Peek opened, the tab
@@ -2846,7 +2846,7 @@ click, then AX), 120 fps region recordings.
 - [O live] A favorite's menu: Copy Link, Share ›, Change Icon…, Rename…, Mute, Edit Pinned Page ›, Open in Split View
   (Add Split View while open), Duplicate, Move to › Profile › ✓Default / Work, (Close Tab ⌘W while open), Remove
   Favorite. Remove Favorite deletes it: not in any space's pinned or Today list, not in StorableArchive.
-- Cra (`FavoritesSharing`, `SidebarDocument.profileFavorites`): with the setting on, each profile has a list
+- Weft (`FavoritesSharing`, `SidebarDocument.profileFavorites`): with the setting on, each profile has a list
   (container kind `.favorites(spaceID: sharedFavoritesSpaceID)`) that its spaces point at and that outlives them;
   a favorite loads in its list's profile; turning it on merges the spaces' own favorites into their profile's list
   (a page twice once), off gives each space its own copy. Tile menu: Remove Favorite, Move to › Profile.
@@ -2863,12 +2863,12 @@ click, then AX), 120 fps region recordings.
   Released over Maps' slot: News, Docs, Maps, Music.
 - [O live] A Today tab dragged over the tiles opens a slot at once and the grid relays out for five (3 + 2, a second
   row, the header moves down). Released over the second slot: News, Today P, Docs, Maps, Music.
-- Cra: `FavoritesGridView` is the drop target (the tiles no longer are), `FavoritesLayout.slot(at:)` /
+- Weft: `FavoritesGridView` is the drop target (the tiles no longer are), `FavoritesLayout.slot(at:)` /
   `slot(ofTile:opening:)` place the open slot, `SidebarStore.addToFavorites(_:in:at:)` inserts a tab there. The
   same drags on a test copy give the same orders and frames.
 
 ### Splits in Favorites (Arc 1.171, 31 Oct 2026, Swift metadata + offline Arc)
-Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need them pinned at the top".
+Request from a Weft user (DM, 31 Oct): "the split tabs being pinned, I also need them pinned at the top".
 - [O static] A top-apps item can be a split: `AppTray…ViewState.AppItem { childItems: OrderedDictionary<id,
   ChildItem { defaultIconType, highFidelityIconMatchingURL }>, layoutOrientation: horizontal|vertical, isSelected,
   isHighlighted, … }`, drawn by `AppTrayItemViewAppKit` with one `AppTrayChildItemView` per pane (own isHovered /
@@ -2879,7 +2879,7 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   cut by a 2 pt gap (4 px at 2x) along the split's axis — side by side, or stacked for a vertical split. Outer
   corners stay rounded, the cut's corners are square. Hover darkens the whole tile, not one cell. Clicking a cell
   opens the split; the open split's tile is ONE selected tile with no cut (uniform 240/239/232 on a light theme).
-- Cra: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
+- Weft: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
   `FavoriteTileModel.cells` + `FavoriteTileMetrics.cut` (an even-odd mask, dropped while the split is open), a
   click opens the split on the pressed pane, the tooltip names the hovered pane, the menu is the split row's with
   "Remove from Favorites" first. Not seen in Arc: the open split's icons (offline Arc had no favicons).
@@ -2911,13 +2911,13 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   (white ~85 %) and age 11 pt (white ~55 %) from x 36. Always dark, whatever the space theme: a blur that lets
   ~12 % of the backdrop through (23/23/23 over a dark page, 45/44/36 over a light yellow one) — a page icon
   under it did not show through.
-- Cra: `UI/Sidebar/FolderPreview.swift` (a child panel, since pages are CEF child windows; hudWindow dark +
+- Weft: `UI/Sidebar/FolderPreview.swift` (a child panel, since pages are CEF child windows; hudWindow dark +
   rgb 17 @ 77 % over it), hooked from `SpaceListView.hoverAt`, Settings ▸ Tabs "Preview a folder’s tabs when
   hovering over it" (`AppSettings.folderPreviews`), a floating sidebar stays out while it is up, and
-  `cra://debug?folderPreview=<folder id>` opens it for screenshots. Text widths, baselines, hairline and
-  magnifier match Arc's to the pixel at 2x. Left as Cra's choice: typing or arrowing keeps it open after the
+  `weft://debug?folderPreview=<folder id>` opens it for screenshots. Text widths, baselines, hairline and
+  magnifier match Arc's to the pixel at 2x. Left as Weft's choice: typing or arrowing keeps it open after the
   pointer leaves (not observed in Arc); picking a tab in a closed folder leaves the folder closed without
-  showing the tab under it (Arc keeps a closed folder's open tab visible; Cra's 29 Oct work on that isn't on main).
+  showing the tab under it (Arc keeps a closed folder's open tab visible; Weft's 29 Oct work on that isn't on main).
 
 ## Solid themes, list scroller, now playing, many spaces (Arc 1.171, 31 Oct 2026, offline Arc, issues #28 #30–#33)
 
@@ -2928,29 +2928,29 @@ Arc's menus are disabled while it is in the background: activate it by pid (`ope
 Theme palettes in a hand-built space can be borrowed; only the `background` style was measured.
 
 **Captures on the built-in display are Display P3.** A solid sRGB colour reads back P3-encoded (cyan #33B2CC →
-~#5BB0C9), so convert before comparing with sRGB colours; compare Cra and Arc through the same pipeline.
+~#5BB0C9), so convert before comparing with sRGB colours; compare Weft and Arc through the same pipeline.
 
 - [O] Solid colour (`blendedSingleColor`): flat, the same with `isVibrant` true or false and with light or dark
   `contentOverBackgroundAppearance`. Over solid white and black backdrops, nine colours, in sRGB: active =
   α·colour + (1 − α)·(66 + 0.52·backdrop), inactive = α·colour + (1 − α)·212 (flat), α = 0.19 + 0.55·intensity
-  (0.191 / 0.459 / 0.742 at 0 / 0.5 / 1), within 3/255. Cra (`SpaceTheme.solid`, `ShellView.solidBackdrop`: dim
+  (0.191 / 0.459 / 0.742 at 0 / 0.5 / 1), within 3/255. Weft (`SpaceTheme.solid`, `ShellView.solidBackdrop`: dim
   0.30, lift 0.26; inactive dim 1, lift 0.83) matches all 22 test spaces within 2/255 over both backdrops, except
   intensity 0 over white (19/255 light). A space with no `windowTheme` is Arc's default dark purple; the import
   uses Ink instead of the next preset.
 - [O] Sidebar backdrop through activation and fullscreen (2 Nov 2026, issue #83; Arc 1.171, 1x external display,
-  ~56 fps `screencapture -v` recordings, a probe app with Cra's layer next to NSVisualEffectView panels over a
+  ~56 fps `screencapture -v` recordings, a probe app with Weft's layer next to NSVisualEffectView panels over a
   6 pt stripe window). Arc's sidebar is an NSVisualEffectView (`behindWindowBlurView`). Its layer tree, dumped
   from a probe: inactive = no CABackdropLayer at all, an opaque fill; active windowed = a CABackdropLayer with
-  `allowsSubstituteColor` 1 (Cra's had 0); active fullscreen = the backdrop removed and a `CAChameleonLayer`
+  `allowsSubstituteColor` 1 (Weft's had 0); active fullscreen = the backdrop removed and a `CAChameleonLayer`
   "desktop tint" at opacity 1 in its place, with the same filters as the blur (hudWindow: sdrNormalize,
-  colorSaturate 1.6). In fullscreen there is nothing behind the window, so Cra's capture read black: black at
+  colorSaturate 1.6). In fullscreen there is nothing behind the window, so Weft's capture read black: black at
   intensity 1 sat at 17/17/17, NSVisualEffectView over the same wallpaper at 130/102/84, raw tint 186/156/135.
   Victor's light vibrant theme fullscreen, same display and wallpaper: Arc 207/169/112 (top) … 215/161/105,
-  Cra before 69/64/47 … 78/66/47, Cra with the tint 192/176/129 … 207/171/123 (Arc saturates the tint, Cra's
+  Weft before 69/64/47 … 78/66/47, Weft with the tint 192/176/129 … 207/171/123 (Arc saturates the tint, Weft's
   untinted blur path doesn't). A capture that isn't live (probe: `windowServerAware` off) shows the window behind
   sharp and legible; the same layer with `allowsSubstituteColor` draws a flat fill instead. Arc switches active ↔
-  inactive in one frame, no fade. Cra: `ShellView` allows the substitute colour and swaps in the desktop tint while
-  the window is fullscreen; `cra.log` notes each change ("sidebar backdrop: desktop tint, active"). Cra before the
+  inactive in one frame, no fade. Weft: `ShellView` allows the substitute colour and swaps in the desktop tint while
+  the window is fullscreen; `weft.log` notes each change ("sidebar backdrop: desktop tint, active"). Weft before the
   change kept a stale, hard-edged backdrop for seconds after launch and activation in 2 of 3 runs, the changed
   build in none of 3 (other sessions' windows moved between runs, so take that as a hint). Not seen here: the
   sharp sidebar on activation from Mission Control, Finder or a fullscreen Space (1x displays).
@@ -2960,18 +2960,18 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   (sdrNormalize, gaussianBlur 30, colorSaturate 1.6, `scale` 0.125, `substituteColor` nil: the window server picks
   the substitute) + fill + tone + the `CAChameleonLayer` at opacity 0.05; fullscreen = the backdrop REMOVED from
   the tree, the chameleon first at opacity 1 with `[sdrNormalize, colorSaturate 1.6]` and no blur. CAChameleonLayer
-  has no properties of its own. Cra's tint was bare (no filters) and its blur only hidden. On this Mac's SDR
+  has no properties of its own. Weft's tint was bare (no filters) and its blur only hidden. On this Mac's SDR
   displays a bare chameleon already resolves the wallpaper (194/166/146; with the filters 209/163/131) and a hidden
   blur beside it changes nothing, so the dark rest did not reproduce; the filters are the one difference left
-  against Arc's layer, and `sdrNormalize` is the EDR-display step. Cra now builds the tint with those filters and
+  against Arc's layer, and `sdrNormalize` is the EDR-display step. Weft now builds the tint with those filters and
   keeps only the layer it draws from in the tree, like AppKit (none while inactive, under the opaque fill).
   CloudDev (#F25E6B, 0.8) fullscreen, stills: 214/116/119 before, 217/114/117 after (Arc on #132's Mac 210/110/117).
   A Space swipe reads the inactive value until the app is active again, then steps in one frame, as AppKit's
   material does (`followsWindowActiveState`).
 - [O] Reduce Transparency (3 Nov 2026, issue #156, the reporter's 0.1.28 recordings next to Arc's, 60 fps). On the
   reporter's Mac Arc's sidebar never passes the backdrop: flat in every frame, windowed or fullscreen, active or not,
-  over a wallpaper Cra's blur shows plainly (white 0.8 space 218–222 grey; CloudDev #F25E6B 0.8 210/110/117 windowed
-  and fullscreen alike; hidden-sidebar panel 156/64/72). Cra in the same captures: blur active, 231/127/135 flat
+  over a wallpaper Weft's blur shows plainly (white 0.8 space 218–222 grey; CloudDev #F25E6B 0.8 210/110/117 windowed
+  and fullscreen alike; hidden-sidebar panel 156/64/72). Weft in the same captures: blur active, 231/127/135 flat
   inactive, 169/74/82 over the desktop tint in fullscreen, so every activation and every Space swipe stepped and Arc's
   never did. That is Accessibility ▸ Display ▸ Reduce transparency (or Increase contrast, which turns it on):
   NSVisualEffectView, dumped from a probe with `NSWorkspace.accessibilityDisplayShouldReduceTransparency` swapped to
@@ -2979,49 +2979,49 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   fill (hudWindow aqua 228 active / 240 inactive, dark 38 / 40; sidebar and underWindowBackground aqua 246 / 236, dark
   56 / 20). ArcCore also reads the setting itself (one ObjC helper at 0x457c2d4 in 1.171's arm64 slice). Solving
   α·colour + (1 − α)·F, α = solidAlpha(0.8) = 0.63, gives F ≈ 160 for Arc's pinned sidebar in both spaces (against
-  212 inactive), and ≈ 40 for its floating panel (the dark material's fill). Cra's own CABackdropLayer ignored the
-  setting. Cra now resolves the layer through `SidebarBackdrop` (CraCore): with Reduce transparency there is no
+  212 inactive), and ≈ 40 for its floating panel (the dark material's fill). Weft's own CABackdropLayer ignored the
+  setting. Weft now resolves the layer through `SidebarBackdrop` (WeftCore): with Reduce transparency there is no
   capture at all, solid themes rest at dim 1, lift 0.63 active or inactive (Arc's value doesn't move when its
-  fullscreen swipe lands, Cra's stepped from the inactive 212), light vibrant themes at their inactive look, and the floating sidebar drops its white lift so the
-  dark material's fill shows under the colour like Arc's panel (Cra pinned − floating 45/46/45, Arc 54/46/45); cra.log adds ", reduce transparency" and the diagnostics export names the setting.
+  fullscreen swipe lands, Weft's stepped from the inactive 212), light vibrant themes at their inactive look, and the floating sidebar drops its white lift so the
+  dark material's fill shows under the colour like Arc's panel (Weft pinned − floating 45/46/45, Arc 54/46/45); weft.log adds ", reduce transparency" and the diagnostics export names the setting.
 - [O] Activation and fullscreen with Reduce transparency off (4 Nov 2026, issue #156 on 0.1.29; built-in XDR display,
   120 fps ScreenCaptureKit samples; a probe window with a hudWindow NSVisualEffectView beside a copy of ShellView's
-  backdrop logic, logging both layer trees every 4 ms; an offline Arc 1.171; a Cra test copy with a solid #F25E6B 0.8
+  backdrop logic, logging both layer trees every 4 ms; an offline Arc 1.171; a Weft test copy with a solid #F25E6B 0.8
   space). AppKit's material follows its window, not the app: minimizing goes flat as the window resigns main/key, while
   the app is still active, and a restore from the Dock while another app is active keeps the opaque fill through the
-  genie until the window is main again, 0.41 s after `didBecomeActive`. Cra followed the app, so it re-inserted the live
+  genie until the window is main again, 0.41 s after `didBecomeActive`. Weft followed the app, so it re-inserted the live
   capture at activation, 0.43 s before the window had landed. That's a capture of a window still flying out of the Dock:
-  the reporter's matte (substitute colour) or sharp frames on restore. Cra now uses `SidebarBackdrop.windowActive`: app
+  the reporter's matte (substitute colour) or sharp frames on restore. Weft now uses `SidebarBackdrop.windowActive`: app
   active, not miniaturized, and the key or main window is this window or one of its child windows (page, DevTools).
   Measured after the change: Dock restore active at +0.46 s (before: +0.03 s), minimize flat at once, plain activations
   unchanged (one step at +0.03 s), the command bar's panel keeps the sidebar active. Not reproduced here: a dropout on
-  a plain activation (Arc, AppKit and Cra all switch in one frame, no matte or sharp frame). Fullscreen: AppKit swaps the
-  capture for the desktop tint at `willEnterFullScreen`, the same frame as Cra; Arc's sidebar jumps at the start of the
+  a plain activation (Arc, AppKit and Weft all switch in one frame, no matte or sharp frame). Fullscreen: AppKit swaps the
+  capture for the desktop tint at `willEnterFullScreen`, the same frame as Weft; Arc's sidebar jumps at the start of the
   zoom (16/12/31 → 41/33/50 on its default theme) and steps ~2 levels when the Space settles (45/30/43 → 43/30/45), and
-  Cra does the same (189/112/120 → 216/133/137 at the start, 220/124/123 → 218/124/126 at the end), so no fullscreen
+  Weft does the same (189/112/120 → 216/133/137 at the start, 220/124/123 → 218/124/126 at the end), so no fullscreen
   difference against Arc reproduced on this Mac.
 - [O] Space switches, Stage Manager and AppKit's capture settings (5 Nov 2026, issue #156 on 0.1.30; built-in XDR
   display; a probe app with a hudWindow NSVisualEffectView logging every 4 ms and on each notification: app active,
   key, main, `NSWindow._hasActiveAppearance`, the view's `_shouldUseActiveAppearance` and its layer tree; ⌃← / ⌃→
   posted as HID events). A full screen window keeps its active appearance when its Space slides away: the app resigns
   active and the window loses key and main, but `_hasActiveAppearance` and the material stay active, the desktop tint
-  at opacity 1 throughout. So Arc's sidebar never leaves its active look on a ⌃← / ⌃→ round trip, while Cra's rule (app
+  at opacity 1 throughout. So Arc's sidebar never leaves its active look on a ⌃← / ⌃→ round trip, while Weft's rule (app
   active and key or main) went to the flat fill and came back at `didBecomeActive`, ~4 ms after the Space change, which
   is after the slide: the reporter's lighter frames, ~5 frames past the animation. Windowed, the material goes inactive
-  as the window resigns main, as before. AppKit tells its views through `-[NSView _windowChangedKeyState]`. Cra now asks
+  as the window resigns main, as before. AppKit tells its views through `-[NSView _windowChangedKeyState]`. Weft now asks
   a zero-size NSVisualEffectView that follows its window (`ActiveAppearanceProbe`) and ORs that answer into
-  `SidebarBackdrop.windowActive`. The rule's own half stays, because AppKit's answer doesn't count Cra's page windows.
+  `SidebarBackdrop.windowActive`. The rule's own half stays, because AppKit's answer doesn't count Weft's page windows.
   Layer dump of the windowed hudWindow material: `CABackdropLayer` scale 0.125, `windowServerAware`, group
   `NSCGSWindowBehindWindowCaptureBackdropGroup`, `allowsSubstituteColor` 1, `substituteColor` nil, filters
   `sdrNormalize`, `gaussianBlur` (radius 30, normalize edges), `colorSaturate` 1.6; then the fill (0.157 grey at 0.4),
   the tone (0.08 grey, lighten) and the `CAChameleonLayer` at 0.05. Inactive it drops only the capture, the fill and
   tone go opaque, and the chameleon stays in at 0.05. Side by side over a stripe window, AppKit's settings on a bare
-  layer blur like the material and Cra's full-scale 40 pt blur spread a 20 pt band about twice as wide and greyer. Cra
+  layer blur like the material and Weft's full-scale 40 pt blur spread a 20 pt band about twice as wide and greyer. Weft
   now builds the capture with AppKit's settings (an eighth of the pixels for the window server to rebuild when a window
   comes back, the dropout the reporter saw out of Stage Manager on an M1) and keeps the desktop tint in the tree at 0.05
   under the capture, at 1 in full screen, out only with Reduce transparency. Stage Manager itself was not tested here.
 - [O] Tab list scroller: AppKit overlay scroller (AXScrollBar, 17 pt track) shown while scrolling, then faded;
-  the knob is 4 pt wide, 3 pt in from the sidebar edge, white 49 % on a dark theme, no track. Cra:
+  the knob is 4 pt wide, 3 pt in from the sidebar edge, white 49 % on a dark theme, no track. Weft:
   `SidebarScroller`, 10 pt wide so it stays in the gutter right of the rows (knob on Arc's exact columns).
 - [O] Same list with "Show scroll bars: Always" (1 Nov 2026, Arc launched with `-AppleShowScrollBars Always`,
   issue #48): Arc follows the system (its binary reads `preferredScrollerStyle`, never sets a style; own
@@ -3030,7 +3030,7 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   for 415 of 716). Pixels: the knob is 5 pt wide, 3 pt in from the sidebar edge, 1 pt inside its knob rect at
   both ends, 134/132/141 over 14/10/28 (white 50 %, the same as AppKit's own dark legacy knob; its light one is
   black 50 %). The rows give up 8 pt (selected fill's right end 8 → 16 pt from the edge, outline 349 → 341 wide).
-  Cra: no forced overlay (it hid the knob: AppKit keeps an overlay knob at alpha 0 while the system prefers
+  Weft: no forced overlay (it hid the knob: AppKit keeps an overlay knob at alpha 0 while the system prefers
   legacy), `SidebarScroller` draws that knob in legacy style and `SpaceListView.rowsWidth` drops 8 pt.
 - [O] Playing tab row: `speaker.wave.3` between favicon and title (17.5 pt wide, 11.5 tall, title 8 pt after
   it), white ~60 % on a dark theme (the glyph tone, not the title's colour).
@@ -3053,8 +3053,8 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   session, which Chrome's global media controls offer only while `MediaSessionImpl::IsControllable()`: a media
   element over 5 s or of unknown length (`media::DurationToMediaContentType`, loop not counted), or a page media
   session with a playback state. A 1 s `new Audio().play()` ding or Web Audio alone is not. Not measured live (no
-  decompiler; whether Arc also drops a non-controllable active session is inferred from Chrome's rule). Cra:
-  "Cra.audible" carries IsControllable (audible-state.patch), `CraBrowser.hasUncontrollableSound`, scenario
+  decompiler; whether Arc also drops a non-controllable active session is inferred from Chrome's rule). Weft:
+  "Weft.audible" carries IsControllable (audible-state.patch), `WeftBrowser.hasUncontrollableSound`, scenario
   player-skips-dings.
 - [O] Now playing, live: a card appears for an audio tab once it is off screen (a video in Picture in Picture has
   none). Cards 8 pt in, bottom where the list ends (50 pt above the window bottom), 6 pt corners, filled with the
@@ -3072,7 +3072,7 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   Volume opens a drawer: the card grows 33 pt (bottom fixed) with a slider centred 16.25 pt from the bottom: 6 pt
   rounded track 8 pt in, filled = palette tintedLight (dark) / shadedDark (light), empty = white 10 % / black 18 %,
   knob 20 × 16 pt pill, #DBDBD9 (dark) / white with a soft shadow (light); the volume button stays lit; the glyph
-  shows 3 waves, 1 wave (seen at 27 % and 45 %), none at 0. Pause keeps the card (▶); ✕ removes it. Cra:
+  shows 3 waves, 1 wave (seen at 27 % and 45 %), none at 0. Pause keeps the card (▶); ✕ removes it. Weft:
   `NowPlaying` + `NowPlayingTrayView` (verified side by side in both schemes, glyph boxes within 1 px); controls
   run the page's media session handlers (captured by `PageScript`) or its media elements; volume sets the page's
   media volume. Not built: the recording card (mic/camera) and marquee titles.
@@ -3089,8 +3089,8 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   emoji in full colour, or an icon-less space its 8 pt dot at the open ink (0.5); the open space shrinks to a
   4 pt dot at the others' ink (0.25 light / 0.18 dark) until the pointer leaves. No hover fill (a dock with room
   keeps its fill). The swap takes ~0.2 s: cells slide, the hovered emoji grows in from small while the open
-  one fades to its dot. The usual tooltip (name + ⌘n) shows above. Cra: `SpaceDock.wide` / `isLit`, the cells
-  slide and cross-fade over 0.2 s (no grow), pinned by the space-dots-hover scenario. Cra: CraCore `SpaceDock` (widths, `mark`, `dotAlpha`), drawn by `SpaceCellView`; the Arc
+  one fades to its dot. The usual tooltip (name + ⌘n) shows above. Weft: `SpaceDock.wide` / `isLit`, the cells
+  slide and cross-fade over 0.2 s (no grow), pinned by the space-dots-hover scenario. Weft: WeftCore `SpaceDock` (widths, `mark`, `dotAlpha`), drawn by `SpaceCellView`; the Arc
   importer keeps an icon-less space icon-less (it used to get 🗂️). Pinned by the space-dots and solid-spaces
   scenarios.
 
@@ -3103,7 +3103,7 @@ converted to sRGB where noted:
 
 - Height 40 pt (80 px) against 32 for the normal bar; a 1 pt rule along the bottom, white ~10% over the fill.
 - Fill: not the page's theme-color. JYSK's bar is P3 62/67/202 = sRGB 61/67/210, which is Arc's semantic
-  dark `focus` colour (0.294, 0.329, 1.021, α 0.8075, from StorableSidebar.json) over black. Cra derives
+  dark `focus` colour (0.294, 0.329, 1.021, α 0.8075, from StorableSidebar.json) over black. Weft derives
   it from the accent (SpaceTheme.developerBarColor: OKLab L 0.552 at the sRGB chroma edge × 0.8075) and
   lands at 44/72/206 for JYSK: Arc's palette hues drift from the base colour's (+5.6° for JYSK, +1.6° for
   Victor), so one more space would be needed to model that.
@@ -3114,11 +3114,11 @@ converted to sRGB where noted:
 - Icon hover: a 28 × 28 pt rounded rect (radius ~5–6 pt), centred in the bar, white 8%. The URL has no hover.
 - Click on the URL: the full URL becomes editable in place (same monospaced text), all of it selected;
   selection P3 111/117/251 (foregroundSecondary at ~60%), text 226/227/254, and the whole bar lifts by a
-  white ~9% veil while editing. One Esc left it editing (it may only revert the text); Cra ends the edit.
-- Arc's developer bar also has buttons Cra doesn't: Capture, Screenshot | DevTools, Network, Inspect |
+  white ~9% veil while editing. One Esc left it editing (it may only revert the text); Weft ends the edit.
+- Arc's developer bar also has buttons Weft doesn't: Capture, Screenshot | DevTools, Network, Inspect |
   extensions … Split View, with dividers between the groups.
 
-DevTools in Cra: Chrome picks the frontend URL (DevToolsClient::OnBeforeBrowse never sees the first
+DevTools in Weft: Chrome picks the frontend URL (DevToolsClient::OnBeforeBrowse never sees the first
 navigation), so the dockable `can_dock=true` load now replaces it at the first OnLoadStart instead of
 after OnLoadEnd: open → page bounds 185–200 ms instead of 265–290 ms. A click inside DevTools makes its
 child window key; AppKit then spent the next toolbar click on making the main window key, so toolbar
@@ -3129,20 +3129,20 @@ buttons accept first mouse while a child window is key. Clicks after the page ha
 
 AX reads of Arc's windows, 1x window captures, and HID clicks while the Mac was idle:
 
-- [O] Normal bar address: `example.org/cra88/deep/path?q=1` showed host bright and path + query dim, but
+- [O] Normal bar address: `example.org/weft88/deep/path?q=1` showed host bright and path + query dim, but
   only because Victor's Arc has **Show Full URL** on (`toolbarShowFullURLsEnabledPreference = 1`; the
   reporter's screenshots, Arc's default, show `github.com` alone). The option is on the address's
   right-click menu as "Show Full URL" / "Hide Full URL" (ArcCore strings, with "Copy URL" and "Hide
-  Toolbar"). Cra: `AppSettings.toolbarShowsFullURL`, off; the Arc import takes Arc's preference.
+  Toolbar"). Weft: `AppSettings.toolbarShowsFullURL`, off; the Arc import takes Arc's preference.
 - [O] The link glyph before the address is a button of its own, "Copy Current URL", 24 x 24 pt; the
   address text starts 27 pt after the button's left edge (AX frames). Hovering the address lights a
   24 pt pill around the host only, 7 pt either side of the text, starting about 20 pt into the copy
   button's box (reporter's 2x capture: glyph 14 pt at 34-48 pt, pill 49.75-132.5 pt, text 56.5-126 pt;
-  pill 86/86/86 on a 65/65/65 bar). Cra's ToolbarURLButton draws the two fills itself and gives the
+  pill 86/86/86 on a 65/65/65 bar). Weft's ToolbarURLButton draws the two fills itself and gives the
   4 pt where they meet to the copy box.
 - [O] Clicks: empty bar space left or right of the address opens nothing (window keyed by a page click
   first, two runs, captures); the address opens the command bar; a click on the address while the bar
-  is open closes it and it stays closed; the next click opens it. Cra: PaneToolbarView only focuses its
+  is open closes it and it stays closed; the next click opens it. Weft: PaneToolbarView only focuses its
   pane on empty space; `DismissingClick` keeps the closing click from reopening the bar.
 - [O] Developer bar (AX descriptions, left to right): Site Settings (28 pt), `contentPanelTextField`
   from 40 pt to 7 pt before Copy Link (530 of 923 pt), Copy Link | Capture Window, Capture | Toggle
@@ -3151,7 +3151,7 @@ AX reads of Arc's windows, 1x window captures, and HID clicks while the Mac was 
   Console; Inspect, 7, rule, 8, Extensions. Glyphs: terminal, globe, crosshair.
 - [S] ArcCore names Chrome's commands (`DevTools_ToggleConsole`, `DevTools_InspectElement`,
   `enterInspectElementMode`, `showPanel`): Chrome's ToggleDevToolsWindow closes docked DevTools on
-  Console (only Inspect forces them open). Cra runs the same (DevToolsToggle.Command) and asks the
+  Console (only Inspect forces them open). Weft runs the same (DevToolsToggle.Command) and asks the
   frontend for the panel or the picker once it reports `loadCompleted`, as DevToolsWindow::DoAction does.
 - [O] Sidebar: a Today tab on a developer-mode host (example.com) shows the host under its title; one on
   another host (httpbin.org) shows nothing.
@@ -3168,7 +3168,7 @@ blurred again for a moment after each hover), while `screencapture` stills alway
 sets the two flags; recordings stay blurred in every frame. Over solid backdrops (Display P3 captures, same
 pipeline) light vibrant themes are unchanged, solid themes are unchanged over black and 7 levels darker over
 white, closer to Arc's formula: at #4F7CAC, intensity 0.5, Arc predicts 147/163/184 over white, 0.1.23 measured
-153/168/188, now 146/161/181. Cra's solid sidebar still darkens ~12 levels from top to bottom in both builds
+153/168/188, now 146/161/181. Weft's solid sidebar still darkens ~12 levels from top to bottom in both builds
 where Arc's is flat [U].
 
 ## The sidebar follows the active row (Arc 1.171, 1 Nov 2026, issue #47, offline Arc + AX row frames + 120 fps)
@@ -3191,7 +3191,7 @@ where Arc's is flat [U].
 - [O] A tab inside a closed folder is not revealed (the folder row doesn't stand in): Escape left the list alone.
 - [O] Motion (120 fps recording of ⌘T from the bottom, ~1000 pt): most of the way in the first frame, then
   steadily smaller steps, still after ~0.22 s; the New Tab row arrives already filled.
-- Cra: `SpaceListView.revealActiveRow` runs after every rebuild and scrolls when the active row's key changed
+- Weft: `SpaceListView.revealActiveRow` runs after every rebuild and scrolls when the active row's key changed
   (`activeRowKey`: the active New Tab row, else the selected tab's or split's row), with SidebarListMetrics'
   0.22 s snappy curve; `SidebarUIState.newTabPlaceholderActive` is set by `MainWindowController.openCommandBar`
   for a new-tab bar (not ⌘L, not an empty split pane) and cleared when the bar closes, before a commit selects
@@ -3207,13 +3207,13 @@ macOS in Dark, Victor's JYSK space, View ▸ Appearance ("Websites, Easels, and 
 |---|---|---|
 | Switching between loaded tabs | none: the next page's frame comes straight after | the page's colour |
 | New tab or Little Arc, a page Arc has never shown | #000000 | #FFFFFF |
-| A tab restored unloaded after relaunch (Cra's slept tab) | #000000 | the page's last colour, remembered across the relaunch |
+| A tab restored unloaded after relaunch (Weft's slept tab) | #000000 | the page's last colour, remembered across the relaunch |
 | Same, Appearance set to Light | #FFFFFF | (not measured) |
 
 So the fill follows the appearance websites get (black or white, not Chromium's #121212 canvas), and Arc
-remembers a tab's toolbar colour but not its page colour. Cra 0.1.23 showed #FFFFFF in the page area and the
-toolbar for both loading cases (169 frames at 120 fps on the test page). Cra now fills the CEF view and the
-pane card with the canvas (CraBrowser.pageCanvasColor), saves the toolbar colour on the tab (TabData.themeColor)
+remembers a tab's toolbar colour but not its page colour. Weft 0.1.23 showed #FFFFFF in the page area and the
+toolbar for both loading cases (169 frames at 120 fps on the test page). Weft now fills the CEF view and the
+pane card with the canvas (WeftBrowser.pageCanvasColor), saves the toolbar colour on the tab (TabData.themeColor)
 and seeds it into a woken or restored tab's runtime.
 
 CEF still draws the first page of a new renderer transparent (chromiumembedded/cef#3891): with a black
@@ -3221,32 +3221,32 @@ canvas, an unstyled page (no background, no color-scheme) showed black text on b
 (4 s with a slow image). The page now reports its background on every frame while it is parsed
 (kLoadingBackgroundProbe; frames wait for render-blocking stylesheets), so it turns white with its first paint.
 
-On Chrome's engine (23 Nov 2026, X report on the Arc-vs-Cra video: a Peek of GitHub flashed white for ~150 ms)
+On Chrome's engine (23 Nov 2026, X report on the Arc-vs-Weft video: a Peek of GitHub flashed white for ~150 ms)
 the page's own view covers that fill: until its renderer's first frame, Chromium's compositor draws the view's
 colour, white by default (BrowserCompositorMac), and Chrome's ContentsWebView set its theme's #3C3C3C only on the
-page active in Cra's never-shown Chrome window. The bridge now gives every page's main-frame view the canvas
-(`applyPageCanvasTo:`, at each new view and on View ▸ Appearance), and cra-hosted-pages.patch keeps
-ContentsWebView off Cra's pages. Sampled on screen at 60 fps (`cra://debug?pageColours=`, scenario
+page active in Weft's never-shown Chrome window. The bridge now gives every page's main-frame view the canvas
+(`applyPageCanvasTo:`, at each new view and on View ▸ Appearance), and weft-hosted-pages.patch keeps
+ContentsWebView off Weft's pages. Sampled on screen at 60 fps (`weft://debug?pageColours=`, scenario
 page-pre-frame-canvas, dark-late-paint.html): a Peek went 000000 → 4D4D4D for the 1.5 s hold → page; now
 000000 → page, as in Arc. An unstyled page still paints white once it draws.
 
 ### The toolbar on a tab switch (Arc 1.171, 2 Nov 2026, issue #84, app-only recordings at 100 fps)
 
 New tabs (⌘T + a file:// URL) in a fresh main window, macOS Dark, test pages with a 1 s busy-wait in `<head>`;
-Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND copy.
+Weft's runs switch tabs with `weft://debug?selectTab=` in a WEFT_TEST_BACKGROUND copy.
 
 - [O] A page Arc has never shown: bar #FDFDFD over a #000000 page until the page paints, and still white about
   16 frames after it. Then it cross-fades white → the page's colour in 14–16 frames, ease in and out. A page
   whose load is held open (an image that never answers) keeps the white bar after it has painted, theme-color
   or not.
 - [O] The colour it settles on was the page's background: `html{background:#203040}` with
-  `<meta name="theme-color" content="#602040">` gave a #203040 bar (#1C2E3E captured). Cra's probe still prefers
+  `<meta name="theme-color" content="#602040">` gave a #203040 bar (#1C2E3E captured). Weft's probe still prefers
   theme-color (one test page; not changed in #84).
 - [O] Little Arc's bar is the space's colour whatever the page (#1A0C20 in Victor's space on all four pages). In
-  1.174.3 it still ignores the page but follows macOS (Little Arc, above); Cra's takes the page's colour.
-- Cra 0.1.25 retargeted the pane card before `browsers.show` created the tab's page, so a restored, slept or
+  1.174.3 it still ignores the page but follows macOS (Little Arc, above); Weft's takes the page's colour.
+- Weft 0.1.25 retargeted the pane card before `browsers.show` created the tab's page, so a restored, slept or
   handed-over tab showed a white bar for 3–5 frames before its remembered colour (Arc: the remembered colour
-  at once), on tab and space switches alike. Now the bar takes ToolbarColor (CraCore): the page's report,
+  at once), on tab and space switches alike. Now the bar takes ToolbarColor (WeftCore): the page's report,
   else TabData.themeColor, else white, and fades to a new report over 0.18 s (14–15 frames).
 
 ## The empty card and the gradient's direction (Arc 1.174, 21 Nov 2026, issue #669, offline Arc)
@@ -3255,17 +3255,17 @@ Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND co
   4 pt left of it, at four heights. A window with tabs but none selected and a new window read the same.
 - [O] The card follows Arc's appearance (View ▸ Appearance), not the theme: on Light it is nearly white over every
   theme (a white veil of 0.69 drab, 0.73 red/teal, 0.80 pastel); on Dark it is the theme plus an even +17 to +22 on
-  each channel (pastel +18, red/teal +19–21, navy +22), an addition, not a blend. Cra's #483 values (0.65 light, 0.10
+  each channel (pastel +18, red/teal +19–21, navy +22), an addition, not a blend. Weft's #483 values (0.65 light, 0.10
   dark) were keyed on the theme's colours, so a light theme on a dark Mac got the white card.
-- Cra (#669): CardVeil.noTabCard picks by Arc's appearance (SpaceTheme.isLight: the space's Light/Dark, macOS on
+- Weft (#669): CardVeil.noTabCard picks by Arc's appearance (SpaceTheme.isLight: the space's Light/Dark, macOS on
   Auto): 0.65 on Light, and on Dark a white veil of 0.08 / (1 − the theme's lightness), 0.08 to 0.35, as near Arc's
-  even +20 as one blend gets (Cra's pastel card +14 to +23 over its sidebar; it was +25 to +42). Pinned by
+  even +20 as one blend gets (Weft's pastel card +14 to +23 over its sidebar; it was +25 to +42). Pinned by
   CardVeilTests.aWindowWithNoTabFollowsArcsAppearance and the empty-card-appearance scenario.
 - [O] The space gradient runs from the top left (first colour) toward the bottom right: over white, a
   red/teal theme's R channel falls across the window and down it, the bottom edge reaching the second colour by
   x ≈ 1200 of 1728 while the top edge is 0.68 of the way at the right end; the steps grow toward the end (0.11, 0.13,
   0.17, 0.21 per 400 pt along the top), so it is no linear sRGB ramp.
-- [O live, 22 Nov 2026, cra-22] The same fake home with the Victor space set to `blendedGradient` #D94F4F / #3FBFBF
+- [O live, 22 Nov 2026, weft-22] The same fake home with the Victor space set to `blendedGradient` #D94F4F / #3FBFBF
   (no overlay colours, intensity 0.8, no grain), captured over white with Window ▸ Move & Resize at 1728×1084
   (Fill), 927×1069 (Left and Right) and 927×531 (Top Left), plus #D94F4F / #E0C040 / #3F6FD0. Fitted per capture
   (P3 → sRGB, 7×7 means, the command bar, its shadow and the sunset banner masked out):
@@ -3278,11 +3278,11 @@ Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND co
     lies within ~60 pt of the corner can't be told from the colours).
   - The blend is Oklab: rms 1.2/255 against 1.5 for linear light and 3.0 for sRGB (which also needs end colours
     past 255). Red stays up longer and turns faster near the teal; green rises fast first.
-- Cra (#669): SpaceGradient (CraCore) holds the axis (45° from the top left, `reach` 0.76) and the Oklab blend;
+- Weft (#669): SpaceGradient (WeftCore) holds the axis (45° from the top left, `reach` 0.76) and the Oklab blend;
   the window's PagedGradientView, PaletteBackgroundView and SwiftUI's SpaceBackground draw nine Oklab samples
   between the theme's stops along it. A gradient layer blends perpendicular to its axis in unit space, so the end
   point is 2d·(w, h)/(w² + h²) of the frame (`unitEnd`); the axis divided by the frame ran at 68° on a 1728×1084
-  window. Same theme imported into Cra and captured the same way, each image's channels scaled to its own range:
+  window. Same theme imported into Weft and captured the same way, each image's channels scaled to its own range:
   1728×1084 rms 0.016–0.017 of the range from Arc's (max 0.067), was 0.28–0.32 (max 0.82) top to bottom; 927×531
   0.06–0.12, was 0.34–0.36. Pinned by SpaceGradientTests and the space-gradient-axis scenario.
 
@@ -3303,9 +3303,9 @@ Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND co
   pitch, the highlight 46 tall and inset 10, from 51 pt down; 10.5 pt under the last row (five rows: 307.5 pt);
   ~10 pt corners. Rows show titles only, 13 pt semibold ("The Browser Company", not "— youtube.com/…"); tab
   rows keep "Switch to Tab" and its arrow.
-- Cra (#663): CraCore `SidebarAddressPanel` holds the numbers; `CommandBarController.compact` lays the bar out
+- Weft (#663): WeftCore `SidebarAddressPanel` holds the numbers; `CommandBarController.compact` lays the bar out
   that way and MainWindowController hangs it from `SidebarView.addressFrameOnScreen`. #344's "Edit the address
-  in the sidebar" still edits in place, and ⌘L opens Cra's centred bar as Arc's does on an ordinary site.
+  in the sidebar" still edits in place, and ⌘L opens Weft's centred bar as Arc's does on an ordinary site.
 - [O live] Arc's ⌘L over the developer bar (Arc 1.174.1, 22 Nov 2026, 127.0.0.1, 2x full-screen captures): one panel
   covers the bar and drops across the page card, exactly the card's width (x 228–1718 in a 1728 pt window), its top on
   the bar's (y 43.5) with a 1 px dark outline and a light rim inside it. The field row is the bar's 40 pt: the bar's
@@ -3313,13 +3313,13 @@ Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND co
   width under it; then the full bar's rows (titles with their addresses), the first highlight 6 pt under the hairline,
   46 pt tall, inset 10, on a 50 pt pitch, and 11.5 pt under the last row: 303.5 pt for five rows. No ⓘ at the field's
   end. A long soft shadow over the page below (≈169/255 on white just under it, back to ≈218 50 pt down).
-- Cra (#663 follow-up, Victor 22 Nov 2026): ⌘L on a page that shows the developer bar opens that panel
-  (CraCore `DeveloperBarPanel`; CommandBarController.developer lays CommandBarView out over the bar, the bar's glyph
+- Weft (#663 follow-up, Victor 22 Nov 2026): ⌘L on a page that shows the developer bar opens that panel
+  (WeftCore `DeveloperBarPanel`; CommandBarController.developer lays CommandBarView out over the bar, the bar's glyph
   and monospaced 12 pt address where `PaneToolbarView.developerBarOnScreen` reports them). A click on the bar's
   address still edits it in place without suggestions (#42); Arc's click wasn't measured. Pinned by
   `DeveloperBarPanelTests` and the `developer-bar-command-l` scenario.
   Pinned by `SidebarAddressPanelTests` and the `sidebar-address-panel` scenario. Not measured: whether Arc's
-  panel grows while typing (Cra keeps the width it opened with).
+  panel grows while typing (Weft keeps the width it opened with).
 
 ## Sidebar toggle and the command bar's leading glyph (Arc 1.171, 1 Nov 2026, issue #50, live captures at 2x)
 
@@ -3330,8 +3330,8 @@ are disabled then).
 - [O] Sidebar toggle: the sidebar's title row always has it; the toolbar has one only while the sidebar is
   hidden, floating included (then both show). Windowed: lights 20/43/66, toggle glyph 84–102 (centre 93.25,
   y 23.75). Fullscreen (no lights): glyph 20–38.5 (centre 29.25). Floating panel: lights 25/48/71, toggle 98.25,
-  y 28.75 (the panel sits 5 pt in). Cra keeps the toggle 27 pt after its last light (its lights are 20/44/68)
-  and draws it at 20–38 in fullscreen; Cra's floating panel sits 8 pt in, so its header is 3 pt right of Arc's.
+  y 28.75 (the panel sits 5 pt in). Weft keeps the toggle 27 pt after its last light (its lights are 20/44/68)
+  and draws it at 20–38 in fullscreen; Weft's floating panel sits 8 pt in, so its header is 3 pt right of Arc's.
 - [O] Toolbar left group, sidebar shown: ← → ↻ centred 21/58/95 pt from the card edge (the sidebar is 347 pt wide in
   this capture). Sidebar hidden: toggle ← → ↻ at 31.25/68/105/142.25 from the window edge, card 10 pt in, so
   the first glyph is 21 pt from the card edge either way (the old "30 pt" figure was from the window edge).
@@ -3342,7 +3342,7 @@ are disabled then).
   history, x.com → X via completion, youtube.com typed → YouTube), globe for a URL row without one
   (example.org), magnifier for a search row ("hello world", "x", "youtulocalhost:3000"). ⌘L untouched or
   emptied: the page's favicon (GitHub), a globe on a page without one (example.com). ⌘T empty: magnifier,
-  though its top row is a tab with a favicon. Cra: CommandBarGlyph; `info.circle` is gone.
+  though its top row is a tab with a favicon. Weft: CommandBarGlyph; `info.circle` is gone.
 
 ## Swiping into the Library and the Spaces page overflow (Arc 1.171, 1 Nov 2026)
 
@@ -3379,10 +3379,10 @@ curves fitted per frame. "p" = Library reveal progress, 0 = space, 1 = Library o
 - [O AX, Arc 1.172.2, kKr1Xx on #340] The page card keeps its width with the Library open: 1728 pt window, 264 pt
   tab sidebar, card x 264 w 1454; Library ▸ Spaces (5 spaces, 1536 pt) x 1536 w 1454; Archived Tabs (417 pt)
   x 417 w 1454. It moves with the Library's right edge and past the window's, which cuts it off, so the page is
-  never laid out again for a narrow column. Cra follows it (`LibraryWidth.page`); the "column shrinking" above
+  never laid out again for a narrow column. Weft follows it (`LibraryWidth.page`); the "column shrinking" above
   and the 56 pt column below are the slice of the page that shows. [U] the in-between frames of a swipe, the
-  Library opened with the sidebar hidden (Cra keeps the whole card's width) and a tab sidebar wider than 417
-  (Cra lets the page fill what the Library leaves).
+  Library opened with the sidebar hidden (Weft keeps the whole card's width) and a tab sidebar wider than 417
+  (Weft lets the page fill what the Library leaves).
 - [O] The space's own content fades, alpha ≈ max(0, 1 − 2p) (row contrast 1.00/0.60/0.29/0.08/0 at p 0/0.2/0.36/
   0.46/0.5), and shrinks a little: scale ≈ 1 − 0.1 p about a point near (417 pt, window mid-height) [I, fitted from
   the selected row, favourites card and traffic-light positions]. The traffic lights travel with that content and
@@ -3393,13 +3393,13 @@ curves fitted per frame. "p" = Library reveal progress, 0 = space, 1 = Library o
   0.003), the fixed point ~385 pt across and mid-height; the rows' ink summed over a fixed strip (blur-proof) gives
   opacity 0.91 / 0.84 / 0.69 / 0.45 at p 0.10 / 0.13 / 0.21 / 0.34, i.e. 1 − 1.9 (p − 0.05). The Library covers the
   content (the grid hides the rows' text where they overlap). No trackpad tick during the gesture (the reporter).
-  Cra: `LibrarySwipe.contentScale` / `contentAlpha` / `contentAnchor` (anchor at the Library's width), the tab list
+  Weft: `LibrarySwipe.contentScale` / `contentAlpha` / `contentAnchor` (anchor at the Library's width), the tab list
   clipped at the Library's edge (SidebarView.recede); before, the tab list slid beside the Library as the next page.
 - [O, #942, the reporter's second recording] Past the Library (rubber band) the rail flexes: 48 pt of overscroll
   moved the Media label, the grid and the rail panel's right edge 48 pt, and its left edge none (the panel's
-  gradient stretches). Cra: `LibrarySwipe.railStretch`, the rail's wash reaching back to the column's edge.
+  gradient stretches). Weft: `LibrarySwipe.railStretch`, the rail's wash reaching back to the column's edge.
 - [O, #942] An incognito window swipes into its Library too, and that Library has Media, Downloads and Easels only
-  (the reporter). Cra: `LibrarySwipe.pages(incognito:blank:)`, `LibraryPage.offered(incognito:)`.
+  (the reporter). Weft: `LibrarySwipe.pages(incognito:blank:)`, `LibraryPage.offered(incognito:)`.
 - [O] Commit, slow release (no velocity): p > 0.5. 412 px (p 0.494) snaps back, 424 px (0.508) opens; the same 0.5
   on the way out (400 px stays, 440 px leaves); toward a 1044 pt Spaces page 400 px stays, 460 px opens.
 - [O] Commit with velocity, 417 pt Library: any release still moving opens it: 80 px at ~200 px/s, 30 px at
@@ -3439,8 +3439,8 @@ curves fitted per frame. "p" = Library reveal progress, 0 = space, 1 = Library o
 - [U] Whether the page column has a minimum when the window is narrower than 500 pt; the width rule once all
   cards fit on a wider display.
 - Frames: `arc/rec/b1.png` (1100 pt window), `arc/rec/b3-main.png` (theme editor), `arc/rec/t10.mov`, `t12.mov`.
-- [Cra, 1 Nov 2026] Victor found Arc's half-speed, sidebar-widening drag "way too slow / laggy" and asked for the
-  space swipe's animation instead. Cra's `LibrarySwipe` (CraCore) treats the Library as the page before the first
+- [Weft, 1 Nov 2026] Victor found Arc's half-speed, sidebar-widening drag "way too slow / laggy" and asked for the
+  space swipe's animation instead. Weft's `LibrarySwipe` (WeftCore) treats the Library as the page before the first
   space, its right edge 1:1 under the fingers, with the space swipe's rubber band, release rule (> 0.8 pages/s or
   past half) and settle (critically damped, ω = 2π/0.4). Like Arc the sidebar widens with the reveal (base +
   (Library − base) × r), so it lands at the Library's width with nothing left to resize (a resize after landing
@@ -3460,10 +3460,10 @@ Two new Arc windows, both with View ▸ Hide Sidebar and a tab selected, capture
 - [O] The front window moved 400 pt right, so the back window's edge is uncovered and on top under the pointer:
   the back (non-key) window does not reveal. The same motion at the key window's edge reveals it. So Arc
   reveals only in the key window, not in whichever window is under the pointer.
-- [O] A pointer jump into the strip did not reveal; moving inside it did (a few points up or down). Cra
+- [O] A pointer jump into the strip did not reveal; moving inside it did (a few points up or down). Weft
   reveals on arrival.
 - [U] An inactive Arc (another app frontmost); hidden-sidebar windows of other apps over Arc's edge.
-- Cra: `FloatingSidebarController.isKey` gates both reveal paths (the 30 Hz poll and the shell's tracking
+- Weft: `FloatingSidebarController.isKey` gates both reveal paths (the 30 Hz poll and the shell's tracking
   area): this window, or one of its child windows (page, DevTools, the floating panel), must be key.
 
 ## Moving a tab to another space (Arc 1.171, 2 Nov 2026, issue #86)
@@ -3473,7 +3473,7 @@ Two new Arc windows, both with View ▸ Hide Sidebar and a tab selected, capture
 - [O] Spaces ▸ (Arc 1.172, Jelena Jansson's 2x capture on PR #481, 17 Nov 2026): one row per real space in sidebar
   order with its icon, ✓ on the window's space, ⌃1–⌃9 on the first nine. A long name keeps 24 characters, then an
   ellipsis ("HomeHomeHomeHomeHomeHome…", about 222 pt). Whether Arc counts characters or measures width is not known
-  (one sample); Cra keeps 24 characters with a 260 pt backstop (`SpaceMenuTitle`).
+  (one sample); Weft keeps 24 characters with a 260 pt backstop (`SpaceMenuTitle`).
 - [O] Command bar: typing "move" on a Today tab lists "Move to Today in <space chip>" for each other space, with no
   shortcut glyph (strings also have "Move to Pinned in <space>"). Choosing it closes the bar, takes the row out of
   the old list, then plays the ordinary space switch (list slides, theme cross-fades, ~300 ms): the window follows
@@ -3484,22 +3484,22 @@ Two new Arc windows, both with View ▸ Hide Sidebar and a tab selected, capture
 - [O] What the space the tab left selects afterwards: nothing (measured for #105, see "The tab shown after ⌘W").
 - [U] What Move to ▸ does on a tab that isn't open: other sessions were driving Arc at the time and a posted ⌃2
   never reached the window.
-- Cra: `SidebarStore.moveTabAndFollow` for the command bar's Move Tab to <space> and the new Move Tab to Space N
-  (⌃⌘1–9, Cra's own: ⌘ added to Go to Space N; neither Arc nor macOS binds ⌃⌘ + a digit). A pane brings its split.
+- Weft: `SidebarStore.moveTabAndFollow` for the command bar's Move Tab to <space> and the new Move Tab to Space N
+  (⌃⌘1–9, Weft's own: ⌘ added to Go to Space N; neither Arc nor macOS binds ⌃⌘ + a digit). A pane brings its split.
   The sidebar menu's Move to Space follows when it moves the open tab or its split; another tab moves on its own. The window that follows leaves nothing selected in
   the old space; another window that had it open there opens the next tab, picked as on close.
 
 ## Sending a Little Arc's page to a space (Arc 1.171, 2 Nov 2026, issue #92)
 
 Victor's Arc, a second window of my own (File ▸ New Window over AX, switched to JYSK through the Spaces menu while
-Arc was frontmost, closed afterwards), Little Arcs opened with `open -a Arc https://example.com/?cra92…`, the spaces
+Arc was frontmost, closed afterwards), Little Arcs opened with `open -a Arc https://example.com/?weft92…`, the spaces
 popover driven by AX (the chevron is `openInSpaceExpander`, the rows are AXButtons named after the space).
 
 - [O AX] Window A on Victor (used last), window B on JYSK. Picking JYSK in the Little Arc's popover closed the Little
   Arc and opened the page in **window B**, which came forward and became main; window A kept Victor.
 - [O AX] No shortcut for it: Tabs ▸ "Open Little Arc or Peek in…" is ⌘O (the target space), Spaces lists the spaces
   under ⌃1…; a ⌃2 posted to Arc's pid while the Little Arc was key changed nothing.
-- Offline copy (cra-88's fake home, no network, spaces Alpha/Beta/Gamma, up to three windows W1–W3, Little Arcs
+- Offline copy (weft-88's fake home, no network, spaces Alpha/Beta/Gamma, up to three windows W1–W3, Little Arcs
   from File ▸ New Little Arc Window; the popover rows are AXButtons `d='<space>'` in their own window, present only
   while it is open; the real chevron is the second `openInSpaceExpander`, `d=''`):
   - [O AX] "Open in <space> ⌘O" names the focused space of the window used last, read when the Little Arc takes focus:
@@ -3510,19 +3510,19 @@ popover driven by AX (the chevron is `openInSpaceExpander`, the rows are AXButto
   - [O AX] Two windows show it: the one used last if it is one of them, else the frontmost of them (W1 and W2 on Beta,
     W3 on Alpha used last: whichever of W1/W2 was raised later took the page, both ways round).
   - [O AX] Only a minimized window shows it: Arc unminimizes that window and opens the page there.
-- Cra: `SpaceWindow` (CraCore) picks the window: the one in use if it shows the space, else the frontmost one that
+- Weft: `SpaceWindow` (WeftCore) picks the window: the one in use if it shows the space, else the frontmost one that
   does, else the one in use, which switches. It applies to ⌘O, the popover, the command bar's Move to <space> and
-  Move Tab to Space N (⌃⌘1–9, #86), which in a Little Window sends its page (#92, Cra's own like ⌃⌘N itself). The
+  Move Tab to Space N (⌃⌘1–9, #86), which in a Little Window sends its page (#92, Weft's own like ⌃⌘N itself). The
   Little Window's target follows the window used last when it takes focus (`refreshTarget`), as Arc's does.
-  Until a space is picked in it (#316, Cra's own): "Switch to <space>" in a Little Window's command bar changes its
+  Until a space is picked in it (#316, Weft's own): "Switch to <space>" in a Little Window's command bar changes its
   "Open in" and not the browser window's space, and the browser window no longer moves it. Only that window's: the
   next Little Window follows the window used last again, so a link from another app doesn't open in a space (and its
-  sign-ins) picked earlier; Air Traffic Control's Default (Little Window + space) sets that for good (CraCore
+  sign-ins) picked earlier; Air Traffic Control's Default (Little Window + space) sets that for good (WeftCore
   `LittleWindowTarget`; scenario little-window-space-pick).
 
 ### The ⌘O menu row (Arc 1.172.2, Victor's Arc, 11 Nov 2026)
 
-Little Arcs opened with `open -a Arc https://example.com/?cra-open-in…`, the menu bar read over AX with and without
+Little Arcs opened with `open -a Arc https://example.com/?weft-open-in…`, the menu bar read over AX with and without
 one in front, the Tabs menu opened over AX and captured, ⌘O posted to Arc's pid.
 - [O static] MainMenu.nib has one row for it, `openTabIn`, titled "Open Little Arc or Peek in" (the name Settings ▸
   Shortcuts lists as "Open Little Arc or Peek in…", ⌘O), with no command bar keywords. The nib has no row for
@@ -3536,7 +3536,7 @@ one in front, the Tabs menu opened over AX and captured, ⌘O posted to Arc's pi
 - [O AX] The browser window's command bar has no row for it: "Open in" and "Peek in" gave only the search row,
   history and search suggestions.
 - Peek: the nib's name says the row serves a Peek too. Not opened live (a Peek needs a click in a pinned tab).
-- Cra: `TabsMenu` (CraCore) has the row's place, title and when it shows. Window ▸ Open Little Window in Space is
+- Weft: `TabsMenu` (WeftCore) has the row's place, title and when it shows. Window ▸ Open Little Window in Space is
   gone, and the action is "Open Little Window or Peek in…" under Tabs in Settings ▸ Shortcuts. ⌘O from a Peek
   expands it into the parent window's space (scenario little-window-open-in-row).
 
@@ -3548,7 +3548,7 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
 - [O] ⌘Return in the URL editor (⌘L, a page open) or the new-tab bar (⌘T): the highlighted row opens in a new tab at
   the top of Today, the current tab stays in front and the bar stays open with what was typed; each ⌘Return opens
   one more (two ⌘Returns, two tabs). A "Switch to Tab" row opens its address again as a new tab rather than switching;
-  a search row opens the search. The tabs are saved read (`isUnread` false). Cra: the field editor reports ⌘Return as
+  a search row opens the search. The tabs are saved read (`isUnread` false). Weft: the field editor reports ⌘Return as
   `noop:`, never `insertNewline:` (KeyChord.isCommandReturn), CommandBarController.commitInBackground,
   MainWindowController.openInBackground.
 - [O] Arc only says so when the sidebar is hidden: "New Tab Created" (`backgroundTabCreated`, Toasts.ShinyToastView;
@@ -3562,7 +3562,7 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   width 1 → 1.044 (~40 ms) → 1 by ~0.2 s, rather than springing in again. On the default theme in dark mode
   (JYSK space) it is dark with white text: 43/24/102 → 33/19/79, outline 26/15/62, i.e. the same hue at
   saturation 0.76, brightness 0.40 → 0.31 (outline 0.24); the light one is saturation 0.19 → 0.25, brightness
-  0.89 → 0.85 (outline 0.61) in the theme's hue. Cra: ShinyToast.
+  0.89 → 0.85 (outline 0.61) in the theme's hue. Weft: ShinyToast.
 - [O static + live] Arc 1.173.1 (18 Nov 2026, issue #543): the toast isn't the command bar's own. A tab made in the
   background posts `Arc_ShowBackgroundTabAffordance` ("Invalid NSNotification for showing BackgroundTabAffordance"),
   which `BackgroundTabAffordanceController` (BackgroundTabAffordanceView.swift, `BackgroundTabNotificationContent`)
@@ -3572,19 +3572,19 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   focused link opened a background row and no toast (twice); with it hidden, ⌘Return on the link, a ⌘-click and a
   middle click each showed "New Tab Created" at the top right of the page (AX static text, window captures). No
   setting turns it on with the sidebar out or off. [U] Open Link in New Tab from the page menu (not driven; same
-  notification) and the "in %@" variant (not reached). Cra: BackgroundTabToast (CraCore),
+  notification) and the "in %@" variant (not reached). Weft: BackgroundTabToast (WeftCore),
   BrowserManagerDelegate.browserManagerOpenedInBackground, MainWindowController.toastBackgroundTab.
 - [O static + live] Arc 1.173.1 (20 Nov 2026, gxcodes on #543): the toast is a button. `BackgroundTabNotificationContent`
   carries `windowID` and `itemID`, and `BackgroundTabAffordanceControllerDelegate` takes the click. Live, in a Blank
   Window with the sidebar hidden, on a local page: a ⌘-click showed "New Tab Created"; the pointer on it turned into
   the pointing hand and the fill stayed the same (50/31/78 at rest and under the pointer); a click brought the new tab
   to the front (the window's title became its page) and the toast stayed up. [U] Which tab a click opens after two
-  background tabs in a row (Cra: the newest, as the notification's content is replaced) and what Arc does when the tab
-  was closed first (Cra: nothing). Cra: BackgroundTabToast.clickOpens, ShinyToast `onTap`.
+  background tabs in a row (Weft: the newest, as the notification's content is replaced) and what Arc does when the tab
+  was closed first (Weft: nothing). Weft: BackgroundTabToast.clickOpens, ShinyToast `onTap`.
 - [O static] It is Arc's one toast (Toasts.ShinyToastView, `ToastContent`): the same component carries
   "Copied Current URL" (`copyTabURL`), "Cannot Add New Pane" (`maxNumberPanes`), "Screenshot Copied to Clipboard",
   "Pinned Tab to …", zoom changes, undo and more; some kinds add an SF Symbol (`quote.bubble.fill`,
-  `checkmark.shield.fill`, `xmark.octagon.fill` sit next to their strings). Cra shows its confirmations with
+  `checkmark.shield.fill`, `xmark.octagon.fill` sit next to their strings). Weft shows its confirmations with
   ShinyToast (MainWindowController.showToast), not Dia's nav-bar status. [U] Whether the copy and pane-limit
   toasts carry a symbol, and where they sit with the sidebar out: the live check was cut short (Victor in a call).
 - [O] Return on a "Switch to Tab" row for a pinned tab two closed folders down (Netfinder ▸ Endpoints ▸ tab): no folder
@@ -3592,13 +3592,13 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   hidden, and the folder's glyph gets three dots (2 pt, 4 pt pitch). StorableWindows.json keeps it per window as
   `expandedItems: [folder, {"peeked": {"_0": [tab ids]}}]`; the tab stays listed after another tab is picked. The bar
   lists only the window's space's tabs; a typed URL puts the typed row first and the "Switch to Tab" row second.
-  Arc also has Tabs ▸ Reveal Tab in Sidebar (`revealTabInSidebar`). Cra: FolderPeek (CraCore),
+  Arc also has Tabs ▸ Reveal Tab in Sidebar (`revealTabInSidebar`). Weft: FolderPeek (WeftCore),
   WindowPrefs.peekedFolders, SidebarStore.peekedTabs/setExpanded, FolderGlyphView's dots.
 - [O] Real clicks (cliclick, Victor idle) on a peeked folder never open it: with the peeked tab open it stays
   closed with the tab listed (two clicks), with another tab open it closes for good and drops the peek and the
   dots. A folder without a peek opens as usual. Arc's window state then has no entry for it. So a click on a
   closed folder that keeps tabs in sight means "close", keeping only the open tab (as the 29 Oct folder-peek
-  notes found). Cra copied this until GitHub #213 (6 Nov 2026): a click on a closed folder now always opens it,
+  notes found). Weft copied this until GitHub #213 (6 Nov 2026): a click on a closed folder now always opens it,
   peek or not (FolderPeek.clickOpens), since Arc's way left the rest of the folder out of reach while one of its
   tabs was open. Closing it still keeps the open tab in sight.
 - [O] Re-checked on Arc 1.174.3 (30 Nov 2026, a Discord report said Arc keeps every open tab of a closed folder in
@@ -3606,7 +3606,7 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   Page 1, 2 and 3 (each loads and shows), click the folder: only Page 3, the selected tab, stays listed, under the
   dotted glyph; Pages 1 and 2 hide though still open. StorableWindows.json: `[folder, {"peeked": {"_0": [Page 3]}}]`.
   Two more clicks on the folder kept it closed with Page 3 listed (the pre-#213 behaviour above). Arc doesn't dim
-  pinned tabs that aren't loaded either: all five rows looked the same. Cra matches (FolderPeekTests
+  pinned tabs that aren't loaded either: all five rows looked the same. Weft matches (FolderPeekTests
   `closingAFolderKeepsOnlyTheOpenTab`).
 
 ## Secure DNS (Arc 1.171, 2 Nov 2026, issue #110, live net log)
@@ -3616,17 +3616,17 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   server. No Arc policy is installed. The binary's `dns.google` templates are Chromium's own provider list.
 - [O] An Arc with `"mode": "secure"` and `https://dns.google/dns-query{?dns}` (the #110 report) is what Chromium
   writes when Google is picked in arc://settings/security, not something Arc seeds.
-- Cra: no change to the default, so a work network's own DNS keeps resolving its internal names. CEF builds the
+- Weft: no change to the default, so a work network's own DNS keeps resolving its internal names. CEF builds the
   same provider list as Chrome (OS default, custom, DNS4EU, Cloudflare, CleanBrowsing, OpenDNS, Google) in
-  chrome://settings/security; a choice persists in Cra's `Chromium/Local State` across restarts. `cra.log` says
+  chrome://settings/security; a choice persists in Weft's `Chromium/Local State` across restarts. `weft.log` says
   what is in effect at launch and after each change (`secure dns: automatic, no provider (system resolver)`, `secure
-  via dns.google`, `off`), and Export Diagnostics' summary has a `Secure DNS:` line (`SecureDNS` in CraCore, hosts
+  via dns.google`, `off`), and Export Diagnostics' summary has a `Secure DNS:` line (`SecureDNS` in WeftCore, hosts
   only).
-- Cra (3 Nov 2026, issue #133, a deviation: Arc and Dia have no such row): Settings ▸ Privacy ▸ Connections has a Secure
+- Weft (3 Nov 2026, issue #133, a deviation: Arc and Dia have no such row): Settings ▸ Privacy ▸ Connections has a Secure
   DNS menu under "Always use secure connections": Automatic (the default), Off, Google, Cloudflare, Quad9, OpenDNS,
   CleanBrowsing (Family Filter), DNS4EU (Protective), Custom…. It reads and writes the same two Local State prefs as
-  chrome://settings/security (`SecureDNSPrefs`, `SecureDNSProvider` in CraCore; `setSecureDNSMode:templates:` in
-  CraCEF), so settings.json keeps no copy, a fresh install still has no `dns_over_https` key, and a choice made on
+  chrome://settings/security (`SecureDNSPrefs`, `SecureDNSProvider` in WeftCore; `setSecureDNSMode:templates:` in
+  WeftCEF), so settings.json keeps no copy, a fresh install still has no `dns_over_https` key, and a choice made on
   either page shows on the other at once. The write is live: a net log shows `secure_dns_mode` 1 → 2 and DoH queries
   to dns.google with no relaunch. Custom takes whitespace-separated `https://` templates with a host, path kept as
   typed (NextDNS ids). The footnote is `SecureDNS.summary`, built from the same value as the log line. A
@@ -3658,11 +3658,11 @@ tap with a real Shift key held around them; the space read from each window's `s
   Direction (0x100a21b00): sum < 0 → next unless `isDirectionInvertedFromDevice`, sum > 0 → previous unless
   inverted, so the sign is XORed with natural scrolling. The probe above posted synthetic wheels (not inverted),
   which is why "negative = next" held; a real mouse with natural scrolling on (macOS's default) sends inverted,
-  flipped deltas, and Cra 0.1.27 ignored the flag and paged backwards (reported on #93 by Anoninz). CGEvent field
+  flipped deltas, and Weft 0.1.27 ignored the flag and paged backwards (reported on #93 by Anoninz). CGEvent field
   137 = 1 makes a synthetic wheel report `isDirectionInvertedFromDevice`.
-- Cra: `WheelSpaceSwitch` (CraCore) with distance > 1 line, pause 0.05 s, cooldown 0.25 s, direction XOR inverted; the window controller's
+- Weft: `WheelSpaceSwitch` (WeftCore) with distance > 1 line, pause 0.05 s, cooldown 0.25 s, direction XOR inverted; the window controller's
   scroll monitor feeds it non-precise horizontal wheels over the sidebar (docked or floating, not incognito). A
-  step focuses the space on Cra's usual space-change spring (Dia's 0.4 s, slower than Arc's here), or slides the
+  step focuses the space on Weft's usual space-change spring (Dia's 0.4 s, slower than Arc's here), or slides the
   Library in or out like its button. On the Spaces page the cards take the wheel first (10 pt per line, as in Arc)
   and the wheel leaves the Library only at their end.
 
@@ -3680,16 +3680,16 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   2, `otherMouseUp` with button 3 and with button 4.
 - [O live] (contributor, 12 Nov 2026) Back on the first space brings the Library in and forward takes it out,
   as a swipe does, and the ends don't wrap. [U] What the Bool gate is.
-- Cra: `MouseButtonSpaceSwitch` (CraCore) maps 3 → −1 and 4 → +1. The window's `otherMouseUp` monitor, over the
+- Weft: `MouseButtonSpaceSwitch` (WeftCore) maps 3 → −1 and 4 → +1. The window's `otherMouseUp` monitor, over the
   sidebar (docked or floating, not a Little Window), turns the sidebar's page like the wheel (`stepSidebarPage`: the
   Library before the first space, no wrap) and swallows the event; anywhere else the event goes on. Scenarios
   `mouse-buttons-switch-spaces`, `mouse-buttons-library`.
-- Cra, follow-up (reporter, MX Master 3S, Logi Options+ running): that mouse does not emit button 3/4. Options+
+- Weft, follow-up (reporter, MX Master 3S, Logi Options+ running): that mouse does not emit button 3/4. Options+
   eats the HID report; a Back keystroke assignment types ⌥← (key code 123) and Forward types ⌥→. Assigning ⌥←
-  in Options+ still did nothing, because Cra only listened for `otherMouseUp`. The same type maps ⌥← / ⌥→ (Option
+  in Options+ still did nothing, because Weft only listened for `otherMouseUp`. The same type maps ⌥← / ⌥→ (Option
   alone; ⌥⌘← stays Previous Space). A `keyDown` monitor hit-tests the pointer, not the key's window (the focused
   page): over the sidebar `stepSidebarPage`, otherwise `goBack`/`goForward`, and the key is left alone when a
-  text field has it (⌥← moves by word). Console shows `Cra: mouse key back: …` when the key arrives.
+  text field has it (⌥← moves by word). Console shows `Weft: mouse key back: …` when the key arrives.
 
 ### Extension action icons, badges and tooltips (Arc 1.171, 2 Nov 2026, issue #106, offline Arc + probe)
 - [O live] Offline Arc (fake home with the Storable*.json files minus both sync states, `--load-extension` with
@@ -3707,10 +3707,10 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   the old colour. With no colour set, the badge is #282828 in dark mode (Chromium's neutral container; light mode
   not seen). The tile in the Site Control Center carries the same badge; the menu doesn't. Text widths match SF
   bold at optical size 22–26 (CoreText's own 9 pt instance makes "42" a pixel wider).
-- Custom icons: Arc has none, so Cra's toolbar icon styles (#9) stay toolbar-only.
-- Cra: `extensions-action-updates.patch` reports icon, title, badge text (or the declarativeNetRequest count), badge
-  and text colour. `ExtensionBadge` (CraCore) lays the badge out; `ExtensionStore.badged` draws it into the icon.
-  Captured side by side with the same probe, Cra matches Arc's five states to the pixel (text ±1 px antialiasing).
+- Custom icons: Arc has none, so Weft's toolbar icon styles (#9) stay toolbar-only.
+- Weft: `extensions-action-updates.patch` reports icon, title, badge text (or the declarativeNetRequest count), badge
+  and text colour. `ExtensionBadge` (WeftCore) lays the badge out; `ExtensionStore.badged` draws it into the icon.
+  Captured side by side with the same probe, Weft matches Arc's five states to the pixel (text ±1 px antialiasing).
 
 ## Extensions per profile, options pages and the proxy (Arc 1.171, 2 Nov 2026, issue #107)
 
@@ -3718,26 +3718,26 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   `getPinnedExtensionOrder` / `setPinnedExtensionOrder:`, `browserContext:didChangePinnedExtensionOrder:` and
   `arc::BrowserContext::Extensions::Delegate::DidPinnedExtensionOrderChange`, over Chromium's
   `extensions.pinned_extensions` pref. This Mac's Arc has only the Default profile (two pins), so two lists were not
-  compared live. Cra: `PinnedExtensions` (pinned-extensions.json), where the old single list serves every profile until
+  compared live. Weft: `PinnedExtensions` (pinned-extensions.json), where the old single list serves every profile until
   one pins or unpins something of its own.
 - [O] Arc has no per-space extension switch. A space gets the extensions of the profile it is bound to, and an
-  extension is turned off for one profile in that profile's arc://extensions. Cra does the same with
+  extension is turned off for one profile in that profile's arc://extensions. Weft does the same with
   chrome://extensions opened from a space on that profile (Extensions ▸ Manage Extensions…). Verified on a test copy:
   an `Extensions/` extension turned off in a Work profile left that profile's toolbar and proxy, and kept running
   in Default.
 - [O live] Options page across spaces: offline Arc (fake home, see "One space") with this Mac's two spaces and an
   unpacked probe (`--load-extension` + `--disable-features=DisableLoadExtensionCommandLineSwitch`) whose service
-  worker calls `chrome.runtime.openOptionsPage()` when a tab opens `…#cra-opts`, driven by Arc's AppleScript (`tell
+  worker calls `chrome.runtime.openOptionsPage()` when a tab opens `…#weft-opts`, driven by Arc's AppleScript (`tell
   space "…" to focus`, `make new tab`). The options page opened in space 1. Asked again from space 2, Arc went back
   to space 1 and selected that tab, with no second options tab. Arc has no options-page code of its own
-  (`runtime.openOptionsPage` → Chromium's `ShowSingletonTabOverwritingNTP`). Cra keeps that, per profile: another
+  (`runtime.openOptionsPage` → Chromium's `ShowSingletonTabOverwritingNTP`). Weft keeps that, per profile: another
   profile's copy of the page is never reused (`ExtensionPagePlacement`).
 - [O] Two extensions setting the proxy: Chromium applies the latest `last_update_time` among the enabled ones
   (ExtensionPrefValueMap::GetEffectivePrefValueController; on a tie, the later ID). The other gets
   `levelOfControl: "controlled_by_other_extensions"`, which CEF reports correctly (checked with two probes).
   `--load-extension` folders are reinstalled on every launch, but the winner stayed the same over three launches.
   `ForceWebRequestProxyForTest` makes `MayHaveProxies()` always true, so a proxy extension enabled later does not
-  reset the URL loader factories. Cra logs the winner and the overridden ones per profile when they change, and
+  reset the URL loader factories. Weft logs the winner and the overridden ones per profile when they change, and
   Export Diagnostics' summary.txt has a "Proxy:" section.
 
 ## Importing Arc's profiles (3 Nov 2026, issue #131, reporter's Arc: seven spaces on six profiles)
@@ -3746,15 +3746,15 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   `{"custom": {"_0": {"directoryBasename": "Profile 2", "machineID": …}}}`. The folder's name in Arc's space
   menu is `User Data/Local State` → `profile.info_cache[<folder>].name`. Each profile keeps its own cookies, logins,
   `extensions.settings` and `extensions.pinned_extensions`.
-- Cra's import makes one Cra profile per Arc profile besides Default (reusing a Cra profile of the same name) and
-  puts the spaces on it. Each Arc profile's cookies and passwords are staged for the Cra profile its spaces landed
-  on. A Cra profile Chromium has not opened yet gets Cookies and Login Data with Default's schema and meta rows
+- Weft's import makes one Weft profile per Arc profile besides Default (reusing a Weft profile of the same name) and
+  puts the spaces on it. Each Arc profile's cookies and passwords are staged for the Weft profile its spaces landed
+  on. A Weft profile Chromium has not opened yet gets Cookies and Login Data with Default's schema and meta rows
   before Chromium starts, so the first page is signed in. Arc's pins become that profile's list. An Arc profile no
   imported space uses goes to Default, as everything did before.
 - `--load-extension` installs in every profile (`ExtensionService::Init` runs it per profile, and command-line
   installs are never restored from prefs). `extension-profiles.patch` (CEF codecs9) adds
-  `--cra-load-extension-profiles`: for each `--load-extension` path, in order, the profile folders that load it
-  ("Default|Profile <id>") or `*`. An imported extension loads only in the Cra profiles of the Arc profiles that
+  `--weft-load-extension-profiles`: for each `--load-extension` path, in order, the profile folders that load it
+  ("Default|Profile <id>") or `*`. An imported extension loads only in the Weft profiles of the Arc profiles that
   had it turned on (extension-profiles.json); one every profile had, or one from an import that bound no profiles,
   still loads everywhere. CDP's `Extensions.loadUnpacked`/`uninstall` only reach the default profile, and a
   hand-written `extensions.settings` entry fails Secure Preferences' MAC check, so neither could do this.
@@ -3762,10 +3762,10 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   per-profile prefs held exactly the probes that profile was given, and the toolbar and Extensions menu differed per
   space as in Arc.
 - Installs imported before this: Settings ▸ Profiles ▸ Rebuild from Arc… (also the command bar's "Rebuild Profiles
-  from Arc…"). It moves spaces still on Default onto their Arc space's profile, matched by name (a name Arc or Cra
+  from Arc…"). It moves spaces still on Default onto their Arc space's profile, matched by name (a name Arc or Weft
   uses twice is skipped), stages those Arc profiles' sign-ins (or, if the Keychain refuses, moves them signed out
-  after asking), scopes the extensions the old import left loading everywhere (profiles made in Cra keep them),
-  seeds the pins and restarts. Sign-ins made in Cra since the import stay with Default.
+  after asking), scopes the extensions the old import left loading everywhere (profiles made in Weft keep them),
+  seeds the pins and restarts. Sign-ins made in Weft since the import stay with Default.
 
 ## The tab shown after ⌘W (Arc 1.171, 2 Nov 2026, issue #105, offline Arc driven through its menus)
 Offline Arc as in "One space": one space with pinned S and P2 and Today C, B, A, D (A, B, C saved with
@@ -3787,7 +3787,7 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
   Tabs ▸ Next Tab runs through the favorites first.
 - [I] Since Arc 1.173 ⌘W only deselects a Favorite and its page runs on (#740). Repeated ⌘W then goes back through the
   Favorites visited before, one further each time (F1, F2, F3 in turn: ⌘W → F2, ⌘W → F1), as reported on Discord
-  (26 Nov 2026, #870), not measured here. Cra: a Favorite closed with ⌘W never counts as a tab to go back to
+  (26 Nov 2026, #870), not measured here. Weft: a Favorite closed with ⌘W never counts as a tab to go back to
   (`CloseSuccessor.counts`, as ⌃Tab leaves it out, #784), and a Favorite's ⌘W walks the window's `ShownTabs`, newest
   first, to the first tab still loaded in the space (`CloseSuccessor.afterDeselectedFavorite`). Today and pinned-tab
   closes keep the one-step rule above.
@@ -3803,7 +3803,7 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
 - [O] Command bar "Move to Today in <space>" on the open tab: the window follows, and the space it left has nothing
   selected when you come back (C → B, move B, Previous Space → nothing; not C, not the neighbour A).
 - [?] Not measured: Move to ▸ on a tab open in another window.
-- Cra: CloseSuccessor (CraCore) with SidebarStore's per-window `previousTab` (not saved; set in `updateWindow`
+- Weft: CloseSuccessor (WeftCore) with SidebarStore's per-window `previousTab` (not saved; set in `updateWindow`
   whenever what the window shows changes) and `hasPage` (a window's browser manager has the page). A tab put to sleep has no page, like Arc's unloaded tabs.
   `activeTabBeforeCreationID` is still saved and imported but no longer picks the next tab.
 
@@ -3818,9 +3818,9 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   stays empty for the rest of the cycle. Both edges move at a steady speed.
 - [O] Done: the whole track lights up, then shrinks toward the middle (to about 75 pt) and fades in 0.3 s.
 - [O] It moves whatever Reduce Motion says.
-- [?] Not measured: a navigation started while the last page is still loading. Cra goes back to the waiting pill
+- [?] Not measured: a navigation started while the last page is still loading. Weft goes back to the waiting pill
   until the new page commits, as Chromium treats it as a new navigation.
-- Cra: LoadingIndicator (CraCore) has the numbers and the phase rule. CraBrowser.hasCommittedLoad is NO from each
+- Weft: LoadingIndicator (WeftCore) has the numbers and the phase rule. WeftBrowser.hasCommittedLoad is NO from each
   main-frame navigation (OnBeforeBrowse, not redirects) until OnLoadStart. LoadingIndicatorView draws it with Core
   Animation; a tab coming to the front shows its own state at once, without the widening or the finish. On light
   themes it is black at the same opacities. It slides with the card when the sidebar hides or shows.
@@ -3831,11 +3831,11 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   margin; in full screen with the sidebar hidden (card fills the screen) it lies over the card's top, on the
   toolbar, white at the same opacities over Arc's dark blue bar. Arc keeps the toolbar while the sidebar is hidden
   (View ▸ Hide Toolbar left it there), so its bar is never over the page itself.
-- Cra (#548): CraCore `LoadingIndicator.frame(window:card:)` keeps it in the top 10 pt of the window over the
+- Weft (#548): WeftCore `LoadingIndicator.frame(window:card:)` keeps it in the top 10 pt of the window over the
   card's middle whatever the card does, and hides it only for a page in element full screen (not measured in
-  Arc). Cra can hide or float the toolbar with the card filling the window (edge to edge, full screen), so the bar
+  Arc). Weft can hide or float the toolbar with the card filling the window (edge to edge, full screen), so the bar
   can lie on the page: `LoadingIndicator.lightInk(on:)` takes the ink from what is under it (margin: the theme;
-  toolbar or page: dark ink over a colour above 0.6 luminance, the toolbar's own rule). `cra://debug?windowState`
+  toolbar or page: dark ink over a colour above 0.6 luminance, the toolbar's own rule). `weft://debug?windowState`
   reports `loading=x,y,WxH ink= shown= phase=`; the `loading-bar-edge-to-edge` and `loading-bar-full-screen` scenarios check it.
 
 ## A long wait for the first response (Arc 1.172.1, 8 Nov 2026, issue #256, offline copy)
@@ -3845,10 +3845,10 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   No status text, no notice; the frames at 13, 20 and 30 s are identical. The page appears when the answer comes.
 - [O static] Arc's StatusTextController (`StatusText = statusText(String) | explainedStatusText(String, String)`)
   never showed Chromium's "Waiting for $1" load state in this run.
-- Cra deviates on purpose (Victor asked for #256): ten seconds into the loading bar's waiting phase, Arc's toast
+- Weft deviates on purpose (Victor asked for #256): ten seconds into the loading bar's waiting phase, Arc's toast
   (ShinyToast, so it shows edge to edge, in fullscreen and in a Little Window too) says "Still waiting for <host> to
   respond" with Stop Loading and ✕. It goes when the page commits, fails, is stopped or another tab comes to the
-  front; ✕ holds for that navigation. SlowResponseNotice (CraCore) decides; CraBrowser.navigatingURL and
+  front; ✕ holds for that navigation. SlowResponseNotice (WeftCore) decides; WeftBrowser.navigatingURL and
   navigationStarts (OnBeforeBrowse) give the host and restart the clock for a new navigation. Pinned by
   SlowResponseNoticeTests and the `slow-first-response` scenario (`${STALL}` never answers).
 - [?] Not measured: whether Arc ever times out on its own (Chromium's network stack has no response-header
@@ -3862,7 +3862,7 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   `didSetAutomaticAppearance` / `didSetLightAppearance` / `didSetDarkAppearance`. Strings: `sidebar-dark-mode-bias`.
 - [O live] An `appearanceBased` space (this Mac's JYSK) shows its light half under View ▸ Appearance ▸ Light, its dark
   half under Dark, and the system's under Automatic, at once. Sidebar sampled at 2x: light 226/222/238 → 232/225/236,
-  dark 40/37/54 → 44/37/55 (Cra: 233/227/245 → 246/234/240 and 45/39/57 → 47/39/57; the light half's gap is Cra's
+  dark 40/37/54 → 44/37/55 (Weft: 233/227/245 → 246/234/240 and 45/39/57 → 47/39/57; the light half's gap is Weft's
   older pull toward white for opaque light themes, not this change).
 - [O live] Opened on that space, the editor shows Auto with "Tap to pick a color for this space": the two-half theme is
   Arc's colourless default (base #C8CAFF / #FFE5E5 light at 0.5, #01021F / #1A001F dark at 0.8, key #8389FF). Both
@@ -3871,17 +3871,17 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   buttons "Set space color to Catalog color: … ColorPickerBrandN") was written as one `single` vibrant light theme; Arc
   writes StorableSidebar.json when the editor commits, not on every change. View ▸ Appearance is Arc's own
   `appearance` default (cleared again after the run) and also turns the editor's toggles.
-- Cra: `SpaceTheme.dark` holds an Auto theme's dark half (top-level fields = light half) and `resolved(systemDark:)`
+- Weft: `SpaceTheme.dark` holds an Auto theme's dark half (top-level fields = light half) and `resolved(systemDark:)`
   picks one; `SpaceTheme.palette` resolves through `SystemAppearance` (NSApp.effectiveAppearance, observed), so a macOS
   switch redraws at once. Arc imports keep both halves. The editor builds halves from its pad (`SpaceTheme.key`) with
   `SpaceThemeVariants`: the light half is the pad's colours (lifted to HSL lightness 0.9 only when they read dark),
   the dark half darkens the light ones to HSL lightness 0.064 and draws them over neutral grey (#392, below). An
   Auto theme with one set of colours (saved before 0.1.29, or from Zen) stays on the side they suit whatever macOS
   shows, and an Arc `single` without `contentOverBackgroundAppearance` imports as that side (#171).
-- Cra deviates on purpose (Victor, 6 Nov 2026, #155): the editor's Auto always builds both halves, one colour too.
-  Arc saves a swatch picked on Auto as a fixed `single`; Cra copied that in 0.1.30–0.1.32, and a space set to Auto
+- Weft deviates on purpose (Victor, 6 Nov 2026, #155): the editor's Auto always builds both halves, one colour too.
+  Arc saves a swatch picked on Auto as a fixed `single`; Weft copied that in 0.1.30–0.1.32, and a space set to Auto
   stopped following macOS. Pinned by `everySwatchOnAutoFollowsMacOS` and the `auto-theme` scenario.
-- Cra (#300): the pad's − takes the last colour too, as Arc's does, and an empty pad saves that colourless theme
+- Weft (#300): the pad's − takes the last colour too, as Arc's does, and an empty pad saves that colourless theme
   (`SpaceThemeVariants.colourless`: the imported halves of Arc's default, both on Auto, one on Light or Dark) with an
   empty `key`, so the editor reopens on "Tap to pick a color for this space". Before, − stopped at one colour.
   Pinned by `noColourIsArcsColourlessTheme` and `padButtons`.
@@ -3898,10 +3898,10 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
 - [O fit] Arc's default dark half (non-vibrant, intensity 0.8): its top stop is 0.63 of #01021F (α for 0.8 in the
   one-colour recipe) over a neutral grey #5E5E5E (~94), within 1/255. The ~27 % over purple #2B2632 that
   ArcThemeImport uses was fitted on that purple theme alone and is locked for Arc imports (#155 tests).
-- Cra (#392): Light and Dark keep the pad's colours as they are, as Arc does on either appearance (one colour
+- Weft (#392): Light and Dark keep the pad's colours as they are, as Arc does on either appearance (one colour
   Arc's one-colour fill, a gradient at the slider's intensity); the colour's own lightness picks the text
   (`SpaceTheme.isDark` judges an editor-built Light or Dark theme by its first colour), so black on Light is a
-  dark sidebar and a pastel on Dark a light one. Only Auto (Cra only, #155) lifts and darkens: its light half
+  dark sidebar and a pastel on Dark a light one. Only Auto (Weft only, #155) lifts and darkens: its light half
   lifts a dark colour to HSL lightness 0.9, its half for a dark Mac keeps a colour that already reads dark
   (luminance < 0.45) as itself and darkens a lighter one to HSL lightness 0.064 in its hue (Arc's default pair,
   #8389FF → #01021F), drawn neutral: one colour as Arc's one-colour fill at the slider's intensity, a gradient
@@ -3909,7 +3909,7 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   (black came out #2F2A36), Dark darkened every colour and Light lifted dark ones. Pinned by
   `greysStayNeutralInTheDark`, `darkColoursKeepTheirOwnTone`, `darkGradientFollowsTheSlider` and
   `lightAndDarkKeepThePickedColourAsArcDoes`.
-- Cra (#677, Victor 22 Nov 2026): Auto's half for a dark Mac no longer darkens. It is the pad's colours as they
+- Weft (#677, Victor 22 Nov 2026): Auto's half for a dark Mac no longer darkens. It is the pad's colours as they
   are over the dark material, as Arc on Automatic draws a picked colour while macOS is dark, so the same as the
   space's Dark: a pastel stays a muted pastel with dark text. The light half still lifts a dark colour to HSL 0.9.
   An Auto space saved with the old darkened half gets today's when sidebar.json loads
@@ -3933,21 +3933,21 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   Dark, each within 1.1/255 over all three colours and both backdrops. The 31 Oct fit (66 + 0.52·backdrop) is the
   Dark one; that run never set the appearance. So the same navy reads (84,104,128) over black on Light and (46,67,91) on
   Dark. A two-colour vibrant gradient (Brand8 pair) moves too: (120,186,195) / (95,162,170) over black.
-  Inactive (another app in front) the material is flat: 252 under Light, 207 under Dark (Cra's 31 Oct 212).
+  Inactive (another app in front) the material is flat: 252 under Light, 207 under Dark (Weft's 31 Oct 212).
 - [O live] The theme editor's card follows the same appearance (captures of the popover, same run): under Light a
   near-white tint of the space colour (navy 237/241/246, red 253/237/238, pastel 253/245/248) with the controls in
   black at the dark card's opacities (sun ≈ 0.6, − ≈ 0.52, the lit wave ≈ 0.45); under Dark the darkened card with
   white controls. The handle rings, the slider thumb and the dial knob stay white on both.
-- Cra (#455): `SidebarBackdrop.solidActiveLight` (dim 0.10, lift 0.65: 166 + 0.315·backdrop) under a one-colour
+- Weft (#455): `SidebarBackdrop.solidActiveLight` (dim 0.10, lift 0.65: 166 + 0.315·backdrop) under a one-colour
   space on Light, `solidActive` (dim 0.30, lift 0.26) on Dark; Auto follows macOS
   (`SpaceTheme.usesLightMaterial`). Before, every space took the dark material, so Light and Dark looked alike and a
   Light space was darker and less see-through than Arc's. Pinned by `solidThemesOnLightUseArcsLightMaterial`,
   `materialFollowsTheSpacesAppearance` and the `theme-material` scenario (`themeShown` prints `material=`);
-  `solidInactiveLight` (flat 252) while inactive. Checked against the same backdrops: Cra's navy and red on Light
+  `solidInactiveLight` (flat 252) while inactive. Checked against the same backdrops: Weft's navy and red on Light
   and Dark within 3/255 of Arc's. The editor's card follows the pad's Light or Dark (Auto: macOS) through
   `SpaceTheme.isLight`: white 0.92 over the theme and black controls on Light (`editorInk`), as before on Dark.
-- Cra (#455): `SpaceColorWheel.placed` keeps the first colour's brightness on a drag (0.95 on an empty pad; a grey
-  no darker than 0.2, so black shows a hue once dragged, a Cra choice) and `adding(to:)` gives the new colour that
+- Weft (#455): `SpaceColorWheel.placed` keeps the first colour's brightness on a drag (0.95 on an empty pad; a grey
+  no darker than 0.2, so black shows a hue once dragged, a Weft choice) and `adding(to:)` gives the new colour that
   brightness; `canAdd(_ key:)` turns + off on a grey. Before, every drag and + went to brightness 0.95, so a dark
   swatch jumped to a light colour and + on black added white. Pinned by `dragKeepsTheColoursBrightness`,
   `emptyPadAndGreysOnTheDrag` and `plusIsOffOnGreys`.
@@ -3961,7 +3961,7 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   leading edge, 328 pt down, where the pointer had clicked the menu row (332–340).
 - [O] The card shows the page behind it blurred: averaged over patches of the pad it reads 38 + 0.3 × the page under
   it (GitHub's dark page, 15 → 41–46 below the pad).
-- Cra: `ThemeEditorReveal` (the spring, the anchor at the click's height) and `ThemeEditorCard` (the theme at 0.42
+- Weft: `ThemeEditorReveal` (the spring, the anchor at the click's height) and `ThemeEditorCard` (the theme at 0.42
   over the HUD material, 27 + 0.52 × backdrop, leaves Arc's 0.3), scenario `theme-editor-reveal`.
 
 ## The theme editor's presets and commit (Arc 1.171, 4 Nov 2026, issue #170, asset catalog + strings)
@@ -3989,8 +3989,8 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   colour, a second one], `overlayColors` = [clear, a third one the other way round the wheel], vibrant light,
   intensity 0.8. The second colours for Brand1–9: #EFF1E3 #EFB19B #A6727F #EAAF5A #F0E941 #A4F454 #38E5E7 #7F7EDC
   #7F6589 (29–46° on in HSB hue, about the same saturation and brightness); Brand9's pair is a `dark` one. The
-  turn isn't one fixed angle in HSB, OKLCH or Lab, so Cra keeps Arc's values (SpaceColorPresets.brandPairs).
-- Cra: SpaceColorPresets (CraCore) holds the colours and pages; a pair is the colour and its complement
+  turn isn't one fixed angle in HSB, OKLCH or Lab, so Weft keeps Arc's values (SpaceColorPresets.brandPairs).
+- Weft: SpaceColorPresets (WeftCore) holds the colours and pages; a pair is the colour and its complement
   (SpaceColorWheel.complement). One colour is saved as Arc's one-dot `single` theme (SpaceTheme.solid, on the side
   the colour suits); two or three as before. The Edit Space sheet shows the same card as Edit Theme Color…, and
   the list's right-click menu starts with Change Space Icon…, Rename Space…, Edit Theme Color… like the header's.
@@ -4014,11 +4014,11 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   second moves when the third comes and back when it goes). All 32 sets within 1/255 of Arc's (Arc writes
   extended sRGB, so a few saturated ones run past sRGB and are clipped here). In sRGB HSB the same turns read
   29–46°, which is why #170 kept Arc's page-2 seconds as a table.
-- Cra (#632): `SpaceColorWheel` (CraCore) works in P3 (`padHSB` / `padHex`, which the pad also draws its knobs
+- Weft (#632): `SpaceColorWheel` (WeftCore) works in P3 (`padHSB` / `padHex`, which the pad also draws its knobs
   by), `offsets(_:count:)`, `adding(to:wheel:)`, `removing(from:wheel:)` and `placed(…, wheel:)`; the page sets the
   wheel (`SpaceColorPresets.Page.wheel`), page 2 is Arc's three colours (`brandThirds`), and the theme saves
   `wheel` beside `key` for two or three colours (a theme saved before has none: its preset's, else analogous,
-  Cra's old ±40°). Before, every + went ±40° in sRGB HSB and page 2 gave two colours. Pinned by
+  Weft's old ±40°). Before, every + went ±40° in sRGB HSB and page 2 gave two colours. Pinned by
   `eachPageAddsColoursOnArcsWheel`, `removeAndAddFollowArcsWheel`, `dragKeepsTheWheel`, `wheelIsSaved` and the
   `theme-editor-wheel` scenario. Not measured: what an empty pad's first tap starts on (it can't matter: + on
   one colour is always complimentary).
@@ -4034,7 +4034,7 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   black backdrop and 137 over white: the 31 Oct one-colour fit (`SpaceTheme.solidAlpha`, about 46 and 139 at
   intensity 0.2) holds, so Arc's black isn't pure black either (about 17/255 at full intensity).
 - [U] Dragging from black (the reopened editor held another theme), and why the brightness creeps up toward the rim.
-- Cra (#754): `SpaceColorWheel.padSaturation(distance:)` (1 − d/178, never below 0.1) and `padDistance` place
+- Weft (#754): `SpaceColorWheel.padSaturation(distance:)` (1 − d/178, never below 0.1) and `padDistance` place
   presses and knobs; it had them the other way round (white at the centre, full at 153 pt, a number from the first
   pad, #40). One drag for the whole pad picks the knob under the press (`grabbedKnob`); each knob's own drag over the
   pad's often left a knob that had just been placed unmovable. Pinned by `padIsFullAtTheCentreAndPaleAtTheRim`,
@@ -4050,14 +4050,14 @@ properties {URL:…}`) on a local server that answers after 40 s; window capture
   shadedDark: down to 0.10 when lighter (a darker colour is its own: Drab1 #4E3A5A, Drab8 #226149, Drab9 #26456B).
   shaded: down to 0.495 when lighter. midTone: shaded, then up to 0.306 when darker. tintedLight: up to 0.856 when
   darker. Values are extended sRGB: a saturated light colour runs below 0 (Pastel7 #DEFDEB → shadedDark
-  (−44,103,33), Victor's gold → (111,86,−20)). HSL in sRGB instead of P3 misses by up to 50/255; Cra's old rule
+  (−44,103,33), Victor's gold → (111,86,−20)). HSL in sRGB instead of P3 misses by up to 50/255; Weft's old rule
   (sRGB HSB hue at 0.94 saturation, OKLab gamut-edge mid/light tones) by up to 142/255 (Brand9 slate #666789 →
   pure blue (15,22,255) against Arc's (84,85,113)), which made every green the same green.
 - [O live] ⌘T's selected row follows it: Drab7 sage (102,129,110) and Drab8 (78,129,115) muted, Brand7 #34E895 and
   the pale but saturated Pastel7 (0,132,96) / (0,133,90) vivid (pixel mid-row, sRGB). The colourless default keeps
   the palette Arc stores for it (shadedDark (31,42,262), shaded (47,57,261), midTone (131,137,259), tintedLight
   (236,237,256)), which no single colour rebuilds.
-- Cra: `SpaceTheme.shadedDark` / `shaded` / `midTone` / `tintedLight` (CraCore ThemeTones), pinned by
+- Weft: `SpaceTheme.shadedDark` / `shaded` / `midTone` / `tintedLight` (WeftCore ThemeTones), pinned by
   `arcPalettesFollowTheColoursSaturation` with the 18 palettes; the colourless halves and Arc imports of the
   default (#010220, #01021F, #C8CAFF) take Arc's stored default palette.
 
@@ -4068,10 +4068,10 @@ events, the window recorded with `screencapture -V`.
 - [O] ⇧⌘C shows Arc's toast, "Copied Current URL" with a share glyph button, springing in from the top over the
   "Open in" button and settling 8 pt under the window's top and ~8 pt in from its right edge, 42 pt tall, over the
   toolbar. The link glyph itself doesn't change. Fill (sRGB, from Display P3) 41/18/77 at the top → 33/16/61, outline
-  33/14/66, white text, darker than the default dark theme's toast in a browser window. Cra: the same ShinyToast,
+  33/14/66, white text, darker than the default dark theme's toast in a browser window. Weft: the same ShinyToast,
   `LittlePalette.toast`. The share button isn't reproduced (not checked whether a browser window's copy toast has it).
 - [O] A Shift-click on a link in the Little Arc's page opened it in that Little Arc: no Peek, no second window
-  (AX and CG window lists before and after). Cra used to open another Little Window. A Shift-clicked link in a
+  (AX and CG window lists before and after). Weft used to open another Little Window. A Shift-clicked link in a
   browser window still opens a Peek (`shiftClickModalEntryPointEnabled`).
 
 ## Little Arc's profile (Arc 1.171, 4 Nov 2026, issue #172, Swift metadata + strings + assets)
@@ -4105,7 +4105,7 @@ events, the window recorded with `screencapture -V`.
   geometry and whether ⌘O into a space on another profile asks first (`MoveKind.to`, "… is using a different
   Profile, so you might get logged out or lose your progress in …", `shouldBypassConfirmInterProfileMoveDialog`)
   are still open.
-- Cra: `LittleWindowState.profileID` (set when the window opens, kept), `LittleProfileChip` in the pill left of
+- Weft: `LittleWindowState.profileID` (set when the window opens, kept), `LittleProfileChip` in the pill left of
   the extensions button (the tooltip pill's 22 pt metrics, white 31/255), the menu Default | profiles with the
   page's ticked, an NSAlert with that text and "Don’t ask again" (defaults
   `shouldBypassConfirmLittleWindowProfileDialog`), then the page reloads in a new browser in that profile:
@@ -4144,12 +4144,12 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   over ~0.205 s (scale − 1 per frame: .168, .127, .092, .063, .041, .025, .015, .008, .002). The page fades on an
   ease-out cubic over ~0.18 s. Closing: the card grew to ~1.19 in ~0.09 s (near linear), "fading" from ~0.07 s
   (the link's picture coming back), gone by ~0.16 s; the page is back after ~0.2 s.
-- Cra draws the motion on Core Animation (PeekTransition): pictures of the card (with Chromium's screenshot of
+- Weft draws the motion on Core Animation (PeekTransition): pictures of the card (with Chromium's screenshot of
   the page when closing) and of the buttons in a panel over the window, the real card and buttons invisible at
   their places until it lands. Animating the windows' frames (the first version) resized and laid out the card
   and its page window on every frame and stuttered; Chromium also sets its page window's alpha back to 1 as it
   shows it, so the page waits hidden (contentView.isHidden), not transparent.
-- Cra: PeekLayout (CraCore) has the geometry; PeekBarView and PeekControlsPanel (PeekChrome.swift) the card's bar
+- Weft: PeekLayout (WeftCore) has the geometry; PeekBarView and PeekControlsPanel (PeekChrome.swift) the card's bar
   and the buttons; MainWindowController.setPeekVeil fades the page; ShinyToast.Action.share the button.
 - [S, 12 Nov, GitHub #385] The buttons' hover and press, from Arc 1.172.2's arm64 code (no symbols: the body
   witness of `ModalButtonStyle.ButtonView: View`, found through the conformance's resilient witnesses, then lldb
@@ -4163,7 +4163,7 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   `ModalV2ControlsViewSwiftUI` on `.spring(response: 0.25, dampingFraction: 0.8)`, but its key path pattern is
   used only by that read and its own accessor thunks: nothing in 1.172.2 writes it, so ⌘W doesn't animate the
   button in Arc. Not seen live (Arc runs one instance; a Peek needs a click in Victor's Arc).
-- Cra (#385): PeekControlLook (CraCore) has those values and springs as Core Animation takes them (stiffness
+- Weft (#385): PeekControlLook (WeftCore) has those values and springs as Core Animation takes them (stiffness
   (2π / response)², damping 4π · fraction / response); PeekControlButton draws its fill, shadow and glyph on its
   own layers so the press can scale about the centre. Past Arc, at the reporter's request: ⌘W and ⌘O press their
   button (PeekControl.pressed(byAction:)) for 0.15 s on the press spring while the action runs at once. Close's
@@ -4185,12 +4185,12 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   button and ⌘W close; a background click, a swipe or redo close keep a call's wait and end an Esc's.
   `ModalV2HostViewController.dismissConfirmationReset` gives up after 10 s for a call and 1 s for Esc, and the
   button is round again. Not seen live (a Peek needs Victor's Arc).
-- Cra (#425): PeekCloseHold (CraCore) has the rule, the timeouts and the pill's numbers; PeekControlButton draws the
+- Weft (#425): PeekCloseHold (WeftCore) has the rule, the timeouts and the pill's numbers; PeekControlButton draws the
   pill on its own layers (face ▸ clip ▸ glyphs and a CATextLayer) and PeekControlsPanel widens itself while it is up.
   LittleWindowController.attemptPeekClose takes the Close button, ⌘W, Esc and the click catcher; a Peek using the
-  camera or microphone (CraBrowser.isCapturingMedia) holds its first close.
-- Cra (#520): Cra's Esc asks only when the page kept it. Gmail cancels every Esc, so a Peek of it never closed.
-  PeekEscapePresses (CraCore): an Esc the page hasn't handed back after 0.5 s (Use Both's answer time) shows the
+  camera or microphone (WeftBrowser.isCapturingMedia) holds its first close.
+- Weft (#520): Weft's Esc asks only when the page kept it. Gmail cancels every Esc, so a Peek of it never closed.
+  PeekEscapePresses (WeftCore): an Esc the page hasn't handed back after 0.5 s (Use Both's answer time) shows the
   Esc pill, and while a pill is up the next Esc closes before the page sees it. Inferred: Arc's sender for
   `prefersConfirmation: true` wasn't found, so whether Arc asks for this reason isn't known.
 - [O, 4 Nov] Which links peek, with both Links settings on (`modalEnabled` and
@@ -4199,28 +4199,28 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   127.0.0.1 loaded in the tab, but with target=_blank it peeked, and so did window.open to localhost; a
   ⌘-click opened a background Today tab. A Shift-click peeked, same host or not, also from a Today tab.
   With `modalEnabled` unset (Victor's defaults) the pinned tab's link to localhost opened a new tab.
-  Cra: PeekTrigger (CraCore).
+  Weft: PeekTrigger (WeftCore).
 - [O] Inside the Peek, links to either host loaded in the Peek. A click on another sidebar row closed the
   Peek and opened that tab. ⌘W closed it, and ⇧⌘T right after brought the Peek back over the pinned tab.
   ⌘O and Expand made it a tab at the top of Today. Add To Split from the pinned tab left the pinned tab
   where it was and put a new split at the top of Today: a copy of the pinned page ("Lab") on the left,
-  the peeked page on the right. Cra: MainWindowController.closedPeek, LittleWindowController.promoteToSplit.
-- [?] Not measured: the card at other window widths (Cra keeps 80 % of the area), and the Peek with Arc's
+  the peeked page on the right. Weft: MainWindowController.closedPeek, LittleWindowController.promoteToSplit.
+- [?] Not measured: the card at other window widths (Weft keeps 80 % of the area), and the Peek with Arc's
   toolbar turned off.
 - [O, 6 Nov, GitHub #202] A target=_blank link clicked inside a Peek (HID click, offline Arc, Peek opened by a
   Shift-click from a Today tab on a 127.0.0.1 lab page) closed the Peek and opened the page as a new Today tab
   in the same space, selected, right below the tab the Peek came from. No second Little Arc or Peek, and the
-  peeked page was not kept as a tab. Cra (0.1.31) opened another Little Window. Cra: PeekTrigger.leavesPeek,
+  peeked page was not kept as a tab. Weft (0.1.31) opened another Little Window. Weft: PeekTrigger.leavesPeek,
   LittleWindowController.openTabFromPeek → BrowserManager.openLinkTab (the placement links from a tab get, so
-  from a pinned tab the top of Today). Not observed in Arc: a ⌘-click inside the Peek (Cra: a background tab,
-  the Peek stays) and window.open with features (Cra: still a Little Window over the Peek, which keeps the
+  from a pinned tab the top of Today). Not observed in Arc: a ⌘-click inside the Peek (Weft: a background tab,
+  the Peek stays) and window.open with features (Weft: still a Little Window over the Peek, which keeps the
   opener alive for sign-ins).
 - [O static + reported, 8 Nov, GitHub #242] A Peek belongs to its tab. Arc 1.172.1's
   WindowContents/WindowContentState keeps `modalByWindowContent` (next to `presentationState`,
   `sourceToWindowContentMap` and `windowContentSidebarItemMap`), a modal per window content, and the
   reporter (Arc 1.172, daily use) sees the Peek a target=_blank link "closed" there again, same page and
-  scroll, back on its pinned tab. So the 6 Nov run above saw the Peek go out of sight, not end. Cra:
-  PeekPresence (CraCore), MainWindowController.syncPeeks → LittleWindowController.parkPeek /
+  scroll, back on its pinned tab. So the 6 Nov run above saw the Peek go out of sight, not end. Weft:
+  PeekPresence (WeftCore), MainWindowController.syncPeeks → LittleWindowController.parkPeek /
   unparkPeek / dropPeek; the tab's row keeps the peeked favicon while the Peek waits (modalIcon).
 - [O live, 8 Nov, GitHub #242] Checked in offline Arc 1.172.1 (fake home, one space, pages on pin/away/other
   .lvh.me:47139 that report load, scroll, visibility and pagehide to the server, HID clicks at 2x, a 60 fps
@@ -4232,18 +4232,18 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   - A Peek from a Today tab (Shift-click) waits the same way; its target=_blank link put the new tab right
     below its tab. Both rows showed the badge at once.
   - Coming back: the card is there whole in one frame (one blank frame while the page repaints), no
-    grow or fade; only the dimming behind it eases in, ~5 frames (~80 ms). Cra: at once.
+    grow or fade; only the dimming behind it eases in, ~5 frames (~80 ms). Weft: at once.
   - The background pinned row with a Peek waiting on it shows ✕ (Archive this tab) on hover, being on its
     page, and archiving it ended the Peek (pagehide). A pinned tab with a waiting Peek is never away from
     its page, so the minus (Close and Keep Pinned) and ⌘W don't meet a waiting Peek; ⌘W with the pinned
-    tab open closes the Peek on screen (4 Nov). Cra: archiving drops the Peek; a pinned ⌘W drops it too.
-  - Cra: the click catcher (PeekDimPanel, PeekLayout.dismissArea with `contentMinX`) covered the sidebar,
+    tab open closes the Peek on screen (4 Nov). Weft: archiving drops the Peek; a pinned ⌘W drops it too.
+  - Weft: the click catcher (PeekDimPanel, PeekLayout.dismissArea with `contentMinX`) covered the sidebar,
     so a row click closed the Peek; it now covers the page area only and the row's tab opens (syncPeeks
-    parks the Peek). cra://debug?peekCatcher reads it.
+    parks the Peek). weft://debug?peekCatcher reads it.
   - [?, 9 Nov, GitHub #295] With the sidebar hidden, the sidebar that slides out at the edge came out behind a
-    Peek and its click catcher in Cra (raiseOverlayPanels put the Peek last). Not measured in Arc, whose Peek is
-    a card inside the window under its floating sidebar. Cra now stacks the floating sidebar above the Peek's
-    windows; cra://debug?peekCatcher reads `floating=above|below|none` from the window server's order.
+    Peek and its click catcher in Weft (raiseOverlayPanels put the Peek last). Not measured in Arc, whose Peek is
+    a card inside the window under its floating sidebar. Weft now stacks the floating sidebar above the Peek's
+    windows; weft://debug?peekCatcher reads `floating=above|below|none` from the window server's order.
 
 ### A Peek's favicon on its favorite tile (Arc 1.172.2, 12 Nov 2026, GitHub #381, static)
 - [S] The favorite tile's model, `AppItem` (and its unnamed sibling with `childItems`), has
@@ -4263,10 +4263,10 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   with a CASpringAnimation built from response 0.4 and damping ratio 0.6 (stiffness (2π/0.4)², damping
   4π·0.6/0.4), both ways.
 - Not seen live: Arc 1.172.2 runs one instance, and opening a Peek from a favorite needs a real click in
-  Victor's own Arc. Cra: FavoritePeekBadge (SpaceColumnView.swift), fed from SidebarUIState.peekBadges, the
+  Victor's own Arc. Weft: FavoritePeekBadge (SpaceColumnView.swift), fed from SidebarUIState.peekBadges, the
   same entries the pinned row's badge reads, so it stays while the Peek waits and goes with it.
-  cra://debug?favoriteBadges reads it; scenario favorite-peek-badge.
-- Cra trap: on macOS 26 setting an NSView's `layer.cornerRadius` turns `clipsToBounds` on, which cut the
+  weft://debug?favoriteBadges reads it; scenario favorite-peek-badge.
+- Weft trap: on macOS 26 setting an NSView's `layer.cornerRadius` turns `clipsToBounds` on, which cut the
   badge to the tile's rounded corner. The badge turns it off after its radius; the tile turns it off only
   while it wears a badge, since `layer.render(in:)` (component snapshots) draws an unclipped corner radius
   without anti-aliasing.
@@ -4292,9 +4292,9 @@ links, A near the top left and B near the bottom right, real HID Shift-clicks (`
 - [O] Closing from link A went back into link A the same way (.09, .26, .44, .66, .78, .86, .92 a frame apart,
   the link's red fading in over the blue). Only the very first Peek after launch (Arc's toolbar grew 8 pt during
   that run) shrank about its own centre instead and faded out in ~0.07 s; taken as a first-run glitch.
-- Cra: PeekLayout.opening / closing / content / column (CraCore) sample the motion; PeekTransition plays it as
+- Weft: PeekLayout.opening / closing / content / column (WeftCore) sample the motion; PeekTransition plays it as
   Core Animation keyframes at 120 Hz. MainWindowController.peekSource finds the link under the pointer (else
-  the focused link) with a script in Cra's isolated world and cuts its picture out of Chromium's screenshot,
+  the focused link) with a script in Weft's isolated world and cuts its picture out of Chromium's screenshot,
   within 90 ms. The script looks inside open shadow roots (Reddit's post links, GitHub #359). When it finds no
   link but a mouse button went down on the page under a second ago (a closed shadow root, another site's
   frame, a page too busy to answer in time), the card grows from a 20 pt square at the click, fading itself,
@@ -4317,12 +4317,12 @@ Shift-click on a lab page's link, then HID clicks and drags; Peek open or closed
   is there, and 1–6 pt in kept it.
 - [O] A drag from 2 pt inside the right edge, or 2 pt below the bottom edge, resizes the window with the
   Peek open, and the card grows with the window.
-- [O, Cra] 0.1.32 lost the browser window's active look as soon as a Peek opened (grey traffic lights,
+- [O, Weft] 0.1.32 lost the browser window's active look as soon as a Peek opened (grey traffic lights,
   capture 2336 × 1656 px): Chromium keeps only the child windows it made itself from becoming main
-  (-[NativeWidgetMacNSWindow canBecomeMainWindow]), and the Peek's page window hangs on Cra's window
+  (-[NativeWidgetMacNSWindow canBecomeMainWindow]), and the Peek's page window hangs on Weft's window
   through AppKit. Its click catcher covered the whole window, so every click 1–12 pt in closed the Peek
   and a drag from 2 pt inside closed it instead of resizing (from outside it resized).
-- Cra: ChromiumChildFocus keeps a Peek's or Little Window's page from becoming main; PeekDimPanel covers
+- Weft: ChromiumChildFocus keeps a Peek's or Little Window's page from becoming main; PeekDimPanel covers
   PeekLayout.dismissArea, the window minus a 3 pt band. Checked on a test copy like Arc above: full shadow
   and coloured traffic lights after a click in the Peek, edge clicks 1–3 pt in keep it and 4 pt in close it,
   and a drag from 2 pt inside resizes with the Peek open.
@@ -4366,10 +4366,10 @@ Shift-click on a lab page's link, then HID clicks and drags; Peek open or closed
   The partial capture does not touch the clipboard by itself. First Esc left the menu up, the second ended the mode.
 - [?] A scripted HID click on an element did not capture (no menu after 0.6 s), so the click result, Copy's toast text
   and Retake were not observed. Arc's strings have "Confirmation toast when copying a captured image" (text inline).
-- Cra (CaptureOverlay, ContentCapture in CraCore): the same mode over a Page.captureScreenshot picture in a panel over
-  the page; picker run in Cra's isolated world; Copy / Save… / Send via iMessage… / Retake (no Easels, Library Media or
-  Edit in Cra); Copy shows "Screenshot Copied to Clipboard"; the macOS screenshot sound plays when a capture is taken.
-  Cra's own (#451, 16 Nov 2026): the page lists everything under the pointer and CraCore chooses, Arc's score
+- Weft (CaptureOverlay, ContentCapture in WeftCore): the same mode over a Page.captureScreenshot picture in a panel over
+  the page; picker run in Weft's isolated world; Copy / Save… / Send via iMessage… / Retake (no Easels, Library Media or
+  Edit in Weft); Copy shows "Screenshot Copied to Clipboard"; the macOS screenshot sound plays when a capture is taken.
+  Weft's own (#451, 16 Nov 2026): the page lists everything under the pointer and WeftCore chooses, Arc's score
   by default and, with ⌥ held, the topmost element at least 8 px each way that isn't the whole page (a YouTube title
   line instead of its card; a button inside Reddit's shadow roots, which Arc's score never sees).
 
@@ -4396,24 +4396,24 @@ Sidebar width via StorableWindows' `sidebarWidth`, window size over AX. Frames f
 - [O] Field or grid (github.com in the field), by field width (sidebar − 16) less 28 pt per pin:
   in the field 3 @ 240 (140 left), 4 @ 252 (124), 4 @ 262, 5 @ 300 (144), 7 @ 347 (135);
   grid 4 @ 240 (112), 4 @ 245 (117), 5 @ 200, 7 @ 270, 300, 320 (108), 8 @ 347 (107), 11 everywhere measured.
-  The cut is between 117 and 124 pt; Cra keeps the pins in the field while that leaves at least 120
+  The cut is between 117 and 124 pt; Weft keeps the pins in the field while that leaves at least 120
   (PinnedExtensionGrid.fieldReserve).
 - [O] The field's Copy Link and Site Control Center show while the pointer is anywhere over the sidebar
-  (a point 600 pt down the tab list showed them), not only over the field. Cra still shows them for the
+  (a point 600 pt down the tab list showed them), not only over the field. Weft still shows them for the
   header only.
 - [O] Toolbar on (`topBarURLEnabled` YES): every pin in the toolbar at 1728 pt and no grid. Narrow windows
   keep the address whole and centred and hide pins from the front of the list: ten pins, the last seven
   at 1100 pt, the last two at 800 pt (`numberOfExtensionsThatFit`, `urlDomainHasRoom` in the content
-  toolbar's layout). Cra: ToolbarExtensionFit in PaneToolbarView.layout, against Cra's own address
+  toolbar's layout). Weft: ToolbarExtensionFit in PaneToolbarView.layout, against Weft's own address
   room (centred between the button groups, not in the card as Arc's), so the cut can be a pin off Arc's.
 - [?] Not measured: whether the switch depends on the host's width (only github.com was tried), the grid
-  cells' hover and pressed fills, where a grid pin's popup opens (Cra: under the cell), a space with
-  pins but no favorites (Cra: the header follows the grid as it follows tiles).
+  cells' hover and pressed fills, where a grid pin's popup opens (Weft: under the cell), a space with
+  pins but no favorites (Weft: the header follows the grid as it follows tiles).
 
 ## Tidy Tabs (Arc 1.171, 4 Nov 2026, Swift metadata + strings, Victor's Arc with Arc Max on, offline Arc at 2x, 120 fps)
 
 Arc Max's "Organize Today Tabs". Arc sends the loose Today tabs to its server (OpenAI) and files them under
-named group headers; Cra asks the Mac's own Apple Intelligence model instead (Victor, 4 Nov 2026: only when
+named group headers; Weft asks the Mac's own Apple Intelligence model instead (Victor, 4 Nov 2026: only when
 Apple Intelligence is on, so it's free and nothing leaves the Mac).
 - [O static] `tidyTabsEnabled` (defaults), `canAutoOrganizeTodayTabs`, `createUnpinnedTabGroups()` in
   WindowData+TabGroups.swift with the request "Here are my tabs, in the format 'id: title':" and "Your array
@@ -4437,17 +4437,17 @@ Apple Intelligence is on, so it's free and nothing leaves the Mac).
   in 0.4 s from the click and back in 0.4 s when the answer is in.
 - [O] The broom turns about the top of its handle: 31° clockwise in ~0.2 s (ease out) at the click, holds
   ~0.12 s, swings back 7° past upright by ~0.65 s and settles by ~0.9 s. Only one sweep was seen (the run
-  ended); Cra repeats it while the model works.
+  ended); Weft repeats it while the model works.
 - [O] Group header (offline Arc, hand-written tabGroup items): a 41 pt row like a tab's, no icon, the name in
   13 pt semibold in the space header's tone at the tabs' icon inset (x 17); the tabs below are not indented.
   Hovered, two 26 pt buttons end 13 pt in: `folder.badge.plus` "Create Folder" and ✕ "Close tab group"; no
   row fill. Right-click: one item, "Remove header" (the tabs stay where they are, loose). Create Folder: an open
   folder with the group's name at the top of Pinned, its tabs inside and pinned; the group goes.
-- Cra: TidyTabs (CraCore: when to offer, the prompt, cleaning the model's answer, Today's order),
+- Weft: TidyTabs (WeftCore: when to offer, the prompt, cleaning the model's answer, Today's order),
   TidyTabsService (FoundationModels guided generation, macOS 26, hidden without Apple Intelligence),
-  SidebarStore tab groups (a folder with `tabGroup: true`, so an older Cra reads the file), DividerRowView's
-  TidyButton + SquiggleLayer + BroomGlyph (Cra's own drawing of the broom), GroupHeaderRowView. ⌘Z undoes the
-  last tidy until a tab closes or a header is used. Measured on Cra: amplitude 2.97 pt, +0.52 rad a frame,
+  SidebarStore tab groups (a folder with `tabGroup: true`, so an older Weft reads the file), DividerRowView's
+  TidyButton + SquiggleLayer + BroomGlyph (Weft's own drawing of the broom), GroupHeaderRowView. ⌘Z undoes the
+  last tidy until a tab closes or a header is used. Measured on Weft: amplitude 2.97 pt, +0.52 rad a frame,
   ramps 0.38 s.
 - [?] Not seen: Arc's real grouping (the server is gone), what Arc does with a model answer naming an existing
   group, whether a header can be dragged, and the arrow Arc sometimes draws before "Clear" (offline copy).
@@ -4456,7 +4456,7 @@ Apple Intelligence is on, so it's free and nothing leaves the Mac).
   title':" and "Your array of group assignments, as valid JSON within a ```code block```:". Arc asked for one
   assignment per tab. (PR #443's decoded instructions: six example tabs, nitehawk cinema / Amazon / two toaster
   pages / "June 25 | Weekly View" / Barbie, answered Movies, Toaster Shopping and Calendar on its own.)
-- Cra, measured on the on-device model (16 Nov 2026, macOS 26.6, three tab sets of 11–18 tabs with known groups,
+- Weft, measured on the on-device model (16 Nov 2026, macOS 26.6, three tab sets of 11–18 tabs with known groups,
   greedy sampling): asking for each group's ids put up to 73 % of the grouped pairs in a wrong group; one group name
   per tab, in order, with Arc's example answered that way, put none in a wrong group. Listing Today's existing groups
   in the prompt made the model file nearly every tab into them (35 of 41 tabs went into one they had nothing to do with), so they stay out of it; a name
@@ -4489,13 +4489,13 @@ Titles (`renamePinnedTabsEnabled`, AI endpoint `renamePinnedTabs`) gives a tab a
   `auto_renamed_pinned_tab` with old/new title length.
 - Arc's earlier renames in Victor's sidebar (the model's examples): "IT Career Paths - IT General - Confluence" →
   "IT Career Paths", "Personal apps | Heroku" → "Heroku", "Deltagere ‹ Grønne tanker — WordPress" → "Grønne tanker".
-- Cra: TidyTitleRules (Arc's rules data, every unnamed tab row and split cell), TidyTitles + TidyTitlesService
+- Weft: TidyTitleRules (Arc's rules data, every unnamed tab row and split cell), TidyTitles + TidyTitlesService
   (FoundationModels, ~0.5 s, held to ~1 s after the pin like Arc), TabRowView.playTidyRename (front masks on the
-  old and new title and the subtitle, 46 sparkles). Measured on Cra: rename 1.08 s after the pin, 0.55 s sweep,
+  old and new title and the subtitle, 46 sparkles). Measured on Weft: rename 1.08 s after the pin, 0.55 s sweep,
   "Climate - BBC News" → "Climate News" as Arc. Settings ▸ Max ▸ Tidy Tab Titles, off by default (Arc's Max is
   opt-in).
-- [?] Not seen: whether a drag into Pinned renames (Cra does, every pin counts), a rename whose new name isn't a
-  prefix of the old (Cra crossfades in the soft edge), undo.
+- [?] Not seen: whether a drag into Pinned renames (Weft does, every pin counts), a rename whose new name isn't a
+  prefix of the old (Weft crossfades in the soft edge), undo.
 - [O static] Arc 1.173.1 (16 Nov 2026, arm64 disassembly, PR #444): the prompt is built in
   WindowState+AIRenameTabs (0x1000c00b4, text at 0x1039bca00, only caller 0x1000bf1b4) and no longer goes to a
   server endpoint: "You are a perfect editor, summarizer and translator. I am bookmarking a tab in my browser. The
@@ -4509,10 +4509,10 @@ Titles (`renamePinnedTabsEnabled`, AI endpoint `renamePinnedTabs`) gives a tab a
   font; Arc takes the widest that fits the title width (taken from layout constants minus insets) and the
   narrowest when none fits (0x1000bff88). A longer name than the old title is fine, and a name equal to the old
   one still renames; the old and new lengths only feed `auto_renamed_pinned_tab`.
-- Cra since #444: Arc's instructions word for word, with the title (one line, no backticks) and the site's host
+- Weft since #444: Arc's instructions word for word, with the title (one line, no backticks) and the site's host
   in the request instead of inside the instructions, and Arc's candidate and width rule against the live row.
   Deviations: the host instead of the whole URL, and a name equal to the shown title is skipped (no sweep for
-  nothing). On the Mac's model (macOS 26.7.2, greedy) Arc's text, Cra's earlier prompt with Arc's renames as
+  nothing). On the Mac's model (macOS 26.7.2, greedy) Arc's text, Weft's earlier prompt with Arc's renames as
   examples and #444's reworded one scored 11, 12 and 11 of 18 sample titles (Arc's 7 renames above plus 11
   judged by Arc's rules, each kept out of every prompt's examples); renaming the answer type alone moved a score
   by 2, so those are a tie. The earlier prompt's 7 of 7 on Arc's renames was those renames being its examples.
@@ -4537,14 +4537,14 @@ Arc Max's renameDownloads: a finished download is renamed on disk and a card abo
 - [O] Timeline: the card comes ~2.6 s after the download starts (with a small zip), springing from the tail's tip:
   0.55× → 1.0 in 0.18 s, 1.05× at 0.29 s, settled by ~0.55 s, fading in over ~0.1 s; the strike draws left to right
   0.5 s in, over ~0.15 s. It leaves 7.96 s after it came, shrinking back to the tip and fading in ~0.12 s.
-  ↶ renamed the file back at once (git-consortium-master.zip). Not captured: the reverted toast (Cra shows
-  "Download name reverted!" in its one toast), the card in a light space (Cra: white, from Arc's Max picture), and
+  ↶ renamed the file back at once (git-consortium-master.zip). Not captured: the reverted toast (Weft shows
+  "Download name reverted!" in its one toast), the card in a light space (Weft: white, from Arc's Max picture), and
   whether hovering holds it.
 - [O static, Arc 1.173.1, 16 Nov 2026] The prompt's full text is in Arc's main binary (`strings`): the five rule lines,
   "Some examples, in the form \"original name, tab title, domain -> new name\"", nine `- 'file', 'title', 'domain' ->
   'new name' (reason)` lines, a JSON schema (`newName: string // The new filename`), "Write responses (but not JSON keys)
   in " + a language, and a request of three lines: `Original filename: '…'`, `Source tab title: '…'`, `Source domain: '…'`.
-- Cra: TidyDownloads (CraCore: Arc's prompt word for word since #441, with the Gmail example's address de-identified;
+- Weft: TidyDownloads (WeftCore: Arc's prompt word for word since #441, with the Gmail example's address de-identified;
   the name's checks; a free name, Arc's "(1)"…"(100)"), TidyDownloadsService
   (FoundationModels, renames the file, DownloadHistory.move, revert), DownloadRenameCard (SidebarView, over the bin).
   Settings ▸ Max ▸ Tidy Downloads, off by default. Deviations Victor asked for (5 Nov 2026): the body is 71 pt
@@ -4590,12 +4590,12 @@ HoverCardWindow, HoverCardViewModel), pref `hoverCardsEnabled` (1 in Victor's Ar
   the link. Copy as Image is a 3x TIFF of the card in light: 304 pt wide, the picture at its own aspect inset 2 pt with
   8 pt corners, #191B1F text, #BBBBBC symbols, a dashed #CFD0FB line (4 pt on, 6 off, a 3 pt gap first) and a 50 pt
   #F6F6FF footer with the favicon and host left and "Arc Browser" bold right, both #9A9AB3.
-- Cra (LinkSummaryPolicy, LinkSummaryPrompt, LinkSummaryCardLayout, LinkSummaryShare in CraCore; LinkSummaryService,
+- Weft (LinkSummaryPolicy, LinkSummaryPrompt, LinkSummaryCardLayout, LinkSummaryShare in WeftCore; LinkSummaryService,
   LinkSummaryPreview, LinkSummaryShareImage): all of the above, on the Mac's Apple Intelligence model with Arc's
   prompt and schema (streamed). The page script checks Arc's selectors on the hovered link. Chromium fetches the page in
   the tab's profile only once a card opens, never for hosts on the Mac or the local network, upgraded to https with
-  Always use secure connections, never in incognito spaces. Differences that stay: "Cra" in place of Arc's name in
-  the copies; the emoji table is Cra's (Arc's isn't readable; it matches the four Arc produced); the model writes
+  Always use secure connections, never in incognito spaces. Differences that stay: "Weft" in place of Arc's name in
+  the copies; the emoji table is Weft's (Arc's isn't readable; it matches the four Arc produced); the model writes
   its own answers. Settings ▸ Max ▸ 5-Second Previews, off by default like Arc Max.
 
 ## Ask on Page (Arc 1.173.1, 12 Nov 2026, GitHub #393, static only: strings, Swift field metadata, disassembly; Arc not launched)
@@ -4644,21 +4644,21 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
   plain bar shows "Ask ChatGPT  Tab" at the field's end (chatgpt.com in history completed the field). A question ("what is
   two plus two") gets a row third, after the typed search and one suggestion: ChatGPT's logo, the text, "Ask ChatGPT" and
   the arrow tile at the end. Return in the scope opened no tab or window in two tries and recorded no visit (presumably a
-  remote gate on Arc's side), so Cra opens the message as Arc's other site searches do: a new tab on chatgpt.com/?q=.
+  remote gate on Arc's side), so Weft opens the message as Arc's other site searches do: a new tab on chatgpt.com/?q=.
   Not seen: the Max row's picture (the pane doesn't scroll to it under posted events).
 - [O] Live Arc 1.173.1 (12 Nov 2026, Victor's Arc, Blank Window on Wikipedia): Ask on Page is gone. Settings ▸ Max lists
   Tidy Tabs, Instant Links, 5-Second Previews, Tidy Tab Titles, Tidy Downloads and ChatGPT in the Command Bar, no Ask on
   Page row, though `askOnPageEnabled` is 1; ⌘F opens the plain dark find bar ("Find in page…", "NOT FOUND", no Ask). The
   remote flag `ask-in-page-enabled` is presumably off. So the only look at the card is the reporter's capture of an older
-  Arc (#393, light, lavender space, apple.com's iOS 17 page), which Cra was matched to at the same width: a nearly opaque
+  Arc (#393, light, lavender space, apple.com's iOS 17 page), which Weft was matched to at the same width: a nearly opaque
   white card (#FAFAFB-ish), 18 pt margins, about 17 pt between parts and 12 pt above Find on Page, a plain ✕ about 12 pt
   level with the question, and at the bottom one grey band (corner ~8, 6 pt in from the card) holding the field and a
   full-colour Ask button (~46 × 26 pt) that shows while the field is still empty.
-- Cra (AskOnPagePolicy, AskOnPagePrompt, AskOnPageReply in CraCore; AskOnPageService, AskOnPageCard): Arc's card in
+- Weft (AskOnPagePolicy, AskOnPagePrompt, AskOnPageReply in WeftCore; AskOnPageService, AskOnPageCard): Arc's card in
   ⌘F's panel, Arc's prompt on the Mac's Apple Intelligence model (rules and examples as the session's instructions),
   Arc's budget less 600 tokens kept for the answer, checked with the model's own token count where macOS has it
-  (26.4) and cut again if a page still doesn't fit. The page text comes from a script in Cra's isolated world that
-  skips Arc's parts and hidden ones. Cra's choices where Arc's weren't readable: Return goes to the next match while the
+  (26.4) and cut again if a page still doesn't fit. The page text comes from a script in Weft's isolated world that
+  skips Arc's parts and hidden ones. Weft's choices where Arc's weren't readable: Return goes to the next match while the
   text is on the page and asks otherwise (always asks in a conversation); Find on Page tries the quote's first sentence
   and first eight words when the whole quote isn't on the page (a footnote mark between sentences, the model's slips);
   the model's echo of the dialogue ("BEGIN DIALOGUE", "Human: …", or the question as asked) is dropped. Not Arc's, on
@@ -4690,7 +4690,7 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
 
 - [O] With another app full screen on its own Space, `open -a Arc https://example.com/…` (a link from another app)
   opened Little Arc on that full-screen Space (CGSCopySpacesForWindows: the full-screen Space, type 4), and the
-  active Space stayed there. Cra 0.1.30 switched to the desktop Space (type 0) and opened the Little Window there.
+  active Space stayed there. Weft 0.1.30 switched to the desktop Space (type 0) and opened the Little Window there.
 - [O AX] Little Arc's AX subrole is `AXSystemDialog` at window level 0, with no window buttons among its AX
   children (an `AXCloseButton` attribute is still there). In AppKit only a titled `NSPanel` with
   `.nonactivatingPanel` reports that subrole (NSWindow: AXStandardWindow; NSPanel: AXDialog; utility panel:
@@ -4700,11 +4700,11 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
   still landed on the desktop. A titled non-activating `NSPanel` with `.fullScreenAuxiliary` lands on the full-screen
   Space, and `NSApp.activate` afterwards doesn't switch Spaces. With `.fullScreenPrimary` added it still enters
   its own full screen (page video).
-- [O, Cra test copy] Child windows: a child ordered in before its parent is on screen, or shown by its owner before it was
+- [O, Weft test copy] Child windows: a child ordered in before its parent is on screen, or shown by its owner before it was
   attached (Chromium's page window), stays on the desktop Space. Making it key then switches Spaces. Ordering it
   out and adding it again as a child, after the parent is on screen, puts it on the parent's Space.
-- [O, Cra scenario little-window-fullscreen, 9 Nov 2026, #277] With `.fullScreenPrimary`, a Little Window shown while
-  Cra's own browser window is full screen got a full-screen Space of its own (`styleMask` .fullScreen, the browser
+- [O, Weft scenario little-window-fullscreen, 9 Nov 2026, #277] With `.fullScreenPrimary`, a Little Window shown while
+  Weft's own browser window is full screen got a full-screen Space of its own (`styleMask` .fullScreen, the browser
   window off the active Space): a black screen with the card in the middle and no traffic lights. With
   `.fullScreenAuxiliary` only, it joins the browser window's Space. The page's own full screen adds primary while it
   lasts. Leaving that, macOS puts the Little Window on the desktop Space, not back over the full-screen browser
@@ -4716,16 +4716,16 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
 - [O strings] Arc registers Little Arc's shortcut as a system-wide hot key: `GlobalHotkeyListenerClient.registerLittleBrowserShortcut`,
   a Carbon `RegisterEventHotKey` (`EventHotKeyID`, "Failed to register hotkey."), behind the setting
   `globalLittleBrowserHotkeyEnabled` ("Open Little Arc when I press ⌥⌘N", `onToggleGlobalLittleBrowserHotkey`). It is on by
-  default (not in Victor's defaults; Arc's help and guides say ⌥⌘N works from any app). Cra: GlobalHotkey (Carbon, no
+  default (not in Victor's defaults; Arc's help and guides say ⌥⌘N works from any app). Weft: GlobalHotkey (Carbon, no
   Accessibility permission) registers New Little Window's binding while Settings ▸ Tabs ▸ Links "Open a Little Window when I
-  press ⌥⌘N in any app" is on (GlobalShortcut in CraCore: only chords with ⌘, ⌃ or ⌥). A background test copy registers none.
+  press ⌥⌘N in any app" is on (GlobalShortcut in WeftCore: only chords with ⌘, ⌃ or ⌥). A background test copy registers none.
   Checked in a test copy: ⌥⌘N with VS Code in front opened an empty Little Window with its command bar.
-- [reporter] Arc's Capture lets the page scroll under it. Cra's draws over a picture of the page, so while choosing it now
+- [reporter] Arc's Capture lets the page scroll under it. Weft's draws over a picture of the page, so while choosing it now
   sends the wheel to the page (`Input.dispatchMouseEvent` mouseWheel, points to CSS pixels by the page's devicePixelRatio,
   40 px per wheel line) and takes the picture again as it moves (one at a time, and once more 0.25 s after the last event for
   smooth scrolling and momentum). Checked: 25 HID wheel steps scrolled a long page 1000 px with the mode on, the grey picture
   following. WebKit pages don't scroll under it (no Input domain there).
-- [O, Cra test copy] Why a Peek's Back, Forward and Refresh (and Little Window's strip) did nothing: the page is a Chromium child
+- [O, Weft test copy] Why a Peek's Back, Forward and Refresh (and Little Window's strip) did nothing: the page is a Chromium child
   window of the Little Window. With it key, a HID press on the bar reached the button but the release never reached the app (no
   local monitor saw it), and the buttons act on the release. The main window avoids this for its own children by making the
   window under a press key first (installChildClickMonitor), but a Peek's page is a grandchild of the browser window, and a
@@ -4739,7 +4739,7 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
   purple; every photo kept its pixels (the white cat 202/194/188 before and after). The Boost was deleted after.
   Arc's binary registers a native per-host colour filter (`registerColorFilter:forHostPattern:`,
   `applyColorFilter:`, `BoostColorScheme`, `BoostColorWheelScheme`): a filter in the engine that tints what the
-  page draws but its images, not a page stylesheet. Cra's tint is `html { filter: sepia … }`, which takes the
+  page draws but its images, not a page stylesheet. Weft's tint is `html { filter: sepia … }`, which takes the
   pictures with it; a CSS counter-filter can't give them back (sepia isn't invertible within 0–1), and inline
   colours from a script would freeze hover and focus colours. Arc's result needs an engine-side filter that skips
   image draws.
@@ -4752,11 +4752,11 @@ instead of the AppKit `FindInPageView`. Tags as above; [B?] read off disassembly
   lightness 0.4·ps + (1 − 0.6·ps)·l, saturation ps + 0.5·s, hue = the big handle's direction + 45° × (1 − l), so
   light colours take the big handle's hue and dark ones the small handle's (an eighth of a turn on). Within 3/255
   on average, 8 at most, away from the middle; every saturated colour of one lightness becomes one colour.
-  A handle dropped exactly in the middle still halves saturation and picks a hue in Arc; Cra's middle is no tint.
-  `Boost.tint` (CraCore) holds it, `cc::ColorFilter::MakeCraColorize` (cra-boost-tint.patch) draws it.
+  A handle dropped exactly in the middle still halves saturation and picks a hue in Arc; Weft's middle is no tint.
+  `Boost.tint` (WeftCore) holds it, `cc::ColorFilter::MakeWeftColorize` (weft-boost-tint.patch) draws it.
 - [O live] The small Boost handle (#478): in Arc either dot can be dragged
-  on its own and both change the page; Cra's small dot only followed the big one. Arc's model names the
-  small handle's place `secondaryHueOffset`, so Cra stores `Boost.darkHue` (turns clockwise from the big handle,
+  on its own and both change the page; Weft's small dot only followed the big one. Arc's model names the
+  small handle's place `secondaryHueOffset`, so Weft stores `Boost.darkHue` (turns clockwise from the big handle,
   an eighth turn by default) and dark pixels take `hue + darkHue`; moving the big handle carries the offset with
   it. Arc's model has no secondary saturation, so the small handle stays on the big one's circle. The exact
   radius behaviour while dragging it was not measured.
@@ -4787,12 +4787,12 @@ unless noted.
   one (`translucencyStyle` dark, what the editor writes for colours that read dark, Brand9's pair) sits on a
   darker one: 40 + 0.35·backdrop, every channel within 2/255. The slider is opacity, not a pull toward white.
 - [O] The gradient runs across the whole window, top-left to bottom-right: A over black goes 94/140/162 →
-  99/126/163 down the sidebar (5 pt in) but 118/123/173 at the window's right edge. Cra's runs top to bottom
+  99/126/163 down the sidebar (5 pt in) but 118/123/173 at the window's right edge. Weft's runs top to bottom
   inside the sidebar, so it reaches the second colour sooner down the sidebar (126 vs 133 green at 500 pt).
-  Not changed by #643; it holds for every Cra gradient.
-- Cra (#643): an editor gradient (`vibrant` with the pad's `key`) is `SpaceTheme.drawnOverMaterial`, drawn
+  Not changed by #643; it holds for every Weft gradient.
+- Weft (#643): an editor gradient (`vibrant` with the pad's `key`) is `SpaceTheme.drawnOverMaterial`, drawn
   with its picked colours at solidAlpha over SidebarBackdrop's solid materials, a dark-reading one over
-  `solidActiveDarkGradient` (dim 0.585, lift 0.157). Re-captured the same way, Cra is within 4/255 of A, A on
+  `solidActiveDarkGradient` (dim 0.585, lift 0.157). Re-captured the same way, Weft is within 4/255 of A, A on
   Light and B over black at the top, C within 7, and B over white 6–10 darker than Arc's. An imported vibrant theme keeps its baked stops and the
   light-vibrant calibration below.
 
@@ -4817,7 +4817,7 @@ Sidebar sampled 5 pt in, 6 × 6 px means.
   reporter's recording of Arc shows the same (a dark purple space 30/25/42 in front, 17/10/28 behind). A light
   gradient keeps about 210. The 17 Nov 207 (one colour, View ▸ Appearance ▸ Dark) was then most likely taken with macOS
   on Light; not re-checked, since Victor's macOS stays on Dark.
-- Cra (#876): `SidebarBackdrop.solidInactiveDark` (lift 0.10) and `solidInactiveDarkGradient` (0.108) while macOS
+- Weft (#876): `SidebarBackdrop.solidInactiveDark` (lift 0.10) and `solidInactiveDarkGradient` (0.108) while macOS
   shows Dark (`SystemAppearance.macOSDark`); `solidInactive` (212) and `solidInactiveLight` (252) otherwise. Pinned by
   `inactiveDarkThemesGoDarkOnMacOSDark` and the `theme-inactive-ground` scenario (`themeShown` prints `ground=`).
   The Translucent sidebar glass (not in Arc) stays see-through while inactive, Victor's call on #876.
@@ -4845,10 +4845,10 @@ sits.
   (View ▸ Appearance ▸ Dark) was then most likely macOS on Light, as with the inactive 207 above.
 - [O] Arc's sidebar never goes opaque: at full intensity a white backdrop shows 23/255 brighter than a black one, at 0.5
   50/255. A reporter on #876 expected the top of the slider to be solid with Translucent sidebar off; it isn't in Arc.
-- Cra (#876): `SidebarBackdrop.resolve` takes `solidActiveDarkOneColour` (dim 0.5955, lift 0.137) for an active
+- Weft (#876): `SidebarBackdrop.resolve` takes `solidActiveDarkOneColour` (dim 0.5955, lift 0.137) for an active
   one-colour space while macOS shows Dark; `solidActive` with macOS on Light, `solidActiveLight` under the light material. Pinned by
   `activeOneColourOnMacOSDarkUsesTheDarkMaterial` and `theme-inactive-ground` (`ground=blur:<over black>/<over white>`).
-  Captured the same way: Cra before 19 / 51 (black at 1), 52/69/95 / 84/101/127 (navy), 39 / 105 (black at 0.5); with
+  Captured the same way: Weft before 19 / 51 (black at 1), 52/69/95 / 84/101/127 (navy), 39 / 105 (black at 0.5); with
   the dark gradient's material 11 / 33, 45/61/87 / 66/84/109, 24 / 68; with `solidActiveDarkOneColour` 10 / 32,
   43/60/86 / 65/82/108, 20 / 66 (Arc 9 / 32, 42/60/86 / 66/83/110, 18 / 68).
 
@@ -4859,28 +4859,28 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   hoverStyleEnabled }` (paging arrows, `EditColorButtonsView` − / +, `LightDarkToggleView`, each with
   `shouldEnableButtonHover`), `PadWheel { _isDraggingKnob, _isKnobHovered, _knobPositionAtDragBegin }`,
   `SpaceStyleColorPadView { _isPadButtonsHovered, _isDraggingKnob, _isKnobHovered }`.
-  [?] Not measured: the hover/press scales and the hover colour. Cra (#189): swatches and knobs scale 1.08 hovered,
+  [?] Not measured: the hover/press scales and the hover colour. Weft (#189): swatches and knobs scale 1.08 hovered,
   0.92 pressed (ease-out 0.12 / 0.10 s, the reporter's estimates); arrows, − / +, Auto / Light / Dark get +0.3 white
   on hover; pointing hand on the arrows, open hand over a knob, closed hand while dragging one; none with Reduce Motion.
 - [O metadata] Sidebar drops: `SidebarDropTarget = tabList(…) | appTray`, `SidebarDropTargetRegion = left | right`,
   `SidebarDropOperation = move | copy`, the window action `draggedToCombineSplitCompatibleItems(…)`. No drop makes a
-  folder: `createFolderFromItems` / `createFolderFromSelection` are the menus' "New Folder with N Items". Cra (#191):
-  a tab dropped on the middle of any tab row, pinned or Today, offers the split; Cra's own "New Folder" drop on
+  folder: `createFolderFromItems` / `createFolderFromSelection` are the menus' "New Folder with N Items". Weft (#191):
+  a tab dropped on the middle of any tab row, pinned or Today, offers the split; Weft's own "New Folder" drop on
   pinned rows is gone.
 - [O] Tab-on-tab drops, live (Arc 1.172, offline copy, 7 Nov 2026, discussion #180): the split takes the TARGET's
   place and both tabs move into it, no copies. A Today tab dropped on the left of pinned "pina" made a pinned split
   "todaya | pina" in pina's slot (minus button, gone from Today); pinned "pinb" dropped on the right of Today
   "todayb" made a Today split "todayb | pinb" in todayb's slot (gone from Pinned). The reporter's capture shows
   pinned on pinned the same way. Arc opens the tab a drag picks up, so the split ends up open with the dropped
-  tab's pane focused (ring and full toolbar on it). Cra (#180): `SidebarStore.combineIntoSplit` moves the dropped
+  tab's pane focused (ring and full toolbar on it). Weft (#180): `SidebarStore.combineIntoSplit` moves the dropped
   tab beside the target (pinning or unpinning it like any drop there), then `createSplit(inPlace:)`; the list
   selects the dropped tab. Other ways into a split (⌥Return, a drop on the page, Add Split View) keep the Today
   copy of a pinned tab observed on 24 Oct.
 - [O strings/metadata] Settings ▸ Profiles "Download location" is per profile: `DownloadLocationView { store,
   _selectedTag, _panelOpen }` with tags `arc.folder`, `arc.promptForDownload`, `arc.other` ("Button to confirm
-  selection of directory for file downloads"). [?] The menu's own labels aren't in the strings. Cra (#190):
+  selection of directory for file downloads"). [?] The menu's own labels aren't in the strings. Weft (#190):
   AppSettings.downloadLocations per profile (folder or ask), a Downloads card under Profiles with the folder,
-  "Ask Where to Save Each File" and "Other…"; save panels queue one at a time as sheets on Cra's window.
+  "Ask Where to Save Each File" and "Other…"; save panels queue one at a time as sheets on Weft's window.
 
 ## Page context menus (Arc 1.172, 6 Nov 2026, Victor's Arc, Little Arc at 2x, AX menu dumps)
 
@@ -4907,17 +4907,17 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
 - [O] Capture Image… greys the page at once, and the image (its size on the page) moves to the middle in the 4 pt
   #161C2F ring with no clearance, the capture menu 10 pt right of the ring, top level with it; its own place stays
   grey. On a 1688 × 963 pt page a 160 × 100 pt image's ring ran 623.5…791.5 pt, the 273 pt menu 801.5…1074.5.
-- Cra: Chromium 156 shows the same menu once cef-patches/context-menu-embedded-view.patch lets it show in Cra's
-  window. CraCEF's MakeArcMenu drops the QR code and video-frame search items (the engine's BuildArcMenu also
+- Weft: Chromium 156 shows the same menu once cef-patches/context-menu-embedded-view.patch lets it show in Weft's
+  window. WeftCEF's MakeArcMenu drops the QR code and video-frame search items (the engine's BuildArcMenu also
   Chrome's "Open in reading mode" and "Listen to this page", which Arc lacks, #563), joins Translate to Save As…'s group,
   puts Search first for a selection, turns Lens's "Search Image with Google" into "Search Google for Image", adds
   Open Link in Little Window and Capture Image… (ContentCapture.liftedLayout), and opens New Window / Incognito /
-  Inspect in Cra's own windows and DevTools. Items Chromium has words for read in Chromium's language, as Arc's do
+  Inspect in Weft's own windows and DevTools. Items Chromium has words for read in Chromium's language, as Arc's do
   (#276, a Russian UI: «Открыть ссылку в новой вкладке», «Найти картинку (Google)»): New Tab is Chromium's label and
   the image search is Chromium's "&Search $1 for Image" filled with the engine Lens's label names (PageMenuLabels).
   Little Window, Split View and Capture Image… stay English, as Arc's Little Arc, Split View and Capture Image… do.
   One "Open Link in New Tab", behind the page as in Arc; Settings ▸ Tabs ▸ "“Open Link in New Tab” switches to the
-  new tab" (openLinksInForeground, off) makes it switch (#276; until then Cra switched and had "Open Link in
+  new tab" (openLinksInForeground, off) makes it switch (#276; until then Weft switched and had "Open Link in
   Background Tab" under it, #183). Open Link in Split View (#257) sits under New Window, as Arc's does; the link
   opens as a pane after the clicked page's (SidebarStore.openLinkInSplit), "Cannot Add New Pane" at four. Not in
   Little Windows or Peeks.
@@ -4956,15 +4956,15 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   StorableSidebar.json) and its page stays in the window it left; the new Blank Window (`standalone` sidebar) holds a
   new tab of its own (new id) with the same address. A top-level pinned tab did the same (let go over an existing Blank
   Window's page, it went in there as a copy). A press on the selected tab's row then a click starts a rename: drag
-  without clicking a selected row first. Cra: `TabTearOff.copiesTab(pinned:)`, `SidebarStore.copyToBlankWindow`,
+  without clicking a selected row first. Weft: `TabTearOff.copiesTab(pinned:)`, `SidebarStore.copyToBlankWindow`,
   scenario blank-window-pinned.
 - [O] A tab dropped on a Blank Window's sidebar moved there out of the global sidebar.
 - [Reported, #288, 9 Nov 2026, video] A tab dragged out of a space on another profile opens in a window that stays
-  on that profile: the page stays signed in. Cra's tear-off Blank Window takes the tab's profile
+  on that profile: the page stays signed in. Weft's tear-off Blank Window takes the tab's profile
   (SidebarStore.moveToBlankWindow); a ⌃⌘N Blank Window stays on Default.
-- Cra: BlankWindow (Space.standaloneWindowID, saved in sidebar.json outside spaceOrder), SidebarStore.addBlankWindow /
+- Weft: BlankWindow (Space.standaloneWindowID, saved in sidebar.json outside spaceOrder), SidebarStore.addBlankWindow /
   isStandalone, TabTearOff (decision + frame), SpaceListView.dragEnded, AppDelegate.tearOffTab and moveBlankWindow
-  ("Move to…", `cra://debug?blankMoveTo=<n>`), BlankWindow.theme (Auto).
+  ("Move to…", `weft://debug?blankMoveTo=<n>`), BlankWindow.theme (Auto).
 
 ## Confirmation dialogs (Arc 1.172.1, 7 Nov 2026, PR #224, offline Arc on a fake home, 2x window captures)
 - [O static] Arc has two paths: `AlertClient.runModal` (NSAlert) and its own `Dialogs` module (`DialogView`,
@@ -4984,14 +4984,14 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   this folder at any time by right-clicking the sidebar."
 - [O] Colours: secondary #302F60 edged #6362A9, its ESC badge #4E4C77; Quit #3339F1. Hover: 10 % white over a
   secondary button, badge included (#302F60 → #454470), 10 % black over the default one (#3339F1 → #2D33D9).
-- Cra (#224, STRENCH0): `AppDialog` + `DialogPanel` (a real sheet via beginSheet) replace NSAlert and the
+- Weft (#224, STRENCH0): `AppDialog` + `DialogPanel` (a real sheet via beginSheet) replace NSAlert and the
   borderless DialogOverlayWindow; checked against these captures on the same display, within ~1 pt and a few
   levels of colour. Arc's quit capture was taken with its command bar open; that doesn't change the sheet.
 - [O] Light mode (#990, 30 Nov 2026, the reporter's 2x capture of Arc's Quit sheet with the Mac in Light mode): the sheet is
   light, so the 7 Nov captures were Dark mode only. Card #FAFBFF (= `PopoverBackground`'s light value, whose dark value is
   the dark card's #161C2F, in ARCUI and ARCClients_BaseAssets), title #191B1F, button titles #171717; Cancel and "Quit,
   and don't ask again" #FFFFFF with a 1 pt #DBDBDB edge and a 1.5 pt #E2E2E2 lip; ESC key #E5E5E5, letters #727272; Quit
-  unchanged (#3239FB, key #464DFB edged #6B71FE) on a #3438B2 lip. Cra: `DialogPalette` (CraCore) for the app's appearance
+  unchanged (#3239FB, key #464DFB edged #6B71FE) on a #3438B2 lip. Weft: `DialogPalette` (WeftCore) for the app's appearance
   on AppDialog's sheets; body text, disabled buttons, Delete's lip, the name field and the older sheet's checkbox are
   derived there (no capture). The profile dialogs and Edit Pinned URL stay dark until measured.
 
@@ -5003,9 +5003,9 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
 - [O] Picking the tab up opened it (window title Xray mid-drag). After the drop the folder stayed closed and showed
   only Xray under it (the open tab's peek); StorableSidebar.json saved the folder's children as Xray, Alpha, Bravo,
   Charlie: the dropped tab goes in FIRST.
-- Cra (#266): `SidebarStore.dropIntoFolder` inserts at index 0 in the picks' order, leaves the folder's open state
+- Weft (#266): `SidebarStore.dropIntoFolder` inserts at index 0 in the picks' order, leaves the folder's open state
   alone and peeks an open tab it took; the 0.6 s spring-loaded opening in `SpaceListView.dragUpdated` is gone.
-  Not changed: Cra still doesn't open the tab a drag picks up (only a split drop does).
+  Not changed: Weft still doesn't open the tab a drag picks up (only a split drop does).
 
 ### Back closes a link's tab, and history outlasts a relaunch (Arc 1.172.1, 9 Nov 2026, GitHub #273)
 - [O data] StorableSidebar.json: a tab a link opened keeps `referrerID` (the tab it came from, always equal to its
@@ -5020,14 +5020,14 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   pinned tab with a referrer and no history keeps Go back disabled, and pressing it does nothing. The mouse's back
   button (a synthetic button-3 event over the page) did nothing on a referrer tab with no history, Go back
   enabled: it stays the page's own history.
-- Cra: `BackToReferrer` (CraCore) decides history / close / nothing (pinned tabs and split panes: history only);
-  `TabData.referrerID` is saved, set by `BrowserManager.openLinkTab` and popup tabs. `PageHistory` (CraCore) +
+- Weft: `BackToReferrer` (WeftCore) decides history / close / nothing (pinned tabs and split panes: history only);
+  `TabData.referrerID` is saved, set by `BrowserManager.openLinkTab` and popup tabs. `PageHistory` (WeftCore) +
   `PageHistoryStore` keep each tab's list in PageHistory/<tab id>.json: Chromium's serialized navigations from
-  `Cra.getHistory` (freezing-vote.patch, the current entry ±6 like Chrome's session service, page state
-  included), put back with `Cra.restoreHistory` (NavigationController::Restore) into a page made without an
+  `Weft.getHistory` (freezing-vote.patch, the current entry ±6 like Chrome's session service, page state
+  included), put back with `Weft.restoreHistory` (NavigationController::Restore) into a page made without an
   address; WebKit pages save WKWebView's interactionState. Saved a second after a load, when the tab is hidden
   and at quit. `MainWindowController.goBack` takes ⌘[, the toolbars and the menu; the mouse button is
-  Chromium's. Readouts `cra://debug?back=<label>`, `cra://debug?scroll=<label>`.
+  Chromium's. Readouts `weft://debug?back=<label>`, `weft://debug?scroll=<label>`.
 - [O disasm] The two-finger swipe (Arc 1.172, 12 Nov 2026, GitHub #370, static only: a real swipe can't be
   synthesised). Arc uses Chromium's HistorySwiper (ArcCore has it and `ChromeRenderWidgetHostViewMacDelegate`),
   but its `canNavigateInDirection:onWindow:` (arm64 0x43326a8) and `navigateInDirection:onWindow:` (0x4332784)
@@ -5038,16 +5038,16 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   `onNavigateExternally(ArcNavigationDirection)`: the app decides a swipe the page can't take. Stock Chromium
   only asks the page (`chrome::CanGoBack`). So a swipe back on a link's tab with no history goes where Back
   goes (closing it, `navigateBackToReferrer`); the mouse button never goes through the swiper.
-- Cra (#370): `ChromiumHistorySwipe` replaces the same two methods; when Chromium's answer is no for Back it
+- Weft (#370): `ChromiumHistorySwipe` replaces the same two methods; when Chromium's answer is no for Back it
   asks `BackToReferrer.swipeBack` for the tab whose page view it is, and at the end closes the tab to its
-  referrer. Forward stays Chromium's. Readout `cra://debug?swipeBack=<label>[&go=1]` calls the page's real
+  referrer. Forward stays Chromium's. Readout `weft://debug?swipeBack=<label>[&go=1]` calls the page's real
   delegate (scenario `swipe-back`).
-- Cra (#495, reporter's Arc recording): in a Little Arc window the same swipe with no page behind closes
-  the window. `LittleWindowBack` (CraCore) decides for the swipe and for ⌘[; a Peek keeps its own history
-  only (unverified in Arc). Readout `cra://debug?littleSwipeBack=<label>[&go=1]` (scenario
+- Weft (#495, reporter's Arc recording): in a Little Arc window the same swipe with no page behind closes
+  the window. `LittleWindowBack` (WeftCore) decides for the swipe and for ⌘[; a Peek keeps its own history
+  only (unverified in Arc). Readout `weft://debug?littleSwipeBack=<label>[&go=1]` (scenario
   `little-window-swipe-back`).
-- Cra (#495 follow-up, bensk): the address bar above a Little Window's page isn't the page, so Chromium's
-  swipe never reaches it; `LittleBarSwipe` (CraCore) reads two-finger swipes there and goes Back
+- Weft (#495 follow-up, bensk): the address bar above a Little Window's page isn't the page, so Chromium's
+  swipe never reaches it; `LittleBarSwipe` (WeftCore) reads two-finger swipes there and goes Back
   (`LittleWindowBack`) or Forward at release, past 60 pt sideways. Arc's behaviour over its bar is
   unverified. Scenario `little-window-bar-swipe`.
 
@@ -5079,61 +5079,61 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
 - [O] Tones: fill = black + 15 % shadedDark, hovered row = fill + 41 % shadedDark + 13 % white. Yellow "Lab"
   (0.437, 0.336, −0.080): (17, 13, 0) and (81, 70, 26); blue JYSK (0.122, 0.166, 1.026): (5, 6, 39) and
   (47, 51, 145), predicted (5, 6, 39) and (47, 52, 147). Disabled text (121, 120, 129); a shortcut ≈ white 30 %.
-- [O] Cra's traffic lights sit ~1 pt wider apart than Arc's (centres 20/44/68 vs 20/43/66 at 1x) and its toggle
+- [O] Weft's traffic lights sit ~1 pt wider apart than Arc's (centres 20/44/68 vs 20/43/66 at 1x) and its toggle
   2 pt right (glyph 86–103 vs 84–102 at 220 pt); not part of #287.
-- Cra (#287): `SidebarWidth` (164…500, drag + Arc import), `SidebarResize` (edge under the pointer, snap, hide and
+- Weft (#287): `SidebarWidth` (164…500, drag + Arc import), `SidebarResize` (edge under the pointer, snap, hide and
   return, start width kept), `SidebarHeaderLayout` (switch below 212, boxes, toggle shift incl. Developer Mode),
   `SidebarMoreMenu` + `SidebarMorePanel` (popover), the tip through `ShinyToast` with a key cap
-  (`hasHiddenSidebarWithGesture` in Cra's defaults). Cra traced the same widths live (test copy, 9 Nov).
+  (`hasHiddenSidebarWithGesture` in Weft's defaults). Weft traced the same widths live (test copy, 9 Nov).
 
 ## Sidebar parity: favorites, tones, the hidden sidebar (Arc 1.172.1, 9 Nov 2026, GitHub #293)
 
 Offline Arc on a fake home made from Victor's own Storable*.json (two spaces: Victor, light vibrant yellow;
-JYSK, dark), network denied, `topBarURLEnabled` NO for the run (URL field in the sidebar). The Cra test copy
-imported the same files (`cra://import?source=arc`). Stills with `screencapture -l` at 1x (external) and 2x
+JYSK, dark), network denied, `topBarURLEnabled` NO for the run (URL field in the sidebar). The Weft test copy
+imported the same files (`weft://import?source=arc`). Stills with `screencapture -l` at 1x (external) and 2x
 (built-in); hover with HID pointer moves while Victor was away; the hidden sidebar recorded with a 120 fps
 ScreenCaptureKit region recorder that also drives the pointer and logs each move on the same clock.
 
-- [O 1x] Favorite tiles: a site's icon is 16 × 16 pt (Cra drew 20), centred with the half point dropped
+- [O 1x] Favorite tiles: a site's icon is 16 × 16 pt (Weft drew 20), centred with the half point dropped
   (x 28–43, y 105–120 in a 56 × 47 tile at x 8, y 90). YouTube and Gmail use Arc's own tray art
-  (`YouTubeAppTrayIcon`, `GmailAppTrayIcon`, 42 pt images), 20 × 14 and 14 × 12 visible; Cra keeps favicons.
+  (`YouTubeAppTrayIcon`, `GmailAppTrayIcon`, 42 pt images), 20 × 14 and 14 × 12 visible; Weft keeps favicons.
 - [O 1x/2x] At rest the URL pill and the tiles have one fill: black 0.045 on the light space (193/184/146 and
   196/182/146 over 206/192/153), white 0.095 on the dark one (58/58/75 over 37/37/55). Hovered, both take one
-  fill: black 0.09 (183/175/141, 185/175/141 over 202/192/155) and white 0.145 (69/69/85). Cra's pill went to
+  fill: black 0.09 (183/175/141, 185/175/141 over 202/192/155) and white 0.145 (69/69/85). Weft's pill went to
   `selectedFill` (white 0.74 on light themes, 243/240/231) and its dark tiles to white 0.15.
 - [O 1x] Space header title: black 0.46 over a light theme (113/102/83 over 208/190/154), white 0.45 over a dark
-  one (135/136/146 over 37/37/55); rows are the theme's full ink. Cra had black 0.5 (99/94/76).
+  one (135/136/146 over 37/37/55); rows are the theme's full ink. Weft had black 0.5 (99/94/76).
 - [O 120 fps] Hidden sidebar, reveal: the sidebar starts ~145 ms after the pointer reaches the edge gliding in and
   ~150 ms after it jumps there without moving; an edge brushed for ~80 ms (glide in, 60 ms, glide out) shows
-  nothing. Arc reacts to a hide in ~35 ms, so its wait is ~110 ms. Cra revealed on its first 30 Hz sample
-  (54–90 ms, first frame already 40–55 % out), so passing the edge flashed it. Cra: `revealDwell` 0.1 s, counted by both the 30 Hz poll and the
+  nothing. Arc reacts to a hide in ~35 ms, so its wait is ~110 ms. Weft revealed on its first 30 Hz sample
+  (54–90 ms, first frame already 40–55 % out), so passing the edge flashed it. Weft: `revealDwell` 0.1 s, counted by both the 30 Hz poll and the
   shell's own mouse-moved path (that one called `show()` at once, so the edge still flashed with the poll's wait in
   place). Arriving in the strip stages the sidebar in its panel out of sight (~90 ms of main-thread work, done
   during the wait; it used to delay the first frame), and the spring starts 25 ms late so its first frames reach
-  the screen (they appeared 25–55 % out). Cra measured after (120 fps, built-in display): first frame ~165–185 ms
+  the screen (they appeared 25–55 % out). Weft measured after (120 fps, built-in display): first frame ~165–185 ms
   after the pointer arrives, at 16 %, then Arc's curve a frame ahead; the 86 ms brush shows nothing.
 - [O 120 fps] Reveal motion (right edge per frame, jump-in): 2, 64, 99, 132, 162, 188, 209, 227, 241, ·, 260, 265,
   269, 271, 273 (peak ~117 ms), back to 269 by ~230 ms. Fitted spring (mass 1): stiffness 759, damping 46.3,
   initial velocity 23.3 (ζ 0.84), every frame within 9 pt.
 - [O 120 fps] Hide motion: 245, 215, 181, 147, 115, 87, ·, 42, 26, 14, 1, 0 and 236, 204, 170, 136, ·, 78, 55, 37,
-  22, 0. Fitted bezier (0.14, 0, 0.53, 1) over 0.102 s, within 3 pt. Cra's was the ⌘S hide's 0.085 s on
+  22, 0. Fitted bezier (0.14, 0, 0.53, 1) over 0.102 s, within 3 pt. Weft's was the ⌘S hide's 0.085 s on
   (0.15, 0.7, 0.3, 1), its first frame already ~45 % gone.
 - [O 120 fps] Leave boundary: a slow pointer (3.5 pt per 28 ms) sent the 264 pt sidebar away at x 344–348
-  (window-local); a fast one between 349 and 407. So ~81 pt past the sidebar's width; Cra let go 32 pt past it.
-  Cra: `leaveSlack` 73 (+ the 8 pt margin).
-- [O 2x] The floating sidebar's edge is a soft shadow only. Cra's floating panel had a window shadow, which macOS
+  (window-local); a fast one between 349 and 407. So ~81 pt past the sidebar's width; Weft let go 32 pt past it.
+  Weft: `leaveSlack` 73 (+ the 8 pt margin).
+- [O 2x] The floating sidebar's edge is a soft shadow only. Weft's floating panel had a window shadow, which macOS
   draws with a hard 1 px rim round the panel's shape: the "stroke" in #293. Arc's own edge darkens ~7 % for 4–5 pt, ~1.5 % at
   6 pt and nothing from ~8 pt on every side (fit: the sidebar grown 5 pt, shadowRadius 3, opacity 0.07, no offset; a
-  no-tab window, measured against the gradient 80 pt further right). Cra now draws that as a layer shadow in a
+  no-tab window, measured against the gradient 80 pt further right). Weft now draws that as a layer shadow in a
   click-through panel under the sidebar's, with the sidebar cut out of it.
-- Not changed: Arc's folder names read semibold in both spaces (Cra regular); not part of #293.
+- Not changed: Arc's folder names read semibold in both spaces (Weft regular); not part of #293.
 
 ### Music notes on a playing favorite (Arc 1.172.1, build 90370, 10 Nov 2026)
 
 Reference: `strings` and Swift field metadata on the arm64 binary, `assetutil` on ARCUI's Assets.car,
 and lldb's disassembler for constants, with Objective-C calls resolved through selector metadata.
 Visual references: paired YouTube Music footage in dark spaces and light-theme screenshots,
-10 Nov 2026; live Arc 1.172.2 against a Cra test copy at 1x and 2x, 11–12 Nov 2026 (below).
+10 Nov 2026; live Arc 1.172.2 against a Weft test copy at 1x and 2x, 11–12 Nov 2026 (below).
 
 - [O static] The top-apps item state has `shouldShowMusicalAnimation`, and `AppTrayItemViewAppKit` a lazy
   `musicIconAnimationView`: an `ARCUI.ParticleNSView` (ParticlesView.swift), a `CAEmitterLayer` filled from a
@@ -5164,26 +5164,26 @@ Visual references: paired YouTube Music footage in dark spaces and light-theme s
   flipped): the emitter sits on the icon's top edge. And the cell's image is 12 px drawn 12 pt wide at scale 1
   (about 0.55 at 0.45 s, 1 at 1 s with alpha near 0.4), which is why a grown note is soft on a 2x display; a
   6 px image would put the large notes at 1.9 s, when they are all but faded out.
-- Cra implementation: `MusicNotes` holds the host policy, particle values and placement geometry.
+- Weft implementation: `MusicNotes` holds the host policy, particle values and placement geometry.
   `MusicNotesView` uses a `CAEmitterLayer` with two independently drawn notes on a 12 px grid.
   `FavoritesGridView` keeps the overlays above the tiles; a split emits from its first eligible playing
   pane. The pager mask allows 8 pt above the top row, following the still; empty columns keep their
   original clipping.
-- Cra policy choices: require an exact music host or its subdomain and current sound playback, muted
+- Weft policy choices: require an exact music host or its subdomain and current sound playback, muted
   or not, as Arc does. Notes follow the immediate sound callback so pausing removes them before the
   speaker's 2 s recently-audible hold expires. Reduce Motion doesn't stop them (Arc's don't stop either,
   below).
-- [O capture, 10 Nov] Paired dark-theme footage (12.32 s, Arc left, CraDev right) shows notes above
+- [O capture, 10 Nov] Paired dark-theme footage (12.32 s, Arc left, WeftDev right) shows notes above
   each music icon, growing softer and fading under the URL field. The grids have different tile
-  counts, so widths differ. Live pause/resume was checked in CraDev.
-- Cra's independent artwork uses black 0.3 on light tiles, a visual fit to the paired light-theme
+  counts, so widths differ. Live pause/resume was checked in WeftDev.
+- Weft's independent artwork uses black 0.3 on light tiles, a visual fit to the paired light-theme
   screenshots rather than Arc's static tint value above. Dark notes remain white 0.8. The pixel
   harness checks both sprites on fixed backgrounds at 1x and 2x: about 179/255 on white for light
   notes, 204/255 on black for dark notes. It fails with the previous, heavier light tint.
 - Validation: `scripts/test.sh` passed, including a browser-manager regression test that failed on
   the pause delay before the fix. The release build and `music-notes` scenario passed with no faults.
   The scenario plays a quiet tone from the local fixture server mapped to nts.live and reads
-  `cra://debug?musicNotes=`. It covers a non-music host, an idle music favorite, playing, muting,
+  `weft://debug?musicNotes=`. It covers a non-music host, an idle music favorite, playing, muting,
   unmuting, pausing, quick resuming and the emitter's offset. Paused readouts poll for one second,
   before the speaker's hold expires, to allow Chromium's asynchronous sound event to arrive.
 - Live comparison, 11–12 Nov 2026. Arc 1.172.2 refuses a second instance while one runs ("Arc is
@@ -5192,7 +5192,7 @@ Visual references: paired YouTube Music footage in dark spaces and light-theme s
   ad hoc and is killed by code signing when it isn't. Arc was therefore the user's own: a new window,
   www.nts.live's live stream (Mac output muted; the audible state doesn't depend on it), made a favorite
   with the command bar's "Favorite Tab" and removed with "Unfavorite Tab" afterwards. As the fifth favorite
-  at 264 pt it sat in row 2 (three columns), so the notes rose over the tile above. Cra was a test copy
+  at 264 pt it sat in row 2 (three columns), so the notes rose over the tile above. Weft was a test copy
   with six favorites (two on music hosts mapped to a local tone page), row 2 playing too. Both windows were
   1280 × 800 on a CGVirtualDisplay at 1x and at 2x, recorded with ScreenCaptureKit at 30 fps, 5–6 s per
   take, light and dark spaces. Statistics per take: a per-pixel median as background, note pixels
@@ -5200,13 +5200,13 @@ Visual references: paired YouTube Music footage in dark spaces and light-theme s
 - [O live] What matches, at 1x and 2x: the emitter on the icon's top edge, rows above drawn over (notes
   cross the tile above), the fan opening upwards, notes gone by about 44 pt above the icon's centre, the
   same rise of glyph size with height (1x medians 3, 4, 6, 11, 11, 14, 14 pt in 4 pt bands from the
-  emitter; Cra 3, 5, 7, 13, 12, 14, 15 pt) and the same fade of peak ink with height (dark, 1x: Arc
-  116 → 28, Cra 128 → 33 over 2–34 pt). In Arc's light space notes are faint (about 32 pt² of note
-  pixels per frame against 124 pt² in its dark space), in line with Cra's 30 % black ink.
-- [O live] Pause: the notes go within 0.2 s of the stream stopping and come back on resuming, as in Cra.
+  emitter; Weft 3, 5, 7, 13, 12, 14, 15 pt) and the same fade of peak ink with height (dark, 1x: Arc
+  116 → 28, Weft 128 → 33 over 2–34 pt). In Arc's light space notes are faint (about 32 pt² of note
+  pixels per frame against 124 pt² in its dark space), in line with Weft's 30 % black ink.
+- [O live] Pause: the notes go within 0.2 s of the stream stopping and come back on resuming, as in Weft.
   Mute: they stay (above). Reduce Motion (System Settings ▸ Accessibility ▸ Motion, on for 5 s, then
   off): unchanged, 32.0 pt² of notes per frame with it on against 32.4 before and 31.8 after.
-- [U] Density and spread: Cra showed about 3.7–4.2 notes per frame and a fan about 50 pt wide, Arc
+- [U] Density and spread: Weft showed about 3.7–4.2 notes per frame and a fan about 50 pt wide, Arc
   2.6–3.1 and about 36 pt. Each take holds only some 14 births (2.4 a second for 6 s) and Arc's leaned
   left in one take and right in another, so this is within sampling noise; the cell values are the
   same. A longer Arc take would settle it.
@@ -5221,16 +5221,16 @@ screen on a click.
   runs along the screen's top edge. A window keeps the 10 pt inset with the sidebar hidden (25 Oct, above).
 - [O] With the sidebar hidden in full screen, the pointer at the left edge (1–2 pt in, moving) brings the
   floating sidebar out over the page, which doesn't move; it goes when the pointer moves away.
-- [O] A page in element full screen (Cra's `contentFullscreen`): the same edge brings the floating sidebar out
+- [O] A page in element full screen (Weft's `contentFullscreen`): the same edge brings the floating sidebar out
   over it too.
 - [O] The floating sidebar in full screen has no traffic lights: its toggle glyph is 20–38 pt into the panel, as
   in the docked full-screen sidebar. The panel sits 5 pt in, with a 1 px light rim (1x).
-- [U] A sidebar shown before a page went element full screen: whether the edge brings it out then. Cra lets it.
-- Cra: CraCore `CardFill.fillsWindow` (edge to edge, or full screen with the sidebar hidden) sets the card's
+- [U] A sidebar shown before a page went element full screen: whether the edge brings it out then. Weft lets it.
+- Weft: WeftCore `CardFill.fillsWindow` (edge to edge, or full screen with the sidebar hidden) sets the card's
   inset, rounding and shadow, the page windows' corners, Peek's backdrop and the 5 pt reveal strip;
   `FloatingSidebarGeometry.mayReveal` lets the edge reveal over a full-screen page; the floating panel draws
-  its stand-in lights only outside full screen. `cra://debug?windowState` reports the card's insets
-  (`card=l,b,r,t rRadius fills=0|1`); `fullscreen-hidden-sidebar.scenario` checks all three states. Cra's
+  its stand-in lights only outside full screen. `weft://debug?windowState` reports the card's insets
+  (`card=l,b,r,t rRadius fills=0|1`); `fullscreen-hidden-sidebar.scenario` checks all three states. Weft's
   panel sat 8 pt in (Arc 5) until #350 (11 Nov), now 5.
 
 ## Page translation (Arc 1.17x, 10 Nov 2026, GitHub #310, strings + offline Arc, dark mode, 1x, AX)
@@ -5258,12 +5258,12 @@ screen on a click.
   (214 on 51), underlined 1 pt under the baseline on hover only, same ink. A translated page's line says
   "Translated"; its popover says "Translated from French." with Options and "Use Original". Options' menu is the one
   measured above. The page menu (jd.com): Back, Forward, Reload | Save As…, Print…, Cast…, Translate to English.
-- Cra: PageTranslation (CraCore) on the state Chromium sends as "Cra.translate" and the Cra.getTranslateState /
+- Weft: PageTranslation (WeftCore) on the state Chromium sends as "Weft.translate" and the Weft.getTranslateState /
   translatePage / revertTranslation / neverTranslateSite methods (translate-ui.patch, freezing-vote.patch);
   ToolbarComposition's `.translate`; TranslatePopover; SidebarURLPill's line (the field 36 pt tall with it, TranslateURLLine, #942). SDK 26
   draws NSPopover as light glass, so the body is filled to Arc's material; the arrow stays the system's (full-size
   content clipped the body's edges). Chromium
-  offers translation only with a Google API key (release builds' CRA_GOOGLE_API_KEY); dev builds show no button.
+  offers translation only with a Google API key (release builds' WEFT_GOOGLE_API_KEY); dev builds show no button.
 
 ## Page-top window dragging (Arc 1.172.2, build 90755, 10 Nov 2026, arm64 static analysis)
 
@@ -5277,10 +5277,10 @@ screen on a click.
   width = content width minus 14 pt (`fmov d1, #-14` at `0x100412f68`). The frame stored at
   layout offset `0xf0` is applied to `grabberView` by `setFrame:` at `0x100412988`.
   The rightmost 14 pt therefore stay outside the grabber even with an arrow cursor, leaving the
-  vertical scrollbar to the page. Cra reserves the same strip through `PageTopDrag.trailingInset`.
+  vertical scrollbar to the page. Weft reserves the same strip through `PageTopDrag.trailingInset`.
 - [I] This path distinguishes page actions by their cursor, rather than by a list of DOM element tags.
   An element that forces the ordinary arrow does not receive the same exclusion as a text or link cursor.
-- Cra: `WindowContentGrabber` lets the press reach the page immediately, checks the cursor again before
+- Weft: `WindowContentGrabber` lets the press reach the page immediately, checks the cursor again before
   starting a system drag of the browser window, and leaves the window's native resize edge band free.
   The existing 56 pt page band is still `PageTopDrag.band`; no new live Arc measurements were made here.
 
@@ -5288,52 +5288,52 @@ screen on a click.
   `_resizeDirectionForMouseLocation:` reports a corner resize 8 pt inward from both the top and right
   edges. A uniform 3 pt inset therefore misses part of the rounded corner's target.
   [Chromium's frame-view handler](https://chromium.googlesource.com/chromium/src/+/master/components/remote_cocoa/app_shim/native_widget_mac_nswindow.mm)
-  checks this same AppKit method before moving the window (`-1` means no resize). Cra's
+  checks this same AppKit method before moving the window (`-1` means no resize). Weft's
   `WindowDragRegion` now uses that check in the owner window's coordinates, with the 3 pt inset
   only as a fallback when the selector is unavailable.
 
-- [O Cra runtime, 10 Nov 2026] The remaining page-corner drag bypassed both the page grabber
-  and `CraWindow.performDrag`: `windowWillMove` arrived through AppKit's
+- [O Weft runtime, 10 Nov 2026] The remaining page-corner drag bypassed both the page grabber
+  and `WeftWindow.performDrag`: `windowWillMove` arrived through AppKit's
   `NSAppInstallWindowWillDragEventMonitor`. Changing movement flags during `sendEvent` did not stop it.
   Chromium's original `BridgedContentView` excludes its bounds from server-side titlebar dragging through
   [`_opaqueRectForWindowMoveWhenInTitlebar`](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/remote_cocoa/app_shim/bridged_content_view.mm).
-  Cra leaves that container behind when embedding the page, so `WindowContentGrabber` now preserves the exclusion.
+  Weft leaves that container behind when embedding the page, so `WindowContentGrabber` now preserves the exclusion.
   A native AppKit drag-region query reproduces the unwanted corner region before attachment, excludes it with
-  the grabber attached, and restores it after detachment. The user confirmed the corner fix in CraDev.
+  the grabber attached, and restores it after detachment. The user confirmed the corner fix in WeftDev.
 
 - [O static, 11 Nov 2026, the same build, read again for the review of #335] `WindowContentGrabber` overrides
   only `hitTest:` and `mouseDragged:`: no `mouseDown:` or `mouseUp:`, no stored event and nothing replayed. On a
   left press over a window with content `hitTest:` returns nil, so the page gets the press at once, and the
   grabber only notes whether the press was eligible (`dragState = .beganInValidState`). On the first eligible
-  drag event it calls `performWindowDragWithEvent:` with no distance threshold (Cra keeps its 3 pt slop), then a
+  drag event it calls `performWindowDragWithEvent:` with no distance threshold (Weft keeps its 3 pt slop), then a
   local monitor swallows the drags and the release. The delegate's permission is asked on the press only; on a
   drag the test is the arrow cursor alone.
 - [O static] The band's far edge is 60 pt in the controller's view (`60 − y`, y the bar's bottom edge: 0 with no
   bar). Measured on 11 Nov: 60 pt into the page with no bar, 28 under the toolbar (below).
-- [O Cra, real pointer events, 11 Nov 2026] On #335's build, toolbar hidden: an arrow drag in the band moved the
+- [O Weft, real pointer events, 11 Nov 2026] On #335's build, toolbar hidden: an arrow drag in the band moved the
   window and the page saw the press; a click reached a button there; a drag over text selected it; the right
   14 pt and a press 130 pt down stayed with the page; the window's top-right corner resized. On the build
   before it, the text drag, the right strip and the corner all moved the window.
-- [O Cra, real pointer events, 11 Nov 2026] On an inactive Cra the press finds a stale cursor (`NSApp.isActive` false and
-  `NSCursor.current` whatever Cra set when it was last in front), so an arrow drag in the band moved the window only
+- [O Weft, real pointer events, 11 Nov 2026] On an inactive Weft the press finds a stale cursor (`NSApp.isActive` false and
+  `NSCursor.current` whatever Weft set when it was last in front), so an arrow drag in the band moved the window only
   2 times in 4. Such a drag also ends with two `leftMouseUp` events 3 ms apart, and the page took the second for a
-  click on what the drag started on. Cra now leaves the cursor out for a press on an inactive Cra or the press that
+  click on what the drag started on. Weft now leaves the cursor out for a press on an inactive Weft or the press that
   brings it to the front (`PageTopDrag.cursorIsCurrent`), and keeps every release after a window drag from the page:
   7 drags in 7 moved the window, and a drag starting on a button no longer pressed it. [U] Arc's own behaviour on an
   inactive window: its grabber makes the same cursor test, not measured.
-- [O live, Arc 1.172.2 and Cra side by side, real pointer, 11 Nov 2026, #363] Same 1300 × 640 window at 40,440 on the
+- [O live, Arc 1.172.2 and Weft side by side, real pointer, 11 Nov 2026, #363] Same 1300 × 640 window at 40,440 on the
   2x built-in display, a local page whose top 64 pt row holds a text field, a button with the arrow cursor, one with
   the pointing hand and blank space; the page logs every press, release and click by its distance from its top, the
   window's frame is read over AX after each gesture (rig in build/issue-363-rig). Drags are 60 × 30 pt over 250 ms.
   - Band: toolbar hidden (card 10 pt below the window's top), drags 57, 58 and 59 pt into the page moved the window,
     60 and 61 didn't. Toolbar shown (page 42 pt down, under the 32 pt bar), 25–27 pt moved it, 28–30 didn't. Both fit
     `60 − bar`: the band ends 60 pt below the card's top, and the grabber works under the toolbar too. The 7 Nov
-    "56 pt, 58 no" was off by a few points; Cra had 56 and no band under a bar.
+    "56 pt, 58 no" was off by a few points; Weft had 56 and no band under a bar.
   - Start: the first drag event starts the window drag, however small: 1, 2 and 3 pt glides (several events) moved the
     window 0–2 pt, and the window lagged the pointer by the first event's movement (a 60 pt drag moved it 59). A
-    single 5 pt drag event moved nothing. Cra waited for 3 pt and moved the window from the press.
+    single 5 pt drag event moved nothing. Weft waited for 3 pt and moved the window from the press.
   - Release: after a window drag the page gets the release and a click (a drag that starts on the arrow-cursor
-    button clicks it). Cra swallowed the release, so a click that slipped 5 pt on the button moved the window and
+    button clicks it). Weft swallowed the release, so a click that slipped 5 pt on the button moved the window and
     never clicked: the "lost click" of #363 on 0.1.40.
   - Same in both: clicks 1–20 pt down on any control reach the page; a drag on the text field selects text and one
     on the pointing-hand button stays with the page; the right 7 pt stay with the page, 20 pt in moves; a click in the
@@ -5341,10 +5341,10 @@ screen on a click.
     double-click in the band goes to the page.
   - Inactive window (a windowless app in front): Arc's page gets no event from a first click anywhere, 4, 100 or 200
     pt down; a drag in the band moves the window. That is Arc not taking the first click at all, not the grabber.
-    Cra passes a first click to the page; left as is (window-wide, not the band).
-- Cra (11 Nov 2026): `PageTopDrag.band(barHeight:)` = 60 − the card's bar (`WindowContentGrabber.barHeight`); the
+    Weft passes a first click to the page; left as is (window-wide, not the band).
+- Weft (11 Nov 2026): `PageTopDrag.band(barHeight:)` = 60 − the card's bar (`WindowContentGrabber.barHeight`); the
   grabber starts the drag on the first drag event, from that event's point; the page gets the release unless the
-  press brought Cra forward (the two releases above). [U] Arc's split panes and its 40 pt developer bar: the same
+  press brought Weft forward (the two releases above). [U] Arc's split panes and its 40 pt developer bar: the same
   `60 − y` rule read statically, not measured.
 - [O AppKit, 16 Nov 2026, three displays at 1x, 2x and 1x, `-NSScreenLoggingEnabled YES`] A system drag (`performDrag`, also
   AppKit's own title-bar drag) that takes a window a window controller owns to another display runs AppKit's screen-layout
@@ -5354,20 +5354,20 @@ screen on a click.
   offset: the jump Peter saw. A plain NSWindow (no controller) in the same process never enters that path; `isRestorable`,
   cascading, child windows, the shell, the delegate and the `NSScreenLayoutIgnoreHistoricalFrame` default change nothing. Chromium's
   `NativeWidgetMacNSWindow` skips the same two private callbacks while its move loop drags a tab across displays
-  (components/remote_cocoa/app_shim/native_widget_mac_nswindow.mm). `CraWindow` answers the adjustment and skips it when it
+  (components/remote_cocoa/app_shim/native_widget_mac_nswindow.mm). `WeftWindow` answers the adjustment and skips it when it
   comes from `_setFrameAfterMove:` (a move the window server reports: a drag and its release); a display coming or going reaches
   the adjustment another way and keeps it (checked 17 Nov 2026 with a 2x virtual display removed under a probe window). Moving the window by hand on each event instead drew the window at both scales at the crossing and
   flickered; Peter turned it down.
-- [O Cra, 21 Nov 2026] At a display crossing that adjustment is also what records the moved frame. Skipped, AppKit kept the
+- [O Weft, 21 Nov 2026] At a display crossing that adjustment is also what records the moved frame. Skipped, AppKit kept the
   frame from before the crossing (Accessibility read (-268, 198), the window server (556, 241)), and every menu, a `<select>`'s
-  popup too, opened that far from the window. `CraWindow` now records the frame `_setFrameAfterMove:` reports when it skips the
+  popup too, opened that far from the window. `WeftWindow` now records the frame `_setFrameAfterMove:` reports when it skips the
   adjustment; the window is already there (scenario `window-frame-after-move`).
 
 ## The hidden sidebar from past the window's edge (Arc 1.172.2, 11 Nov 2026, GitHub #350, live Arc, real pointer at 120 fps)
 
 The reporter's recording (60 fps, 2x): a pointer thrown out past the left edge of a window that stands
 clear of the screen's edge, 95 pt out and then to the screen's edge 154 pt out, brings the sidebar out,
-and it stays while the pointer is out there. Cra revealed only in its 14 pt strip.
+and it stays while the pointer is out there. Weft revealed only in its 14 pt strip.
 
 Measured on Arc with the sidebar hidden (View ▸ Hide Sidebar), a 264 pt sidebar, the window at x 420,
 y 120, 1100 × 800, a local page in the tab. One tool drove the pointer (HID mouse-moved events, 4 ms
@@ -5386,7 +5386,7 @@ points from the window's left edge (negative = outside) and from its top. Names 
 - [O] Up and down, at x −50 and −100: out when the pointer leaves the window at y 45, 60, 740, 792; not at
   y 8, 15 or 30. Out, moving up at 50 pt/s it starts back in at y 30; moving down at 150 pt/s at y 823
   (23 pt under the window). So Arc's zone runs from ~32 pt under the window's top to ~17 pt under its
-  bottom: the sidebar's height, set ~24 pt low. Cra uses the window's own height.
+  bottom: the sidebar's height, set ~24 pt low. Weft uses the window's own height.
 - [O] Only a pointer that comes out of the window counts. One that reaches the zone from above (x −100,
   y −60 to 400), from below (x −60, y 900 to 400) or from further left (a jump from −350 to −100, then
   nudged and moved on to −150) brings nothing out in 1–2 s. From x −60 on to −2 it does come out: the
@@ -5406,14 +5406,14 @@ points from the window's left edge (negative = outside) and from its top. Names 
 - [O] Out with the pointer at rest at x −100, another app brought to the front (activated, no click): the
   sidebar starts back in 85 ms later and stays in while the pointer moves on beside the window.
 - [U] A second display left of the window; a window in full screen; two windows side by side.
-- Cra: `FloatingSidebarGeometry.isOffLeftEdge` (the sidebar's width less its margin, beside the window)
-  and `FloatingSidebarOffEdge` (CraCore): armed by a sample over the window or in its strip, the wait
+- Weft: `FloatingSidebarGeometry.isOffLeftEdge` (the sidebar's width less its margin, beside the window)
+  and `FloatingSidebarOffEdge` (WeftCore): armed by a sample over the window or in its strip, the wait
   `offEdgeRest` (0.085 s) from the pointer's last move or `offEdgeLongestWait` (0.15 s) from leaving the
   window, whichever ends first (three and five looks of the 30 Hz poll after the first); `shouldHide` keeps a sidebar that is out while the pointer is in the zone.
   The 30 Hz poll feeds it (`FloatingSidebarController.pointerSample`); the sidebar stages during the wait
-  as it does in the strip. When Cra stops being the active app the poll stops, so a sidebar the pointer
+  as it does in the strip. When Weft stops being the active app the poll stops, so a sidebar the pointer
   keeps out from beside the window is sent away then (`resignedActive`).
-- [O Cra, the same tool and plans, a 322 pt sidebar] Before: nothing comes out past the edge (thrown to
+- [O Weft, the same tool and plans, a 322 pt sidebar] Before: nothing comes out past the edge (thrown to
   −100, jumped there, 200–1500 pt/s exits), and a 100 pt/s exit flashes the sidebar 86 pt out and back.
   After: out 131–156 ms after a thrown pointer's last move (Arc 135–160) and 212–240 ms after the edge for
   one that keeps moving (Arc 218–231); stays beside the window, leaves above it, nothing from above, below
@@ -5428,7 +5428,7 @@ points from the window's left edge (negative = outside) and from its top. Names 
   the page's edge and only the window's own margin shows beside it. Its stand-in traffic lights are
   centred at x 24.8, 47.3, 70, y ~29 of the window.
 - Victor, trying the fix: "the sidebar shoots out too far, I can see some pixels of the background when
-  it is most to the right". [O Cra, 2x frames of the scripted reveal, `cra://debug?floatingSidebar=1`] The
+  it is most to the right". [O Weft, 2x frames of the scripted reveal, `weft://debug?floatingSidebar=1`] The
   sidebar rested 8 pt in and the 9 Nov spring swung it 6.4 pt (2 % of 325), so at the peak the page showed
   from x 10 to ~13 left of it for three frames, and its right side was cut off at the panel's end while
   the shadow swung on.
@@ -5437,23 +5437,23 @@ points from the window's left edge (negative = outside) and from its top. Names 
   1134, damping 54, initial velocity 9.1. It lands at 115 ms, peaks at 274.15 at 146 ms (1.54 %) and reads
   271 again at 214 ms; Arc's frames read 274 from 136 to 154 ms and 271 again at 198 ms. The 9 Nov spring
   (759, 46.3, 23.3) peaks at 275.4 and is back at 271 only at 238 ms.
-- Cra now: `FloatingSidebarGeometry.margin` 5 (the stand-in lights land on 25, 29), the leave boundary kept
+- Weft now: `FloatingSidebarGeometry.margin` 5 (the stand-in lights land on 25, 29), the leave boundary kept
   81 pt past the sidebar's width (`leaveSlack` 76) and the zone beside the window 8 pt narrower than the
-  sidebar (`offEdgeShortfall`). `FloatingSidebarSpring` (CraCore) is Arc's spring up to Arc's 270 pt of
+  sidebar (`offEdgeShortfall`). `FloatingSidebarSpring` (WeftCore) is Arc's spring up to Arc's 270 pt of
   travel; for a wider sidebar the damping goes up just enough to keep the swing at Arc's 4.2 pt (54.9 for
   333 pt), so the sidebar's left edge peaks at 9.2 pt, short of the page at 10, whatever its width. [U]
   whether Arc's own swing grows with a wider sidebar. The panel is the swing + 2 pt wider while the
   spring runs and ends at the resting edge again once it settles.
-- [O Cra after, the same 2x capture] Right edge at rest 325.0, peak 329.0, back at 325 within ~0.1 s of the
+- [O Weft after, the same 2x capture] Right edge at rest 325.0, peak 329.0, back at 325 within ~0.1 s of the
   peak; in no frame does the page show left of the sidebar.
-- Victor, with the window zoomed to the screen: "when I hover to reveal it, the shadow that the Cra window
-  drops disappears. Arc's shadow is there all the time." [O Cra, real hover, screen captures] With the
+- Victor, with the window zoomed to the screen: "when I hover to reveal it, the shadow that the Weft window
+  drops disappears. Arc's shadow is there all the time." [O Weft, real hover, screen captures] With the
   window at 0, 33, 1728 × 1084 the band above its top edge (the window's shadow, seen through the menu
   bar) goes from dark (0x58 down to 0x33) to flat 0x6c and the black 1 px outline goes, along the whole
   edge, for as long as the sidebar is out; in a window standing clear of the menu bar nothing changes. The
   click-through panel that carries the sidebar's soft shadow reached `shadowPad` past the sidebar, 11 pt
   above the window (8 pt since #293), so it lay under the menu bar, and macOS gives the menu bar its frosted
-  backing over any window beneath it. Cra: both floating panels are cut to the window's frame
+  backing over any window beneath it. Weft: both floating panels are cut to the window's frame
   (`panelFrame`, `shadowPanelFrame`); what reached past it was masked by the window's outline already
   (#341).
 
@@ -5476,7 +5476,7 @@ link, toolbar hidden with ⇧⌘D), a Little Arc's link icon and the developer b
 - [O] The "Copied Current URL" toast shows with it (top right of the page). ⇧⌘C and Edit ▸ Copy URL show only
   the toast and leave the glyph alone, with the pointer over the sidebar field or not; so do a Little Arc's
   link icon and the developer bar's Copy Link (which never animate).
-- Cra: CraCore `CopyCheck` (the numbers), `NSImageView.playCopyCheck` (CopyCheckAnimation.swift), played by
+- Weft: WeftCore `CopyCheck` (the numbers), `NSImageView.playCopyCheck` (CopyCheckAnimation.swift), played by
   the sidebar URL field's Copy Link and `ToolbarURLButton.copyFromGlyph`; not by ⇧⌘C, the Little Window or
   the developer bar.
 
@@ -5488,7 +5488,7 @@ link, toolbar hidden with ⇧⌘D), a Little Arc's link icon and the developer b
   `__objc_methname`). Its window class is `Settings.UserInteractionPausableWindow`.
   [I] With Settings key, ⌘W reaches Settings first and closes it; the browser window behind keeps its tab.
   Same pattern as `BrowserExtensionWindowController.closeCurrentItem:` (extension windows).
-- Cra: `AppDelegate.perform(_:)` sends Close Tab and Close Window to Settings while it's in front
+- Weft: `AppDelegate.perform(_:)` sends Close Tab and Close Window to Settings while it's in front
   (`settingsInFront`); with a sheet up on Settings nothing closes. Scenario `settings-close-shortcut`.
 
 ## Permission requests (Arc 1.172.2, 12 Nov 2026, GitHub #371, a Little Arc asking for MIDI, 2x window capture)
@@ -5506,10 +5506,10 @@ link, toolbar hidden with ⇧⌘D), a Little Arc's link icon and the developer b
   Now (no fill, a 1 pt #2A2B47 lip) on the left, Allow (#434BDF, a 1 pt #232441 lip) on the right.
 - Not measured: hover and pressed colours, light mode, where the card sits in a main window with the sidebar,
   what Not Now saves.
-- Cra (#371): `PermissionPopover` (a child panel over the tab's `webArea`, the Little Window's page), Arc's
+- Weft (#371): `PermissionPopover` (a child panel over the tab's `webArea`, the Little Window's page), Arc's
   layout and colours. A tab switch takes it down unanswered and it asks again when the tab is back
-  (`PermissionAsk.stepsAside`). Cra keeps its own question ("<origin> wants to …", locked by #137 and #286).
-  `cra://debug?permissionCard[=<button>]`, scenario permission-card.
+  (`PermissionAsk.stepsAside`). Weft keeps its own question ("<origin> wants to …", locked by #137 and #286).
+  `weft://debug?permissionCard[=<button>]`, scenario permission-card.
 
 ## Instant Links (Arc 1.172.2, 12 Nov 2026, live with Max on + binary)
 
@@ -5551,11 +5551,11 @@ Every phrase and every number is in GitHub #407. Tags as above: [O] observed, [B
   of 27 phrases that wanted one page); counts are ignored ("give me 5 french jazz playlists on spotify" opened 1);
   "split view of 5 lasagna recipes" asked for "lasagna recipe 1" to "lasagna recipe 5" and made one split of 12 panes.
   Arc opened the right number of pages for 11 of 27 phrases.
-- Cra (#407; InstantLinks in CraCore, InstantLinksService, InstantLinksRowView): Shift-Return on a search row, the
+- Weft (#407; InstantLinks in WeftCore, InstantLinksService, InstantLinksRowView): Shift-Return on a search row, the
   Max row and the picture, the row with the selected-row background when the run started in new-tab mode, the
-  flower, the error row with its ✕, and Arc's placement, folder name and 5-for-a-folder rule. Where Cra differs: the
+  flower, the error row with its ✕, and Arc's placement, folder name and 5-for-a-folder rule. Where Weft differs: the
   plan comes from the Mac's Apple Intelligence model (guided generation of `{title, format, searches: [{query,
-  count}]}`, with a session prewarmed when ⌘T opens and kept until the next run), CraCore's rules apply after it (a count only when the
+  count}]}`, with a session prewarmed when ⌘T opens and kept until the next run), WeftCore's rules apply after it (a count only when the
   phrase states one, a split of at most `PickedTabsMenu.maxPanes` panes, split and folder only when asked for), only
   the top result of each search opens unless a count says otherwise, there is no Brave fallback (when Google's
   page can't be read, a captcha or `/sorry` or nothing in time, Google's own results page opens for that search,
@@ -5580,7 +5580,7 @@ Observed live in Arc 1.173.1 (90936), Chromium 157.0.8103.79, with window record
   space gradient at about 0.65–0.68 in a light theme and 0.10 in a dark theme.
 - [O] The card uses the page card's soft shadow: about 19–25 levels darker over 4–5 pt at the left edge, about 16
   over 4 pt at the top, and about 35–42 over 6–8 pt below. The stronger lower edge matches the page card.
-- Cra (#483): `SidebarPresentation` derives the held-open state without storing another flag; `CardVeil` uses 0.65
+- Weft (#483): `SidebarPresentation` derives the held-open state without storing another flag; `CardVeil` uses 0.65
   light and 0.10 dark, and the empty card reuses the page card's shadow.
 
 ### Library button glyph on hover (Arc 1.173.1, 20 Nov 2026, 120 fps app captures at 2x, GitHub #608)
@@ -5599,8 +5599,8 @@ Observed live in Arc 1.173.1 (90936), Chromium 157.0.8103.79, with window record
   dot and triangle are swapped: the old triangle has shrunk to about half and faded, the new one comes
   in at 1.4x and settles; the dot is gone until ≈ 0.30 s, then shows where it is headed. No loop while
   the pointer stays. Tooltip windows appearing mid-hover made Arc's glyph flicker (dot and triangle gone
-  for 2–3 frames); Cra doesn't copy that.
-- Cra: `LibraryGlyph` (CraCore) and `LibraryGlyphView`; `cra://debug?libraryHover=1|0`, scenario
+  for 2–3 frames); Weft doesn't copy that.
+- Weft: `LibraryGlyph` (WeftCore) and `LibraryGlyphView`; `weft://debug?libraryHover=1|0`, scenario
   library-glyph-hover.
 
 ### Library rail tiles and their icons (Arc 1.174.0, 20 Nov 2026, arm64 disassembly of `HomeButton/PageSidebarItem.swift` and `HomePageView`, and a 2x capture)
@@ -5611,7 +5611,7 @@ Observed live in Arc 1.173.1 (90936), Chromium 157.0.8103.79, with window record
 - [O code] Pressed, the fill alone gets `.padding(2)` on every side (97×80 → 93×76) on
   `.spring(response: 0.18, dampingFraction: 0.8)`; no scale, and the icon and label stay put.
 - [O code] The label is `.system(size: 11, weight: .bold)`, centred, `Color.primary` at 1.0 on the page
-  shown and 0.7 otherwise. (Cra had 12 pt semibold: 5 % wider, as the capture shows.)
+  shown and 0.7 otherwise. (Weft had 12 pt semibold: 5 % wider, as the capture shows.)
 - [O code] The icon is a 28×28 pt Lottie view (`_AnimatedPageSidebarItemView`, aspect fit; the files are
   128×128 at 60 fps with layers named `primaryColor` and `secondaryColor`). `primaryColor` gets the
   palette's `maxContrastColor` at alpha 0.7, 1.0 on the page shown; `secondaryColor` gets `cutoutColor` at
@@ -5639,14 +5639,14 @@ Observed live in Arc 1.173.1 (90936), Chromium 157.0.8103.79, with window record
   flies 20 up at −5.6°, the box jumps 15.8 after it, and the box's rim shows from 17 to 33.
 - [O files] The insides are the bottom layers and the lines the top ones, so a part in front hides
   lines behind it and never their fill. Lines are 8 units wide (1.75 pt).
-- [O recording, 20 Nov, 4096-px screen recording of Arc 1.174 and of CraDev] Cra's frames against Arc's
+- [O recording, 20 Nov, 4096-px screen recording of Arc 1.174 and of WeftDev] Weft's frames against Arc's
   at 20 a second from each selection's start: the same poses frame for frame.
-- Cra: `LibraryRailTile` (looks, layout, the short-window column, the theme's two colours) and
-  `LibraryRailIcons` (the timeline, the keys and the drawings) in CraCore, `LibraryRailIconView` and
-  `LibraryRailButton` in the app; `cra://debug?libraryRail=<page>`, scenario library-rail-icons. The
-  motion is Arc's key for key. The six drawings are Cra's own, on Arc's centres and sizes (rounded
+- Weft: `LibraryRailTile` (looks, layout, the short-window column, the theme's two colours) and
+  `LibraryRailIcons` (the timeline, the keys and the drawings) in WeftCore, `LibraryRailIconView` and
+  `LibraryRailButton` in the app; `weft://debug?libraryRail=<page>`, scenario library-rail-icons. The
+  motion is Arc's key for key. The six drawings are Weft's own, on Arc's centres and sizes (rounded
   rectangles, a ring, an arrow, a brush): Arc's files come with no licence, so none of their shapes are
-  copied, and where one of Arc's shapes changes form Cra's is moved by the same amount. The short
+  copied, and where one of Arc's shapes changes form Weft's is moved by the same amount. The short
   window is built (slots share the room, a tile is as tall as its slot up to 80 pt, 64 pt or less drops
   the label for a tooltip after 0.45 s); Arc's slide of the label on that change is not.
 
@@ -5660,16 +5660,16 @@ Observed live in Arc 1.173.1 (90936), Chromium 157.0.8103.79, with window record
 - [O] View ▸ Cast opens Chromium's Cast dialog ("Cast tab", "No devices found", Sources ▾, ✕; a device row each when
   some are on the network), 320 × 176 pt,
   centred on the page (x 831 on a page from 264 to 1718) with its top on the page's top edge (y 83, the web area's
-  top). Cra: `cra-cast-dialog.patch`, scenario page-cast-dialog.
+  top). Weft: `weft-cast-dialog.patch`, scenario page-cast-dialog.
 - [O] A page's `PresentationRequest.start()` (a button click, 22 Nov) opens the same Cast dialog, 320 × 196 pt at the
   same place, headed "Cast <site>" with a "<site> wants to cast content" line above the devices. Chrome 159 sends a
-  page's request to its media controls dialog instead; Cra keeps Arc's (`cra-cast-dialog.patch`). Esc with no device
+  page's request to its media controls dialog instead; Weft keeps Arc's (`weft-cast-dialog.patch`). Esc with no device
   turned the page down with NotFoundError (Chrome's answer when no device can show the page; NotAllowedError when one
   can and the dialog is closed).
 - [O] A dashed yellow outline on the selected tab's row showed in a Blank Window ("This Window") on 22 Nov, before any
   Cast and after it, following the selection to another tab and staying with focus in the page; the same Arc's main
   window had none, and a Blank Window on 21 Nov had none either. Not Cast's: the hover tooltip is the usual "<title> /
-  Double-click to rename". Cause unknown (first seen the day Arc's "30 days" sunset banner appeared); Cra draws none.
+  Double-click to rename". Cause unknown (first seen the day Arc's "30 days" sunset banner appeared); Weft draws none.
 
 
 ## Easel resize handles (Arc 1.174.1, 22 Nov 2026, issue #680, offline Arc)
@@ -5689,12 +5689,12 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
   corner dragged straight down: the height is always the text's.
 - [O live] Once, the corner dragged in until the box was narrower than its one line (to about 234 pt) made the
   text itself smaller, still on one line; widening again didn't bring the size back. The rule wasn't worked out.
-- Cra (#680, PR #681 by DHIRENSACHER): `Easel.corner(of:at:kind:)` grabs the corners and, for shapes and text,
+- Weft (#680, PR #681 by DHIRENSACHER): `Easel.corner(of:at:kind:)` grabs the corners and, for shapes and text,
   each edge along its whole length; `Easel.resized` moves one side for an edge; `Easel.resizedText` sets a text
   box's width from a corner or the left or right edge and ignores the top and bottom (`fixedWidth` on the item keeps
   that width as it's typed in and after a reopen, `Easel.textBoxWidth`). Four corner dots on everything; a text box
   keeps its rounded outline. Not matched: the text shrinking when narrowed by a corner, and the 283 pt first wrap
-  (Cra's box grows to 560 pt, #580). Pinned by `EaselResizeTests` (#680) and `resizeLikeArc` in
+  (Weft's box grows to 560 pt, #580). Pinned by `EaselResizeTests` (#680) and `resizeLikeArc` in
   scripts/test-easel-canvas.sh.
 
 ## Double click on the toolbar (Arc 1.174.1, 22 Nov 2026, issue #685, offline Arc)
@@ -5703,8 +5703,8 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
   screen's visible frame (1728 × 1084); a second double click there put it back at 1200 × 800. That is macOS's
   "Double-click a window's title bar to" (Zoom here, the setting unset). A first try right after bringing Arc
   forward did nothing; every later one zoomed.
-- Cra (#685): the toolbar's empty part runs CraWindow.performTitleDoubleClickAction on the second click of a
-  double click that stayed a click (CraCore `TitleBarDoubleClick`, which also reads the setting), as the sidebar's
+- Weft (#685): the toolbar's empty part runs WeftWindow.performTitleDoubleClickAction on the second click of a
+  double click that stayed a click (WeftCore `TitleBarDoubleClick`, which also reads the setting), as the sidebar's
   top and the strip above the card already did. Pinned by `TitleBarDoubleClickTests` and the
   `toolbar-double-click-zoom` scenario.
 
@@ -5716,9 +5716,9 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
   day, so Arc puts it back after updates replace the bundle. The main binary has
   `ARCClients/Sources/AppIconClient/UI_macOS/AppIconApplier.swift` and calls `setIcon:forFile:`, with
   `AppIconDockTile` for the Dock after Arc quits.
-- Cra: deliberately not. 0.1.54 and 0.1.55 did the same as Arc, but the attribute breaks the app's signature
+- Weft: deliberately not. 0.1.54 and 0.1.55 did the same as Arc, but the attribute breaks the app's signature
   (`codesign --strict` refuses com.apple.FinderInfo on the bundle; lsd kept registering it launch-disabled, GitHub
-  #724). AppIconManager never puts the icon on Cra.app and takes off one an earlier Cra left (AppIconBundle);
+  #724). AppIconManager never puts the icon on Weft.app and takes off one an earlier Weft left (AppIconBundle);
   the Dock tile shows the pick. Scenario app-icon-signature.
 
 ## Command bar history and profiles (23 Nov 2026, Arc 1.173.1, #729, #730)
@@ -5733,9 +5733,9 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
 - **Arc doesn't expire history at Chromium's 90 days.** A Default `History` from daily use had
   301,818 visits on 128,026 URLs, from 22 Jun 2024 to Nov 2026. Stock Chromium runs
   `expirer_.StartExpiringOldStuff(base::Days(kExpireDaysThreshold))` with
-  `kExpireDaysThreshold = 90` (history_backend.h). Cra's oldest visit sat at 89 days, and visits
+  `kExpireDaysThreshold = 90` (history_backend.h). Weft's oldest visit sat at 89 days, and visits
   merged in from Arc went in the next sweep (#730).
-- **Cra's history.json from before #609 has no profiles**, so `CommandBarProfileScope` suggested it
+- **Weft's history.json from before #609 has no profiles**, so `CommandBarProfileScope` suggested it
   everywhere. Each profile's own Chromium `History` (`urls.url`) says whose a page was: on one real
   profile pair, 4,752 of 4,757 such entries were found, 12 of them in both (#729).
 - **Open question:** how Arc's bar ranks `searchHistory`'s results against open tabs, and its
@@ -5746,7 +5746,7 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
 - **Seen in the reporter's Arc:** ⌘W on the Favorite shown only deselects it, and its page keeps running (c7541f37).
   Close Tab in the Favorite's own right-click menu closes it: its page goes, and a click on the Favorite loads it again.
   So the menu is the one way to let a Favorite's page go by hand.
-- **Cra:** `CloseSuccessor.pinnedClose(isFavorite:fromItsMenu:)`. The menu's Close Tab unloads the Favorite back to its
+- **Weft:** `CloseSuccessor.pinnedClose(isFavorite:fromItsMenu:)`. The menu's Close Tab unloads the Favorite back to its
   pinned page, whether it is shown or loaded behind another tab; ⌘W and every other close still only deselect it.
 - **Open questions:** Arc's Favorite split menu, and whether ⇧⌘T brings a Favorite closed this way back.
 
@@ -5760,7 +5760,7 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
     load again, as #740 measured in 1.173.1.
   - A **muted** video: like the page without media. Chromium paused it while hidden (its rule for muted autoplay)
     and it played on from the same second when shown again.
-- **Cra:** `CloseSuccessor.pinnedClose(isFavorite:fromItsMenu:audible:)`, with Chromium's `isAudible` (2 s hold) for
+- **Weft:** `CloseSuccessor.pinnedClose(isFavorite:fromItsMenu:audible:)`, with Chromium's `isAudible` (2 s hold) for
   `audible`. A Favorite making sound unloads back to its pinned page on ⌘W; a silent one is only deselected. Scenario
   `favorite-close-playing`.
 - **Open questions:** whether a page the user muted (tab Mute) counts as making sound in Arc.
@@ -5772,7 +5772,7 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
   - ⌘W deselected the Favorite (the window showed the space's other tab) and `away.html` went hidden. At the same
     moment `pin.html` loaded again, hidden: Arc sent the Favorite back to its pinned page in the background.
   - A click on the Favorite showed that load (same load id, `visibilitychange` visible, no new load).
-- **Cra:** `CloseSuccessor.pinnedClose(…, awayFromPinnedPage:)` → `.deselectGoingHome`: deselect, then reset every pane
+- **Weft:** `CloseSuccessor.pinnedClose(…, awayFromPinnedPage:)` → `.deselectGoingHome`: deselect, then reset every pane
   away from its pinned page (`resetPinnedTab`, which loads the pinned page in the kept browser). Sound still closes it
   (#803), Close Tab in its menu still unloads it (#740). Scenario `favorite-close-away`.
 - **Open questions:** whether ⇧⌘T brings back the page the Favorite was on.
@@ -5787,9 +5787,9 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
     went home and stayed shown: the pinned tab icon's "Separate From Pinned Tab" (#139), on the whole tile.
   - **At home** (`pin.html`): the same. The running `pin.html` went hidden into a new top Today tab (read, never
     visited), and the Favorite showed a fresh `pin.html`.
-- **Cra:** `FavoriteClick.separateFromFavorite` (⌘ alone) → `separateFavorite`: a new Today tab at the top with the
+- **Weft:** `FavoriteClick.separateFromFavorite` (⌘ alone) → `separateFavorite`: a new Today tab at the top with the
   page, saved read (`markDuplicateRead`), the Favorite back on its pinned page if away (`resetPinnedTab`) and kept
-  selected. Arc moves the live page and reloads the Favorite; Cra loads the page in the new tab and a Favorite at
+  selected. Arc moves the live page and reloads the Favorite; Weft loads the page in the new tab and a Favorite at
   home keeps its own. Scenario `favorite-command-click`.
 - **Open questions:** a ⌘-click on a Favorite that isn't open (not loaded), on a Favorite split's pane, and ⌘⇧/⌘⌥.
 
@@ -5809,7 +5809,7 @@ user hovercards. HTML/XPath strings include `data-pr-has-conflicts`,
 `data-pr-has-unresolved-conversations`, `data-pr-files-changed`, `review-status-*` and diff
 colours. Other actions are `pullRequestResolveConflicts` and `pullRequestShowComments`.
 The client uses `GitHub-Verified-Fetch`, `X-Requested-With` and embedded
-`pullsDashboardSurfaceContentRoute` JSON. Cra limits this phase to a snapshot card and
+`pullsDashboardSurfaceContentRoute` JSON. Weft limits this phase to a snapshot card and
 GET-only checks on hover; review state and the other actions remain out of scope.
 
 ## Sidebar reorder haptics (Arc 1.174.3, static, 27 Nov 2026, #883)
@@ -5824,8 +5824,8 @@ GET-only checks on hover; review state and the other actions remain out of scope
 - [I] The subject fires as the outline is offered a new drop place, so the tick comes while the finger is still on the
   trackpad. The reporter felt it as "a tick as the item moves into a new position", the same for a tab or a folder.
   [?] Not measured live: the subject's throttling, and whether a drop also ticks.
-- Cra (#883): `SidebarReorderHaptics` in CraCore ticks `.generic`, now, each time the drag is offered a new place
-  (any row, behind "Haptic feedback when reordering tabs"). The ticks are counted for `cra://debug?reorder=…` and
+- Weft (#883): `SidebarReorderHaptics` in WeftCore ticks `.generic`, now, each time the drag is offered a new place
+  (any row, behind "Haptic feedback when reordering tabs"). The ticks are counted for `weft://debug?reorder=…` and
   the `sidebar-reorder-haptics` scenario. Before this, only a tab offering to combine into a split ticked during
   the drag. The `.alignment` tick at drop stays.
 
@@ -5835,8 +5835,8 @@ brought to the front with `osascript`, then one real click (scripts/hid-click) o
 - [O live] With Finder in front, a click on another tab's row brought Arc forward and left the open tab as it was: 6
   clicks out of 6 (Today and pinned rows). With Arc in front, the same click switched at once. As for a page (#947),
   the click that brings Arc forward only does that.
-- Cra (#1015): SidebarRowView ignores the click that brought Cra forward (PageFirstClick.broughtCraForward). macOS
-  makes Cra active before or after handing that click over, so Cra switched on most such clicks and not on others.
+- Weft (#1015): SidebarRowView ignores the click that brought Weft forward (PageFirstClick.broughtWeftForward). macOS
+  makes Weft active before or after handing that click over, so Weft switched on most such clicks and not on others.
 ### A tab dropped on a space's collapsed name (Arc 1.174.3, 30 Nov 2026, offline copy, GitHub #1014)
 Offline Arc as above: space "Measure" with pinned A, B and Today C, D, E; the pinned tabs collapsed by a click on the
 name, then a real drag of Today's D onto the name, captured at 2x while it hovered.
@@ -5846,5 +5846,5 @@ name, then a real drag of Today's D onto the name, captured at 2x while it hover
   (197/186/153). Dark themes not measured.
 - [O live] Let go: D is pinned last (A, B, D), the section stays collapsed, and D, though open (the press opened it),
   isn't listed under the name: Arc's collapsed section lists only its peeked row, set when a pinned tab comes on screen.
-- Cra (#1014): SpaceHeaderView takes the drop (CollapsedPinnedDrop, SidebarStore.pinDropped) and draws the band; the
+- Weft (#1014): SpaceHeaderView takes the drop (CollapsedPinnedDrop, SidebarStore.pinDropped) and draws the band; the
   open tab pinned by the drop isn't listed under the collapsed name until it comes on screen again, as in Arc.

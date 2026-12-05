@@ -1,20 +1,20 @@
 #!/bin/bash
-# Live folder plugins: the real CraPluginHost (JavaScriptCore, sandboxed) and the bundled GitHub,
+# Live folder plugins: the real WeftPluginHost (JavaScriptCore, sandboxed) and the bundled GitHub,
 # GitLab, Jira and Azure DevOps providers, driven through LiveFolderPluginProcess with made-up session responses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node Tests/github-checks.test.cjs
-TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-live-folder-plugins.XXXXXX")"
+TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/weft-live-folder-plugins.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
-xcrun swiftc -swift-version 5 Sources/CraPluginHost/main.swift -framework JavaScriptCore -o "$TEST_DIR/CraPluginHost"
-xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
-  Packages/CraCore/Sources/CraCore/LiveFolderPlugin.swift \
-  Packages/CraCore/Sources/CraCore/LiveFolderPluginPackage.swift \
-  Packages/CraCore/Sources/CraCore/LiveFolderPluginOutput.swift \
-  Packages/CraCore/Sources/CraCore/LiveFolderPluginProcess.swift \
-  Packages/CraCore/Sources/CraCore/LiveFolderPluginConfiguration.swift \
-  Packages/CraCore/Sources/CraCore/LiveFolderModel.swift Packages/CraCore/Sources/CraCore/GitLabLiveClient.swift \
+xcrun swiftc -swift-version 5 Sources/WeftPluginHost/main.swift -framework JavaScriptCore -o "$TEST_DIR/WeftPluginHost"
+xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderPlugin.swift \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderPluginPackage.swift \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderPluginOutput.swift \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderPluginProcess.swift \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderPluginConfiguration.swift \
+  Packages/WeftCore/Sources/WeftCore/LiveFolderModel.swift Packages/WeftCore/Sources/WeftCore/GitLabLiveClient.swift \
   Tests/LiveFolderPluginProcessTests.swift Tests/LiveFolderProviderTests.swift -o "$TEST_DIR/plugin-tests"
 scripts/compile-localizations.sh "$TEST_DIR" resources/LiveFolderPlugins.xcstrings
-"$TEST_DIR/plugin-tests" "$TEST_DIR/CraPluginHost" "$TEST_DIR/zh-Hans.lproj/LiveFolderPlugins.strings"
-[ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/plugin-tests" "$CRA_TEST_KEEP/"
+"$TEST_DIR/plugin-tests" "$TEST_DIR/WeftPluginHost" "$TEST_DIR/zh-Hans.lproj/LiveFolderPlugins.strings"
+[ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/plugin-tests" "$WEFT_TEST_KEEP/"

@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 let body;
-const context = vm.createContext({cra: {localize: key => key, session: {fetch: () => ({status: 200, body})}}});
+const context = vm.createContext({weft: {localize: key => key, session: {fetch: () => ({status: 200, body})}}});
 const plugin = vm.runInContext(`(function() {${fs.readFileSync("resources/live-folder-plugins/github/main.js", "utf8")}\n})()`, context);
 const parse = html => {
     body = JSON.stringify({payload: {"pullRequestsChecksRoute.Main": {value: html}}});

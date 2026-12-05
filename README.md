@@ -51,7 +51,7 @@ Arc 将于 2026 年 12 月 22 日停止服务。面对同样源自这一生态�
 | **空间与窗口增强** | 在多空间基础上吸收现代交互：推进同机同步窗口与 7 天本地空间版本恢复（[#13](https://github.com/zrr1999/weft/pull/13)） | 严格遵循 Arc 的空间与窗口模型 | 空间、分屏、Little Arc 与 Peek |
 | **功能取舍** | **克制做减法**：移除独立白板（Easels），保留截图轻标注，聚焦网页与效率 | 保留白板并尽量对齐 Arc 细节 | 保留白板，已移除 Notes |
 | **从 Arc 迁移** | 空间/凭证/扩展迁移，并支持按空间恢复 Chromium 历史、原生书签与 `Arc Data Export.md` | 侧重侧栏、密码、登录态与扩展迁移 | — |
-| **账号与遥测** | 无账号、无云端 AI；**零上报端点**（[#15](https://github.com/zrr1999/weft/pull/15) 推进全面去上报与独立命名） | 无账号；发行版默认每日匿名签入上报，可选统计与崩溃报告 | 需要云账号并依赖云端同步 |
+| **账号与遥测** | 无账号、无云端 AI，默认不配置数据上报端点 | 无账号；发行版默认每日匿名签入上报，可选统计与崩溃报告 | 需要云账号并依赖云端同步 |
 | **端侧 AI** | 仅使用设备本地 Apple Intelligence | 仅使用设备本地 Apple Intelligence | Arc Max（云端服务） |
 
 ## 从其他浏览器迁移
@@ -95,8 +95,8 @@ Arc 将于 2026 年 12 月 22 日停止服务。面对同样源自这一生态�
 
 ## 隐私与安全
 
-- **全本地存储**：无账号体系，空间、标签与归档以纯 JSON 存储在本地数据目录（现用 `~/Library/Application Support/Cra`，正随 [PR #15](https://github.com/zrr1999/weft/pull/15) 迁移至 `~/Library/Application Support/Weft` 并平滑兼容既有配置），同步仅通过你自己的 iCloud 或本地同步文件夹完成。
-- **零遥测与内置拦截**：不内置数据上报端点（[PR #15](https://github.com/zrr1999/weft/pull/15) 正在完成全面去上报与命名清理）；内置广告与追踪器拦截器覆盖超过 22,000 个域名，并支持隐藏 Cookie 同意横幅。
+- **本地存储**　空间、标签与归档以 JSON 保存在本机。新安装默认使用 `~/Library/Application Support/Weft`。升级时如果只有原来的 `~/Library/Application Support/Cra` 目录，weft 会继续使用它。同步通过你自己的 iCloud 或本地同步文件夹完成。
+- **数据上报与拦截**　weft 默认没有上报端点。手动配置接收地址后，可上报的数据及对应开关见[数据分享说明](docs/sharing.md)。内置拦截器覆盖超过 22,000 个广告与追踪域名，并支持隐藏 Cookie 同意横幅。
 - **沙盒与加密**：网页运行于 Chromium 沙盒与站点隔离中，密码与 Cookie 使用 macOS 钥匙串密钥加密。如发现安全漏洞，请按 [SECURITY.md](SECURITY.md) 私密报告。
 
 ## iPhone 端

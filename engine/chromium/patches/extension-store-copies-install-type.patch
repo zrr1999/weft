@@ -10,7 +10,7 @@ index 07e7e01fb5..8fe0805e62 100644
        info.install_type = management::ExtensionInstallType::kDevelopment;
        break;
 +    case ManifestLocation::kCommandLine:
-+      // Cra: a Web Store extension Cra copied from another browser loads from its folder (--load-extension), and
++      // Weft: a Web Store extension Weft copied from another browser loads from its folder (--load-extension), and
 +      // was a normal install there. Extensions that ask their server for settings got a developer's (VertiTab's
 +      // toolbars, GitHub #660). A folder without the store's update URL is a developer's own, as before.
 +      info.install_type = ManifestURL::UpdatesFromGallery(&extension)

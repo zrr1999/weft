@@ -1,5 +1,5 @@
 // A page whose address has n=debugger gets the debugger attached, which shows Chrome's
-// "Cra Debugger Fixture started debugging this browser" bar above every page; n=detach lets go,
+// "Weft Debugger Fixture started debugging this browser" bar above every page; n=detach lets go,
 // and the bar goes away.
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status !== "complete" || !tab.url) return;

@@ -1,5 +1,5 @@
-// Cra's scriptlets (Resources/blocklist/scriptlets.js) on stand-ins for YouTube's and X's data (#845).
-// Run by scripts/test.sh; the scenario filter-page-scripts and CraCore ScriptletsTests lock #845.
+// Weft's scriptlets (Resources/blocklist/scriptlets.js) on stand-ins for YouTube's and X's data (#845).
+// Run by scripts/test.sh; the scenario filter-page-scripts and WeftCore ScriptletsTests lock #845.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,7 +9,7 @@ const plain = v => JSON.parse(JSON.stringify(v));
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../resources/blocklist/scriptlets.js'), 'utf8');
 
-// CraCore ScriptletTable.json's format: {host: [[name, args…]]} and the rest as its lines.
+// WeftCore ScriptletTable.json's format: {host: [[name, args…]]} and the rest as its lines.
 function encode(calls, exceptions, excluded, paused) {
     const index = new Map();
     let h = '\n', r = '\n', x = '\n', e = '\n';
