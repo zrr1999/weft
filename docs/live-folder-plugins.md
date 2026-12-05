@@ -206,3 +206,17 @@ items, alerts or `lastError`. Snapshot content shows first and the card updates 
 A per-run, in-memory cache (separate per profile) fetches once per URL and revision, falling back
 to updatedAt without a revision; even an empty or failed answer finishes that key. It is never
 persisted and refresh does not request checks.
+
+## GitHub sidebar status
+
+For a visible GitHub live item, Weft calls the bundled plugin’s `rowStatus({url, revision})`
+through the folder’s granted session. It reads `page_data/merge_box` for conflicts and
+`page_data/status_checks` for the checks rollup, including expected checks. When GitHub
+returns a 404 for that rollup, the plugin tries the same checks page as the hover card.
+That page can establish failing or pending jobs. A passing CI label requires the full rollup.
+Each part can appear independently. Empty or unreadable results leave the author visible.
+
+The result is stored on the matching snapshot item. A successful folder refresh replaces
+the snapshot and makes visible rows eligible again, including PRs on the same revision.
+Expanding the folder and scrolling bring additional rows into view. The sidebar also
+shows the summary when hover previews are turned off.

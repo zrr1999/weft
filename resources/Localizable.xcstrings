@@ -885,6 +885,17 @@
         }
       }
     },
+    "%lld pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 等待"
+          }
+        }
+      }
+    },
     "%lld %% of a core on average over %lld min without keyboard or mouse input. A playing video counts too." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4216,6 +4227,50 @@
         }
       }
     },
+    "CI %lld failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CI %lld 失败"
+          }
+        }
+      }
+    },
+    "CI %lld pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CI %lld 等待"
+          }
+        }
+      }
+    },
+    "CI passed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CI 通过"
+          }
+        }
+      }
+    },
+    "CI skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CI 已跳过"
+          }
+        }
+      }
+    },
     "COPIED!" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5906,6 +5961,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在 macOS 对话框中确认"
+          }
+        }
+      }
+    },
+    "Conflicts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有冲突"
           }
         }
       }

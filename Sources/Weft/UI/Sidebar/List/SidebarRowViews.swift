@@ -913,6 +913,7 @@ struct TabRowModel: Equatable {
     var customTitle: Bool
     var renameText: String
     var subtitle: String?
+    var pullRequestStatus: PullRequestRowStatus?
     var icon: NSImage?
     var flipIcon: Bool
     var liveIcon: NSImage?
@@ -1017,6 +1018,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         titleLabel.textColor = colors.textPrimary
         refreshSubtitle()
         setAccessibilityLabel(m.title)
+        setAccessibilityHelp(m.pullRequestStatus?.summary == nil ? nil : m.subtitle)
         if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
         // The keyboard's ring wins over developer mode's; they differ in tone and dash length.
         let ring: Bool? = m.focusRing ? false : (m.developerMode && m.selected ? true : nil)
@@ -1313,10 +1315,19 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         overIcon ? (separating ? String(localized: "Separate From Pinned Tab") : String(localized: "Back to Pinned URL")) : model?.subtitle
     }
 
+    private func fittedSubtitle(width: CGFloat) -> String? {
+        guard let text = shownSubtitle, !overIcon, let status = model?.pullRequestStatus,
+              let summary = status.summary, let font = subtitleLabel.font else { return shownSubtitle }
+        for candidate in [text, summary] where (candidate as NSString).size(withAttributes: [.font: font]).width <= width {
+            return candidate
+        }
+        return status.summary(compact: true)
+    }
+
     private func refreshSubtitle() {
         // A fade-out still running ends here: the label shows what it should, fully.
         if subtitleLabel.alphaValue < 1, shownSubtitle != nil { subtitleFade += 1; subtitleLabel.alphaValue = 1 }
-        subtitleLabel.stringValue = shownSubtitle ?? ""
+        subtitleLabel.stringValue = fittedSubtitle(width: subtitleLabel.bounds.width - 2 * SidebarText.inset) ?? ""
         // Arc draws the subtitle bright while the rename sweeps in.
         subtitleLabel.textColor = renameSweep.isActive ? colors.textPrimary : colors.textTertiary
         subtitleLabel.isHidden = shownSubtitle == nil || renameField != nil
@@ -1515,7 +1526,8 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }
         let textWidth = trailing.textWidth
         let th = titleLabel.intrinsicContentSize.height
-        if shownSubtitle != nil {
+        if let subtitle = fittedSubtitle(width: textWidth) {
+            if subtitleLabel.stringValue != subtitle { subtitleLabel.stringValue = subtitle }
             let sh = subtitleLabel.intrinsicContentSize.height
             let top = (h - th - 1 - sh) / 2
             titleLabel.frame = NSRect(x: x - SidebarText.inset, y: top, width: textWidth + 2 * SidebarText.inset, height: th)

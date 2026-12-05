@@ -86,6 +86,7 @@ enum StoreTests {
         integrity()
         liveFolderExpiry()
         pluginFolderResults()
+        pullRequestStatusAfterRefresh()
         liveRepositoryFiltering()
         liveRepositoryMenus()
         liveFolderExpiryKeepsNavigatedPages()
@@ -2199,6 +2200,31 @@ enum StoreTests {
         store.expireLiveItems(olderThan: 120)
         expect(store.children(of: folder.id).map(\.tab?.liveItemURL) == [two.url], "hidden plugin items do not return")
         expect(store.integrityProblems().isEmpty, "plugin updates preserve sidebar integrity")
+    }
+
+    @MainActor
+    private static func pullRequestStatusAfterRefresh() {
+        let clock = ManualScheduler()
+        let store = AppComposition(clock: clock).store
+        let config = LiveFolderPluginConfiguration(id: "weft.github", settings: [:], filters: ["authored"], sessionOrigins: ["https://github.com"])
+        guard let folder = store.createPluginFolder(config, title: "Pull Requests", inSpace: store.focusedSpaceID) else {
+            return expect(false, "created PR folder")
+        }
+        let item = LiveFolderPluginItem(id: "1", url: "https://github.com/example/tests/pull/1", title: "Fix", revision: "abc")
+        store.applyPluginResults(.init(items: [item]), to: folder.id)
+        let context = store.liveRequestContext(folder.id)!
+        let previousFetch = clock.now
+        let status = PullRequestRowStatus(conflicts: true, checks: .init(failed: 1))
+        func current() -> PullRequestRowStatus? { store.item(folder.id)?.liveFolder?.plugin?.snapshot?.items.first?.rowStatus }
+        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        expect(current() == status, "a visible PR receives the status from its own snapshot")
+        clock.advance(by: 120)
+        store.applyPluginResults(.init(items: [item]), to: folder.id)
+        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        expect(current() == nil, "a new fetch on the same commit rejects an earlier CI result")
+        store.updateLiveFolder(folder.id) { $0.plugin?.sessionOrigins = [] }
+        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: clock.now, context: context)
+        expect(current() == nil, "revoking the session grant drops an in-flight result")
     }
 
     @MainActor

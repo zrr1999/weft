@@ -38,6 +38,44 @@ final class LiveFolderManager {
         return folder.liveFolder?.plugin?.snapshot?.items.first { $0.url == url }
     }
 
+    static let rowStatusRequestFinished = Notification.Name("LiveFolderRowStatusRequestFinished")
+    @ObservationIgnored private var rowStatusRequests: Set<UUID> = []
+
+    /// The list asks only for rows on screen. Finishing a request gives the next visible row a slot.
+    func requestRowStatus(for tab: UUID) {
+        guard rowStatusRequests.count < 3, !rowStatusRequests.contains(tab),
+              let store, let folder = store.liveFolder(containing: tab), let live = folder.liveFolder,
+              let configuration = live.plugin, configuration.id == "weft.github", live.lastError == nil,
+              configuration.sessionOrigins.contains("https://github.com"),
+              let item = pullRequestItem(for: tab), item.rowStatus == nil, store.item(tab)?.tab?.liveGoneAt == nil,
+              LiveFolderPluginStore.shared.isEnabled(configuration.id),
+              let entry = LiveFolderPluginStore.shared.entries[configuration.id],
+              let context = store.liveRequestContext(folder.id) else { return }
+        let lastFetch = live.lastFetch
+        let profile = store.profilePath(item: tab)
+        rowStatusRequests.insert(tab)
+        Task {
+            defer {
+                rowStatusRequests.remove(tab)
+                NotificationCenter.default.post(name: Self.rowStatusRequestFinished, object: nil)
+            }
+            let status: PullRequestRowStatus
+            do {
+                struct Input: Encodable { let url: String; let revision: String? }
+                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "rowStatus",
+                    input: JSONEncoder().encode(Input(url: item.url, revision: item.revision)),
+                    origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) },
+                    profile: profile,
+                    isCurrent: { store.liveRequestContext(folder.id) == context && LiveFolderPluginStore.shared.isEnabled(configuration.id) })
+                status = try JSONDecoder().decode(PullRequestRowStatus.self, from: data)
+            } catch {
+                status = PullRequestRowStatus()
+            }
+            guard LiveFolderPluginStore.shared.isEnabled(configuration.id) else { return }
+            store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: lastFetch, context: context)
+        }
+    }
+
     func checks(for item: LiveFolderPluginItem, tab: UUID) -> PullRequestChecks? {
         let profile = store?.profilePath(item: tab) ?? ""
         return checksCaches[profile]?.checks(for: .init(item))

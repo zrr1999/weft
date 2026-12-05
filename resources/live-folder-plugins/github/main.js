@@ -272,8 +272,11 @@ function parseChecks(html) {
     }
     return checks.passed + checks.failed + checks.pending + checks.skipped ? {checks} : {};
 }
+function isPullURL(url) {
+    return typeof url === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url);
+}
 function checks(input) {
-    if (typeof input.url !== "string" || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(input.url)) return {};
+    if (!isPullURL(input.url)) return {};
     try {
         const response = weft.session.fetch(input.url + "/checks", {headers: {
             Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"
@@ -286,13 +289,55 @@ function checks(input) {
         return parseChecks(html);
     } catch (_) { return {}; }
 }
+// The two read-only requests behind GitHub's merge box are independent. Its rollup
+// includes commit statuses and required checks that do not have a job on /checks yet.
+function pageData(url, name) {
+    const path = url + "/page_data/" + name;
+    try {
+        const response = weft.session.fetch(path, {headers: {
+            Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Is-React": "true", "GitHub-Verified-Fetch": "true"
+        }});
+        if (response.url.split("?")[0] !== path.split("?")[0]) return {};
+        if (response.status === 404) return {missing: true};
+        return response.status === 200 ? {data: JSON.parse(response.body)} : {};
+    } catch (_) { return {}; }
+}
+function rollupChecks(summary) {
+    if (!Array.isArray(summary) || !summary.length) return null;
+    const checks = {passed: 0, failed: 0, pending: 0, skipped: 0, failing: []};
+    const states = {
+        SUCCESS: "passed", COMPLETED: "passed", NEUTRAL: "skipped", SKIPPED: "skipped",
+        FAILURE: "failed", ERROR: "failed", CANCELLED: "failed", TIMED_OUT: "failed",
+        STALE: "failed", STARTUP_FAILURE: "failed", ACTION_REQUIRED: "failed",
+        PENDING: "pending", EXPECTED: "pending", IN_PROGRESS: "pending",
+        QUEUED: "pending", REQUESTED: "pending", WAITING: "pending"
+    };
+    for (const group of summary) {
+        if (!group || !Object.hasOwn(states, group.state) || !Number.isSafeInteger(group.count) || group.count < 0) return null;
+        checks[states[group.state]] += group.count;
+    }
+    return checks;
+}
+function rowStatus(input) {
+    if (!isPullURL(input.url)) return {};
+    const pull = pageData(input.url, "merge_box?merge_method=MERGE&bypass_requirements=false").data?.pullRequest;
+    if (pull?.headRefOid && input.revision && pull.headRefOid !== input.revision) return {};
+    const status = pull?.mergeStateStatus === "DIRTY" ? {conflicts: true} : {};
+    const result = pageData(input.url, "status_checks");
+    const counts = result.missing ? checks(input).checks : rollupChecks(result.data?.statusRollup?.summary);
+    // /checks omits commit statuses and expected jobs. It can prove a failure or pending job,
+    // but a list of successful jobs alone cannot establish that the whole PR passed CI.
+    if (counts && (!result.missing || counts.failed > 0 || counts.pending > 0)) status.checks = counts;
+    return status;
+}
+
 return {
     migrate(input) {
         const bits = input.filter?.attributes?.rawValue ?? input.filter?.attributes ?? 7;
         return {settings: {}, filters: ["authored", "review", "teamReview"].filter((_, i) => bits & [1, 2, 4][i]),
             state: input.enterprise ? {enterprise: input.enterprise} : {}};
     },
-    describe() { return presentation; }, refresh, checks,
+    describe() { return presentation; }, refresh, checks, rowStatus,
     signIn(input) {
         return {title: weft.localize("Sign In to GitHub…"), warning: weft.localize("Sign back in to GitHub."),
             emptyText: weft.localize("Pull requests from you and your team will show up here automatically"),
