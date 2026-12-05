@@ -40,3 +40,31 @@ if dyld_info -imports "$OPS" | grep -q 'DateV2leoiy'; then
 else
   echo "Date operators: SDK $SDK doesn't back-deploy Date <= / >=; comparing through < passes"
 fi
+
+# https://github.com/kageroumado/refrax-browser/issues/13
+# Link both kinds of import against the same six exported names, even on SDKs that lack the classes.
+# The linker only needs the symbols' addresses. The probes never invoke WebKit or launch.
+classes=(WKTextExtractionContentEditableItem WKTextExtractionLinkItem WKTextExtractionSelectItem
+         WKTextExtractionTextFormControlItem _WKTextExtractionConfiguration _WKTextExtractionInteraction)
+for name in "${classes[@]}"; do
+  printf 'int %s __asm__("_OBJC_CLASS_$_%s");\n' "$name" "$name" >>"$T/exports.c"
+  printf 'extern int %s __asm__("_OBJC_CLASS_$_%s") OPTIONAL;\n' "$name" "$name" >>"$T/imports.c"
+done
+{
+  echo 'int *volatile refs[] = {'
+  printf '  &%s,\n' "${classes[@]}"
+  echo '};'
+  echo 'int main(void) { return refs[0] == 0; }'
+} >>"$T/imports.c"
+xcrun clang -mmacosx-version-min=14.0 -dynamiclib "$T/exports.c" -install_name @rpath/WebKit -o "$T/WebKit"
+xcrun clang -mmacosx-version-min=14.0 -DOPTIONAL= "$T/imports.c" "$T/WebKit" -o "$T/strong-imports"
+xcrun clang -mmacosx-version-min=14.0 '-DOPTIONAL=__attribute__((weak_import))' "$T/imports.c" "$T/WebKit" -o "$T/weak-imports"
+if out="$(scripts/check-weak-imports.sh "$T/strong-imports" 2>&1)"; then
+  echo "26.1 WebKit: strong imports passed" >&2
+  exit 1
+fi
+for name in "${classes[@]}"; do
+  grep -qF "_OBJC_CLASS_\$_$name)" <<<"$out" || { echo "26.1 WebKit: missing strong-import finding for $name" >&2; exit 1; }
+done
+scripts/check-weak-imports.sh "$T/weak-imports" >/dev/null
+echo "26.1 WebKit: all six strong imports fail and the same weak imports pass"

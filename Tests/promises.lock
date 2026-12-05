@@ -2192,6 +2192,7 @@
 #994   Tests/Scenarios/side-panel-closed-cursor.scenario  8dd9534be809
 #995   Packages/WeftCore/Tests/WeftCoreTests/ExtensionPickerTests.swift::aHiddenSidebarSlidesOutForTheSiteControls  528a6edccc0c
 #995   Tests/Scenarios/extensions-hidden-sidebar.scenario  589e0004190b
+#995   Tests/Scenarios/hidden-sidebar-extension-picker.scenario  832e36c5a22b
 #999   Tests/Scenarios/link-group-command-click.scenario  cda696b39462
 #999   Tests/StoreTests.swift::linkGroupsFormAndGo  7e609909aa2f
 #1002  Packages/WeftCore/Tests/WeftCoreTests/MobilePageZoomTests.swift::pageZoomLaysThePageOutAgain  c15e882900a9
@@ -2204,6 +2205,7 @@
 #1008  Tests/DockedWindowAccessibilityTests.swift::unseenWindowIsNoWindowManagersWindow  9776f8f447a7
 #1008  Tests/Scenarios/devtools-hidden-window-ax.scenario  f575d2a22cfa
 #1009  Packages/WeftCore/Tests/WeftCoreTests/KnownNativeHostsTests.swift::adGuardInstalledGetsItsManifestWithoutAnImport  bd457ae2e17a
+#1010  Tests/Scenarios/canvas-owns-undo.scenario  6487a436150a
 #1010  Tests/Scenarios/canvas-undo-page-first.scenario  90136bfb922b
 #1014  Packages/WeftCore/Tests/WeftCoreTests/CollapsedPinnedDropTests.swift::aTodayTabDraggedOntoTheCollapsedNamePins  20f507c3cd01
 #1014  Packages/WeftCore/Tests/WeftCoreTests/CollapsedPinnedDropTests.swift::picksPinOnceEachInOrder  51c9f15843b4

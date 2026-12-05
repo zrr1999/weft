@@ -18,7 +18,10 @@ enum StoreTests {
         defer { try? FileManager.default.removeItem(at: data) }
         // Before AppPaths and ArcImporter read them: they are fixed for the process.
         setenv("WEFT_DATA_DIR", data.path, 1)
-        setenv("WEFT_ARC_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc").path, 1)
+        let arc = data.appendingPathComponent("Arc", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc"), to: arc)
+        setenv("WEFT_ARC_DIR", arc.path, 1)
         setenv("WEFT_DIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia").path, 1)
         setenv("WEFT_ARDIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Ardia").path, 1)
         setenv("WEFT_YAB_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Yab").path, 1)
@@ -175,6 +178,7 @@ enum StoreTests {
         incognitoSpaceKeepsItsContext()
         newWindowsTakeTheLastSidebarChoice()
         rerouteTabKeepsOriginSelection()
+        try BrowserStorePropertyTests.run(arcFixture: arc) { expect($0, $1) }
         print("Store: \(checks) checks passed")
     }
 

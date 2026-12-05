@@ -13,6 +13,6 @@ xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   Tests/Support/LegacyLiveFolderResults.swift Sources/Weft/Services/FaviconCache.swift Sources/Weft/Services/SafeStorage.swift Sources/Weft/App/EngineFramework.swift \
   Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Scheduler.swift \
   Sources/Weft/App/AppComposition.swift Sources/Weft/App/FeatureFlags.swift \
-  Tests/Support/ManualScheduler.swift Tests/StoreTests.swift -o "$TEST_DIR/store-tests"
+  Tests/Support/ManualScheduler.swift Tests/StoreTests.swift Tests/BrowserStorePropertyTests.swift -o "$TEST_DIR/store-tests"
 "$TEST_DIR/store-tests"
 [ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/store-tests" "$WEFT_TEST_KEEP/"
