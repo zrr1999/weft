@@ -425,3 +425,8 @@ switch, idle CPU, idle wakeups: "Speed, 14 Nov" below) are fixed ("15 Nov, -7").
   client's controller now evicts it, so its maps and `controllees_to_be_evicted_` stay right for `Uncontrol()`.
   Scenario `sw-postmessage-bfcache` (crashed on -25 with the 0.1.60 report's frames; the page now comes back loaded
   again).
+- On 5 Dec 2026 **engine-159.0.8154.74-1** moved Weft from Chromium 159.0.8154.45 to .74. The arm64
+  framework carries three further Chromium security fixes from the 1 December stable update, two in WebXR
+  and one in Paint. The source build applies the same fixes. The security check credits their Chromium bug
+  IDs from the patches listed in `series` when checking this pin.
+  [Upstream verification and tested release](https://github.com/VictorKildahl/cra/issues/1086#issuecomment-7350988073).

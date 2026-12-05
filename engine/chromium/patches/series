@@ -93,3 +93,6 @@ extension-shared-remove-hint.patch
 weft-page-host-tab-strip.patch
 weft-allocator-zone-fallback.patch
 weft-service-worker-bfcache-evict.patch
+blink-webxr-swap-chain-uaf.patch
+blink-xr-camera-update-uaf.patch
+blink-replaced-selection-resource-subtree.patch
