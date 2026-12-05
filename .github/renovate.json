@@ -2,5 +2,25 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>zrr1999/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["engine/chromium/RELEASE"],
+      "matchStrings": ["^(?<currentValue>engine-\\d+(?:\\.\\d+){3}-\\d+)\\s*$"],
+      "depNameTemplate": "VictorKildahl/cra",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^engine-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-(?<revision>\\d+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["VictorKildahl/cra"],
+      "ignoreUnstable": false,
+      "groupName": "Cra Chromium engine",
+      "groupSlug": "cra-chromium-engine",
+      "automerge": false
+    }
   ]
 }

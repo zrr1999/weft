@@ -6,9 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ENGINE_VERSION="${ENGINE_VERSION:-159.0.8154.45}"
-# Bump the suffix when the build changes but the Chrome version does not.
-ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-26}"
+source scripts/engine-version.sh
 scripts/require-arm64.sh
 ENGINE_REPO="${ENGINE_REPO:-VictorKildahl/cra}"
 DIR="${ENGINE_DIR:-vendor/engine}"

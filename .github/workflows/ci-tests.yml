@@ -133,7 +133,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor/engine
-          key: engine-arm64-${{ hashFiles('scripts/fetch-engine.sh') }}
+          key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
 
       - name: Build and verify the app bundle
         run: |
