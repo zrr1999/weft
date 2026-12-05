@@ -6,13 +6,13 @@
 # promise: #575
 home
 budget rss=600 stalls50=5
-cra://open?url=file://${FIXTURES}/Pages/downloads.html
+weft://open?url=file://${FIXTURES}/Pages/downloads.html
 expect-log loaded file:
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
 expect-log Download finished from a data: address
-cra://debug?downloads=1
+weft://debug?downloads=1
 wait 1
-cra://debug?downloadsTray=open
+weft://debug?downloadsTray=open
 expect-log downloads tray open: open=true reach=[1-9][0-9]* holds=true press=[A-Z]
-cra://debug?downloads=0
+weft://debug?downloads=0

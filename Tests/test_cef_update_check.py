@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""scripts/check-cef-update.sh --check: when is Cra behind the newest stable CEF? No network.
+"""scripts/check-cef-update.sh --check: when is Weft behind the newest stable CEF? No network.
 
-GitHub #355: Spotify's index listed CEF 156.0.28 on Chromium .88 while Cra pinned 156.0.27 on
+GitHub #355: Spotify's index listed CEF 156.0.28 on Chromium .88 while Weft pinned 156.0.27 on
 Chromium .96 (CEF's branch head built on a newer Chromium tag). The checker compared the whole
 version string, called .88 newer, opened an update issue and blocked the release.
 """

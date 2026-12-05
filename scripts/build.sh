@@ -2,97 +2,111 @@
 # Builds weft.app into build/weft.app.
 #   scripts/build.sh            release build, ad-hoc signed
 #   scripts/build.sh debug      debug build
-#   CRA_SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh
+#   WEFT_SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh
 #                               distributable build (see docs/release.md)
-#   CRA_PROVISIONING_PROFILE=<path> (with CRA_SIGN_IDENTITY)
+#   WEFT_PROVISIONING_PROFILE=<path> (with WEFT_SIGN_IDENTITY)
 #                               adds the passkey entitlements the profile grants
-#   CRA_INSTALL_DIR=<dir> scripts/build.sh
+#   WEFT_INSTALL_DIR=<dir> scripts/build.sh
 #                               also copies the app to <dir>/weft.app
-# Cra runs on Chrome's own framework with Cra's layer (docs/chromium-engine.md), the engine
+# Weft runs on Chrome's own framework with Weft's layer (docs/chromium-engine.md), the engine
 # scripts/fetch-engine.sh downloads into vendor/engine.
-#   CRA_ENGINE_OUT=~/chromium.noindex/src/out/Cra_arm64 scripts/build.sh
+#   WEFT_ENGINE_OUT=~/chromium.noindex/src/out/Weft_arm64 scripts/build.sh
 #                               takes the engine from a local scripts/build-chromium.sh build instead
-#   CRA_ENGINE=cef scripts/build.sh
+#   WEFT_ENGINE=cef scripts/build.sh
 #                               builds on CEF (vendor/cef, scripts/fetch-cef.sh), as before the switch
-#   CRA_ENGINE_TEST=1           a test app of its own (dk.kildahl.cra.engine, executable CraEngine,
-#                               build/engine/weft.app) that never meets an installed Cra
+#   WEFT_ENGINE_TEST=1           a test app of its own (com.zrr1999.weft.engine, executable WeftEngine,
+#                               build/engine/weft.app) that never meets an installed Weft
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
-# opening Cra (or a cra:// link) always picks the installed release.
+# opening Weft (or a weft:// link) always picks the installed release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 CONFIG="${1:-release}"
-VERSION="${CRA_VERSION:-0.0.0-dev}"
-BUILD_NUMBER="${CRA_BUILD:-$(date +%Y%m%d%H%M)}"
+VERSION="${WEFT_VERSION:-0.0.0-dev}"
+BUILD_NUMBER="${WEFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
 scripts/require-arm64.sh
 CEF_DIR=vendor/cef
 FINAL_APP="$ROOT/build/weft.app"
 SWIFT_ARGS=(-c "$CONFIG" --arch arm64)
-ENGINE="${CRA_ENGINE:-chromium}"
-EXE=Cra
+ENGINE="${WEFT_ENGINE:-chromium}"
+EXE=Weft
 if [ "$ENGINE" = chromium ]; then
-  if [ -n "${CRA_ENGINE_OUT:-}" ]; then
-    FRAMEWORKS="$CRA_ENGINE_OUT/Cra.app/Contents/Frameworks"
+  if [ -n "${WEFT_ENGINE_OUT:-}" ]; then
+    FRAMEWORKS="$WEFT_ENGINE_OUT/Weft.app/Contents/Frameworks"
   else
     ENGINE_DIR=vendor/engine scripts/fetch-engine.sh
     FRAMEWORKS="$ROOT/vendor/engine"
   fi
-  export CRA_ENGINE=chromium CRA_ENGINE_FRAMEWORKS="$FRAMEWORKS"  # read by Package.swift
-  [ -d "$CRA_ENGINE_FRAMEWORKS/Cra Framework.framework" ] || { echo "No engine in $FRAMEWORKS" >&2; exit 1; }
+  export WEFT_ENGINE=chromium WEFT_ENGINE_FRAMEWORKS="$FRAMEWORKS"  # read by Package.swift
+  source scripts/engine-framework.sh
+  FW_NAME=$(engine_framework "$FRAMEWORKS") || { echo "No engine in $FRAMEWORKS" >&2; exit 1; }
   # Its own SwiftPM folder: Package.swift differs between the engines.
   SWIFT_ARGS=(-c "$CONFIG" --arch arm64 --scratch-path "$ROOT/build/swiftpm-engine-arm64")
-  if [ "${CRA_ENGINE_TEST:-}" = 1 ]; then
+  if [ "${WEFT_ENGINE_TEST:-}" = 1 ]; then
     FINAL_APP="$ROOT/build/engine/weft.app"
-    EXE=CraEngine
+    EXE=WeftEngine
   fi
 else
   CEF_DIR="$CEF_DIR" scripts/fetch-cef.sh
 fi
 scripts/fetch-sparkle.sh
 
-# The link step gets the SDK as -isysroot, or Cra records SDK 14.0 and gets macOS 14's windows (#876).
-# check-sdk-version.sh below fails the build if any of Cra's own binaries still says otherwise.
+# The link step gets the SDK as -isysroot, or Weft records SDK 14.0 and gets macOS 14's windows (#876).
+# check-sdk-version.sh below fails the build if any of Weft's own binaries still says otherwise.
 source scripts/swift-sdk-args.sh
 SWIFT_ARGS+=("${SWIFT_SDK_ARGS[@]}")
 
+if [ -n "${WEFT_LOCALIZATION_DIR:-}" ]; then
+  mkdir -p "$WEFT_LOCALIZATION_DIR"
+  SWIFT_ARGS+=(-Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$WEFT_LOCALIZATION_DIR")
+fi
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 
 # Stage the bundle, then sync it into place so the existing weft.app directory
 # keeps its identity (LaunchServices otherwise launches duplicate instances).
-STAGE="$(mktemp -d /tmp/cra-stage.XXXXXX)"
+STAGE="$(mktemp -d /tmp/weft-stage.XXXXXX)"
 trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/weft.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
-cp "$BIN/Cra" "$APP/Contents/MacOS/$EXE"
-cp "$BIN/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost"
+cp "$BIN/Weft" "$APP/Contents/MacOS/$EXE"
+# An existing MCP client can connect before the user next updates its settings.
+if [ "$EXE" = Weft ]; then ln -s Weft "$APP/Contents/MacOS/Cra"; fi
+cp "$BIN/WeftPluginHost" "$APP/Contents/MacOS/WeftPluginHost"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
-# CRA_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
-# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Cra's,
-# so run such a build with CRA_DATA_DIR.
-[ -n "${CRA_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $CRA_BUNDLE_ID" "$APP/Contents/Info.plist"
+# WEFT_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
+# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Weft's,
+# so run such a build with WEFT_DATA_DIR.
+[ -n "${WEFT_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $WEFT_BUNDLE_ID" "$APP/Contents/Info.plist"
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
 # otherwise replace itself with the latest release.
-[ "${CRA_RELEASE:-}" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
-# Google API key for Safe Browsing (docs/release.md); CraCEF hands it to Chromium.
-[ -n "${CRA_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :CraGoogleAPIKey string $CRA_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
-if [ "$EXE" = CraEngine ]; then
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dk.kildahl.cra.engine" -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
+if [[ "${WEFT_RELEASE:-}" == 1 ]]; then
+  if [[ -z "${SPARKLE_PUBLIC_KEY:-}" ]]; then
+    SPARKLE_PUBLIC_KEY="$(vendor/sparkle/bin/generate_keys --account weft -p)" ||
+      { echo "Set SPARKLE_PUBLIC_KEY or configure the weft Sparkle keychain account." >&2; exit 1; }
+  fi
+  SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" xcrun swift scripts/sparkle-key.swift "$APP/Contents/Info.plist"
+else
+  /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
+fi
+# Google API key for Safe Browsing (docs/release.md); WeftCEF hands it to Chromium.
+[ -n "${WEFT_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :WeftGoogleAPIKey string $WEFT_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
+if [ "$EXE" = WeftEngine ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.zrr1999.weft.engine" -c "Set :CFBundleExecutable $EXE" "$APP/Contents/Info.plist"
 fi
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
-# Cra's icon is Gilad's Icon Composer icon (resources/AppIcon.icon, PR #690). macOS 26 and later draw it in the Dark,
-# Clear and Tinted icon styles only from the bundle's catalog (Assets.car, named by CFBundleIconName, GitHub #739); the
-# .icns actool renders from it is the icon on macOS 14 and 15, the Alerts helper's and the DMG's.
+# The catalog gives macOS its adaptive icon appearances (#739). The .icns also serves older systems and the installer.
 ICON_OUT="build/app-icon"
 rm -rf "$ICON_OUT"
 scripts/compile-app-icon.sh "$ICON_OUT" > /dev/null
 cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+scripts/compile-localizations.sh "$APP/Contents/Resources"
 # The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
-cp resources/Cra.sdef "$APP/Contents/Resources/Cra.sdef"
+cp resources/Weft.sdef "$APP/Contents/Resources/Weft.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
 [ -d resources/brand ] && cp -R resources/brand "$APP/Contents/Resources/brand"
 [ -d resources/blocklist ] && cp -R resources/blocklist "$APP/Contents/Resources/blocklist"
@@ -105,22 +119,35 @@ cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments-gl
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
 if [ "$ENGINE" = chromium ]; then
-  FW_NAME="Cra Framework"
-  ditto "$CRA_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
-  # Chrome's helpers name Chromium's icon in an asset catalog, which macOS prefers to their app.icns (Cra's, from
-  # engine/chromium/apply.sh): without the catalog they show Cra's icon in notifications and their prompt.
-  for helper in "$APP/Contents/Frameworks/$FW_NAME.framework/Versions/"*/Helpers/*.app; do
+  if [ "$FW_NAME" = "Cra Framework" ]; then
+    # These names are looked up inside the signed upstream binary.
+    /usr/libexec/PlistBuddy -c 'Set :NSPrincipalClass CraApplication' "$APP/Contents/Info.plist"
+    if [ -n "${WEFT_GOOGLE_API_KEY:-}" ]; then
+      /usr/libexec/PlistBuddy -c "Copy :WeftGoogleAPIKey :CraGoogleAPIKey" "$APP/Contents/Info.plist"
+    fi
+  fi
+  ditto "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
+  FRAMEWORK="$APP/Contents/Frameworks/$FW_NAME.framework"
+  cp resources/brand/weft-product-32.png "$FRAMEWORK/Resources/product_logo_32.png"
+  # The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
+  for helper in "$FRAMEWORK"/Helpers/*.app; do
+    helper_name="$(basename "$helper" .app)"
+    helper_name="${helper_name/#Cra Helper/Weft Helper}"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName $helper_name" -c "Set :CFBundleDisplayName $helper_name" "$helper/Contents/Info.plist"
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
     case "$helper" in
-      *"Alerts).app") /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist" ;;
+      *"Alerts).app")
+        cp "$ICON_OUT/AppIcon.icns" "$helper/Contents/Resources/app.icns"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist"
+        ;;
     esac
   done
 else
   FW_NAME="Chromium Embedded Framework"
   cp -R "$ROOT/$CEF_DIR/Release/$FW_NAME.framework" "$APP/Contents/Frameworks/"
 fi
-# Sparkle's XPC services are only for sandboxed apps; Cra uses Autoupdate and Updater.app.
+# Sparkle's XPC services are only for sandboxed apps; Weft uses Autoupdate and Updater.app.
 # APFS clones keep both slices, so copy the files when thinning the framework.
 ditto --noclone --arch arm64 "$ROOT/vendor/sparkle/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
@@ -131,15 +158,15 @@ rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP
 [ "$ENGINE" = chromium ] || for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Renderer)|.renderer"; do
   NAME_SUFFIX="${entry%%|*}"
   PLIST_SUFFIX="${entry#*|}"
-  HELPER="$APP/Contents/Frameworks/Cra Helper${NAME_SUFFIX}.app"
+  HELPER="$APP/Contents/Frameworks/Weft Helper${NAME_SUFFIX}.app"
   mkdir -p "$HELPER/Contents/MacOS"
-  cp "$BIN/CraHelper" "$HELPER/Contents/MacOS/Cra Helper${NAME_SUFFIX}"
+  cp "$BIN/WeftHelper" "$HELPER/Contents/MacOS/Weft Helper${NAME_SUFFIX}"
   sed -e "s/__NAME_SUFFIX__/${NAME_SUFFIX}/g" -e "s/__PLIST_SUFFIX__/${PLIST_SUFFIX}/g" \
       -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" \
       resources/Helper-Info.plist > "$HELPER/Contents/Info.plist"
   echo -n "APPL????" > "$HELPER/Contents/PkgInfo"
   # Chromium posts page notifications from the Alerts helper too, so macOS asks for it and lists
-  # it under System Settings ▸ Notifications: Cra's name and icon there, like Arc's helper.
+  # it under System Settings ▸ Notifications: Weft's name and icon there, like Arc's helper.
   if [ "$NAME_SUFFIX" = " (Alerts)" ]; then
     mkdir -p "$HELPER/Contents/Resources"
     cp "$ICON_OUT/AppIcon.icns" "$HELPER/Contents/Resources/AppIcon.icns"
@@ -149,40 +176,40 @@ rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP
 done
 
 # The Dock tile plug-in (Info.plist NSDockTilePlugIn), a SwiftPM dynamic library in a bundle.
-DOCK_TILE="$APP/Contents/PlugIns/CraDockTile.docktileplugin"
+DOCK_TILE="$APP/Contents/PlugIns/WeftDockTile.docktileplugin"
 mkdir -p "$DOCK_TILE/Contents/MacOS"
-cp "$BIN/libCraDockTile.dylib" "$DOCK_TILE/Contents/MacOS/CraDockTile"
+cp "$BIN/libWeftDockTile.dylib" "$DOCK_TILE/Contents/MacOS/WeftDockTile"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockTile-Info.plist > "$DOCK_TILE/Contents/Info.plist"
 
 scripts/check-app-arch.sh "$APP"
-# Cra's own binaries carry the SDK they were built with, so AppKit gives them this macOS's windows (#876).
-scripts/check-sdk-version.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
-  "$DOCK_TILE/Contents/MacOS/CraDockTile"
+# Weft's own binaries carry the SDK they were built with, so AppKit gives them this macOS's windows (#876).
+scripts/check-sdk-version.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/WeftPluginHost" \
+  "$DOCK_TILE/Contents/MacOS/WeftDockTile"
 # No call to a symbol a beta of the newest macOS can lack: 0.1.59's Date <= crashed on a macOS 27.2 beta.
-scripts/check-weak-imports.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
-  "$DOCK_TILE/Contents/MacOS/CraDockTile"
+scripts/check-weak-imports.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/WeftPluginHost" \
+  "$DOCK_TILE/Contents/MacOS/WeftDockTile"
 
-# SwiftPM links Cra's own binaries with an rpath into the toolchain that built them
-# (/Applications/Xcode….app/…/usr/lib/swift-6.2/macosx, for back-deployed Swift libraries Cra doesn't load).
+# SwiftPM links Weft's own binaries with an rpath into the toolchain that built them
+# (/Applications/Xcode….app/…/usr/lib/swift-6.2/macosx, for back-deployed Swift libraries Weft doesn't load).
 # Sparkle loads through @rpath, so that path comes first: syspolicy_check calls it a fatal "Bad Load Command" and
 # macOS's malware check could fail on a Mac without that Xcode (GitHub #720, 0.1.54 for Intel). It goes before
 # signing; nothing in the bundle may point outside it and the system after that.
-scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
-  "$APP"/Contents/Frameworks/*.app/Contents/MacOS/* "$DOCK_TILE/Contents/MacOS/CraDockTile"
+scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/WeftPluginHost" \
+  "$APP"/Contents/Frameworks/*.app/Contents/MacOS/* "$DOCK_TILE/Contents/MacOS/WeftDockTile"
 scripts/check-load-paths.sh "$APP"
 
-# Helpers link the framework at launch (Sources/CraHelper/main.cc says why: ~12 MB less in each
+# Helpers link the framework at launch (Sources/WeftHelper/main.cc says why: ~12 MB less in each
 # page, GPU and utility process). The path has to resolve inside the bundle or no page starts.
 if [ "$ENGINE" = cef ]; then
-HELPER_EXE="$APP/Contents/Frameworks/Cra Helper.app/Contents/MacOS/Cra Helper"
+HELPER_EXE="$APP/Contents/Frameworks/Weft Helper.app/Contents/MacOS/Weft Helper"
 FW_LINK="$(otool -L "$HELPER_EXE" | grep -o '@executable_path/.*Chromium Embedded Framework' || true)"
 [ -n "$FW_LINK" ] && [ -f "$(dirname "$HELPER_EXE")/${FW_LINK#@executable_path/}" ] ||
-  { echo "Cra Helper doesn't link the framework at launch (${FW_LINK:-no load command})" >&2; exit 1; }
+  { echo "Weft Helper doesn't link the framework at launch (${FW_LINK:-no load command})" >&2; exit 1; }
 fi
 
-# Every app in the bundle shows Cra's icon. macOS takes a bundle's icon from its asset catalog (CFBundleIconName)
-# before its .icns, and Chrome's alerts helpers carry Chromium's: the "Cra" notification prompt and every page's
-# notification showed Chromium's icon (0.1.44, a user's screenshot). weft.app's own catalog is Cra's icon (#739).
+# Every app in the bundle shows Weft's icon. macOS takes a bundle's icon from its asset catalog (CFBundleIconName)
+# before its .icns, and Chrome's alerts helpers carry Chromium's: the "Weft" notification prompt and every page's
+# notification showed Chromium's icon (0.1.44, a user's screenshot). weft.app's own catalog is Weft's icon (#739).
 [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null)" = AppIcon ] &&
   [ -s "$APP/Contents/Resources/Assets.car" ] || { echo "weft.app lacks its AppIcon catalog (scripts/compile-app-icon.sh)" >&2; exit 1; }
 for plist in $(find "$APP" -path '*.app/Contents/Info.plist' | tr ' ' '\001'); do
@@ -190,16 +217,16 @@ for plist in $(find "$APP" -path '*.app/Contents/Info.plist' | tr ' ' '\001'); d
   [ "$plist" = "$APP/Contents/Info.plist" ] && continue
   if /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$plist" >/dev/null 2>&1 ||
      [ -e "$(dirname "$plist")/Resources/Assets.car" ]; then
-    echo "An app in the bundle takes its icon from an asset catalog, not Cra's .icns: ${plist#"$APP"/}" >&2
+    echo "An app in the bundle takes its icon from an asset catalog, not Weft's .icns: ${plist#"$APP"/}" >&2
     exit 1
   fi
 done
 
-# Code signing, innermost first. Ad-hoc by default; set CRA_SIGN_IDENTITY to a
+# Code signing, innermost first. Ad-hoc by default; set WEFT_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
 # hardened runtime, timestamps and the CEF entitlements. scripts/release.sh
 # then notarizes the result.
-IDENTITY="${CRA_SIGN_IDENTITY:--}"
+IDENTITY="${WEFT_SIGN_IDENTITY:--}"
 sign() {  # sign <path> [entitlements]
   local target="$1" ent="${2:-}"
   if [ "$IDENTITY" = "-" ]; then
@@ -218,7 +245,7 @@ if [ "$ENGINE" = chromium ]; then
   # Chrome's helpers and tools inside the framework, before the framework itself.
   for h in "$FW"/Versions/Current/Helpers/*; do
     case "$h" in
-      *.app) sign "$h" "$ROOT/resources/CraHelper.entitlements" ;;  # pages, GPU, utilities: JIT and devices
+      *.app) sign "$h" "$ROOT/resources/WeftHelper.entitlements" ;;  # pages, GPU, utilities: JIT and devices
       *) sign "$h" ;;                                               # crashpad handler, app-mode loader
     esac
   done
@@ -228,25 +255,25 @@ SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
 sign "$SPARKLE/Versions/B/Autoupdate"
 sign "$SPARKLE/Versions/B/Updater.app"
 sign "$SPARKLE"
-sign "$APP/Contents/MacOS/CraPluginHost"
-for h in "$APP"/Contents/Frameworks/*.app; do if [ -e "$h" ]; then sign "$h" "$ROOT/resources/CraHelper.entitlements"; fi; done
+sign "$APP/Contents/MacOS/WeftPluginHost"
+for h in "$APP"/Contents/Frameworks/*.app; do if [ -e "$h" ]; then sign "$h" "$ROOT/resources/WeftHelper.entitlements"; fi; done
 sign "$DOCK_TILE"
 # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
 # keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
 # it, iCloud Keychain (web-browser.public-key-credential). With
-# CRA_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
+# WEFT_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
 # it allows; macOS refuses to launch an app that claims more. See docs/release.md.
-APP_ENTITLEMENTS="$ROOT/resources/Cra.entitlements"
-if [ -n "${CRA_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
+APP_ENTITLEMENTS="$ROOT/resources/Weft.entitlements"
+if [ -n "${WEFT_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
   PB=/usr/libexec/PlistBuddy
   PROFILE="$STAGE/profile.plist"
-  security cms -D -i "$CRA_PROVISIONING_PROFILE" -o "$PROFILE"
+  security cms -D -i "$WEFT_PROVISIONING_PROFILE" -o "$PROFILE"
   APP_ID="$($PB -c "Print :Entitlements:com.apple.application-identifier" "$PROFILE")"
   BUNDLE_ID="$($PB -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")"
   [ "${APP_ID#*.}" = "$BUNDLE_ID" ] || { echo "Provisioning profile is for $APP_ID, not $BUNDLE_ID" >&2; exit 1; }
-  cp "$CRA_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
-  APP_ENTITLEMENTS="$STAGE/Cra.entitlements"
-  cp "$ROOT/resources/Cra.entitlements" "$APP_ENTITLEMENTS"
+  cp "$WEFT_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  APP_ENTITLEMENTS="$STAGE/Weft.entitlements"
+  cp "$ROOT/resources/Weft.entitlements" "$APP_ENTITLEMENTS"
   $PB -c "Add :com.apple.application-identifier string $APP_ID" \
       -c "Add :com.apple.developer.team-identifier string ${APP_ID%%.*}" "$APP_ENTITLEMENTS"
   if $PB -c "Print :Entitlements:keychain-access-groups" "$PROFILE" >/dev/null 2>&1; then
@@ -259,7 +286,7 @@ if [ -n "${CRA_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
   fi
   # iCloud sync (Settings ▸ General ▸ Sync) needs the container entitlements the profile grants
   # once iCloud Documents is on for the App ID. The first container is also named in Info.plist,
-  # so the folder shows in iCloud Drive as "Cra".
+  # so the folder shows in iCloud Drive as "Weft".
   if CONTAINER="$($PB -c "Print :Entitlements:com.apple.developer.ubiquity-container-identifiers:0" "$PROFILE" 2>/dev/null)"; then
     for key in com.apple.developer.ubiquity-container-identifiers com.apple.developer.icloud-container-identifiers; do
       $PB -c "Add :$key array" "$APP_ENTITLEMENTS"
@@ -311,9 +338,9 @@ echo "Built $FINAL_APP"
 
 # Optional copy outside ~/Documents (an app that runs from Documents makes macOS ask
 # for folder access and blocks the main thread until answered).
-if [ -n "${CRA_INSTALL_DIR:-}" ]; then
-  INSTALL_APP="$CRA_INSTALL_DIR/weft.app"
-  mkdir -p "$CRA_INSTALL_DIR"
+if [ -n "${WEFT_INSTALL_DIR:-}" ]; then
+  INSTALL_APP="$WEFT_INSTALL_DIR/weft.app"
+  mkdir -p "$WEFT_INSTALL_DIR"
   rsync -a --delete "$FINAL_APP/" "$INSTALL_APP/"
   "$LSREGISTER" -u "$INSTALL_APP" >/dev/null 2>&1 || true
   echo "Installed $INSTALL_APP"

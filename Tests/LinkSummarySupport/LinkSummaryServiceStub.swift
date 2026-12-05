@@ -1,7 +1,7 @@
 import AppKit
 
 // What LinkSummaryPreview.swift needs from the app, without Chromium or the model.
-enum CraLog { static func note(_ s: String) {} }
+enum WeftLog { static func note(_ s: String) {} }
 
 @MainActor final class LinkSummaryService {
     static let shared = LinkSummaryService()

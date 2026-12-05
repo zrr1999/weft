@@ -4,4 +4,4 @@
     let modelAvailable = true
     var currentModelAvailable: Bool { modelAvailable }
 }
-enum CraLog { static func note(_ message: String) {} }
+enum WeftLog { static func note(_ message: String) {} }

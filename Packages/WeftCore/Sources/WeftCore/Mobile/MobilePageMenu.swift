@@ -1,0 +1,147 @@
+import CoreGraphics
+import Foundation
+
+/// The sheet behind the bar's up arrow (Arc Search calls it Tab Controls), in Arc Search 1.49's
+/// design as Victor's recording shows it (13 Nov 2026, iPhone 16 Pro Max, 440 × 956 pt at 3 px per
+/// point): an address capsule (back, forward, the page, copy link, reload), four tiles (Find on
+/// Page, Summarize, Pin, Share), "Display Options" that opens in place to Translate, Reader Mode,
+/// Page Zoom and Request Desktop Site, "Site Settings", and a footer card that counts what was
+/// scrubbed and restores the page without blockers.
+public enum MobilePageMenu {
+    public enum Tile: String, CaseIterable {
+        case findOnPage, summarize, pin, share
+
+        public var label: String {
+            switch self {
+            case .findOnPage: return String(localized: "Find on Page")
+            case .summarize: return String(localized: "Summarize")
+            case .pin: return String(localized: "Pin")
+            case .share: return String(localized: "Share")
+            }
+        }
+    }
+
+    public enum Row: String, CaseIterable {
+        case displayOptions, translate, readerMode, pageZoom, requestDesktopSite, siteSettings
+
+        public var label: String {
+            switch self {
+            case .displayOptions: return String(localized: "Display Options")
+            case .translate: return String(localized: "Translate")
+            case .readerMode: return String(localized: "Reader Mode")
+            case .pageZoom: return String(localized: "Page Zoom")
+            case .requestDesktopSite: return String(localized: "Request Desktop Site")
+            case .siteSettings: return String(localized: "Site Settings")
+            }
+        }
+    }
+
+    /// What "Display Options" opens to, in its order.
+    public static let displayOptions: [Row] = [.translate, .readerMode, .pageZoom, .requestDesktopSite]
+
+    /// The tiles on offer. Summarize needs the device's own model, and leaves when there is none.
+    public static func tiles(canSummarize: Bool) -> [Tile] {
+        Tile.allCases.filter { $0 != .summarize || canSummarize }
+    }
+
+    /// Sheet top to the address capsule, and the capsule's and rows' distance from each side.
+    public static let inset: CGFloat = 16.3
+    public static let capsuleHeight: CGFloat = 47.3
+    /// Capsule to tiles.
+    public static let tilesGap: CGFloat = 17.3
+    /// Four tiles fill the width: 16.33 pt in from each side, 18.33 pt apart (88.1 pt square on
+    /// a 440 pt phone; slightly less horizontal padding than the recording's 18.33/20.33).
+    public static let tileSideInset: CGFloat = 16.33
+    public static let tileSpacing: CGFloat = 18.33
+    public static let tileCornerRadius: CGFloat = 22
+    /// A tile's label is centred this far under it.
+    public static let tileLabelDrop: CGFloat = 15
+    /// Tiles to the first row.
+    public static let rowsGap: CGFloat = 39
+    public static let rowHeight: CGFloat = 48
+    public static let rowCornerRadius: CGFloat = 14
+    /// Between the Display Options group, Site Settings and the footer card.
+    public static let groupGap: CGFloat = 16
+    public static let footerHeight: CGFloat = 55.7
+    /// The footer card's bottom to the bottom safe area.
+    public static let footerBottom: CGFloat = 22.3
+    public static let cornerRadius: CGFloat = 38
+
+    /// The address capsule on its way between the bar's plus and its own place: its frame, and how
+    /// much of its own controls and of the plus's glyph show.
+    public struct CapsuleFold: Equatable, Sendable {
+        public var frame: CGRect
+        public var controls: CGFloat
+        public var plus: CGFloat
+
+        public init(frame: CGRect, controls: CGFloat, plus: CGFloat) {
+            self.frame = frame
+            self.controls = controls
+            self.plus = plus
+        }
+    }
+
+    /// The capsule `morph` of the way from the bar's plus at `pill` (0) to its own place at `home`
+    /// (1), as the menu grows out of the bar or goes back into it (asked for on 30 Nov 2026). Both
+    /// are measured from the menu's top, so the capsule rides the menu's edge. Its controls show
+    /// only over the second half and the plus's glyph only over the first, so neither is drawn
+    /// squeezed into the other's shape.
+    public static func capsuleFold(home: CGRect, pill: CGRect, morph: CGFloat) -> CapsuleFold {
+        let p = min(1, max(0, morph))
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
+        let frame = CGRect(x: mix(pill.minX, home.minX), y: mix(pill.minY, home.minY),
+                           width: mix(pill.width, home.width), height: mix(pill.height, home.height))
+        return CapsuleFold(frame: frame, controls: max(0, p * 2 - 1), plus: max(0, 1 - p * 2))
+    }
+
+    /// A tile's width in a sheet `width` wide.
+    public static func tileWidth(in width: CGFloat) -> CGFloat {
+        (width - 2 * tileSideInset - 3 * tileSpacing) / 4
+    }
+
+    /// A tile's side: the four fill the width, and each button is square (PR #733, a deviation:
+    /// the recording's were 3 pt taller than wide).
+    public static func tileSide(in width: CGFloat) -> CGFloat {
+        tileWidth(in: width)
+    }
+
+    /// The sheet's height, with Display Options closed or open, in a sheet `width` wide over a
+    /// bottom safe area of `safeBottom`.
+    public static func height(displayOptionsOpen: Bool = false, width: CGFloat, safeBottom: CGFloat) -> CGFloat {
+        let group = CGFloat(displayOptionsOpen ? 1 + displayOptions.count : 1) * rowHeight
+        return inset + capsuleHeight + tilesGap + tileSide(in: width) + rowsGap + group + groupGap + rowHeight + groupGap
+            + footerHeight + footerBottom + safeBottom
+    }
+
+    /// Where the tiles go in a sheet `width` wide: four fill it; fewer keep the same spacing, centred.
+    public static func tileFrames(count: Int, width: CGFloat) -> [CGRect] {
+        guard count > 0 else { return [] }
+        let top = inset + capsuleHeight + tilesGap
+        let side = tileSide(in: width)
+        let span = CGFloat(count) * side + CGFloat(count - 1) * tileSpacing
+        let start = (width - span) / 2
+        return (0..<count).map { CGRect(x: start + CGFloat($0) * (side + tileSpacing), y: top, width: side, height: side) }
+    }
+
+    /// Page zoom steps: a tenth at a time, half to triple size.
+    public static func zoom(_ current: Double, stepping up: Bool) -> Double {
+        let next = (current * 10).rounded() / 10 + (up ? 0.1 : -0.1)
+        return min(3, max(0.5, (next * 10).rounded() / 10))
+    }
+
+    /// "110%" beside the stepper once the page is not at its own size.
+    public static func zoomLabel(_ zoom: Double) -> String? {
+        let percent = Int((zoom * 100).rounded())
+        return percent == 100 ? nil : "\(percent)%"
+    }
+
+    /// The footer card's first line, "Weft scrubbed 22 trackers" (the number in bold), or nil
+    /// when nothing was blocked.
+    public static func scrubbedLabel(_ count: Int) -> (text: String, number: String)? {
+        guard count > 0 else { return nil }
+        return (count == 1 ? String(localized: "weft scrubbed \(count) tracker") : String(localized: "weft scrubbed \(count) trackers"), "\(count)")
+    }
+
+    /// The footer card's second line: a tap reloads the page without blockers.
+    public static let restoreHint = String(localized: "Problems? Tap to restore original page")
+}

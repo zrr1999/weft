@@ -1,15 +1,15 @@
 #!/bin/bash
-# Builds Cra's icon from resources/AppIcon.icon (Gilad's Icon Composer icon, PR #690) into <out>:
+# Builds weft’s adaptive icon from resources/AppIcon.icon into <out>:
 #   Assets.car + partial.plist  the catalog macOS 26 and later draw in the Dark, Clear and Tinted icon styles
 #                               (CFBundleIconName AppIcon; a plain .icns stays as drawn, GitHub #739)
 #   AppIcon.icns                the icon on macOS 14 and 15, the Alerts helper's and the DMG's: the icon as macOS 26
 #                               draws it in the Dock (scripts/render-icon-as-macos.sh), 1024 px on Apple's grid
 #                               (actool's own .icns stops at 256 px)
-#   segments-glass.png          Settings ▸ Icon's Segments tile on macOS 26, the same picture at 512 px (GitHub #865)
+#   segments-glass.png          the default picker tile on macOS 26, the same picture at 512 px (GitHub #865)
 #   scripts/compile-app-icon.sh <out dir>
-# The icon uses macOS 27 features (refraction, the specular highlight inside each segment) that only Xcode 27's
+# The icon uses macOS 27 features (refraction, the specular highlight inside each ribbon layer) that only Xcode 27's
 # actool and ictool read; Xcode 26's can't open the file. On an older Xcode this builds from a copy without them and
-# says so, for day-to-day builds. A release (CRA_RELEASE=1) refuses: it ships the icon as designed, as
+# says so, for day-to-day builds. A release (WEFT_RELEASE=1) refuses: it ships the icon as designed, as
 # .github/workflows/cd-release.yml does on Xcode 27.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,12 +19,12 @@ OUT="$(cd "$OUT" && pwd)"
 ICON="$PWD/resources/AppIcon.icon"
 ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
 [ -x "$ICTOOL" ] || { echo "compile-app-icon.sh: no ictool at $ICTOOL (Xcode's Icon Composer)" >&2; exit 1; }
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/cra-app-icon.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/weft-app-icon.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 XCODE="$(xcodebuild -version 2>/dev/null | awk 'NR == 1 { print $2 }')"
 if [ "${XCODE%%.*}" -lt 27 ] 2>/dev/null; then
-  if [ "${CRA_RELEASE:-}" = 1 ]; then
+  if [ "${WEFT_RELEASE:-}" = 1 ]; then
     echo "compile-app-icon.sh: a release needs Xcode 27 (this is Xcode $XCODE): it renders the icon's macOS 27 features" >&2
     exit 1
   fi

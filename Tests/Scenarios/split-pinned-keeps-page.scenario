@@ -1,0 +1,31 @@
+# promise: #1113
+# Discord, 2 Dec 2026: a split started from a pinned tab loaded its Today copy anew and put the pinned tab's live page
+# to sleep, so what only the page held (its back/forward list, sessionStorage, a sign-in kept there) was gone. As in
+# Arc, the copy now takes over the pinned tab's live page, and the pinned tab sleeps without one.
+budget rss=900 stalls50=30
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+pace 0.5
+weft://open?url=${PAGE}?n=other-pane
+wait 1
+weft://open?url=${PAGE}?n=pin
+expect-log loaded 127\.0\.0\.1
+wait 1
+# Something only this page holds: a sessionStorage entry and a second history entry.
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(sessionStorage.setItem('kept','yes'),history.pushState({},'','?n=pin-step2'),'held '+history.length)"}
+expect-log "value":"held 2"
+weft://action/pinTab
+wait 1
+weft://action/addSplitView
+expect-log hands its page to its split copy
+wait 2
+weft://commandbar?query=n%3Dother-pane
+wait 1
+weft://debug?commandBarPick=n=other-pane
+expect-log command bar pick n=other-pane: tab
+wait 1
+weft://debug?paneFocus=pin
+expect-log page focus \S+: selects its pane
+wait 1
+weft://debug?cdp=Runtime.evaluate&params={"expression":"sessionStorage.getItem('kept')+' '+history.length+' '+location.search","returnByValue":true}
+expect-log .*"value":"yes 2 \?n=pin-step2"
+reject-log sleeps: its split copy shows the page

@@ -2,14 +2,14 @@
 // of the current and of the last focused window (chrome.tabs.query), and the last
 // tabs.onActivated. Each tab is named by its page's ?n=; the panel page itself is "panel".
 // `for` is the tab the panel was opened for (its ?tabId=). report(label) starts the questions,
-// and the scenario reads `answer` a moment later (cra://debug?sidePanelJS=).
+// and the scenario reads `answer` a moment later (weft://debug?sidePanelJS=).
 const openedFor = Number(new URLSearchParams(location.search).get('tabId'));
 let activated = 'none';
 var answer = 'pending';
 
-// panel.html?…&wait=1: Cra's question about this page, chrome.sidePanel.getOptions({}) asked once
+// panel.html?…&wait=1: Weft's question about this page, chrome.sidePanel.getOptions({}) asked once
 // it has loaded, gets no answer while the page lives, so the next page loads while it waits and
-// the question fails as this page goes. Any other page answers it. `asked` says whether Cra has
+// the question fails as this page goes. Any other page answers it. `asked` says whether Weft has
 // asked this page.
 var asked = 'no';
 if (new URLSearchParams(location.search).has('wait')) {

@@ -1,22 +1,12 @@
 #!/bin/bash
-# Renders the pictures of Cra's two Icon Composer icons, both Gilad's, with the white border round the C (PR #935):
-#   resources/AppIcon.icon           Segments, the icon macOS 26 shows in the Dock. Settings ▸ Icon's Segments tile on
-#                                    macOS 26 (resources/app-icons/segments-glass.png: 512 px, the tile 412 px and centred
-#                                    on Apple's grid like the picker's other tiles, GitHub #865), and the iPhone's picture
-#                                    of the same icon in App Icon and onboarding (AppIcon-Preview: 1024 px, opaque). The
-#                                    iPhone app's own icon is this file too: iOS/Cra/Resources/AppIcon.icon is a copy this
-#                                    script refreshes (GitHub #952; actool can't export an icon through a symlink).
-#   resources/AppIcon-Original.icon  Original, a picked icon the app hands the Dock as a picture: its tile
-#                                    (resources/app-icons/original.png, 512 px on the grid) and the iPhone's alternate
-#                                    icon AppIcon-Original with its 512 px preview, square and opaque.
-# Every picture is the icon as macOS draws it in the Dock, glass shine included (scripts/render-icon-as-macos.sh);
-# Icon Composer's ictool draws the same file flatter (Victor, 30 Nov 2026). Run it after changing either icon.
+# Draw the default and Original palettes using the same macOS rendering the Dock uses.
+# The default Icon Composer bundle also supplies the iPhone’s adaptive Home Screen icon.
 #   scripts/render-app-icon-preview.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-CATALOG=iOS/Cra/Resources/Assets.xcassets
+CATALOG=iOS/Weft/Resources/Assets.xcassets
 
 # mac_tile <icon> <png>: 512 px, the tile 412 px and centred, as macOS draws it on its grid.
 mac_tile() {
@@ -25,8 +15,8 @@ mac_tile() {
 }
 
 # phone <icon> <png> <size>: the tile alone, square, at <size> px. macOS rounds the tile's corners; the iPhone's pickers
-# and Home Screen round their own, so the corners get the icon's own background (its top-to-bottom gradient, sand or
-# grey) and the alpha channel goes, as App Store Connect wants for every icon picture.
+# and Home Screen round their own, so the corners get the icon's own background (its top-to-bottom gradient, teal or
+# flax) and the alpha channel goes, as App Store Connect wants for every icon picture.
 phone() {
   scripts/render-icon-as-macos.sh "$1" "$TMP/mac.png" 1024
   swift - "$TMP/mac.png" "$2" "$3" "$PWD/$1/icon.json" <<'SWIFT'
@@ -56,9 +46,9 @@ SWIFT
 }
 
 mac_tile resources/AppIcon.icon resources/app-icons/segments-glass.png
-rm -rf iOS/Cra/Resources/AppIcon.icon
-cp -R resources/AppIcon.icon iOS/Cra/Resources/AppIcon.icon
-echo "iOS/Cra/Resources/AppIcon.icon"
+rm -rf iOS/Weft/Resources/AppIcon.icon
+cp -R resources/AppIcon.icon iOS/Weft/Resources/AppIcon.icon
+echo "iOS/Weft/Resources/AppIcon.icon"
 phone resources/AppIcon.icon "$CATALOG/AppIcon-Preview.imageset/icon.png" 1024
 
 mac_tile resources/AppIcon-Original.icon resources/app-icons/original.png

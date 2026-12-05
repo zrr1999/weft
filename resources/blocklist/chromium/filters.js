@@ -102,12 +102,12 @@ async function applySnapshot(snapshot) {
     }
     // A cache write failure only means the next connection will reconcile again.
     try { await storage.set({ appliedFilterRevision: revision }); }
-    catch (error) { console.warn('Cra filter revision cache:', error.message); }
+    catch (error) { console.warn('Weft filter revision cache:', error.message); }
 }
 
 function connect() {
     if (port) return;
-    const connection = chrome.runtime.connectNative('dk.kildahl.cra.filters');
+    const connection = chrome.runtime.connectNative('com.zrr1999.weft.filters');
     port = connection;
     let revision;
     let decoder;
@@ -118,7 +118,7 @@ function connect() {
         updates = updates.then(async () => {
             if (current()) await task(current);
         }).catch(error => {
-            console.error('Cra network filters:', error.message);
+            console.error('Weft network filters:', error.message);
             if (current()) connection.postMessage({ failed: id });
         });
     }

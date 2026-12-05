@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes a release's two Apple silicon Sparkle feeds (docs/release.md, "Channels"; GitHub #476):
 
-  appcast.xml         what every Cra reads, and the New channel: the newest release, which only a Cra on
+  appcast.xml         what every Weft reads, and the New channel: the newest release, which only a Weft on
                               Chrome's engine may install (sparkle:minimumUpdateVersion), then the Stable one
   appcast-stable.xml  the Stable channel: the Stable release alone
 
@@ -13,7 +13,7 @@ are, signature and release notes included; only minimumUpdateVersion is set or d
 import re
 import sys
 
-FIRST_ENGINE_BUILD = "202611161309"  # Cra 0.1.44; CraCore's AppcastRelease.firstEngineBuild
+FIRST_ENGINE_BUILD = "202611161309"  # Weft 0.1.44; WeftCore's AppcastRelease.firstEngineBuild
 
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -33,7 +33,7 @@ def item(path, version):
         block = match.group(0)
         if re.search(r"<sparkle:shortVersionString>\s*%s\s*</sparkle:shortVersionString>" % re.escape(version), block):
             return MINIMUM.sub("", block if block.endswith("\n") else block + "\n")
-    sys.exit("appcast-feeds: no Cra %s in %s" % (version, path))
+    sys.exit("appcast-feeds: no Weft %s in %s" % (version, path))
 
 
 def engine_only(block):

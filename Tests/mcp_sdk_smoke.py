@@ -16,7 +16,7 @@ TOOLS = {"tabs_list", "tabs_search", "tab_open", "tab_show", "tab_close", "page_
          "page_scroll", "page_type", "page_fill", "page_press", "page_select", "page_drag", "page_upload", "page_download", "download_status", "download_cancel"}
 
 async def main():
-    config = json.loads(Path(sys.argv[1]).read_text())["mcpServers"]["cra"]
+    config = json.loads(Path(sys.argv[1]).read_text())["mcpServers"]["weft"]
     async with stdio_client(StdioServerParameters(**config)) as streams:
         async with ClientSession(*streams, read_timeout_seconds=timedelta(seconds=125)) as client:
             initialized = await client.initialize()
@@ -82,7 +82,7 @@ async def main():
                 while download["status"] == "in_progress":
                     await asyncio.sleep(.1)
                     download = await call("download_status", {"tabId": agent, "downloadId": download["downloadId"]})
-            assert download["status"] == "completed" and Path(download["path"]).read_text().startswith("Cra playground:")
+            assert download["status"] == "completed" and Path(download["path"]).read_text().startswith("Weft playground:")
             cancelled = await call("download_cancel", {"tabId": agent, "downloadId": download["downloadId"]})
             assert cancelled["status"] == "completed"
             await call("tab_close", {"tabId": agent})

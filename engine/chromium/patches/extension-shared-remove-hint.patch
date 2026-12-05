@@ -5,15 +5,15 @@ diff --git a/chrome/browser/resources/extensions/detail_view.html.ts b/chrome/br
          </a>
        </div>
      </div>
-+    <!-- Cra: a shared extension (GitHub discussion #595) shows its Remove
++    <!-- Weft: a shared extension (GitHub discussion #595) shows its Remove
 +         turned off, and says where it is removed. -->
      <cr-link-row class="hr" id="remove-extension"
 -        ?hidden="${this.data.mustRemainInstalled}"
 +        ?hidden="${this.data.mustRemainInstalled &&
-+            this.data.controlledInfo?.text !== 'Managed by Cra'}"
++            this.data.controlledInfo?.text !== 'Managed by Weft'}"
 +        ?disabled="${this.data.mustRemainInstalled}"
-+        sub-label="${this.data.controlledInfo?.text === 'Managed by Cra' ?
-+            'Cra manages this extension. Remove it, or choose its profiles, in Cra’s Settings ▸ Extensions.' : ''}"
++        sub-label="${this.data.controlledInfo?.text === 'Managed by Weft' ?
++            'Weft manages this extension. Remove it, or choose its profiles, in Weft’s Settings ▸ Extensions.' : ''}"
          label="$i18n{itemRemoveExtension}" @click="${this.onRemoveClick_}">
      </cr-link-row>
    </div>
@@ -29,12 +29,12 @@ diff --git a/chrome/browser/resources/extensions/item.html.ts b/chrome/browser/r
 -          ?hidden="${this.data.mustRemainInstalled}">
 -        $i18n{remove}
 -      </cr-button>
-+      <!-- Cra: a shared extension (GitHub discussion #595) shows its Remove
++      <!-- Weft: a shared extension (GitHub discussion #595) shows its Remove
 +           turned off, and says where it is removed. -->
-+      <span title="${this.data.controlledInfo?.text === 'Managed by Cra' ?
-+          'Cra manages this extension. Remove it, or choose its profiles, in Cra’s Settings ▸ Extensions.' : ''}"
++      <span title="${this.data.controlledInfo?.text === 'Managed by Weft' ?
++          'Weft manages this extension. Remove it, or choose its profiles, in Weft’s Settings ▸ Extensions.' : ''}"
 +          ?hidden="${this.data.mustRemainInstalled &&
-+              this.data.controlledInfo?.text !== 'Managed by Cra'}">
++              this.data.controlledInfo?.text !== 'Managed by Weft'}">
 +        <cr-button id="removeButton" @click="${this.onRemoveClick_}"
 +            aria-describedby="a11yAssociation"
 +            ?disabled="${this.data.mustRemainInstalled}">

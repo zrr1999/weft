@@ -1,0 +1,21 @@
+# Check the data through Chromium's own History and Bookmarks pages after the import relaunches.
+home
+recent-arc-history
+wait 2
+weft://import?source=arc&browsingData=0
+expect-log imported 2 spaces, [0-9]+ tabs
+wait 1
+reject-log Arc profile import staged
+reject-log imported 2 typed addresses
+weft://import?source=arc
+expect-log Arc profile import staged 4 visits and 1 bookmarks
+relaunch
+wait 2
+weft://open?url=chrome://history/
+wait 2
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(function contains(root){return Array.from(root.querySelectorAll('*')).some(el=>el.href?.endsWith?.('/clicked-only-research') || (el.shadowRoot ? contains(el.shadowRoot) : false))})(document)","returnByValue":true}
+expect-log Weft cdp Runtime.evaluate .*"value":true
+weft://open?url=chrome://bookmarks/
+wait 2
+weft://debug?cdp=Runtime.evaluate&params={"expression":"chrome.bookmarks.search({url:'https://example.com/bookmarked-article'}).then(rows=>rows.map(row=>row.title).join(','))","awaitPromise":true,"returnByValue":true}
+expect-log Weft cdp Runtime.evaluate .*"value":"Fixture Article"

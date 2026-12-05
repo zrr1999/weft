@@ -9,7 +9,7 @@ enum WindowContentGrabberTests {
     static func main() {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
-        // The harness is never the active app; the checks below are an active Cra's unless they say otherwise.
+        // The harness is never the active app; the checks below are an active Weft's unless they say otherwise.
         WindowDragRegion.appIsActive = { true }
         let cursor = NSCursor.current
         defer { cursor.set() }
@@ -70,7 +70,7 @@ enum WindowContentGrabberTests {
                "the next click is not a window drag")
     }
 
-    /// A press that brings Cra forward still drags the window, and nothing of the drag reaches the page
+    /// A press that brings Weft forward still drags the window, and nothing of the drag reaches the page
     /// after the press: such a drag ends with two releases 3 ms apart (seen with real drags on #335), and the
     /// page took one for a click on what the drag started on. Arc's page gets no event at all there.
     @MainActor
@@ -87,7 +87,7 @@ enum WindowContentGrabberTests {
         NSApp.sendEvent(f.mouse(.leftMouseUp, dx: 12))
         NSApp.sendEvent(f.mouse(.leftMouseUp, dx: 12))
         expect(f.owner.drags.count == 1 && f.source.delivered.map(\.type) == [.leftMouseDown],
-               "neither release of a drag that brought Cra forward reaches the page")
+               "neither release of a drag that brought Weft forward reaches the page")
         WindowDragRegion.appIsActive = { true }
         NSApp.sendEvent(f.mouse(.leftMouseDown))
         let up = f.mouse(.leftMouseUp)
@@ -160,7 +160,7 @@ enum WindowContentGrabberTests {
             NSApp.sendEvent(f.mouse(.leftMouseDragged, dx: 12))
             NSApp.sendEvent(f.mouse(.leftMouseUp, dx: 12))
             expect(f.owner.drags.count == drags + 1 && f.source.delivered.map(\.type) == [.leftMouseDown],
-                   "a press on an inactive Cra, or the one that brought it to the front, moves the window whatever cursor Cra left behind (active=\(active), became active at \(becameActiveAt))")
+                   "a press on an inactive Weft, or the one that brought it to the front, moves the window whatever cursor Weft left behind (active=\(active), became active at \(becameActiveAt))")
         }
         WindowDragRegion.appIsActive = { true }
         WindowDragRegion.becameActiveAt = 0.5
@@ -171,7 +171,7 @@ enum WindowContentGrabberTests {
         NSApp.sendEvent(f.mouse(.leftMouseDragged, dx: 12))
         NSApp.sendEvent(f.mouse(.leftMouseUp, dx: 12))
         expect(f.owner.drags.count == drags && f.source.delivered.count == 3,
-               "a press on a Cra that was already active goes by its cursor, to the end of the gesture")
+               "a press on a Weft that was already active goes by its cursor, to the end of the gesture")
     }
 
     @MainActor

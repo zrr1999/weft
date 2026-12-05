@@ -4,7 +4,7 @@
  
  #include "chrome/browser/extensions/api/tabs/windows_api.h"
  
-+#include "chrome/browser/cra_engine_hooks.h"
++#include "chrome/browser/weft_engine_hooks.h"
 +
  #include <stdint.h>
  
@@ -22,12 +22,12 @@
  
    if (params.update_info.focused) {
 -    if (*params.update_info.focused) {
-+    if (*params.update_info.focused && cra::g_page_activation) {
-+      // Cra: Chrome's window never shows, and activating it brings the whole app in front of the one in use
-+      // (GitHub #503: an extension focused a shop's window every second). Its active tab goes through Cra's rule
++    if (*params.update_info.focused && weft::g_page_activation) {
++      // Weft: Chrome's window never shows, and activating it brings the whole app in front of the one in use
++      // (GitHub #503: an extension focused a shop's window every second). Its active tab goes through Weft's rule
 +      // for extensions instead, as chrome.tabs.update's does (extension-tab-activate.patch).
 +      if (tabs::TabInterface* tab = browser->GetActiveTabInterface()) {
-+        cra::g_page_activation(tab->GetContents(), /*by_page=*/false);
++        weft::g_page_activation(tab->GetContents(), /*by_page=*/false);
 +      }
 +    } else if (*params.update_info.focused) {
        browser_window->Activate();

@@ -5,16 +5,17 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<!-- British English for the system's own menu items (Summarise, Colours) where macOS
-	     prefers it, as in Arc; Cra's own words stay as they are. -->
+	     prefers it, as in Arc. -->
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
 		<string>en-GB</string>
+		<string>zh-Hans</string>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>Cra</string>
+	<string>Weft</string>
 	<key>CFBundleIdentifier</key>
-	<string>dk.kildahl.cra</string>
+	<string>com.zrr1999.weft</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -29,9 +30,9 @@
 	<string>__BUILD__</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
-	<!-- Keeps the icon picked in Settings in the Dock while Cra is not running. -->
+	<!-- Keeps the icon picked in Settings in the Dock while Weft is not running. -->
 	<key>NSDockTilePlugIn</key>
-	<string>CraDockTile.docktileplugin</string>
+	<string>WeftDockTile.docktileplugin</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSApplicationCategoryType</key>
@@ -39,9 +40,9 @@
 	<key>NSAppleScriptEnabled</key>
 	<true/>
 	<key>OSAScriptingDefinition</key>
-	<string>Cra.sdef</string>
+	<string>Weft.sdef</string>
 	<key>NSPrincipalClass</key>
-	<string>CraApplication</string>
+	<string>WeftApplication</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
@@ -50,8 +51,6 @@
 	     scripts/build.sh drops SUFeedURL outside release builds. -->
 	<key>SUFeedURL</key>
 	<string>https://github.com/zrr1999/weft/releases/latest/download/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>/ZvLn/gEyw0MSGRKJif47YTqQPI1WhxGYbF/nOBHu7E=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>
@@ -70,7 +69,7 @@
 	     name over mDNS instead of handing the page this Mac's local IP address. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Video calls and other web sites can connect to devices on your network, like someone on the same Wi-Fi or your router's settings page.</string>
-	<!-- macOS can keep another browser's folder from other apps (#757). Cra reads one only after
+	<!-- macOS can keep another browser's folder from other apps (#757). Weft reads one only after
 	     the browser is picked in the import, and with this text macOS asks instead of blocking. -->
 	<key>NSAppDataUsageDescription</key>
 	<string>weft reads the browser you picked to import from: its spaces, tabs, bookmarks, passwords and sign-ins, and the desktop apps its extensions talk to, like 1Password. Nothing leaves your Mac.</string>
@@ -95,10 +94,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>Cra internal</string>
+			<string>Weft internal</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>cra</string>
+				<string>weft</string>
 			</array>
 		</dict>
 		<dict>
@@ -108,17 +107,9 @@
 			<string>weft Boost</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>weft-boost</string>
+				<!-- Existing links from the public Boost gallery. -->
 				<string>cra-boost</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>CFBundleURLName</key>
-			<string>weft Easel</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>cra-easel</string>
 			</array>
 		</dict>
 	</array>
@@ -161,7 +152,7 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>dk.kildahl.cra.sidebar-item</string>
+			<string>com.zrr1999.weft.sidebar-item</string>
 			<key>UTTypeDescription</key>
 			<string>weft sidebar item</string>
 			<key>UTTypeConformsTo</key>

@@ -26,7 +26,7 @@
   {"id":"t-12","windowId":"w-1","profileId":"p-work","url":"chrome://settings/","title":"Settings","pin":null,"pinnedUrl":null,"page":{"kind":"idle"},"createdAt":0},
   {"id":"t-13","windowId":"w-1","profileId":"p-work","url":"about:blank","title":"","pin":null,"pinnedUrl":null,"page":{"kind":"idle"},"createdAt":0},
   {"id":"t-14","windowId":"w-1","profileId":"p-work","url":"blob:https://design.example.com/5f1c","title":"Download","pin":null,"pinnedUrl":null,"page":{"kind":"idle"},"createdAt":0},
-  {"id":"t-15","windowId":"w-1","profileId":"default","url":"cra://settings","title":"Cra Settings","pin":null,"pinnedUrl":null,"page":{"kind":"idle"},"createdAt":0}],
+  {"id":"t-15","windowId":"w-1","profileId":"default","url":"weft://settings","title":"Weft Settings","pin":null,"pinnedUrl":null,"page":{"kind":"idle"},"createdAt":0}],
  "groups":[
   {"id":"g-1","windowId":"w-1","profileId":"default","name":"Dev","icon":null,"color":"blue","collapsed":false,"pinned":true,"tabIds":["t-2","t-3"]},
   {"id":"g-2","windowId":"w-1","profileId":"default","name":"Reading","icon":null,"color":null,"collapsed":true,"pinned":true,"tabIds":["t-3"],"parentId":"g-1"},

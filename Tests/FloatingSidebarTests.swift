@@ -139,7 +139,7 @@ enum FloatingSidebarTests {
         NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
         expect(!sidebar.isPolling, "leaving the app stops it")
 
-        // With the sidebar anchored there is nothing to float: no timer, so an idle Cra in front
+        // With the sidebar anchored there is nothing to float: no timer, so an idle Weft in front
         // doesn't wake 30 times a second for it.
         var hidden = false
         sidebar.sidebarHidden = { hidden }
@@ -228,14 +228,14 @@ enum FloatingSidebarTests {
     /// The reporter's steps: the floating sidebar out, the pointer moved in over it (not left at the
     /// screen's edge), into the Library and out with two fingers. The sidebar goes with the pointer
     /// resting over where it was; only the edge strip (or a throw past the window's edge) brings it out
-    /// again, and cra.log now says what did, with the pointer's place, so a report can show it.
+    /// again, and weft.log now says what did, with the pointer's place, so a report can show it.
     @MainActor
     private static func aPointerInsideTheSidebarBringsNothingOut(window: NSWindow, sidebar: FloatingSidebarController) {
         var clock: TimeInterval = 950
         sidebar.now = { clock }
         sidebar.keyWindow = { window }
         sidebar.hide(animated: false)
-        CraLog.notes = []
+        WeftLog.notes = []
         let inside = CGPoint(x: 150, y: sidebar.shell.bounds.midY)
         func sample(_ p: CGPoint, at t: TimeInterval) {
             clock = t
@@ -245,16 +245,16 @@ enum FloatingSidebarTests {
         for t in [950.0, 950.3, 951.0, 952.0] { sample(inside, at: t) }
         expect(!sidebar.isShown, "the pointer resting over where the sidebar was brings nothing out")
         for (i, x) in [150.0, 120, 90, 60, 30].enumerated() { sample(CGPoint(x: x, y: inside.y), at: 953 + Double(i) * 0.1) }
-        expect(!sidebar.isShown && !CraLog.notes.contains { $0.hasPrefix("floating sidebar out") },
+        expect(!sidebar.isShown && !WeftLog.notes.contains { $0.hasPrefix("floating sidebar out") },
                "moving over the page, short of the edge strip, brings nothing out either")
         let edge = CGPoint(x: 3, y: inside.y)
         sample(edge, at: 954)
         sample(edge, at: 954.3)
         expect(sidebar.isShown, "the edge strip brings it out after its wait")
-        expect(CraLog.notes.contains { $0.hasPrefix("floating sidebar out: the edge strip, pointer at 3,") },
-               "cra.log says the strip brought it out, and where the pointer was: \(CraLog.notes)")
+        expect(WeftLog.notes.contains { $0.hasPrefix("floating sidebar out: the edge strip, pointer at 3,") },
+               "weft.log says the strip brought it out, and where the pointer was: \(WeftLog.notes)")
         sidebar.hide(animated: true)
-        expect(CraLog.notes.last == "floating sidebar in", "and that it went in")
+        expect(WeftLog.notes.last == "floating sidebar in", "and that it went in")
         drainAnimations()
         sidebar.now = { ProcessInfo.processInfo.systemUptime }
     }
@@ -305,7 +305,7 @@ enum FloatingSidebarTests {
         key = front
         expect(!sidebar.isKey, "another window being key does not count as the browser window")
         key = nil
-        expect(!sidebar.isKey, "Cra has no key window while inactive")
+        expect(!sidebar.isKey, "Weft has no key window while inactive")
         window.removeChildWindow(page)
         page.close()
         front.close()
@@ -403,7 +403,7 @@ enum FloatingSidebarTests {
     // promise: #350
     /// GitHub #350: a pointer thrown past the window's left edge brings the hidden sidebar out, and it
     /// stays out while the pointer is beside the window, as in Arc 1.172.2 (the reporter's recording,
-    /// and Arc driven at 120 fps, 11 Nov 2026). Cra revealed only in a 14 pt strip at the edge, so a
+    /// and Arc driven at 120 fps, 11 Nov 2026). Weft revealed only in a 14 pt strip at the edge, so a
     /// hand that overshot a window standing clear of the screen's edge got nothing.
     @MainActor
     private static func pointerPastTheLeftEdge(window: NSWindow, sidebar: FloatingSidebarController) {
@@ -489,12 +489,12 @@ enum FloatingSidebarTests {
         expect(!sidebar.isShown, "on to the page sends it away")
         sidebar.hide(animated: false)
         // Another app comes to the front with the pointer beside the window: the sidebar goes (Arc: 85 ms
-        // later). Cra's poll stops then, so nothing else would send it away.
+        // later). Weft's poll stops then, so nothing else would send it away.
         sample(300, mid, at: 535)
         for t in [535.03, 535.2] { sample(-100, mid, at: t) }
         expect(sidebar.isShown, "out, the pointer beside the window")
         sidebar.resignedActive(pointerAt: CGPoint(x: -100, y: mid))
-        expect(!sidebar.isShown, "Cra no longer the active app: it goes")
+        expect(!sidebar.isShown, "Weft no longer the active app: it goes")
         sidebar.hide(animated: false)
         sidebar.show()
         sidebar.resignedActive(pointerAt: CGPoint(x: 120, y: mid))
@@ -511,7 +511,7 @@ enum FloatingSidebarTests {
 
     // promise: #350
     /// GitHub #350, seen by Victor in the fixed build: the reveal's spring swings past the sidebar's
-    /// resting place (Arc 1.172.2: 274 for 270). Cra's panel ended at the resting edge, so the
+    /// resting place (Arc 1.172.2: 274 for 270). Weft's panel ended at the resting edge, so the
     /// sidebar's right side was cut off there while its shadow swung on, and its left side, resting 8 pt
     /// in, uncovered 2-3 pt of the page. The panel has room for the swing while the spring runs, and
     /// the sidebar rests 5 pt in, as Arc's does.
@@ -880,8 +880,8 @@ enum FloatingSidebarTests {
 
 // Lightweight dependencies for compiling the production controller without CEF.
 // They provide layout/theme data only; lifecycle and animation code is not copied.
-/// cra.log, kept for the checks.
-enum CraLog {
+/// weft.log, kept for the checks.
+enum WeftLog {
     static var notes: [String] = []
     static func note(_ s: String) { notes.append(s) }
 }
@@ -902,13 +902,13 @@ enum LittleWindow {
     static func cornerRadius(of window: NSWindow) -> CGFloat { 16 }
 }
 
-enum CraMetrics {
+enum WeftMetrics {
     static let contentInset: CGFloat = 10
     static let titleRowCenter: CGFloat = 24
 }
 
-final class CraTuning {
-    static let shared = CraTuning()
+final class WeftTuning {
+    static let shared = WeftTuning()
     let material: NSVisualEffectView.Material = .sidebar
     let darkBlur = false
     let liftActive: CGFloat = 0.1

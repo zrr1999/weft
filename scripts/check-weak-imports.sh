@@ -1,9 +1,9 @@
 #!/bin/bash
-# Fails when one of Cra's own binaries (Mac or iPhone) calls a system symbol that a beta of the newest OS can lack.
+# Fails when one of Weft's own binaries (Mac or iPhone) calls a system symbol that a beta of the newest OS can lack.
 # Xcode 27.2's SDK back-deploys Foundation's `Date <=` and `Date >=`: a call checks for macOS 27.2 and then calls
 # the new symbols, weakly linked. A macOS 27.2 beta that already reports 27.2 but doesn't have them calls address 0:
 # 0.1.59 crashed opening the command bar there (crash-date-compare-27-2-beta). iOS 27.2 betas are the same. Compare
-# with Date's isAtOrBefore(_:)/isAtOrAfter(_:) (CraCore DateComparison) instead. scripts/build.sh runs this on what
+# with Date's isAtOrBefore(_:)/isAtOrAfter(_:) (WeftCore DateComparison) instead. scripts/build.sh runs this on what
 # it built, scripts/ios-testflight.sh on the archive.
 # Mac executables supporting 26.1 must also load without that release's missing WebKit text-extraction classes.
 #
@@ -44,7 +44,7 @@ fi
 
 if [ ${#bad[@]} -gt 0 ]; then
   echo "check-weak-imports: calls Foundation operators a 27.2 beta lacks: ${bad[*]}" >&2
-  echo "check-weak-imports: compare Dates with isAtOrBefore(_:) / isAtOrAfter(_:) (CraCore DateComparison)" >&2
+  echo "check-weak-imports: compare Dates with isAtOrBefore(_:) / isAtOrAfter(_:) (WeftCore DateComparison)" >&2
   exit 1
 fi
 echo "check-weak-imports: deployment-target import checks passed for $# binaries"

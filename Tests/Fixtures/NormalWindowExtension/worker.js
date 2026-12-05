@@ -1,8 +1,8 @@
 // GitHub #578: an extension makes a normal window on about:blank and goes on using its id, as BrowserSkill's
-// Agent Window does. In Chrome the id names a window until the extension (or the user) closes it. Cra keeps
+// Agent Window does. In Chrome the id names a window until the extension (or the user) closes it. Weft keeps
 // the window out of sight, but the id has to keep working: windows.get finds it, windows.getAll lists it,
 // tabs.create puts a tab in it, tabs.query finds that tab there and windows.remove closes it (onRemoved fires).
-// A normal window on a page is the other case: its page becomes a Cra tab and Chrome's window closes.
+// A normal window on a page is the other case: its page becomes a Weft tab and Chrome's window closes.
 const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 chrome.runtime.onMessage.addListener((message, sender) => {

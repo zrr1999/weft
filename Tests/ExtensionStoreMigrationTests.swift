@@ -1,4 +1,4 @@
-import CraCEF
+import WeftCEF
 import Foundation
 
 @main
@@ -30,7 +30,7 @@ enum ExtensionStoreMigrationTests {
 
         func liveSettings(_ settings: [String: Any], profile: String = "Default") throws {
             let key = profile == "Default" ? profile : AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true).path
-            CraCEFRuntime.settingsByProfile[key] = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+            WeftCEFRuntime.settingsByProfile[key] = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
         }
 
         func installStoreCopy() throws {
@@ -48,9 +48,9 @@ enum ExtensionStoreMigrationTests {
     }
 
     static func run(_ name: String, _ body: (Install) throws -> Void) throws {
-        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CRA_DATA_DIR"]!, isDirectory: true)
+        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]!, isDirectory: true)
         AppPaths.supportDir = root.appendingPathComponent(name, isDirectory: true)
-        CraCEFRuntime.settingsByProfile = [:]
+        WeftCEFRuntime.settingsByProfile = [:]
         let id = ExtensionStore.chromiumID(key: key, folder: fixture)
         let copy = ExtensionStore.directory.appendingPathComponent(id, isDirectory: true)
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
@@ -64,9 +64,9 @@ enum ExtensionStoreMigrationTests {
     /// copy Add Unpacked Extension… made of it in Extensions/ (GitHub #299).
     static func unpackedCopy(_ name: String, manifestName: String = "My Extension",
                              _ body: (_ copy: URL, _ original: URL, _ profile: URL) throws -> Void) throws {
-        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CRA_DATA_DIR"]!, isDirectory: true)
+        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]!, isDirectory: true)
         AppPaths.supportDir = root.appendingPathComponent(name, isDirectory: true)
-        CraCEFRuntime.settingsByProfile = [:]
+        WeftCEFRuntime.settingsByProfile = [:]
         let fm = FileManager.default
         let original = root.appendingPathComponent("\(name)-code/my-extension", isDirectory: true)
         let copy = ExtensionStore.directory.appendingPathComponent("my-extension", isDirectory: true)
@@ -109,7 +109,7 @@ enum ExtensionStoreMigrationTests {
         try unpackedCopy("unpacked-copy-profile-busy") { copy, original, profile in
             try writeSettings(inPlace(original), in: profile)
             check(ExtensionStore.loadList(profileIsFree: false).paths == [copy.path],
-                  "another Cra that owns the profile keeps the copy it may be reading")
+                  "another Weft that owns the profile keeps the copy it may be reading")
             check(FileManager.default.fileExists(atPath: copy.path), "nothing is deleted while the profile is in use")
         }
 
@@ -124,11 +124,11 @@ enum ExtensionStoreMigrationTests {
         try unpackedCopy("unpacked-copy-live") { copy, original, _ in
             // This session loaded the copy, then the person loaded the folder in chrome://extensions.
             let live = inPlace(original).merging(asCommandLine(copy)) { a, _ in a }
-            CraCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject: live), as: UTF8.self)
+            WeftCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject: live), as: UTF8.self)
             let store = ExtensionStore()
             store.reload()
             check(store.entries.count == 1 && store.entries.first?.managedByChrome == true,
-                  "Cra's extension list shows the extension once while both are loaded")
+                  "Weft's extension list shows the extension once while both are loaded")
             check(FileManager.default.fileExists(atPath: copy.path), "the copy Chromium has loaded stays until the next launch")
         }
 
@@ -139,7 +139,7 @@ enum ExtensionStoreMigrationTests {
     }
 
     /// Remove in chrome://extensions deletes only Chromium's record of an extension it loaded with
-    /// --load-extension; Cra's folder stays and loaded it again at the next launch, so an imported
+    /// --load-extension; Weft's folder stays and loaded it again at the next launch, so an imported
     /// extension could be turned off but not removed.
     static func removedCopiesStayRemoved() throws {
         func loaded(_ install: Install) -> [String: Any] { [install.id: ["location": 8, "path": install.copy.path]] }
@@ -151,7 +151,7 @@ enum ExtensionStoreMigrationTests {
             store.reload()
             check(!FileManager.default.fileExists(atPath: install.copy.path), "a removed imported extension's copy goes")
             check(ExtensionStore.loadList().paths.isEmpty, "a removed imported extension does not come back at the next launch")
-            check(store.entries.isEmpty, "the removed extension leaves Cra's list at once")
+            check(store.entries.isEmpty, "the removed extension leaves Weft's list at once")
         }
 
         try run("copy-removed-in-one-profile") { install in
@@ -179,16 +179,16 @@ enum ExtensionStoreMigrationTests {
         try run("copy-live-settings-gone") { install in
             try install.liveSettings(loaded(install))
             let store = ExtensionStore()
-            CraCEFRuntime.settingsByProfile = [:]
+            WeftCEFRuntime.settingsByProfile = [:]
             store.reload()
             check(ExtensionStore.loadList().paths == [install.copy.path], "a profile shutting down removed nothing")
         }
 
         try unpackedCopy("added-unpacked-removed") { copy, _, _ in
-            CraCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject:
+            WeftCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject:
                 [ExtensionStore.chromiumID(key: nil, folder: copy): ["location": 8, "path": copy.path]]), as: UTF8.self)
             let store = ExtensionStore()
-            CraCEFRuntime.settingsByProfile["Default"] = "{}"
+            WeftCEFRuntime.settingsByProfile["Default"] = "{}"
             store.reload()
             check(!FileManager.default.fileExists(atPath: copy.path), "Add Unpacked Extension…'s copy goes when it is removed")
             check(ExtensionStore.loadList().paths.isEmpty, "and stays removed")
@@ -212,12 +212,12 @@ enum ExtensionStoreMigrationTests {
 
     /// An incognito window lists, pins and runs only the extensions its profile allows in incognito
     /// (chrome://extensions ▸ Allow in Incognito, `incognito` in extensions.settings), as Chrome's toolbar
-    /// does for an off-the-record profile. Cra listed every turned-on one there, and those did nothing.
+    /// does for an off-the-record profile. Weft listed every turned-on one there, and those did nothing.
     // promise: #620
     static func incognitoListsOnlyAllowed() throws {
-        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CRA_DATA_DIR"]!, isDirectory: true)
+        let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]!, isDirectory: true)
         AppPaths.supportDir = root.appendingPathComponent("incognito-allowed", isDirectory: true)
-        CraCEFRuntime.settingsByProfile = [:]
+        WeftCEFRuntime.settingsByProfile = [:]
         let fm = FileManager.default
         var ids: [String: String] = [:]
         for name in ["ublock", "proton-pass", "dark-reader"] {
@@ -253,14 +253,14 @@ enum ExtensionStoreMigrationTests {
         // Allow in Incognito switched on in chrome://extensions: the live settings say so at once.
         var live = settings
         live[ids["proton-pass"]!] = loaded("proton-pass", ["incognito": true])
-        CraCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject: live), as: UTF8.self)
+        WeftCEFRuntime.settingsByProfile["Default"] = String(decoding: try JSONSerialization.data(withJSONObject: live), as: UTF8.self)
         store.reload()
         check(names("Default", true) == ["ublock", "proton-pass"], "switching Allow in Incognito on lists it in incognito")
     }
 
     // promise: #757
-    /// Arc's pinned extensions seed Cra's toolbar only once the person imported from Arc: before
-    /// that, Cra reads nothing in Arc's folder (macOS showed "Data Access Blocked" on first launch).
+    /// Arc's pinned extensions seed Weft's toolbar only once the person imported from Arc: before
+    /// that, Weft reads nothing in Arc's folder (macOS showed "Data Access Blocked" on first launch).
     static func pinnedComeOnlyFromAnImportedBrowser() throws {
         for imported in [false, true] {
             try run("pinned-from-arc-\(imported)") { install in
@@ -275,7 +275,7 @@ enum ExtensionStoreMigrationTests {
                 if imported {
                     check(pinned == [install.id], "after importing from Arc, Arc's pinned extensions seed the toolbar")
                 } else {
-                    check(pinned.isEmpty, "without an import from Arc, Cra must not read Arc's pinned extensions (#757)")
+                    check(pinned.isEmpty, "without an import from Arc, Weft must not read Arc's pinned extensions (#757)")
                     check(!FileManager.default.fileExists(atPath: AppPaths.file("pinned-extensions.json").path),
                           "nothing is taken over, so nothing is saved")
                 }
@@ -293,15 +293,15 @@ enum ExtensionStoreMigrationTests {
             try install.installStoreCopy()
             try install.liveSettings(install.settings())
             try install.liveSettings([:], profile: work)
-            CraCEFRuntime.managed = [:]
-            CraCEFRuntime.installs = []
+            WeftCEFRuntime.managed = [:]
+            WeftCEFRuntime.installs = []
             ExtensionStore.profileFoldersSource = { ["Default", work] }
             let store = ExtensionStore()
             store.reload()
             return store
         }
         func liveIDs(_ key: String) -> Set<String> {
-            let json = CraCEFRuntime.settingsByProfile[key] ?? "{}"
+            let json = WeftCEFRuntime.settingsByProfile[key] ?? "{}"
             return Set(((try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]).keys)
         }
         func savedShares() -> SharedExtensions { ExtensionStore.loadShared() }
@@ -312,9 +312,9 @@ enum ExtensionStoreMigrationTests {
             check(e.fromWebStore && e.managedByChrome, "a store install is one Settings can share")
             store.share(e)
             check(savedShares().isShared(install.id), "the share is saved, so it survives a relaunch")
-            check(CraCEFRuntime.managed == ["Default": [install.id], work: [install.id]], "Chrome keeps it in both profiles")
-            check(CraCEFRuntime.installs.map(\.profile) == [workPath()], "only the profile that lacks it gets the store's install")
-            check(CraCEFRuntime.uninstallExtension(install.id, profilePath: nil) == false && liveIDs("Default").contains(install.id),
+            check(WeftCEFRuntime.managed == ["Default": [install.id], work: [install.id]], "Chrome keeps it in both profiles")
+            check(WeftCEFRuntime.installs.map(\.profile) == [workPath()], "only the profile that lacks it gets the store's install")
+            check(WeftCEFRuntime.uninstallExtension(install.id, profilePath: nil) == false && liveIDs("Default").contains(install.id),
                   "chrome://extensions can't remove it while it is shared")
         }
 
@@ -326,7 +326,7 @@ enum ExtensionStoreMigrationTests {
             store.setShared(e, profile: work, included: false)
             check(!liveIDs(workPath()).contains(install.id), "taken out of Work: removed there")
             check(liveIDs("Default").contains(install.id), "Default keeps it")
-            check(CraCEFRuntime.managed == ["Default": [install.id]], "Chrome lets go of it in Work only")
+            check(WeftCEFRuntime.managed == ["Default": [install.id]], "Chrome lets go of it in Work only")
             store.reload()
             check(savedShares().removals.isEmpty, "the removal is done, so a later install in Work stays")
         }
@@ -335,7 +335,7 @@ enum ExtensionStoreMigrationTests {
             let store = try setUp(install)
             guard let e = store.entries.first(where: { $0.extensionID == install.id }) else { return check(false, "listed") }
             store.share(e)
-            CraCEFRuntime.settingsByProfile[workPath()] = nil  // Work not loaded this session
+            WeftCEFRuntime.settingsByProfile[workPath()] = nil  // Work not loaded this session
             let onDisk = AppPaths.chromiumCache.appendingPathComponent(work, isDirectory: true)
             try install.writeSettings(install.settings(), in: onDisk)
             store.setShared(e, profile: work, included: false)
@@ -353,33 +353,33 @@ enum ExtensionStoreMigrationTests {
             try install.liveSettings(install.settings(), profile: work)
             store.removeShared(e)
             check(!liveIDs("Default").contains(install.id) && !liveIDs(workPath()).contains(install.id), "Remove takes it out of every profile")
-            check(!savedShares().isShared(install.id) && CraCEFRuntime.managed.isEmpty, "and stops sharing it")
+            check(!savedShares().isShared(install.id) && WeftCEFRuntime.managed.isEmpty, "and stops sharing it")
         }
 
         // Discussion #595's follow-up: shared from the profile it was set up in, with the profiles picked.
         try run("shared-from-a-home") { install in
             let store = try setUp(install)
-            CraCEFRuntime.storage = [:]
-            CraCEFRuntime.switched = []
+            WeftCEFRuntime.storage = [:]
+            WeftCEFRuntime.switched = []
             guard let e = store.entries.first(where: { $0.extensionID == install.id }) else { return check(false, "listed") }
             store.share(e, from: "Default", with: [work])
             check(savedShares().home(of: install.id) == "Default", "the share keeps where it was set up")
-            check(CraCEFRuntime.managed == ["Default": [install.id], work: [install.id]], "Chrome keeps it in both picked profiles")
-            check((CraCEFRuntime.storage[install.id]?["home"] as? String) == "Default"
-                  && (CraCEFRuntime.storage[install.id]?["profiles"] as? [String]) == ["Default", work],
+            check(WeftCEFRuntime.managed == ["Default": [install.id], work: [install.id]], "Chrome keeps it in both picked profiles")
+            check((WeftCEFRuntime.storage[install.id]?["home"] as? String) == "Default"
+                  && (WeftCEFRuntime.storage[install.id]?["profiles"] as? [String]) == ["Default", work],
                   "the engine is told whose data both profiles use")
-            check(CraCEFRuntime.installs.map(\.profile) == [workPath()], "Work gets the store's install")
+            check(WeftCEFRuntime.installs.map(\.profile) == [workPath()], "Work gets the store's install")
             store.stopSharing(e)
             check(savedShares().isShared(install.id), "Stop Sharing waits while two profiles use Default's data")
             store.setSharedOn(e, false)
-            check(Set(CraCEFRuntime.switched.filter { !$0.on }.map(\.profile)) == ["Default", workPath()],
+            check(Set(WeftCEFRuntime.switched.filter { !$0.on }.map(\.profile)) == ["Default", workPath()],
                   "one switch: off in both loaded profiles")
             store.setSharedOn(e, true)
             try install.liveSettings(install.settings(), profile: work)  // the store installed it there
             store.setShared(e, profile: work, included: false)
             check(!liveIDs(workPath()).contains(install.id), "taken out of Work: removed there")
             store.stopSharing(e)
-            check(!savedShares().isShared(install.id) && CraCEFRuntime.storage.isEmpty, "with Default alone it stops, on its own data")
+            check(!savedShares().isShared(install.id) && WeftCEFRuntime.storage.isEmpty, "with Default alone it stops, on its own data")
         }
 
         try run("stop-sharing-keeps-installs") { install in
@@ -388,7 +388,7 @@ enum ExtensionStoreMigrationTests {
             store.share(e)
             store.stopSharing(e)
             check(liveIDs("Default").contains(install.id), "Stop Sharing removes nothing")
-            check(CraCEFRuntime.managed.isEmpty, "chrome://extensions manages it again")
+            check(WeftCEFRuntime.managed.isEmpty, "chrome://extensions manages it again")
             check(!FileManager.default.fileExists(atPath: AppPaths.file("shared-extensions.json").path), "nothing shared: no file")
         }
     }
@@ -485,7 +485,7 @@ enum ExtensionStoreMigrationTests {
             store.reload()
             check(ExtensionStore.loadProfiles().loads(folder: install.id, inProfile: "Default"),
                   "live store preferences must not retire an import before the installation is persisted")
-            CraCEFRuntime.settingsByProfile = [:]
+            WeftCEFRuntime.settingsByProfile = [:]
             let list = ExtensionStore.loadList()
             check(list.paths == [install.copy.path], "a crash before Chromium flushes its store preferences preserves a usable registered import")
             check(FileManager.default.fileExists(atPath: install.copy.appendingPathComponent("payload.txt").path),
@@ -498,7 +498,7 @@ enum ExtensionStoreMigrationTests {
             try install.installStoreCopy()
             try install.liveSettings(install.settings())
             store.reload()
-            CraCEFRuntime.settingsByProfile = [:]
+            WeftCEFRuntime.settingsByProfile = [:]
             check(ExtensionStore.loadList().paths == [install.copy.path], "an absent on-disk record after a crash must not be mistaken for an uninstall")
         }
 
@@ -507,7 +507,7 @@ enum ExtensionStoreMigrationTests {
             try install.installStoreCopy()
             try install.liveSettings(install.settings())
             store.reload()
-            CraCEFRuntime.settingsByProfile = [:]
+            WeftCEFRuntime.settingsByProfile = [:]
             store.reload()
             check(ExtensionStore.loadProfiles().loads(folder: install.id, inProfile: "Default"),
                   "an unavailable live snapshot is not evidence that the user uninstalled the extension")
@@ -552,7 +552,7 @@ enum ExtensionStoreMigrationTests {
             try install.installStoreCopy()
             try install.liveSettings(install.settings())
             store.reload()
-            CraCEFRuntime.settingsByProfile = [:]
+            WeftCEFRuntime.settingsByProfile = [:]
             store.reload()
             check(FileManager.default.fileExists(atPath: install.copy.appendingPathComponent("payload.txt").path),
                   "live settings going away (shutdown) is not a removal of the store install")

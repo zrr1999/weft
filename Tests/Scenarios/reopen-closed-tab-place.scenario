@@ -7,48 +7,48 @@ budget rss=1200 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 
-cra://open?url=${PAGE}?n=a
-cra://open?url=${PAGE}?n=b
-cra://open?url=${PAGE}?n=c
-cra://open?url=${PAGE}?n=d
+weft://open?url=${PAGE}?n=a
+weft://open?url=${PAGE}?n=b
+weft://open?url=${PAGE}?n=c
+weft://open?url=${PAGE}?n=d
 expect-log n=d HTTP
 wait 1
-cra://debug?todayOrder=start
+weft://debug?todayOrder=start
 expect-log today order start: \S+n=d \| \S+n=c \| \S+n=b \| \S+n=a$
 
 # ⌘W on the third tab, then ⇧⌘T: it comes back third, and in front.
-cra://debug?selectTab=n=b
+weft://debug?selectTab=n=b
 wait 1
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?todayOrder=closed
+weft://debug?todayOrder=closed
 expect-log today order closed: \S+n=d \| \S+n=c \| \S+n=a$
-cra://action/reopenClosedTab
+weft://action/reopenClosedTab
 wait 2
-cra://debug?todayOrder=reopened
+weft://debug?todayOrder=reopened
 expect-log today order reopened: \S+n=d \| \S+n=c \| \S+n=b \| \S+n=a$
-cra://debug?selectedTab=reopened
+weft://debug?selectedTab=reopened
 expect-log selected tab reopened: \S+n=b$
 
 # Three closed in turn from different places come back, newest first, each where it was.
-cra://debug?selectTab=n=c
+weft://debug?selectTab=n=c
 wait 1
-cra://action/closeTab
-cra://debug?selectTab=n=a
+weft://action/closeTab
+weft://debug?selectTab=n=a
 wait 1
-cra://action/closeTab
-cra://debug?selectTab=n=d
+weft://action/closeTab
+weft://debug?selectTab=n=d
 wait 1
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?todayOrder=three
+weft://debug?todayOrder=three
 expect-log today order three: \S+n=b$
-cra://action/reopenClosedTab
+weft://action/reopenClosedTab
 wait 1
-cra://action/reopenClosedTab
+weft://action/reopenClosedTab
 wait 1
-cra://action/reopenClosedTab
+weft://action/reopenClosedTab
 wait 2
-cra://debug?todayOrder=back
+weft://debug?todayOrder=back
 expect-log today order back: \S+n=d \| \S+n=c \| \S+n=b \| \S+n=a$
 reject-log fault:

@@ -1,7 +1,7 @@
 # Arc's "Auto archived N tabs" toast. Today tabs last seen weeks ago are archived by the launch's pass, as after a night
 # away or the restart an automatic update makes, and that left an emptier sidebar with nothing said (X, Chris Coyier,
-# 25 Nov 2026: "all my tabs are gone"). The count waits until someone is at Cra (Cra coming forward, or a key, click or
-# scroll in it) and the toast's click opens the Archive. AutoArchiveNotice (CraCore) decides the words and when;
+# 25 Nov 2026: "all my tabs are gone"). The count waits until someone is at Weft (Weft coming forward, or a key, click or
+# scroll in it) and the toast's click opens the Archive. AutoArchiveNotice (WeftCore) decides the words and when;
 # StoreTests.autoArchiveCounts what a pass counts.
 budget rss=600 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchive": "twelveHours", "autoArchiveEnabled": true}
@@ -9,16 +9,16 @@ seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-0000000000
 wait 2
 expect-log auto archive: 2 tabs, 2 waiting for the toast$
 
-# Someone brings Cra forward: one toast for both, Arc's words.
-cra://debug?appActivated=1
+# Someone brings Weft forward: one toast for both, Arc's words.
+weft://debug?appActivated=1
 expect-log auto archive toast: Auto archived 2 tabs$
-cra://debug?toastShown=up
+weft://debug?toastShown=up
 expect-log toast shown up: yes$
 
 # Its click opens the Archive, where the tabs are.
-cra://debug?clickToast=1
+weft://debug?clickToast=1
 wait 1
-cra://debug?libraryShown=clicked
+weft://debug?libraryShown=clicked
 expect-log library shown clicked: archive$
-cra://debug?checkStore=1
+weft://debug?checkStore=1
 reject-log fault:

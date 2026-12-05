@@ -1,0 +1,19 @@
+# Older Macs shared board contents directly in these addresses.
+budget rss=900 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"searchSuggestions":true}
+
+weft://open?url=${PAGE}?n=kept
+expect-log loaded 127
+weft://debug?commandBarHold=1
+weft://commandbar?query=weft-easel:old-demo
+weft://debug?commandBarAnswer=unused
+expect-log command bar answer for weft-easel:old-demo: none waiting
+weft://debug?commandBarRows=retired
+expect-log Weft command bar rows retired: open=1 mode=newTab selected=0 +completion=-
+weft://debug?externalURL=weft-easel:old-demo
+weft://debug?externalURL=easel://B0DBD037-EB71-44ED-94D5-2C9E91419A09
+weft://debug?littleFocus=retired
+expect-log little focus retired: .*windows=0
+weft://debug?browserWindows=retired
+expect-log Weft browser windows retired: kind=normal .*open=\S*n=kept

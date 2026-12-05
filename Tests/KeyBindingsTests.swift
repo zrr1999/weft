@@ -14,10 +14,11 @@ enum KeyBindingsTests {
     @MainActor
     static func main() {
         recordedShortcuts()
+        localizedCommandNames()
         let registry = KeyBindingRegistry.shared
         let builtIn = registry.actions.count
         let github = KeyAction(id: "newGitHubLiveFolder", name: "New GitHub Live Folder", section: .file, shortcuts: [], triggers: ["github"])
-        let jira = KeyAction(id: "liveFolderPlugin:cra.jira", name: "New Jira Live Folder", section: .file, shortcuts: [], triggers: ["jira"])
+        let jira = KeyAction(id: "liveFolderPlugin:weft.jira", name: "New Jira Live Folder", section: .file, shortcuts: [], triggers: ["jira"])
         registry.setPluginActions([github, jira])
         let ids = registry.actions.map(\.id)
         expect(registry.actions.count == builtIn + 2, "the plugins' commands join the list")
@@ -32,7 +33,7 @@ enum KeyBindingsTests {
         // keybindings.json written by another Mac (settings sync): the plugins' commands stay, with
         // the shortcuts that file gives them.
         let synced = Shortcut("k", [.command, .option])
-        let file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CRA_DATA_DIR"]!).appendingPathComponent("keybindings.json")
+        let file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]!).appendingPathComponent("keybindings.json")
         try! JSONEncoder().encode([jira.id: [synced]]).write(to: file)
         registry.reloadOverrides()
         expect(registry.action(github.id) != nil && registry.action(jira.id) != nil, "a synced keybindings.json keeps the plugins' commands")
@@ -52,6 +53,22 @@ enum KeyBindingsTests {
 
         print("Key bindings: \(checks) checks, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func localizedCommandNames() {
+        guard let chinese = Bundle(path: CommandLine.arguments[1] + "/zh-Hans.lproj"),
+              let english = Bundle(path: CommandLine.arguments[1] + "/en.lproj") else {
+            expect(false, "both app language resources exist")
+            return
+        }
+        let command = KeyAction(id: "viewHistory", name: "View History", section: .archive,
+                                shortcuts: [Shortcut("y", .command)], triggers: ["history"])
+        let translated = command.localized(in: chinese)
+        expect(translated.name == "查看历史记录", "the command shows its Chinese title")
+        expect(translated.englishName == command.name && translated.triggers == command.triggers, "English searches still find it")
+        expect(translated.id == command.id && translated.shortcuts == command.shortcuts, "saved bindings keep working")
+        expect(command.localized(in: english) == command, "the English command keeps its original name")
+        expect(String(localized: "Go to Tab \(7)", bundle: chinese) == "前往第 7 个标签页", "numbered commands keep their tab number")
     }
 
     // promise: #905
@@ -76,12 +93,12 @@ enum KeyBindingsTests {
         expect(registry.action("clearSiteData")?.shortcuts == [], "and goes back to none on reset")
     }
 
-    /// Who gets a shortcut's keys, Cra or the page (#374): today's split until the user picks, a pick
+    /// Who gets a shortcut's keys, Weft or the page (#374): today's split until the user picks, a pick
     /// saved on the action's chords in keybindings.json, kept through a synced reload, gone on Reset.
     @MainActor
     static func priorities(_ registry: KeyBindingRegistry, file: URL) {
-        expect(registry.priority(of: "closeTab") == .preferCra && registry.priority(of: "find") == .preferWebsites,
-               "reserved shortcuts prefer Cra, the rest websites")
+        expect(registry.priority(of: "closeTab") == .preferWeft && registry.priority(of: "find") == .preferWebsites,
+               "reserved shortcuts prefer Weft, the rest websites")
         registry.setPriority(.preferWebsites, for: "closeTab")
         expect(registry.priority(of: "closeTab") == .preferWebsites, "a pick takes")
         expect(registry.isOverridden("closeTab"), "a picked priority can be reset")
@@ -93,7 +110,7 @@ enum KeyBindingsTests {
         expect(registry.priority(of: "find") == .useBoth, "a synced keybindings.json brings its priorities")
         registry.resetShortcuts(for: "find")
         expect(registry.priority(of: "find") == .preferWebsites && !registry.isOverridden("find"), "Reset Shortcut to Default resets the priority")
-        registry.setPriority(.preferCra, for: "find")
+        registry.setPriority(.preferWeft, for: "find")
         registry.setPriority(.preferWebsites, for: "find")
         expect(!registry.isOverridden("find"), "picking the default again leaves nothing to reset")
         registry.resetOverrides()

@@ -2,7 +2,7 @@
 # Drives the real weft.app through a user journey (Tests/Scenarios/<name>.scenario) on a
 # throwaway profile, behind your other windows, then checks the same invariants for every
 # scenario: still running, no new crash report, no page crash ("Aw, Snap!") in the performance
-# recorder's report, no fault in cra.log, the sidebar sound,
+# recorder's report, no fault in weft.log, the sidebar sound,
 # main-thread stalls and memory inside the scenario's budget, helper processes back to
 # baseline after tabs close, and a clean quit. Never asserts on pixels.
 #
@@ -11,12 +11,12 @@
 #   scripts/scenario.sh web-features      the web features' scenarios (Tests/web-features.tsv), a release's gate
 #   scripts/scenario.sh snapshots         every scenario that takes a snapshot, compared strictly on a 2x screen, a release's gate
 #
-# CRA_APP (default build/weft.app) picks the build; CRA_FLAGS (FeatureFlags) is passed on, so
-# CRA_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
-# "requires screen" (they take over a Space) run only with CRA_SCENARIO_SCREEN=1, as in CI.
-# CRA_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
+# WEFT_APP (default build/weft.app) picks the build; WEFT_FLAGS (FeatureFlags) is passed on, so
+# WEFT_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
+# "requires screen" (they take over a Space) run only with WEFT_SCENARIO_SCREEN=1, as in CI.
+# WEFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
 # without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
-# does (expect-log, faults, crashes, helpers, quitting) fails everywhere. CRA_SNAPSHOTS=strict fails
+# does (expect-log, faults, crashes, helpers, quitting) fails everywhere. WEFT_SNAPSHOTS=strict fails
 # on a snapshot that differs or couldn't be compared (a 1x display) even then: the snapshots gate.
 # Logs land in build/scenarios/<name>/.
 #
@@ -24,54 +24,55 @@
 # ("budget stalls50=6   # why"). A # with text right after it belongs to the line (expect-log
 # fill #4B2323, a URL's fragment).
 #
-# Scenario lines: a cra:// command (sent through CRA_COMMAND_FILE, then `pace` seconds),
+# Scenario lines: a weft:// command (sent through WEFT_COMMAND_FILE, then `pace` seconds),
 # or one of
 #   wait <s>                    let the app work
 #   pace <s>                    pause after each command (default 0.2)
-#   repeat <n> <cra://…${i}…>   the command n times, ${i} = 1…n
+#   repeat <n> <weft://…${i}…>   the command n times, ${i} = 1…n
 #   cases <values>              run once per value with its own profile, replacing @case@ in seeds and steps
 #   budget rss=<MB> maxstall=<ms> stalls50=<n> launchstall=<ms> perfcpu=<% of a core>
 #     stalls16=<n> (dropped frames: stalls over 16 ms; no budget unless a scenario sets one)
 #     (stalls count from the first command; start-up has its own launchstall budget)
 #   helpers baseline | helpers settle [slack]
 #   renderers <max>             at most that many renderer processes (within 5 s)
-#   relaunch [<cra:// command>] cra://debug?relaunch=1 (or that command, which restarts Cra), then follow the new
+#   relaunch [<weft:// command>] weft://debug?relaunch=1 (or that command, which restarts Weft), then follow the new
 #                               process
-#   expect-log <regex>          a line Cra logged (cra.log, the engine's chromium.log or stdout), ${WS}'s "ws open" /
+#   expect-log <regex>          a line Weft logged (weft.log, the engine's chromium.log or stdout), ${WS}'s "ws open" /
 #                               "ws closed", or a request the fixture server answered ("GET /page.html?n=1 HTTP/1.1")
 #   reject-log <regex>          no such line logged so far
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
-#                               Tests/Snapshots/<name>.png (CRA_SNAPSHOT_RECORD=1 records it)
+#                               Tests/Snapshots/<name>.png (WEFT_SNAPSHOT_RECORD=1 records it)
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
 #   seed <file> <json>          that data-folder file before launch (a seeded settings.json
 #                               replaces the default one)
-#   env <NAME=value>            passed to Cra
-#   arg <--switch=value>        on Cra's command line, for Chromium (the first launch only: a
+#   env <NAME=value>            passed to Weft
+#   arg <--switch=value>        on Weft's command line, for Chromium (the first launch only: a
 #                               relaunch drops it)
 #   extension <folder>          copied into the data folder's Extensions/ before launch, as an
 #                               import leaves an extension
 #   profile <folder>            its contents copied into the data folder before launch: files an
-#                               older Cra left (Tests/Fixtures/CEFProfile, Cra on CEF's cookies)
-#   hold-fds                    Cra starts with descriptors 3 and 4 already open (/dev/null), as a launcher that leaks
+#                               older Weft left (Tests/Fixtures/CEFProfile, Weft on CEF's cookies)
+#   recent-arc-history          date the synthetic Arc visits relative to launch for Chromium’s rolling history window
+#   hold-fds                    Weft starts with descriptors 3 and 4 already open (/dev/null), as a launcher that leaks
 #                               them, or macOS's own files opened before Chromium starts, leave them: where Chrome's
 #                               --remote-debugging-pipe has to go (#752)
 #   home                        a throwaway home folder, so downloads stay out of ~/Downloads
 #                               ${DOWNLOADS}/<folder> in a seeded download location creates a folder inside it
 #   expect-download-size <name> <bytes>  wait for the completed file in that throwaway Downloads folder
 #   rename-download <old> <new>  rename a file in that folder outside the running browser
-#   data-symlink                Cra's data folder given as a symbolic link to it (a folder moved to another disk, #906)
+#   data-symlink                Weft's data folder given as a symbolic link to it (a folder moved to another disk, #906)
 #   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
 #                               before launch, as macOS leaves one (needs home)
 #   cover                       another app's window over the browser window, right above it in the window order
-#                               (scripts/cover-window/cover.m); ${COVER} is its pid, for cra://debug?yieldTo=${COVER}
-#   cover at <x,y,w,h>          the same app, its window at that frame (as cra://debug?littleFrame=) instead, clear of
+#                               (scripts/cover-window/cover.m); ${COVER} is its pid, for weft://debug?yieldTo=${COVER}
+#   cover at <x,y,w,h>          the same app, its window at that frame (as weft://debug?littleFrame=) instead, clear of
 #                               the browser window: Slack beside it, the app the user was in over it (bystander) (#659)
-#   cover link                  that app, once in front, brings Cra forward, as for a link clicked in it (#607)
+#   cover link                  that app, once in front, brings Weft forward, as for a link clicked in it (#607)
 #   bystander                   a second app's window over the browser window, as `cover`, that nothing brings forward:
 #                               the app in use on the browser window's display while a link comes from Slack (#659)
 #   click little-close          a real click (through the window server, scripts/hid-click/click.m) on the newest
 #                               Little Window's close button, only if that window is in front there; needs a screen
-#                               (requires screen), as Cra comes forward for it as for a mouse (#659)
+#                               (requires screen), as Weft comes forward for it as for a mouse (#659)
 #   click toolbar-empty double  a real double click the same way on the focused page's toolbar where no button is (#685)
 #   click page-top double       the same 5 pt into the focused page's top (#685)
 #   click sidebar-empty         a real click the same way on the docked sidebar's empty space, under its rows (#722)
@@ -79,9 +80,9 @@
 #                               the pointer only moves there, as a hand rests it on the row (#743)
 #   click bar-delete <text>     a real click the same way on the ✕ of the open command bar's row whose address holds
 #                               <text>, after selecting that row (#779)
-#   bare-helper <suffix>        runs the engine's "Cra Helper (<suffix>)" with no arguments, as macOS launches the
+#   bare-helper <suffix>        runs the engine's "Weft Helper (<suffix>)" with no arguments, as macOS launches the
 #                               Alerts helper for a notification click after it quit; fails unless it exits 0 in 10 s
-#   replace-app [chrome]        weft.app replaced while Cra runs, as `brew upgrade --greedy` does: a scenario with this
+#   replace-app [chrome]        weft.app replaced while Weft runs, as `brew upgrade --greedy` does: a scenario with this
 #                               line runs its own copy of the app (an APFS clone in its output folder), which goes,
 #                               and a copy of it one version on takes its place; with `chrome`, that copy's engine
 #                               is on another Chrome too (Versions/<chrome> moved), so new pages can't start (the
@@ -112,14 +113,15 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-APP="${CRA_APP:-$ROOT/build/weft.app}"
+source "$ROOT/scripts/engine-framework.sh"
+APP="${WEFT_APP:-$ROOT/build/weft.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
 SIDE_PANEL_EXTENSION_ID="$(cat "$FIXTURES/SidePanelExtension/ID")"
 SIDE_PANEL_TABS_EXTENSION_ID="$(cat "$FIXTURES/SidePanelTabsExtension/ID")"
 DOWNLOAD_EXTENSION_ID="$(cat "$FIXTURES/DownloadExtension/ID")"
 WEB_STORE_COPY_ID="$(cat "$FIXTURES/WebStoreCopy/ID")"
-# A Chrome Web Store extension's folder copy, as Cra imports one (#660).
+# A Chrome Web Store extension's folder copy, as Weft imports one (#660).
 STORE_COPY_EXTENSION_ID="$(cat "$FIXTURES/StoreCopyExtension/ID")"
 TABS_CREATE_EXTENSION_ID="$(cat "$FIXTURES/TabsCreateExtension/ID")"
 TABS_QUERY_EXTENSION_ID="$(cat "$FIXTURES/TabsQueryExtension/ID")"
@@ -128,11 +130,11 @@ POPUP_CONTEXT_EXTENSION_ID="$(cat "$FIXTURES/PopupContextExtension/ID")"
 COMMANDS_EXTENSION_ID="$(cat "$FIXTURES/CommandsExtension/ID")"
 
 if [ "${1:-}" = "all" ]; then
-  # CRA_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list: one job
+  # WEFT_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list: one job
   # ran out of Nightly's hour after 118 of 321, and the rest never ran.
-  shard="${CRA_SCENARIO_SHARD:-1/1}"
+  shard="${WEFT_SCENARIO_SHARD:-1/1}"
   k="${shard%/*}"; n="${shard#*/}"
-  [[ "$k" =~ ^[0-9]+$ && "$n" =~ ^[0-9]+$ && "$k" -ge 1 && "$k" -le "$n" ]] || { echo "CRA_SCENARIO_SHARD is k/n, 1 <= k <= n: $shard" >&2; exit 2; }
+  [[ "$k" =~ ^[0-9]+$ && "$n" =~ ^[0-9]+$ && "$k" -ge 1 && "$k" -le "$n" ]] || { echo "WEFT_SCENARIO_SHARD is k/n, 1 <= k <= n: $shard" >&2; exit 2; }
   failed=()
   i=0
   for f in Tests/Scenarios/*.scenario; do
@@ -146,20 +148,20 @@ if [ "${1:-}" = "all" ]; then
 fi
 
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
-# a release's build. Those that run without the screen go CRA_LANES at a time (default 3), the screen ones one by
-# one after them (CRA_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
+# a release's build. Those that run without the screen go WEFT_LANES at a time (default 3), the screen ones one by
+# one after them (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
 if [ "${1:-}" = "web-features" ]; then
   names=$(python3 -I scripts/web-features.py --scenarios) || exit 2
   mkdir -p build/scenarios
   REPORT=build/scenarios/web-features.txt
-  RESULTS="$(mktemp /tmp/cra-web-features.XXXXXX)"
+  RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
   quiet=() screen=()
   for n in $names; do
     if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then screen+=("$n"); else quiet+=("$n"); fi
   done
   run_one() { "$1" "$2" > "build/scenarios/$2.out" 2>&1; echo "$2 $?" >> "$3"; }
   export -f run_one
-  printf '%s\n' ${quiet[@]+"${quiet[@]}"} | xargs -P "${CRA_LANES:-3}" -I{} bash -c 'run_one "$0" "$1" "$2"' "$0" {} "$RESULTS"
+  printf '%s\n' ${quiet[@]+"${quiet[@]}"} | xargs -P "${WEFT_LANES:-3}" -I{} bash -c 'run_one "$0" "$1" "$2"' "$0" {} "$RESULTS"
   for n in ${screen[@]+"${screen[@]}"}; do run_one "$0" "$n" "$RESULTS"; done
   failed=() skipped=() passed=()
   while read -r n code; do
@@ -168,10 +170,10 @@ if [ "${1:-}" = "web-features" ]; then
     else passed+=("$n"); fi
   done < "$RESULTS"
   rm -f "$RESULTS"
-  APP_FOR_REPORT="${CRA_APP:-$ROOT/build/weft.app}"
+  APP_FOR_REPORT="${WEFT_APP:-$ROOT/build/weft.app}"
   {
     echo "web features on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
-         "($(cat "$APP_FOR_REPORT/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources/Info.plist" 2>/dev/null | plutil -extract CFBundleShortVersionString raw - 2>/dev/null || echo 'engine ?'), $(uname -m))"
+         "($(plutil -extract CFBundleShortVersionString raw "$APP_FOR_REPORT/Contents/Frameworks/$(engine_framework "$APP_FOR_REPORT/Contents/Frameworks").framework/Resources/Info.plist" 2>/dev/null || echo 'engine ?'), $(uname -m))"
     echo "passed ${#passed[@]}, skipped ${#skipped[@]} (they take the screen), failed ${#failed[@]}"
     [ ${#failed[@]} -eq 0 ] || echo "failed: ${failed[*]}"
     [ ${#skipped[@]} -eq 0 ] || echo "skipped: ${skipped[*]}"
@@ -184,9 +186,9 @@ if [ "${1:-}" = "web-features" ]; then
 fi
 
 # snapshots: every scenario with a snapshot line, one at a time (some serve their pages on a fixed port), with
-# CRA_SNAPSHOTS=strict and CRA_BUDGETS=report: a snapshot that differs from Tests/Snapshots, or couldn't be compared,
-# fails; budgets are only noted. References are 2x, so the copies open on a 2x display: CRA_TEST_SCREEN when it
-# names one, else the first one connected, else the virtual 2x "Cra Test Display" (scripts/virtual-display.sh), taken
+# WEFT_SNAPSHOTS=strict and WEFT_BUDGETS=report: a snapshot that differs from Tests/Snapshots, or couldn't be compared,
+# fails; budgets are only noted. References are 2x, so the copies open on a 2x display: WEFT_TEST_SCREEN when it
+# names one, else the first one connected, else the virtual 2x "Weft Test Display" (scripts/virtual-display.sh), taken
 # away afterwards. What scripts/release.sh runs after the web features: component-snapshots broke on main when
 # PR #678 gave the Arc fixture its icons (22 Nov 2026), and nothing ran it. build/scenarios/snapshots.txt says how it went.
 if [ "${1:-}" = "snapshots" ]; then
@@ -195,17 +197,17 @@ if [ "${1:-}" = "snapshots" ]; then
   xcrun swiftc -O scripts/retina-screen.swift -o build/scenarios/retina-screen 2>/dev/null || { echo "snapshots: can't build scripts/retina-screen.swift"; exit 2; }
   screens="$(build/scenarios/retina-screen)"
   VDISPLAY=""
-  if [ -n "${CRA_TEST_SCREEN:-}" ] && grep -qiF -- "$CRA_TEST_SCREEN" <<< "$screens"; then SCREEN="$CRA_TEST_SCREEN"
+  if [ -n "${WEFT_TEST_SCREEN:-}" ] && grep -qiF -- "$WEFT_TEST_SCREEN" <<< "$screens"; then SCREEN="$WEFT_TEST_SCREEN"
   elif [ -n "$screens" ]; then SCREEN="$(head -1 <<< "$screens")"
   else
     scripts/virtual-display.sh >/dev/null || { echo "snapshots: no 2x display, and macOS wouldn't make the virtual one"; exit 2; }
-    VDISPLAY="$(cat build/vdisplay.pid)"; SCREEN="Cra Test Display"
+    VDISPLAY="$(cat build/vdisplay.pid)"; SCREEN="Weft Test Display"
     trap 'kill "$VDISPLAY" 2>/dev/null' EXIT
   fi
   # A failure runs once more: sidebar-parity's dark tiles drew a pixel apart once in about ten runs (22 Nov 2026),
   # where a real change (a fixture's new icons) fails every time. One that passed only the second time is listed.
   failed=() passed=() flaky=()
-  one() { CRA_TEST_SCREEN="$SCREEN" CRA_SNAPSHOTS=strict CRA_BUDGETS=report "$0" "$1" > "build/scenarios/$1.out" 2>&1; }
+  one() { WEFT_TEST_SCREEN="$SCREEN" WEFT_SNAPSHOTS=strict WEFT_BUDGETS=report "$0" "$1" > "build/scenarios/$1.out" 2>&1; }
   for f in $(grep -l '^snapshot ' Tests/Scenarios/*.scenario); do
     n="$(basename "$f" .scenario)"
     if one "$n"; then passed+=("$n")
@@ -214,7 +216,7 @@ if [ "${1:-}" = "snapshots" ]; then
       if one "$n"; then passed+=("$n"); flaky+=("$n"); else failed+=("$n"); fi
     fi
   done
-  APP_FOR_REPORT="${CRA_APP:-$ROOT/build/weft.app}"
+  APP_FOR_REPORT="${WEFT_APP:-$ROOT/build/weft.app}"
   {
     echo "snapshots on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
          "($(uname -m), on \"$SCREEN\"$([ -n "$VDISPLAY" ] && echo ', virtual'))"
@@ -247,14 +249,14 @@ if [ -n "$case_values" ]; then
   [[ "$#" -eq 2 && "$2" =~ ^[a-zA-Z0-9_-]+$ && " $case_values " == *" $2 "* ]] || { echo "Unknown case for $NAME: $2" >&2; exit 2; }
   NAME="$NAME-$2"
 fi
-# The app's executable: Cra, or CraEngine for a build on Chrome's own framework (CRA_ENGINE=chromium).
-EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Cra)"
-[ -x "$EXE" ] || { echo "No Cra at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
-if grep -q '^requires screen' "$FILE" && [ "${CRA_SCENARIO_SCREEN:-}" != "1" ]; then
-  echo "$NAME: skipped (takes over the screen; CRA_SCENARIO_SCREEN=1 runs it)"; exit 0
+# The app's executable: Weft, or WeftEngine for a build on Chrome's own framework (WEFT_ENGINE=chromium).
+EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Weft)"
+[ -x "$EXE" ] || { echo "No Weft at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
+if grep -q '^requires screen' "$FILE" && [ "${WEFT_SCENARIO_SCREEN:-}" != "1" ]; then
+  echo "$NAME: skipped (takes over the screen; WEFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
-OUT="$ROOT/build/scenarios/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"
+OUT="$ROOT/build/scenarios/$NAME${WEFT_FLAGS:+-${WEFT_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
 if [ -n "$case_values" ]; then
   sed -e '/^cases /d' -e "s/@case@/$2/g" "$FILE" > "$OUT/input.scenario" || exit 2
@@ -267,15 +269,15 @@ if grep -q '^replace-app' "$FILE"; then
 fi
 # The physical path: /tmp is a link to /private/tmp, and CEF takes a profile's folder for one
 # outside root_cache_path through it (in-memory storage instead), so spaces on a profile need it.
-# CRA_SCENARIO_DATA keeps the data folder for the next scenario (scripts/engine-migration.sh).
-if [ -n "${CRA_SCENARIO_DATA:-}" ]; then
-  mkdir -p "$CRA_SCENARIO_DATA" && DATA="$(cd "$CRA_SCENARIO_DATA" && pwd -P)"
+# WEFT_SCENARIO_DATA keeps the data folder for the next scenario (scripts/engine-migration.sh).
+if [ -n "${WEFT_SCENARIO_DATA:-}" ]; then
+  mkdir -p "$WEFT_SCENARIO_DATA" && DATA="$(cd "$WEFT_SCENARIO_DATA" && pwd -P)"
 else
-  DATA="$(cd "$(mktemp -d /tmp/cra-scenario.XXXXXX)" && pwd -P)"
+  DATA="$(cd "$(mktemp -d /tmp/weft-scenario.XXXXXX)" && pwd -P)"
 fi
 CMD="$OUT/commands"
 HITCH="$OUT/hitch.log"
-LOG="$DATA/cra.log"
+LOG="$DATA/weft.log"
 : > "$CMD"
 STARTED="$OUT/started"
 touch "$STARTED"
@@ -287,7 +289,7 @@ if grep -q '^home$' "$FILE"; then
   mkdir -p "$DATA/home/Downloads"
   app_env+=(CFFIXED_USER_HOME="$DATA/home")
 fi
-# data-symlink: Cra is given a symbolic link to its data folder, as when the folder was moved to another disk and a
+# data-symlink: Weft is given a symbolic link to its data folder, as when the folder was moved to another disk and a
 # link left in its place (#906).
 APP_DATA="$DATA"
 if grep -q '^data-symlink$' "$FILE"; then
@@ -334,9 +336,9 @@ LOG_OFFSET=0
 PROBLEMS=()
 problem() { PROBLEMS+=("$1"); echo "  ✗ $1"; }
 NOTES=()
-# A budget or a snapshot: a failure, or only a note under CRA_BUDGETS=report.
+# A budget or a snapshot: a failure, or only a note under WEFT_BUDGETS=report.
 budget_problem() {
-  if [ "${CRA_BUDGETS:-}" = "report" ]; then NOTES+=("$1"); echo "  ⚠ $1"; else problem "$1"; fi
+  if [ "${WEFT_BUDGETS:-}" = "report" ]; then NOTES+=("$1"); echo "  ⚠ $1"; else problem "$1"; fi
 }
 
 # The fixture pages over http on a free port: a real host, no network.
@@ -359,7 +361,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             sent = self.headers.get("Authorization", "")
             if not sent.startswith("Basic "):
                 self.send_response(401)
-                self.send_header("WWW-Authenticate", "Basic realm=\"Cra fixture\"")
+                self.send_header("WWW-Authenticate", "Basic realm=\"Weft fixture\"")
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
                 self.wfile.write(b"<title>needs sign-in</title>401")
@@ -384,7 +386,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             time.sleep(float(m.group(1)))
             self.path = self.path.split("?", 1)[0]
         super().do_GET()
-    # Settings ▸ Privacy sharing posts here under CRA_SHARING_ENDPOINT=${ORIGIN}.
+    # Settings ▸ Privacy sharing posts here under WEFT_SHARING_ENDPOINT=${ORIGIN}.
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         kind = self.headers.get("Content-Type")
@@ -414,7 +416,7 @@ disown "$SERVER"  # killed at the end without a "Terminated" line
 for _ in $(seq 1 300); do PORT=$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$OUT/server.log" | head -1); [ -n "$PORT" ] && break; sleep 0.1; done
 PAGE="http://127.0.0.1:${PORT:?http server did not start}/page.html"
 ORIGIN="http://127.0.0.1:$PORT"
-# The same server under another host, which the run lists as a DRM service (CRA_WEBKIT_HOSTS):
+# The same server under another host, which the run lists as a DRM service (WEFT_WEBKIT_HOSTS):
 # its pages open in WebKit, the way Spotify and Netflix do (ProtectedMediaSites).
 WEBKIT="http://localhost:${PORT}"
 # A music host recognized by MusicNotes, mapped to this Mac by the scenario:
@@ -505,18 +507,34 @@ for _ in $(seq 1 50); do WS_PORT=$(head -1 "$OUT/ws.log"); [ -n "$WS_PORT" ] && 
 WS="ws://127.0.0.1:${WS_PORT:?WebSocket server did not start}"
 expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\}/$ORIGIN}"; s="${s//\$\{PAGE\}/$PAGE}"; s="${s//\$\{WEBKIT\}/$WEBKIT}"; s="${s//\$\{MUSIC\}/$MUSIC}"; s="${s//\$\{LOCALNET\}/$LOCALNET}"; s="${s//\$\{STALL\}/$STALL}"; s="${s//\$\{TRICKLE\}/$TRICKLE}"; s="${s//\$\{WS\}/$WS}"; s="${s//\$\{COVER\}/${COVER:-}}"; s="${s//\$\{EXTENSION_ID\}/$EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_EXTENSION_ID\}/$SIDE_PANEL_EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_TABS_EXTENSION_ID\}/$SIDE_PANEL_TABS_EXTENSION_ID}"; s="${s//\$\{DOWNLOAD_EXTENSION_ID\}/$DOWNLOAD_EXTENSION_ID}"; s="${s//\$\{WEB_STORE_COPY_ID\}/$WEB_STORE_COPY_ID}"; s="${s//\$\{STORE_COPY_EXTENSION_ID\}/$STORE_COPY_EXTENSION_ID}"; s="${s//\$\{TABS_CREATE_EXTENSION_ID\}/$TABS_CREATE_EXTENSION_ID}"; s="${s//\$\{TABS_QUERY_EXTENSION_ID\}/$TABS_QUERY_EXTENSION_ID}"; s="${s//\$\{CAPTURE_EXTENSION_ID\}/$CAPTURE_EXTENSION_ID}"; s="${s//\$\{POPUP_CONTEXT_EXTENSION_ID\}/$POPUP_CONTEXT_EXTENSION_ID}"; s="${s//\$\{COMMANDS_EXTENSION_ID\}/$COMMANDS_EXTENSION_ID}"; printf '%s' "$s"; }
 # AppKit asks "reopen windows?" after a test copy was killed, and that modal blocks every command;
-# Cra restores its own windows from windows.json, so AppKit's restoration is off.
+# Weft restores its own windows from windows.json, so AppKit's restoration is off.
 app_args=(-ApplePersistenceIgnoreState YES)
+# Existing scenarios assert English menu titles and snapshots on any host.
+if ! grep -qx 'arg -AppleLanguages' "$FILE"; then app_args+=(-AppleLanguages '(en)'); fi
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
 for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
-# hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
+ARC_FIXTURE="$FIXTURES/Arc"
+if grep -qx 'recent-arc-history' "$FILE"; then
+  ARC_FIXTURE="$DATA/dated-arc"
+  python3 - "$FIXTURES/Arc" "$ARC_FIXTURE" <<'PYTHON'
+import pathlib, shutil, sqlite3, sys, time
+shutil.copytree(sys.argv[1], sys.argv[2], dirs_exist_ok=True)
+history = pathlib.Path(sys.argv[2]) / "User Data" / "Default" / "History"
+with sqlite3.connect(history) as db:
+    latest, = db.execute("SELECT MAX(visit_time) FROM visits").fetchone()
+    shift = (int(time.time()) + 11644473600 - 60) * 1000000 - latest
+    db.execute("UPDATE visits SET visit_time = visit_time + ?", (shift,))
+    db.execute("UPDATE urls SET last_visit_time = last_visit_time + ?", (shift,))
+PYTHON
+fi
+# hold-fds: this shell holds 3 and 4 open while it starts Weft, so Weft inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
-CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
-  CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
+WEFT_DATA_DIR="$APP_DATA" WEFT_COMMAND_FILE="$CMD" WEFT_HITCH_LOG="$HITCH" WEFT_TEST_BACKGROUND=1 WEFT_WEBKIT_HOSTS=localhost \
+  WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
 grep -q '^hold-fds' "$FILE" && exec 3<&- 4<&-
@@ -527,12 +545,12 @@ cleanup() {
   [ -n "${COVER:-}" ] && kill "$COVER" 2>/dev/null
   [ -n "${BYSTANDER:-}" ] && kill "$BYSTANDER" 2>/dev/null
   kill "$SERVER" "$STALLER" "$TRICKLER" "$WS_SERVER" 2>/dev/null
-  cp "$DATA"/cra*.log "$OUT/" 2>/dev/null
-  [ -n "${CRA_SCENARIO_DATA:-}" ] || rm -rf "$DATA"
+  cp "$DATA"/weft*.log "$OUT/" 2>/dev/null
+  [ -n "${WEFT_SCENARIO_DATA:-}" ] || rm -rf "$DATA"
 }
 trap cleanup EXIT
 
-# Faults since the last count; a relaunch that rotated cra.log starts the count over.
+# Faults since the last count; a relaunch that rotated weft.log starts the count over.
 count_faults() {
   [ -f "$LOG" ] || return
   local lines; lines=$(wc -l < "$LOG" | tr -d ' ')
@@ -543,7 +561,7 @@ count_faults() {
 }
 send() { printf '%s\n' "$1" >> "$CMD"; }
 helpers() { pgrep -P "$PID" 2>/dev/null | wc -l | tr -d ' '; }
-# Cra's renderer processes, as Chrome names them on their command lines.
+# Weft's renderer processes, as Chrome names them on their command lines.
 renderers() {
   local n=0 c
   for c in $(pgrep -P "$PID" 2>/dev/null); do ps -ww -o command= -p "$c" | grep -q -- '--type=renderer' && n=$((n + 1)); done
@@ -551,12 +569,12 @@ renderers() {
 }
 alive() { kill -0 "$PID" 2>/dev/null; }
 
-# Ready once Cra reads the command file (it empties the file when it starts reading).
+# Ready once Weft reads the command file (it empties the file when it starts reading).
 ready() {
-  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/cra*.log 2>/dev/null && return 0; sleep 0.2; done
+  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/weft*.log 2>/dev/null && return 0; sleep 0.2; done
   return 1
 }
-ready "$PID" || problem "Cra did not start reading commands in 30 s"
+ready "$PID" || problem "Weft did not start reading commands in 30 s"
 sleep 2
 
 PACE=0.2
@@ -572,10 +590,10 @@ while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(scenario_line "$raw")" || continue
   line="$(expand "$line")"
   [ -z "$line" ] && continue
-  alive || { problem "Cra exited during: $line"; break; }
+  alive || { problem "Weft exited during: $line"; break; }
   set -f; set -- $line; set +f
   case "$1" in
-    cra://*) send "$line"; sleep "$PACE" ;;
+    weft://*) send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
     repeat)
@@ -600,18 +618,18 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "$now" -le "$2" ] || problem "renderer processes: $now, at most $2" ;;
     relaunch)
       count_faults
-      # The next Cra starts its hitch log afresh: keep this one's.
+      # The next Weft starts its hitch log afresh: keep this one's.
       { cat "$HITCH" 2>/dev/null; echo "0 relaunch"; } >> "$OUT/hitch.earlier"
-      old="$PID"; send "${2:-cra://debug?relaunch=1}"
+      old="$PID"; send "${2:-weft://debug?relaunch=1}"
       PID=""
       for _ in $(seq 1 200); do
-        p=$(grep -ho 'starts, pid [0-9]*' "$DATA"/cra*.log 2>/dev/null | awk '{print $3}' | grep -vx "$old" | grep -vxF "$(printf '%s\n' "${PIDS[@]}")" | tail -1)
+        p=$(grep -ho 'starts, pid [0-9]*' "$DATA"/weft*.log 2>/dev/null | awk '{print $3}' | grep -vx "$old" | grep -vxF "$(printf '%s\n' "${PIDS[@]}")" | tail -1)
         [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { PID="$p"; break; }
         sleep 0.2
       done
-      [ -n "$PID" ] || { problem "no new Cra after relaunch"; PID="$old"; break; }
+      [ -n "$PID" ] || { problem "no new Weft after relaunch"; PID="$old"; break; }
       PIDS+=("$PID"); echo "  relaunched: pid $PID"
-      ready "$PID" || problem "the relaunched Cra did not read commands in 30 s"
+      ready "$PID" || problem "the relaunched Weft did not read commands in 30 s"
       sleep 2 ;;
     rename-download)
       if [[ "$2" == */* || "$3" == */* || ! -f "$DATA/home/Downloads/$2" || -e "$DATA/home/Downloads/$3" ]]; then
@@ -631,30 +649,30 @@ while IFS= read -r raw || [ -n "$raw" ]; do
     expect-log)
       shift; re="$*"; found=""
       # chromium.log has the engine's own LOG lines (bridge hooks and patches; the app's go to stdout.log).
-      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/cra*.log "$DATA/chromium.log" "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
+      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/weft*.log "$DATA/chromium.log" "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
       [ -n "$found" ] || problem "no log line matching: $re" ;;
     reject-log)
       shift; re="$*"
-      ! grep -Eq "$re" "$DATA"/cra*.log "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null || problem "a log line matching: $re" ;;
+      ! grep -Eq "$re" "$DATA"/weft*.log "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null || problem "a log line matching: $re" ;;
     snapshot)
       shot="$OUT/snapshots/$3.png"; ref="$ROOT/Tests/Snapshots/$3.png"
       # A name shot twice (before and after a relaunch) must not find the first file and stop waiting.
       shot1x="$OUT/snapshots/$3.1x.png"
-      mkdir -p "$OUT/snapshots"; rm -f "$shot" "$shot1x"; send "cra://debug?snapshot=$2&out=$shot"
+      mkdir -p "$OUT/snapshots"; rm -f "$shot" "$shot1x"; send "weft://debug?snapshot=$2&out=$shot"
       for _ in $(seq 1 25); do [ -s "$shot" ] || [ -s "$shot1x" ] && break; sleep 0.2; done
-      # References are 2x. On a 1x display (an external monitor, CRA_TEST_SCREEN) text and images
+      # References are 2x. On a 1x display (an external monitor, WEFT_TEST_SCREEN) text and images
       # are only scaled up, so every one would differ; say that instead, and never record it.
       if [ -s "$shot1x" ]; then
-        if [ "${CRA_SNAPSHOT_RECORD:-}" = "1" ]; then problem "snapshot $3: the window is on a 1x display; record on a Retina one"
-        elif [ "${CRA_SNAPSHOTS:-}" = "strict" ]; then problem "snapshot $3: not compared, the window is on a 1x display (references are 2x; use a Retina screen)"
+        if [ "${WEFT_SNAPSHOT_RECORD:-}" = "1" ]; then problem "snapshot $3: the window is on a 1x display; record on a Retina one"
+        elif [ "${WEFT_SNAPSHOTS:-}" = "strict" ]; then problem "snapshot $3: not compared, the window is on a 1x display (references are 2x; use a Retina screen)"
         else budget_problem "snapshot $3: not compared, the window is on a 1x display (references are 2x; use a Retina screen)"; fi
       elif [ ! -s "$shot" ]; then problem "no snapshot of $2"
-      elif [ "${CRA_SNAPSHOT_RECORD:-}" = "1" ]; then mkdir -p "$ROOT/Tests/Snapshots"; cp "$shot" "$ref"; echo "  recorded $3"
-      elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (CRA_SNAPSHOT_RECORD=1 records one)"
+      elif [ "${WEFT_SNAPSHOT_RECORD:-}" = "1" ]; then mkdir -p "$ROOT/Tests/Snapshots"; cp "$shot" "$ref"; echo "  recorded $3"
+      elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (WEFT_SNAPSHOT_RECORD=1 records one)"
       else
         [ -x "$OUT/compare-png" ] || xcrun swiftc -O "$ROOT/scripts/compare-png.swift" -o "$OUT/compare-png" 2>"$OUT/compare-png.log"
         if ! verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1); then
-          if [ "${CRA_SNAPSHOTS:-}" = "strict" ]; then problem "snapshot $3: $verdict"; else budget_problem "snapshot $3: $verdict"; fi
+          if [ "${WEFT_SNAPSHOTS:-}" = "strict" ]; then problem "snapshot $3: $verdict"; else budget_problem "snapshot $3: $verdict"; fi
         fi
       fi ;;
     cover)
@@ -693,12 +711,12 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "${2:-}" = row ] && [ "${4:-}" = "move" ] && count=0
       [ -x "$OUT/click" ] || clang -fobjc-arc -framework AppKit "$ROOT/scripts/hid-click/click.m" -o "$OUT/click" 2>"$OUT/click-build.log"
       [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }
-      seen=$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "$mark")
-      send "cra://debug?$ask"
+      seen=$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")
+      send "weft://debug?$ask"
       xy=""
       for _ in $(seq 1 50); do
-        [ "$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "$mark")" -gt "$seen" ] && \
-          { xy=$(cat "$DATA"/cra*.log | grep "$mark" | tail -1 | sed "s/.*$mark //"); break; }
+        [ "$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")" -gt "$seen" ] && \
+          { xy=$(cat "$DATA"/weft*.log | grep "$mark" | tail -1 | sed "s/.*$mark //"); break; }
         sleep 0.2
       done
       case "$xy" in
@@ -706,8 +724,9 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         *) problem "click $2: nowhere to click (${xy:-no answer})" ;;
       esac ;;
     bare-helper)
-      helper="Cra Helper (${line#bare-helper })"
-      exe="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Helpers/$helper.app/Contents/MacOS/$helper"
+      framework=$(engine_framework "$APP/Contents/Frameworks")
+      helper="${framework% Framework} Helper (${line#bare-helper })"
+      exe="$APP/Contents/Frameworks/$framework.framework/Versions/Current/Helpers/$helper.app/Contents/MacOS/$helper"
       if [ ! -x "$exe" ]; then problem "no $helper in the engine"
       else
         "$exe" >"$OUT/bare-helper.log" 2>&1 & hp=$!
@@ -731,30 +750,31 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       codesign --force -s - --preserve-metadata=entitlements,flags "$next" >"$OUT/replace-app.log" 2>&1 ||
         problem "replace-app: codesign failed: $(tail -1 "$OUT/replace-app.log")"
       if [ "${2:-}" = chrome ]; then
-        versions="$next/Contents/Frameworks/Cra Framework.framework/Versions"
+        framework=$(engine_framework "$next/Contents/Frameworks")
+        versions="$next/Contents/Frameworks/$framework.framework/Versions"
         mv "$versions/$(readlink "$versions/Current")" "$versions/999.0.0.0" && ln -sfn 999.0.0.0 "$versions/Current"
       fi
       rm -rf "$APP" && mv "$next" "$APP"
       echo "  weft.app replaced by $version${2:+ on another Chrome}" ;;
-    fresh|requires|port|seed|env|arg|extension|profile|home|data-symlink|crash-report|hold-fds|ends-a-page) ;;
+    fresh|requires|port|seed|env|arg|extension|profile|home|recent-arc-history|data-symlink|crash-report|hold-fds|ends-a-page) ;;
     *) problem "unknown scenario line: $line" ;;
   esac
 done < "$FILE"
 
 # Invariants.
-# A data file Cra can't read is set aside and Cra starts fresh, so a seed that doesn't decode runs the scenario on
+# A data file Weft can't read is set aside and Weft starts fresh, so a seed that doesn't decode runs the scenario on
 # a setup it never meant (#621's other-profile scenarios ran on Default only until 25 Nov 2026).
-if grep -q "unreadable, set aside as \.corrupt" "$DATA"/cra*.log "$OUT/stdout.log" 2>/dev/null; then
-  problem "a data file didn't load: $(grep -ho '[A-Za-z.-]* unreadable, set aside' "$DATA"/cra*.log "$OUT/stdout.log" 2>/dev/null | head -1)"
+if grep -q "unreadable, set aside as \.corrupt" "$DATA"/weft*.log "$OUT/stdout.log" 2>/dev/null; then
+  problem "a data file didn't load: $(grep -ho '[A-Za-z.-]* unreadable, set aside' "$DATA"/weft*.log "$OUT/stdout.log" 2>/dev/null | head -1)"
 fi
 if alive; then
-  send "cra://debug?checkStore=1"; sleep 1
+  send "weft://debug?checkStore=1"; sleep 1
   rss=$(ps -o rss= -p "$PID" | tr -d ' ')
   total=$(( rss + $(ps -o rss= -p "$(pgrep -P "$PID" | paste -sd, -)" 2>/dev/null | awk '{s+=$1} END {print s+0}') ))
-  echo "  memory: Cra $((rss / 1024)) MB, with helpers $((total / 1024)) MB (budget $RSS_BUDGET MB for Cra)"
-  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || budget_problem "Cra uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
+  echo "  memory: Weft $((rss / 1024)) MB, with helpers $((total / 1024)) MB (budget $RSS_BUDGET MB for Weft)"
+  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || budget_problem "Weft uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
 else
-  problem "Cra is not running at the end"
+  problem "Weft is not running at the end"
 fi
 # Start-up, then what counts from the first command (scenario-stalls.sh).
 read -r launch maxstall over50 over16 < <(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | scenario_stalls || echo "0 0 0 0")
@@ -769,7 +789,7 @@ fi
 
 # The performance recorder (#91): what it costs, and whether it saw the stalls HitchMonitor saw.
 if alive; then
-  send "cra://debug?perfReport=$OUT/perf.json"
+  send "weft://debug?perfReport=$OUT/perf.json"
   for _ in $(seq 1 25); do [ -s "$OUT/perf.json" ] && break; sleep 0.2; done
   hitch250=$(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | awk '$2 == "stall" && $3 >= 250 { n++ } END { print n + 0 }')
   if [ ! -s "$OUT/perf.json" ]; then problem "no perf.json from the performance recorder"
@@ -786,7 +806,7 @@ print(f"perf: recording costs {cpu:.3f} % of a core (budget {budget}); stalls �
 if cpu > budget: print(f"PROBLEM the performance recorder costs {cpu:.3f} % of a core, budget {budget} %")
 # This run's HitchMonitor log starts after the launch the recorder also saw; a few either way is timing.
 if abs(seen - hitch) > max(2, hitch // 5): print(f"PROBLEM the recorder counted {seen} stalls of 250 ms or more, HitchMonitor {hitch}")
-# What the app does, so never a budget: no scenario crashes a page, and a renderer Cra let go
+# What the app does, so never a budget: no scenario crashes a page, and a renderer Weft let go
 # (tab sleep's discard) is no crash either (0.1.44 counted each one).
 ended = r["counters"].get("rendererTerminated", {})
 # A weft.app replaced by one on another Chrome (replace-app chrome) has no helpers for this copy: that is the case.
@@ -806,19 +826,19 @@ fi
 
 # A clean quit, within the CefShutdown watchdog.
 if alive; then
-  send "cra://debug?quit=1"
+  send "weft://debug?quit=1"
   for _ in $(seq 1 100); do alive || break; sleep 0.2; done
-  alive && problem "Cra did not quit within 20 s"
+  alive && problem "Weft did not quit within 20 s"
 fi
-# How the Cra this script started ended: a crash on the way out (#227) shows here at once, while
-# ReportCrash can take longer than the wait below to write its report. A relaunched Cra isn't
+# How the Weft this script started ended: a crash on the way out (#227) shows here at once, while
+# ReportCrash can take longer than the wait below to write its report. A relaunched Weft isn't
 # this shell's child; its crash shows only as a report.
 if [ "$PID" = "${PIDS[0]}" ] && ! alive; then
   wait "$PID" 2>/dev/null; status=$?
-  [ "$status" -gt 128 ] && problem "Cra ended on signal $((status - 128)) (a crash; while quitting unless reported above)"
+  [ "$status" -gt 128 ] && problem "Weft ended on signal $((status - 128)) (a crash; while quitting unless reported above)"
 fi
 count_faults
-[ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in cra.log (faults.txt)"
+[ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in weft.log (faults.txt)"
 
 # Crash reports written for any of this run's processes (ReportCrash needs a moment).
 sleep 3
@@ -833,6 +853,6 @@ done
 result="passed"; [ ${#PROBLEMS[@]} -eq 0 ] || result="FAILED"
 echo "$NAME: $result"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  echo "| $NAME${CRA_FLAGS:+ ($CRA_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} ${NOTES[*]:+(over budget: ${NOTES[*]})} |" >> "$GITHUB_STEP_SUMMARY"
+  echo "| $NAME${WEFT_FLAGS:+ ($WEFT_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} ${NOTES[*]:+(over budget: ${NOTES[*]})} |" >> "$GITHUB_STEP_SUMMARY"
 fi
 [ ${#PROBLEMS[@]} -eq 0 ]

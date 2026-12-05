@@ -1,5 +1,5 @@
 #!/bin/bash
-# procs.sh <fp tool> <Cra pid>: each process of a running Cra with its footprint (MB) and Chromium --type.
+# procs.sh <fp tool> <Weft pid>: each process of a running Weft with its footprint (MB) and Chromium --type.
 FP="$1"
 for p in $2 $(pgrep -P "$2"); do
   mb=$("$FP" $p --self | python3 -I -c 'import json,sys; print(round(json.load(sys.stdin)["fpMB"]))')

@@ -3,8 +3,8 @@
 <title>Web features fixture</title>
 <!-- The web features whose browser side Chrome hangs on its Browser's window, for the web-features scenarios
      (docs/web-features.md): pickers, prompts, choosers, locks, sharing, printing from a frame, a form that posts.
-     On the engine that window is never seen (a 1 pt strip along Cra's window since 0.1.49, #346), and each of
-     these has to work over Cra's page instead. Every answer lands in `said`, which a scenario reads. -->
+     On the engine that window is never seen (a 1 pt strip along Weft's window since 0.1.49, #346), and each of
+     these has to work over Weft's page instead. Every answer lands in `said`, which a scenario reads. -->
 <style>
   body { margin: 0; padding: 24px; font: 14px -apple-system, sans-serif; }
   input, iframe, form { display: block; margin: 12px 0; }
@@ -43,7 +43,7 @@
   }
   // A protocol handler: Chrome asks with a permission request of its own.
   function protocolHandler() {
-    navigator.registerProtocolHandler('web+crafixture', location.origin + '/page.html?handled=%s');
+    navigator.registerProtocolHandler('web+weftfixture', location.origin + '/page.html?handled=%s');
     return 'protocol asked';
   }
   // Two downloads without a click in between: the second asks "Download multiple files?".
@@ -74,7 +74,7 @@
   addEventListener('message', function (e) { if (typeof e.data == 'string') said.push('frame:' + e.data); });
   // A popup of the page's own that closes itself, and the opener it focuses on the way out.
   var popup = null;
-  function openPopup(url) { popup = window.open(url, 'crapopup'); return popup ? 'popup opened' : 'popup blocked'; }
+  function openPopup(url) { popup = window.open(url, 'weftpopup'); return popup ? 'popup opened' : 'popup blocked'; }
   document.addEventListener('pointerlockchange', function () { said.push('pointerlock:' + (document.pointerLockElement ? 'on' : 'off')); });
   document.addEventListener('fullscreenchange', function () { said.push('fullscreen:' + (document.fullscreenElement ? 'on' : 'off')); });
   // Esc reaching the page: under a keyboard lock it does; otherwise Chrome takes it to end a lock or full screen.

@@ -1,0 +1,48 @@
+import WeftCore
+import UIKit
+
+/// Links saved through the share extension ("Saved" in other apps' share sheets) wait in the App
+/// Group's inbox; the browser takes them whenever it comes to the front.
+extension BrowserViewController {
+    static var shareInboxFolder: URL? {
+        FileManager.default.weftShareInbox
+    }
+
+    /// `-WeftFakeShare <url>`: a test puts a link in the inbox as the extension would, in the real
+    /// App Group, before the browser looks.
+    /// `-WeftFakeShareTo` is `tabs`, `favorites` or `space:<id>`.
+    static func saveFakeShareForTest() {
+        guard let url = LaunchOptions.value("WeftFakeShare"), let folder = shareInboxFolder else { return }
+        let to = LaunchOptions.value("WeftFakeShareTo") ?? ""
+        var place = MobileShareInbox.Place.phone(MobileShareInbox.Destination(rawValue: to) ?? .tabs)
+        if to.hasPrefix("space:"), let id = UUID(uuidString: String(to.dropFirst(6))) { place = .space(id) }
+        MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in
+            inbox.save(url: url, title: String(localized: "Shared page"), to: place, at: Date())
+        }
+    }
+
+    /// Takes the links the share extension saved. One saved to a Mac Space is pinned there as the pin menu does,
+    /// once the Mac's sidebar has been read this run; until then it waits in the inbox (a read is started, and its
+    /// end takes it). A Space the Mac no longer has gets the link as a tab here instead.
+    func takeSharedLinks() {
+        guard let folder = Self.shareInboxFolder else { return }
+        let canPin = SyncedSidebar.mac != nil
+        guard let (links, waiting) = MobileShareInbox.update(in: folder, { (inbox: inout MobileShareInbox) in
+            (inbox.take { $0.spaceID == nil || canPin }, !inbox.items.isEmpty)
+        }) else { return }
+        if waiting { SyncedSidebar.readAhead() }
+        guard !links.isEmpty else { return }
+        for link in links {
+            switch link.place {
+            case .phone(.tabs): store.add(url: link.url, title: link.title)
+            case .phone(.favorites): favorites.add(url: link.url, title: link.title)
+            case .space(let id):
+                if !SyncedSidebar.pin(url: link.url, title: link.title, spaceID: id) { store.add(url: link.url, title: link.title) }
+            }
+        }
+        refreshTabStack()
+        if isSearching, sheet.text.isEmpty {
+            sheet.setFavorites(favorites.value.shown().map { ($0, favicons.icon(for: $0.url)) })
+        }
+    }
+}

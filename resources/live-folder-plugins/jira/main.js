@@ -1,29 +1,29 @@
 const presentation = {
     folderTitle: "Jira Issues",
-    menuTitle: "Issues",
+    menuTitle: weft.localize("Issues"),
     icon: "icon.svg",
     filters: [
-        {id: "assigned", title: "Assigned to Me", enabledByDefault: true},
-        {id: "reported", title: "Reported by Me", enabledByDefault: false},
-        {id: "watching", title: "Watched by Me", enabledByDefault: false},
-        {id: "todo", title: "To Do", enabledByDefault: true},
-        {id: "inProgress", title: "In Progress", enabledByDefault: true}
+        {id: "assigned", title: weft.localize("Assigned to Me"), enabledByDefault: true},
+        {id: "reported", title: weft.localize("Reported by Me"), enabledByDefault: false},
+        {id: "watching", title: weft.localize("Watched by Me"), enabledByDefault: false},
+        {id: "todo", title: weft.localize("To Do"), enabledByDefault: true},
+        {id: "inProgress", title: weft.localize("In Progress"), enabledByDefault: true}
     ],
-    groups: {title: "Projects", description: "Projects with issues matching your filters."},
+    groups: {title: weft.localize("Projects"), description: weft.localize("Projects with issues matching your filters.")},
     setup: {
         key: "server",
-        title: "Add a Jira Live Folder",
-        message: "Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile.",
+        title: weft.localize("Add a Jira Live Folder"),
+        message: weft.localize("Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile."),
         placeholder: "https://example.atlassian.net",
         defaultValue: "",
-        invalidTitle: "That isn’t a Jira address",
-        invalidMessage: "Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com."
+        invalidTitle: weft.localize("That isn’t a Jira address"),
+        invalidMessage: weft.localize("Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com.")
     },
     statusMessages: {
-        notSignedIn: "Not signed in to Jira",
-        rateLimited: "Jira rate limit exceeded",
-        unexpectedPage: "Could not load Jira issues. Check the server address and your access permissions.",
-        network: "Failed to update: Jira can’t be reached"
+        notSignedIn: weft.localize("Not signed in to Jira"),
+        rateLimited: weft.localize("Jira rate limit exceeded"),
+        unexpectedPage: weft.localize("Could not load Jira issues. Check the server address and your access permissions."),
+        network: weft.localize("Failed to update: Jira can’t be reached")
     }
 };
 
@@ -36,7 +36,7 @@ function serverOf(settings) {
 }
 
 function read(url) {
-    const response = cra.session.fetch(url, {headers: {Accept: "application/json"}});
+    const response = weft.session.fetch(url, {headers: {Accept: "application/json"}});
     if (response.status === 0) fail("network");
     if (response.status === 401) fail("notSignedIn");
     if (response.status === 429) fail("rateLimited");
@@ -128,9 +128,9 @@ return {
     signIn(input) {
         const server = serverOf(input.settings);
         return {
-            title: "Sign In to Jira…", url: server + "/login.jsp", warning: "Sign back in to Jira.",
-            emptyText: "No Jira issues match your filters",
-            failureText: "We’re having trouble connecting to Jira; click here to open your issues.",
+            title: weft.localize("Sign In to Jira…"), url: server + "/login.jsp", warning: weft.localize("Sign back in to Jira."),
+            emptyText: weft.localize("No Jira issues match your filters"),
+            failureText: weft.localize("We’re having trouble connecting to Jira; click here to open your issues."),
             failureURL: server + "/issues/",
             instanceLabel: "Jira (" + server.replace(/^https?:\/\//, "") + ")",
             detailLabel: server.replace(/^https?:\/\//, "")

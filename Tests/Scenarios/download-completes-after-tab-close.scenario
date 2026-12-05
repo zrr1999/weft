@@ -3,16 +3,16 @@
 cases 131072 262144 524288
 home
 budget rss=800 stalls50=30
-cra://open?url=${TRICKLE}/complete/@case@
+weft://open?url=${TRICKLE}/complete/@case@
 wait 1.5
-cra://debug?downloadState=inFlight
+weft://debug?downloadState=inFlight
 expect-log download state inFlight: running=true progress=0\.
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://debug?back=closed
+weft://debug?back=closed
 expect-log back closed: .*today=0$
-cra://open?url=${TRICKLE}/release-download
+weft://open?url=${TRICKLE}/release-download
 expect-download-size complete.bin @case@
 wait 1
-cra://debug?downloadState=delivered
+weft://debug?downloadState=delivered
 expect-log download state delivered: running=false .*finished=1$

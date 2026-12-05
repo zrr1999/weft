@@ -1,6 +1,6 @@
-// Installed in Cra's isolated world. Never choose a consent option or record consent.
+// Installed in Weft's isolated world. Never choose a consent option or record consent.
 (cookieBanners, warnings, bannerSelector) => {
-    window.__craPageRecovery?.();
+    window.__weftPageRecovery?.();
     if (!cookieBanners && !warnings) return;
 
     const hidden = new Set();
@@ -17,8 +17,8 @@
             candidateObserver.observe(parent, {attributes:true, attributeFilter:['class','style','hidden']});
     }
     const sheet = new CSSStyleSheet();
-    const mark = 'data-cra-hidden-blocker-notice';
-    const unlock = 'data-cra-blocker-scroll';
+    const mark = 'data-weft-hidden-blocker-notice';
+    const unlock = 'data-weft-blocker-scroll';
     sheet.replaceSync(`[${mark}]{display:none!important}
         html[${unlock}]{overflow-y:auto!important}
         html[${unlock}] > body[style*="overflow"]{overflow-y:visible!important}`);
@@ -169,7 +169,7 @@
     });
     observer.observe(document, {subtree:true, childList:true, characterData:warnings, attributes:true, attributeFilter:cookieBanners ? ['open','aria-modal','class'] : ['open','aria-modal']});
     queue(document.documentElement);
-    window.__craPageRecovery = () => {
+    window.__weftPageRecovery = () => {
         observer.disconnect();
         lockObserver.disconnect();
         candidateObserver.disconnect();
@@ -179,6 +179,6 @@
         for (const node of hidden) node.removeAttribute(mark);
         document.documentElement.removeAttribute(unlock);
         document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet);
-        delete window.__craPageRecovery;
+        delete window.__weftPageRecovery;
     };
 }

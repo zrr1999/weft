@@ -1,18 +1,18 @@
 import AppKit
-import CraCEF
+import WeftCEF
 import JavaScriptCore
 
 @main
 enum BrowserManagerLifecycleTests {
     private static let idleReply = #"{"result":{"type":"string","value":""}}"#
-    private static let isolatedProbe = "cra:Runtime.evaluate"
+    private static let isolatedProbe = "weft:Runtime.evaluate"
     private static var checks = 0
 
     /// An Option-clicked link, which Chromium makes a download, opens in Split View instead
     /// (#298); other downloads, and a closed page's, go ahead as downloads.
     // promise: #298
     @MainActor
-    private static func optionClickSplitCase(_ manager: BrowserManager, _ observer: Observer, live: CraBrowser, closed: CraBrowser, tab: UUID) async {
+    private static func optionClickSplitCase(_ manager: BrowserManager, _ observer: Observer, live: WeftBrowser, closed: WeftBrowser, tab: UUID) async {
         let option = UInt(NSEvent.ModifierFlags.option.rawValue)
         let before = observer.splitLinks.count
         expect(manager.browser(live, opensSplitForDownloadURL: "https://example.test/option", clickModifiers: option, clickAge: 0.05),
@@ -53,7 +53,7 @@ enum BrowserManagerLifecycleTests {
     // promise: #373
     @MainActor
     private static func optionCommandLittleWindowCase(_ manager: BrowserManager, _ store: SidebarStore, _ observer: Observer,
-                                                      live: CraBrowser, closed: CraBrowser, tab: UUID) {
+                                                      live: WeftBrowser, closed: WeftBrowser, tab: UUID) {
         let optionCommand = UInt(NSEvent.ModifierFlags([.option, .command]).rawValue)
         let command = UInt(NSEvent.ModifierFlags.command.rawValue)
         let link = "https://example.test/little"
@@ -489,7 +489,7 @@ enum BrowserManagerLifecycleTests {
         received.removeAll()
         manager.askOnPageSnapshot(context) { received.append($0) }
         expect(received.count == 1 && received[0] == nil, "an obsolete request is rejected before page evaluation")
-        let internalPage = store.createTab(url: "cra://settings").id
+        let internalPage = store.createTab(url: "weft://settings").id
         manager.show(internalPage, focus: false)
         expect(manager.askOnPageContext() == nil, "internal browser pages are ineligible before extraction")
         for (url, mime, privatePage) in [
@@ -602,7 +602,7 @@ enum BrowserManagerLifecycleTests {
     }
 
     // promise: #80
-    /// The line cra.log gets about a page on screen (#80): how many frames the page was asked
+    /// The line weft.log gets about a page on screen (#80): how many frames the page was asked
     /// for, and which display's refresh rate its window follows.
     @MainActor
     private static func pageProbeCase() async {
@@ -664,8 +664,8 @@ enum BrowserManagerLifecycleTests {
             }
             expect(arrivals.count == 1 && arrivals[0].0 == tab && arrivals[0].1 == source.windowID,
                    "runtime reparenting delivers the exact tab and old window once for source migration")
-            runtime.browser.delegate?.browser(runtime.browser, didUpdateDownload: CraDownloadInfo())
-            runtime.browser.delegate?.browser(runtime.browser, didUpdateDownload: CraDownloadInfo())
+            runtime.browser.delegate?.browser(runtime.browser, didUpdateDownload: WeftDownloadInfo())
+            runtime.browser.delegate?.browser(runtime.browser, didUpdateDownload: WeftDownloadInfo())
             expect(reportedTabs == [tab, tab] && staleReports == 0 && destination.downloadSourceTab == nil,
                    "progress and terminal reports follow the adopted page's manager with its stable tab identity")
             _ = destination.ensureRuntime(for: tab)
@@ -701,8 +701,8 @@ enum BrowserManagerLifecycleTests {
         _ = manager.browser(page, popupHostForURL: "https://example.test/front", inBackground: false)
         manager.browser(page, requestsNewTabWithURL: "https://example.test/front2", inBackground: false)
         expect(observer.backgroundTabs.count == 2, "a tab opened in front is no background tab")
-        manager.browser(page, requestsNewTabWithURL: "cra://action/nextTab", inBackground: true)
-        expect(observer.backgroundTabs.count == 2, "a cra:// link opens nothing, so nothing is said")
+        manager.browser(page, requestsNewTabWithURL: "weft://action/nextTab", inBackground: true)
+        expect(observer.backgroundTabs.count == 2, "a weft:// link opens nothing, so nothing is said")
         manager.closeAll()
     }
 
@@ -821,7 +821,7 @@ enum BrowserManagerLifecycleTests {
         let page = manager.runtime(for: source)!.browser
         expect(!page.startedHidden, "a tab shown in front starts shown")
         func tab(_ url: String) -> UUID? { store.items.values.first { $0.tab?.url == url }?.id }
-        func opened(_ url: String) -> CraBrowser? { tab(url).flatMap { manager.runtime(for: $0)?.browser } }
+        func opened(_ url: String) -> WeftBrowser? { tab(url).flatMap { manager.runtime(for: $0)?.browser } }
 
         manager.browser(page, requestsNewTabWithURL: "https://example.test/behind", inBackground: true)
         let behind = opened("https://example.test/behind")
@@ -897,7 +897,7 @@ enum BrowserManagerLifecycleTests {
         expect(manager.visibleTabIDs == [site, other] && manager.visibleTabID == other, "the split keeps its panes, order and focus")
         chromium.finishClose()
 
-        // Cra's own navigation in a WebKit page (the URL bar) to another site goes back to Chromium.
+        // Weft's own navigation in a WebKit page (the URL bar) to another site goes back to Chromium.
         expect(manager.browser(moved!, handsOffNavigationToURL: "https://example.test/typed", method: "GET"),
                "a typed address WebKit doesn't show moves to Chromium")
         expect(!manager.browser(moved!, handsOffNavigationToURL: "https://www.netflix.com/title/1", method: "GET"),
@@ -912,7 +912,7 @@ enum BrowserManagerLifecycleTests {
         expect(manager.runtime(for: hidden.tabID)?.browser is WebKitBrowser && !manager.visibleTabIDs.contains(hidden.tabID),
                "a hidden tab is reopened in WebKit and stays hidden")
 
-        // WebKit's own fullscreen window covers Cra's: the video is on screen, so no Picture in Picture.
+        // WebKit's own fullscreen window covers Weft's: the video is on screen, so no Picture in Picture.
         store.settings.autoPictureInPicture = true
         let player2 = store.createTab(url: "https://www.netflix.com/watch/1").id
         manager.show(player2, focus: false)
@@ -963,20 +963,20 @@ enum BrowserManagerLifecycleTests {
         let tab = store.createTab(url: url).id
         let other = store.createTab(url: "https://example.test/b").id
         manager.show([tab, other], focused: other, focus: false)
-        func pending(_ browser: CraBrowser, _ method: String) -> Int { browser.replies.filter { $0.method == method }.count }
+        func pending(_ browser: WeftBrowser, _ method: String) -> Int { browser.replies.filter { $0.method == method }.count }
         let page = manager.runtime(for: tab)!.browser
         page.navigate(to: url)
-        expect(!(page is WebKitBrowser) && pending(page, "cra:Runtime.evaluate") == 1 && page.lastIsolatedParams.contains("drmFailNext"),
+        expect(!(page is WebKitBrowser) && pending(page, "weft:Runtime.evaluate") == 1 && page.lastIsolatedParams.contains("drmFailNext"),
                "an ordinary site's page opens in Chromium, watched for Widevine that fails")
 
         // Nothing failed (the page went away, the watch answered empty): nothing moves.
-        page.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":""}}"#)
+        page.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":""}}"#)
         await drainMainQueue()
         expect(manager.runtime(for: tab)?.browser === page && PageEngines.sites.engine(for: url) != .webKit, "an empty answer moves nothing")
 
         // It failed: the site plays in WebKit from now on, signed in, in its pane.
         page.navigate(to: url)
-        page.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"\#(url)"}}"#)
+        page.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":"\#(url)"}}"#)
         await drainMainQueue()
         expect(PageEngines.sites.engine(for: "https://drm.example.test/other") == .webKit, "the site is chosen for Safari's engine")
         expect(pending(page, "Network.getAllCookies") == 1, "the page is asked for the cookies it sends")
@@ -1012,36 +1012,36 @@ enum BrowserManagerLifecycleTests {
         let other = store.createTab(url: "https://example.test/b").id
         manager.show([tab, other], focused: other, focus: false)
         func answer(_ value: String) -> String { #"{"result":{"type":"string","value":"\#(value)"}}"# }
-        func pending(_ browser: CraBrowser, _ method: String) -> Int { browser.replies.filter { $0.method == method }.count }
+        func pending(_ browser: WeftBrowser, _ method: String) -> Int { browser.replies.filter { $0.method == method }.count }
         let sites = PageEngines.sites
 
         // Only a mixed site's Chromium page is asked to tell when it wants Widevine; an ordinary
         // site's is only watched for Widevine that fails (widevineFailureCase).
         let plain = manager.runtime(for: other)!.browser
         plain.navigate(to: "https://example.test/c")
-        expect(pending(plain, "cra:Runtime.evaluate") == 1 && !plain.lastIsolatedParams.contains("drmNext") && plain.lastIsolatedParams.contains("drmFailNext"),
+        expect(pending(plain, "weft:Runtime.evaluate") == 1 && !plain.lastIsolatedParams.contains("drmNext") && plain.lastIsolatedParams.contains("drmFailNext"),
                "an ordinary site's page isn't asked about Widevine, only watched for Widevine that fails")
         let chromium = manager.runtime(for: tab)!.browser
         expect(!(chromium is WebKitBrowser), "a mixed site's page opens in Chromium")
         chromium.navigate(to: film)
-        expect(pending(chromium, "cra:Runtime.evaluate") == 1 && chromium.lastIsolatedParams.contains("drmNext"),
+        expect(pending(chromium, "weft:Runtime.evaluate") == 1 && chromium.lastIsolatedParams.contains("drmNext"),
                "a mixed site's page is asked to tell when it wants Widevine, and left waiting")
 
         // It asks: the window is told, and the page is asked for its next request.
         observer.protectedVideoPrompts = []
-        chromium.reply(to: "cra:Runtime.evaluate", with: answer(film))
+        chromium.reply(to: "weft:Runtime.evaluate", with: answer(film))
         await drainMainQueue()
         expect(observer.protectedVideoPrompts == [tab], "the window is told a prompt is due")
         expect(PageEngines.videoPages.prompt(tab: tab, url: film, incognito: false, sites: sites)?.choices == [.once, .always], "Once and Always")
-        expect(pending(chromium, "cra:Runtime.evaluate") == 1, "the page is asked for the request after this one")
+        expect(pending(chromium, "weft:Runtime.evaluate") == 1, "the page is asked for the request after this one")
         expect(manager.runtime(for: tab)?.browser === chromium, "nothing moves before the answer")
 
         // Once: its place in the video and the site's cookies go along, and the pane keeps its place.
-        chromium.reply(to: "cra:Runtime.evaluate", with: answer(""))  // the waiting ask, taken over
+        chromium.reply(to: "weft:Runtime.evaluate", with: answer(""))  // the waiting ask, taken over
         manager.switchToSafariEngine(tab, how: .once)
         manager.switchToSafariEngine(tab, how: .once)
-        expect(pending(chromium, "cra:Runtime.evaluate") == 1 && pending(chromium, "Network.getAllCookies") == 1, "asked once for its time and its cookies")
-        chromium.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"number","value":754.6}}"#)
+        expect(pending(chromium, "weft:Runtime.evaluate") == 1 && pending(chromium, "Network.getAllCookies") == 1, "asked once for its time and its cookies")
+        chromium.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"number","value":754.6}}"#)
         chromium.reply(to: "Network.getAllCookies", with: #"{"cookies":[{"name":"SID","value":"s","domain":".youtube.com","path":"/","expires":-1,"session":true},{"name":"SID","value":"g","domain":".google.com","path":"/","expires":-1,"session":true},{"name":"bank","value":"b","domain":".bank.example","path":"/","expires":-1,"session":true}]}"#)
         await drainMainQueue()
         let moved = manager.runtime(for: tab)?.browser
@@ -1072,11 +1072,11 @@ enum BrowserManagerLifecycleTests {
         PageEngines.switchProtectedVideos(true, on: youTube)
         back.navigate(to: film)
         observer.protectedVideoPrompts = []
-        back.reply(to: "cra:Runtime.evaluate", with: answer(film))
+        back.reply(to: "weft:Runtime.evaluate", with: answer(film))
         await drainMainQueue()
         expect(PageEngines.videoPages.prompt(tab: tab, url: film, incognito: false, sites: sites) == nil, "with Always there is no prompt")
-        back.reply(to: "cra:Runtime.evaluate", with: answer(""))
-        back.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"number","value":-1}}"#)
+        back.reply(to: "weft:Runtime.evaluate", with: answer(""))
+        back.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"number","value":-1}}"#)
         back.fail("Network.getAllCookies", with: "no cookies today")
         await drainMainQueue()
         let always = manager.runtime(for: tab)?.browser
@@ -1086,12 +1086,12 @@ enum BrowserManagerLifecycleTests {
         // The row turned off on the switched page: back to Chromium, and that page isn't asked about again.
         PageEngines.switchProtectedVideos(false, on: youTube)
         manager.returnToChromium(tab)
-        always!.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"number","value":90}}"#)
+        always!.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"number","value":90}}"#)
         await drainMainQueue()
         let returned = manager.runtime(for: tab)!.browser
         expect(!(returned is WebKitBrowser) && returned.currentURL == film + "&t=90s", "turned off, the page is Chromium's again, at its time")
         returned.navigate(to: film + "&t=90s")
-        returned.reply(to: "cra:Runtime.evaluate", with: answer(film))
+        returned.reply(to: "weft:Runtime.evaluate", with: answer(film))
         await drainMainQueue()
         expect(PageEngines.videoPages.prompt(tab: tab, url: film, incognito: false, sites: sites) == nil && manager.runtime(for: tab)?.browser === returned,
                "a page taken back isn't asked about again")
@@ -1205,7 +1205,7 @@ enum BrowserManagerLifecycleTests {
             }
         }
         // The boost stylesheet a page was last given.
-        func boostSheet(_ page: CraBrowser) -> String? { page.isolatedParams.last { $0.contains("__craBoost") } }
+        func boostSheet(_ page: WeftBrowser) -> String? { page.isolatedParams.last { $0.contains("__weftBoost") } }
         defer { BrowserManager.boostFor = nil; manager.closeAll() }
 
         // A link through Google's redirect: the commit comes while the page still shows the redirect's address.
@@ -1239,7 +1239,7 @@ enum BrowserManagerLifecycleTests {
 
 
     /// Arc's "Allow websites to get your theme data" (on by default): each page that commits gets the
-    /// space's palette as `--arc-palette-*` variables from Cra's world; off, pages get none.
+    /// space's palette as `--arc-palette-*` variables from Weft's world; off, pages get none.
     @MainActor
     private static func themeDataCase() {
         let store = SidebarStore()
@@ -1259,7 +1259,7 @@ enum BrowserManagerLifecycleTests {
         // Arc's "Block Cookie Banners", off by default: on, a committed page gets the banner rules.
         store.settings.blockCookieBanners = true
         manager.browser(rt.browser, didChangeCommittedLoad: true)
-        expect(themed() == before + 2 && rt.browser.lastIsolatedParams.contains("__craCookieBanners")
+        expect(themed() == before + 2 && rt.browser.lastIsolatedParams.contains("__weftCookieBanners")
                && rt.browser.lastIsolatedParams.contains("#onetrust-banner-sdk"), "blocking cookie banners hides them on every committed page")
         // Arc's Boosts: a committed page on a boosted site gets the boost's stylesheet and script.
         BrowserManager.boostFor = { url, engineTints in
@@ -1269,8 +1269,8 @@ enum BrowserManagerLifecycleTests {
         rt.browser.navigate(to: "https://example.test/themed")
         manager.browser(rt.browser, didChangeCommittedLoad: true)
         expect(rt.browser.replies.contains { $0.method == isolatedProbe }
-               && rt.browser.isolatedParams.contains { $0.contains("__craBoost") && $0.contains("h1 { color: red }") }
-               && !rt.browser.isolatedParams.contains { $0.contains("__craBoostCanvas") }
+               && rt.browser.isolatedParams.contains { $0.contains("__weftBoost") && $0.contains("h1 { color: red }") }
+               && !rt.browser.isolatedParams.contains { $0.contains("__weftBoostCanvas") }
                && rt.browser.scripts.last == "window.boosted = 1",
                "a boosted site's page gets its CSS and script, with no Canvas fallback for a boost without a filter")
         expect(rt.browser.boostTint == "0.7,0.125,0.27,0.5,0.108,0.838", "and the engine its colours, drawn around images (#602)")
@@ -1293,7 +1293,7 @@ enum BrowserManagerLifecycleTests {
         }
         manager.browser(rt.browser, didChangeCommittedLoad: true)
         // The boost sheet among the page's isolated calls: other probes (DRM) can run after it on a navigation.
-        func boostSheet() -> String? { rt.browser.isolatedParams.last { $0.contains("__craBoost") } }
+        func boostSheet() -> String? { rt.browser.isolatedParams.last { $0.contains("__weftBoost") } }
         expect(boostSheet() == nil, "the redirector's page gets no boost")
         rt.browser.navigate(to: "https://www.scaler.test/problems/151")
         expect(boostSheet()?.contains(".day { display: none") == true
@@ -1333,14 +1333,14 @@ enum BrowserManagerLifecycleTests {
 
     /// Answers the steps after the page's own probes: Chromium's freezing reasons, then the discard.
     @MainActor
-    private static func finishSleep(_ browser: CraBrowser, reasons: String = #"{"reasons":[]}"#,
+    private static func finishSleep(_ browser: WeftBrowser, reasons: String = #"{"reasons":[]}"#,
                                     discard: String? = discardedReply, discardError: String? = nil) async {
-        if browser.replies.contains(where: { $0.method == "Cra.getFreezingState" }) {
-            browser.reply(to: "Cra.getFreezingState", with: reasons)
+        if browser.replies.contains(where: { $0.method == "Weft.getFreezingState" }) {
+            browser.reply(to: "Weft.getFreezingState", with: reasons)
             await drainMainQueue()
         }
-        if browser.replies.contains(where: { $0.method == "Cra.discard" }) {
-            if let discardError { browser.fail("Cra.discard", with: discardError) } else { browser.reply(to: "Cra.discard", with: discard) }
+        if browser.replies.contains(where: { $0.method == "Weft.discard" }) {
+            if let discardError { browser.fail("Weft.discard", with: discardError) } else { browser.reply(to: "Weft.discard", with: discard) }
             await drainMainQueue()
         }
     }
@@ -1424,7 +1424,7 @@ enum BrowserManagerLifecycleTests {
         let runtimes = ids.map { manager.ensureRuntime(for: $0)! }
         manager.show(ids[11], focus: false)
         for (n, rt) in runtimes.dropLast().enumerated() { rt.hiddenAt = Date(timeIntervalSince1970: Double(n)) }
-        let votes = { runtimes.map { rt in rt.browser.replies.filter { $0.method == "Cra.setFreezingVote" }.count } }
+        let votes = { runtimes.map { rt in rt.browser.replies.filter { $0.method == "Weft.setFreezingVote" }.count } }
         manager.freezeIdleTabs(hiddenLongerThan: 60)
         expect(votes() == [1, 1] + Array(repeating: 0, count: 10) && runtimes[0].freezeVoted && !runtimes[2].freezeVoted,
                "only pages beyond the 10 tabs used last are voted to freeze")
@@ -1591,7 +1591,7 @@ enum BrowserManagerLifecycleTests {
     /// Sleeping discards the page in place (#153): the runtime stays with Chromium's history and
     /// scroll position, showing the tab loads it now, and it holds none of the 10 recent places.
     /// A call with camera and microphone off, or a device, keeps the page awake; a CEF without
-    /// Cra.discard closes the page as before.
+    /// Weft.discard closes the page as before.
     @MainActor
     private static func discardCase() async {
         let store = SidebarStore()
@@ -1616,7 +1616,7 @@ enum BrowserManagerLifecycleTests {
         manager.sleepIdleTabs(TabSleepPolicy(hiddenFor: 60))
         expect(!rt.browser.replies.contains { $0.method == isolatedProbe }, "a discarded page isn't asked again")
         manager.show(id, focus: false)
-        expect(!rt.discarded && !manager.sleptTabs.contains(id) && rt.browser.replies.contains { $0.method == "Cra.load" },
+        expect(!rt.discarded && !manager.sleptTabs.contains(id) && rt.browser.replies.contains { $0.method == "Weft.load" },
                "showing a discarded tab loads its page at once")
 
         let (call, callRT) = await sleepOne(#"{"reasons":["has an active WebRTC connection"],"connectedReasons":[]}"#)
@@ -1625,8 +1625,8 @@ enum BrowserManagerLifecycleTests {
         let (popup, popupRT) = await sleepOne(#"{"reasons":[],"connectedReasons":["connected to HID device"]}"#)
         expect(!popupRT.discarded && manager.runtime(for: popup) === popupRT && popupRT.sleepRefusal == "device",
                "a page whose connected page uses a device stays awake")
-        let (old, _) = await sleepOne(error: "'Cra.discard' wasn't found")
-        expect(manager.runtime(for: old) == nil && manager.sleptTabs.contains(old), "a CEF without Cra.discard closes the page as before")
+        let (old, _) = await sleepOne(error: "'Weft.discard' wasn't found")
+        expect(manager.runtime(for: old) == nil && manager.sleptTabs.contains(old), "a CEF without Weft.discard closes the page as before")
         let (busy, busyRT) = await sleepOne(discard: #"{"discarded":false}"#)
         expect(!busyRT.discarded && manager.runtime(for: busy) === busyRT && busyRT.sleepRefusal == "navigating",
                "a page Chromium wouldn't discard is asked again later")
@@ -1894,7 +1894,7 @@ enum BrowserManagerLifecycleTests {
         let observer = Observer()
         manager.delegate = observer
         // A live page from elsewhere, already in the state its engine left it; this window heard none of it.
-        func page(_ url: String, mediaSession: Bool, audible: Bool) -> (UUID, CraBrowser) {
+        func page(_ url: String, mediaSession: Bool, audible: Bool) -> (UUID, WeftBrowser) {
             let id = store.createTab(url: url).id
             let browser = origin.ensureRuntime(for: id)!.browser
             _ = origin.release(id)
@@ -2008,7 +2008,7 @@ enum BrowserManagerLifecycleTests {
     }
 
     /// #38: an extension's chrome.tabs.update({active: true}) (SwitchyOmega's Options on its open
-    /// settings tab) selects that Cra tab, and only while its page is the tab's live one.
+    /// settings tab) selects that Weft tab, and only while its page is the tab's live one.
     // promise: #38
     @MainActor
     private static func extensionTabActivationCase() {
@@ -2032,7 +2032,7 @@ enum BrowserManagerLifecycleTests {
 
     /// #310: Chromium's translate state reaches the page's runtime (Arc's button and popover read
     /// it there), Arc's toasts go to the window, and Show Original says where the page went back to.
-    /// Cra.getTranslateState's languages survive the pushed states, which don't carry them.
+    /// Weft.getTranslateState's languages survive the pushed states, which don't carry them.
     // promise: #310
     @MainActor
     private static func translationCase() async {
@@ -2047,17 +2047,17 @@ enum BrowserManagerLifecycleTests {
         expect(rt.translation?.offersTranslation == true && observer.translationToasts.isEmpty,
                "Chromium's offer gives the page its translate button, with no toast")
         manager.refreshTranslation(id)
-        rt.browser.reply(to: "Cra.getTranslateState", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true,"languages":["de","en","ru"]}"#)
+        rt.browser.reply(to: "Weft.getTranslateState", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true,"languages":["de","en","ru"]}"#)
         await drainMainQueue()
         manager.translatePage(id, to: "de")
         expect(rt.browser.lastParams == #"{"target":"de"}"#, "Choose Another Language translates to the one picked")
-        rt.browser.reply(to: "Cra.translatePage", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true,"pending":true}"#)
+        rt.browser.reply(to: "Weft.translatePage", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true,"pending":true}"#)
         await drainMainQueue()
         manager.browser(rt.browser, didChangeTranslateState: #"{"url":"https://lenta.test/","source":"ru","current":"de","target":"en","available":true,"translated":true,"step":"translated"}"#)
         expect(observer.translationToasts == ["Translated to German"], "a finished translation gets Arc's toast")
         expect(rt.translation?.languages == ["de", "en", "ru"], "the languages outlive the pushed state")
         manager.revertTranslation(id)
-        rt.browser.reply(to: "Cra.revertTranslation", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true}"#)
+        rt.browser.reply(to: "Weft.revertTranslation", with: #"{"url":"https://lenta.test/","source":"ru","current":"ru","target":"en","available":true}"#)
         await drainMainQueue()
         expect(observer.translationToasts.last == "Translated back to Russian" && rt.translation?.translated == false,
                "Show Original goes back to the page's language, with Arc's toast")
@@ -2334,13 +2334,13 @@ enum BrowserManagerLifecycleTests {
         ra.browser.isAudible = true
         manager.browser(ra.browser, didChangeSoundPlaying: true)
         manager.browser(ra.browser, didChangeAudible: true)
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"actions":["play","pause"],"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"actions":["play","pause"],"pictureInPicture":false}"#)
         await drainMainQueue()
         ra.browser.replies.removeAll()
         manager.performNowPlaying(a, .togglePlayback)
-        ra.browser.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
+        ra.browser.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
         await drainMainQueue()
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
         await drainMainQueue()
         expect(np.entries.first?.playing == false, "paused from the card, the card shows paused")
         manager.browser(ra.browser, didChangeSoundPlaying: false)
@@ -2574,7 +2574,7 @@ enum BrowserManagerLifecycleTests {
 
     /// A WebKit page's video is in the system's Picture in Picture window. Its back-to-tab button
     /// did nothing, because WebKit asks for the page to be shown first and its tab stayed hidden.
-    /// WebKit says when the button is pressed, and the tab is selected as Back to Tab on Cra's own
+    /// WebKit says when the button is pressed, and the tab is selected as Back to Tab on Weft's own
     /// window selects a Chromium page's (#585). WebKit moves the video itself.
     // promise: #585
     @MainActor
@@ -2615,7 +2615,7 @@ enum BrowserManagerLifecycleTests {
                                           (nil, 1, "a page whose answer was lost")] as [(String?, Int, String)] {
             let before = ra.browser.automaticPictureInPictureRequests
             manager.show(b, focus: false)
-            expect(!ra.browser.replies.contains { $0.method == "Cra.autoPictureInPicture" }, "a page that isn't capturing goes straight to the video request")
+            expect(!ra.browser.replies.contains { $0.method == "Weft.autoPictureInPicture" }, "a page that isn't capturing goes straight to the video request")
             expect(ra.browser.lastParams.contains(#""userGesture":false"#), "leaving a tab looks for a video with no user gesture")
             expect(ra.browser.lastParams.contains("})(true, false)"), "leaving a video tab takes only an audible, playing video")
             if answer == "ok" {
@@ -2662,9 +2662,11 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
-    /// ⌥Return in the command bar (or Add Split View) on a pinned video tab: the split shows a Today
-    /// copy of the page, and the pinned tab goes to sleep instead of opening its video in Picture in
-    /// Picture, so one video plays (Arc; X report, 4 Nov 2026). A plain tab switch still opens it.
+    /// ⌥Return in the command bar (or Add Split View) on a pinned video tab: the split's Today copy takes over the
+    /// pinned tab's live page, so one video plays, in the split, and nothing opens in Picture in Picture (Arc; X
+    /// report, 4 Nov 2026). The copy loaded the page anew and the pinned tab's page slept until #1113 (Discord,
+    /// 2 Dec 2026), which lost its history, sessionStorage and a sign-in held there. A plain tab switch still opens it.
+    // promise: #1113
     @MainActor
     private static func splitCopySleepsPinnedTabCase() async {
         let store = SidebarStore()
@@ -2684,8 +2686,9 @@ enum BrowserManagerLifecycleTests {
         store.items[split.id] = split
         manager.show([copy.id, empty], focused: empty, focus: false)
         expect(!rp.browser.replies.contains { $0.method == "Runtime.evaluate" }, "the pinned tab's video doesn't open in Picture in Picture")
-        expect(rp.browser.replies.contains { $0.method == "Cra.discard" }, "the pinned tab the split copied goes to sleep")
-        rp.browser.reply(to: "Cra.discard", with: discardedReply)
+        expect(manager.runtime(for: copy.id)?.browser === rp.browser, "the split's copy shows the pinned tab's own page, not a new one")
+        expect(manager.runtime(for: pinned) == nil, "the pinned tab is left without a page")
+        expect(!rp.browser.replies.contains { $0.method == "Weft.discard" }, "the page the copy took isn't put to sleep")
         await drainMainQueue()
         expect(manager.sleptTabs.contains(pinned), "the pinned tab is asleep, its page loads again when selected")
 
@@ -2695,14 +2698,14 @@ enum BrowserManagerLifecycleTests {
         manager.show(video, focus: false)
         manager.show(copy.id, focus: false)
         expect(rv.browser.replies.contains { $0.method.hasSuffix("Runtime.evaluate") }, "leaving another video tab still asks for Picture in Picture")
-        expect(!rv.browser.replies.contains { $0.method == "Cra.discard" }, "and doesn't put it to sleep")
+        expect(!rv.browser.replies.contains { $0.method == "Weft.discard" }, "and doesn't put it to sleep")
         manager.closeAll()
     }
 
     /// A call (Google Meet with "Automatic picture-in-picture" on) registers its own
     /// `enterpictureinpicture` media session handler, which opens a Document Picture in Picture
     /// window of the call. Leaving its tab while it uses the camera or microphone, or its window
-    /// going out of sight, drives Chrome's automatic Picture in Picture (`Cra.autoPictureInPicture`),
+    /// going out of sight, drives Chrome's automatic Picture in Picture (`Weft.autoPictureInPicture`),
     /// as Chrome's tab strip and Arc do; coming back has Chrome close the window (GitHub #198).
     /// A page Chrome doesn't ask gets the video request.
     // promise: #198
@@ -2719,13 +2722,13 @@ enum BrowserManagerLifecycleTests {
         let asked = #"{"asked":true,"pictureInPicture":false}"#, notAsked = #"{"asked":false,"pictureInPicture":false}"#
         let hidden = #"{"tab":"hidden"}"#, shown = #"{"tab":"shown"}"#
         let evaluations = { ra.browser.replies.filter { $0.method == "Runtime.evaluate" }.count }
-        let calls = { ra.browser.replies.filter { $0.method == "Cra.autoPictureInPicture" }.count }
-        let settle = { while ra.browser.replies.contains(where: { $0.method == "Cra.autoPictureInPicture" }) {
-            ra.browser.reply(to: "Cra.autoPictureInPicture", with: "{}") } }
+        let calls = { ra.browser.replies.filter { $0.method == "Weft.autoPictureInPicture" }.count }
+        let settle = { while ra.browser.replies.contains(where: { $0.method == "Weft.autoPictureInPicture" }) {
+            ra.browser.reply(to: "Weft.autoPictureInPicture", with: "{}") } }
 
         manager.show(b, focus: false)
         expect(calls() == 1 && ra.browser.lastParams == hidden, "leaving a call's tab drives Chrome's automatic Picture in Picture")
-        ra.browser.reply(to: "Cra.autoPictureInPicture", with: asked)
+        ra.browser.reply(to: "Weft.autoPictureInPicture", with: asked)
         await drainMainQueue()
         expect(evaluations() == 0 && ra.browser.automaticPictureInPictureRequests == 0, "the page was asked: no video request too")
         clock.advance(by: 30)
@@ -2737,7 +2740,7 @@ enum BrowserManagerLifecycleTests {
         manager.show(b, focus: false)
         manager.show(a, focus: false)
         expect(calls() == 1 && ra.browser.lastParams == hidden, "coming back again closes nothing: the window it opened is gone")
-        ra.browser.reply(to: "Cra.autoPictureInPicture", with: asked)
+        ra.browser.reply(to: "Weft.autoPictureInPicture", with: asked)
         await drainMainQueue()
         expect(calls() == 1 && ra.browser.lastParams == shown, "back before Chromium answered: the window is closed")
         settle()
@@ -2747,7 +2750,7 @@ enum BrowserManagerLifecycleTests {
 
         // A Picture in Picture window this page already has stays when the user comes back.
         manager.show(b, focus: false)
-        ra.browser.reply(to: "Cra.autoPictureInPicture", with: #"{"asked":false,"pictureInPicture":true}"#)
+        ra.browser.reply(to: "Weft.autoPictureInPicture", with: #"{"asked":false,"pictureInPicture":true}"#)
         await drainMainQueue()
         manager.show(a, focus: false)
         expect(calls() == 0 && evaluations() == 0 && ra.browser.automaticPictureInPictureRequests == 0, "a Picture in Picture already open is left alone")
@@ -2756,7 +2759,7 @@ enum BrowserManagerLifecycleTests {
         // gets the video request.
         for reply in [notAsked, nil] {
             manager.show(b, focus: false)
-            if let reply { ra.browser.reply(to: "Cra.autoPictureInPicture", with: reply) } else { ra.browser.fail("Cra.autoPictureInPicture", with: "not found") }
+            if let reply { ra.browser.reply(to: "Weft.autoPictureInPicture", with: reply) } else { ra.browser.fail("Weft.autoPictureInPicture", with: "not found") }
             await drainMainQueue()
             expect(evaluations() == 1 && ra.browser.lastParams.contains("})(true, false)"), "leaving its tab falls back to the video request")
             ra.browser.reply(to: "Runtime.evaluate", with: #"{"result":{"type":"string","value":"none"}}"#)
@@ -2767,12 +2770,12 @@ enum BrowserManagerLifecycleTests {
         // The window going out of sight: a silent call is asked through Chrome, and never gets the
         // video request, which would send the page the activation key.
         manager.windowVisibilityChanged(covered: true)
-        ra.browser.reply(to: "Cra.autoPictureInPicture", with: notAsked)
+        ra.browser.reply(to: "Weft.autoPictureInPicture", with: notAsked)
         await drainMainQueue()
         expect(evaluations() == 0, "a silent call Chrome didn't ask gets no video request on an app switch")
         manager.windowVisibilityChanged(covered: false)
         manager.windowVisibilityChanged(covered: true)
-        ra.browser.reply(to: "Cra.autoPictureInPicture", with: asked)
+        ra.browser.reply(to: "Weft.autoPictureInPicture", with: asked)
         await drainMainQueue()
         clock.advance(by: 30)
         manager.windowVisibilityChanged(covered: false)
@@ -2787,7 +2790,7 @@ enum BrowserManagerLifecycleTests {
 
     // promise: #33
     /// The sidebar player in a Chromium tab: Chromium runs the page's media session handlers
-    /// (`Cra.mediaSession`, like Arc's media actions) and reports which it has, however early the
+    /// (`Weft.mediaSession`, like Arc's media actions) and reports which it has, however early the
     /// page registered them; a page without a play/pause handler has its media elements played or
     /// paused.
     @MainActor
@@ -2801,35 +2804,35 @@ enum BrowserManagerLifecycleTests {
         manager.show(b, focus: false)
         ra.browser.isAudible = true
         manager.browser(ra.browser, didChangeAudible: true)
-        expect(ra.browser.replies.contains { $0.method == "Cra.mediaSession" } && ra.browser.lastParams == "{}",
+        expect(ra.browser.replies.contains { $0.method == "Weft.mediaSession" } && ra.browser.lastParams == "{}",
                "a page that starts playing is asked which media session actions it has")
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"actions":["play","pause","nexttrack"],"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"actions":["play","pause","nexttrack"],"pictureInPicture":false}"#)
         await drainMainQueue()
         expect(np.entries.first?.hasNext == true && np.entries.first?.hasPrevious == false, "the card offers the track buttons the page answers")
         ra.browser.replies.removeAll()
 
         manager.performNowPlaying(a, .next)
         expect(ra.browser.lastParams == #"{"action":"nexttrack"}"#, "next track runs the page's handler")
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
         await drainMainQueue()
-        expect(!ra.browser.replies.contains { $0.method == "cra:Runtime.evaluate" }, "and nothing else")
+        expect(!ra.browser.replies.contains { $0.method == "weft:Runtime.evaluate" }, "and nothing else")
 
         manager.performNowPlaying(a, .togglePlayback)
         expect(ra.browser.lastIsolatedParams.contains(#"(\"state\")"#), "play/pause first reads whether the page plays")
-        ra.browser.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
+        ra.browser.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
         await drainMainQueue()
         expect(ra.browser.lastParams == #"{"action":"pause"}"#, "a playing page is paused through its handler")
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"handled":true,"pictureInPicture":false}"#)
         await drainMainQueue()
         expect(np.entries.first?.playing == false && ra.browser.replies.isEmpty, "the card shows it paused")
 
         manager.performNowPlaying(a, .togglePlayback)
-        ra.browser.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"paused"}}"#)
+        ra.browser.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":"paused"}}"#)
         await drainMainQueue()
-        ra.browser.reply(to: "Cra.mediaSession", with: #"{"handled":false,"pictureInPicture":false}"#)
+        ra.browser.reply(to: "Weft.mediaSession", with: #"{"handled":false,"pictureInPicture":false}"#)
         await drainMainQueue()
         expect(ra.browser.lastIsolatedParams.contains(#"(\"play\")"#), "without a handler the page's media elements play")
-        ra.browser.reply(to: "cra:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
+        ra.browser.reply(to: "weft:Runtime.evaluate", with: #"{"result":{"type":"string","value":"playing"}}"#)
         await drainMainQueue()
         expect(np.entries.first?.playing == true, "the card shows it playing")
         manager.closeAll()
@@ -3055,7 +3058,7 @@ enum BrowserManagerLifecycleTests {
 
     // promise: #629
     /// The toolbar takes its colour from the page's pixels when the load ends, as Arc does
-    /// (GitHub's light header under its dark theme-color gave Cra a dark bar, #629). A page that
+    /// (GitHub's light header under its dark theme-color gave Weft a dark bar, #629). A page that
     /// loads behind is read when it comes on screen (a hidden page paints nothing to read), and
     /// a reading that lands after the page moved on is dropped.
     @MainActor
@@ -3319,7 +3322,7 @@ enum BrowserManagerLifecycleTests {
     }
 
     @MainActor
-    private static func page(_ manager: BrowserManager, _ id: UUID) -> CraBrowser { manager.runtime(for: id)!.browser }
+    private static func page(_ manager: BrowserManager, _ id: UUID) -> WeftBrowser { manager.runtime(for: id)!.browser }
 
     /// #273: a tab's back and forward list comes from its page a second after it settles and when
     /// it goes off screen, and a new page for the tab (after a relaunch, a close, a wake) opens with
@@ -3346,7 +3349,7 @@ enum BrowserManagerLifecycleTests {
                 page.setLoading(true)
                 page.setLoading(false)
                 clock.advance(by: 1)
-                page.reply(to: "Cra.getHistory", with: #"{"history":"\#(history)","index":\#(cursor),"url":"\#(urls[cursor])"}"#)
+                page.reply(to: "Weft.getHistory", with: #"{"history":"\#(history)","index":\#(cursor),"url":"\#(urls[cursor])"}"#)
                 manager.unload(id)
                 manager.show(id, focus: false)
                 let restored = manager.runtime(for: id)!.browser.restoredHistory
@@ -3371,9 +3374,9 @@ enum BrowserManagerLifecycleTests {
         first.setLoading(true)
         first.setLoading(false)
         clock.advance(by: 1)
-        expect(first.replies.contains { $0.method == "Cra.getHistory" }, "a second after the page settles, Cra asks for its list")
+        expect(first.replies.contains { $0.method == "Weft.getHistory" }, "a second after the page settles, Weft asks for its list")
         let list = Data([9, 8, 7]).base64EncodedString()
-        first.reply(to: "Cra.getHistory", with: #"{"history":"\#(list)","index":1,"url":"https://example.test/b"}"#)
+        first.reply(to: "Weft.getHistory", with: #"{"history":"\#(list)","index":1,"url":"https://example.test/b"}"#)
 
         manager.unload(id)
         manager.show(id, focus: false)
@@ -3393,7 +3396,7 @@ enum BrowserManagerLifecycleTests {
         page.setLoading(false)
         clock.advance(by: 1)
         manager.show(id, focus: false)
-        expect(!page.replies.contains { $0.method == "Cra.getHistory" }, "an incognito page's history is never asked for")
+        expect(!page.replies.contains { $0.method == "Weft.getHistory" }, "an incognito page's history is never asked for")
         manager.closeAll()
     }
 
@@ -3577,8 +3580,8 @@ enum BrowserManagerLifecycleTests {
         expect(store.spaceID(ofItem: deletedTab.id) == pro, "missing/deleted target space stays in source space")
 
         let aboutBefore = store.items.count
-        manager.openLinkTab("cra://open?url=scaler.com", from: sheet, inBackground: false)
-        expect(store.items.count == aboutBefore, "cra:// links are ignored")
+        manager.openLinkTab("weft://open?url=scaler.com", from: sheet, inBackground: false)
+        expect(store.items.count == aboutBefore, "weft:// links are ignored")
         manager.openLinkTab("about:blank", from: sheet, inBackground: false)
         let blankURLTab = store.items.values.first { $0.tab?.url == "about:blank" }!
         expect(store.spaceID(ofItem: blankURLTab.id) == pro, "non-http(s) about:blank stays in source space")
@@ -3673,15 +3676,15 @@ private final class Observer: BrowserManagerDelegate {
     var activatedTabs: [UUID] = []
     var activatedByPage: [Bool] = []
     var onPageWindowsChanged: (() -> Void)?
-    var onDownload: ((CraDownloadInfo) -> Void)?
+    var onDownload: ((WeftDownloadInfo) -> Void)?
     var updatedTabs: [UUID] = []
     func browserManagerDidUpdate(_ tabID: UUID) { updatedTabs.append(tabID) }
     func browserManager(statusMessage: String, tabID: UUID?) {}
     var findStates: [AskOnPage.FindState] = []
-    var findActions: [CraFindAction] = []
+    var findActions: [WeftFindAction] = []
     func browserManager(findState state: AskOnPage.FindState) { findStates.append(state) }
-    func browserManager(findAction action: CraFindAction) { findActions.append(action) }
-    func browserManager(download: CraDownloadInfo) { onDownload?(download) }
+    func browserManager(findAction action: WeftFindAction) { findActions.append(action) }
+    func browserManager(download: WeftDownloadInfo) { onDownload?(download) }
     var fullscreenChanges: [(fullscreen: Bool, tab: UUID)] = []
     func browserManager(fullscreen: Bool, tabID: UUID) { fullscreenChanges.append((fullscreen, tabID)) }
     func browserManager(exclusiveAccessToast toast: ExclusiveAccessNotice.Toast, tabID: UUID) {}
@@ -3710,9 +3713,9 @@ private final class Observer: BrowserManagerDelegate {
         littleWindowLinks.append((url, tabID))
         return true
     }
-    var openedLinks: [(url: String, kind: CraLinkWindow, space: UUID?, incognito: Bool)] = []
+    var openedLinks: [(url: String, kind: WeftLinkWindow, space: UUID?, incognito: Bool)] = []
     var capturedImages: [(point: NSPoint, tab: UUID)] = []
-    func browserManagerOpenLink(_ url: String, in kind: CraLinkWindow, space: UUID?, fromIncognito: Bool) {
+    func browserManagerOpenLink(_ url: String, in kind: WeftLinkWindow, space: UUID?, fromIncognito: Bool) {
         openedLinks.append((url, kind, space, fromIncognito))
     }
     func browserManagerCaptureImage(at point: NSPoint, tabID: UUID) { capturedImages.append((point, tabID)) }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recover an unavailable Cra release download through its verified GitHub API asset."""
+"""Recover an unavailable Weft release download through its verified GitHub API asset."""
 import hashlib
 import json
 from pathlib import Path
@@ -27,7 +27,7 @@ def fetch(url, destination):
         try:
             download(url, archive)
         except subprocess.CalledProcessError:
-            # A custom CEF_URL must never silently become a different Cra build.
+            # A custom CEF_URL must never silently become a different Weft build.
             release = re.fullmatch(r"https://github\.com/VictorKildahl/cra/releases/download/([^/?#]+)/([^/?#]+)", url)
             if release is None:
                 raise

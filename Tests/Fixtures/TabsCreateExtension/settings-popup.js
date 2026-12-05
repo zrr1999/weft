@@ -7,7 +7,7 @@ chrome.storage.session.get('settings').then(async ({ settings }) => {
   await fetch(`${settings.origin}/page.html?n=settings-shown-${settings.how}`, { mode: 'no-cors' });
   if (settings.how === 'runtime') chrome.runtime.openOptionsPage();
   else if (settings.how === 'close') {
-    // Clicked a moment after the popup came up, once Cra has framed it and it has the keys.
+    // Clicked a moment after the popup came up, once Weft has framed it and it has the keys.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await fetch(`${settings.origin}/page.html?n=settings-press-close`, { mode: 'no-cors' });
     chrome.runtime.sendMessage('button-press').then(() => window.close(), console.error);

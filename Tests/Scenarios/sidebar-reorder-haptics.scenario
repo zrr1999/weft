@@ -1,7 +1,7 @@
 # promise: #883
 # A folder dragged in the sidebar ticks the trackpad each time it's offered a new place, as a tab
 # does and as in Arc, whose sidebar outline plays one haptic for every kind of row
-# (dropHapticSubject). Cra ticked only when a tab offered to combine into a split, so a folder was
+# (dropHapticSubject). Weft ticked only when a tab offered to combine into a split, so a folder was
 # silent until the drop, after the finger had left the trackpad.
 budget rss=800 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
@@ -9,8 +9,8 @@ seed sidebar.json {"version": 1, "spaceOrder": ["A0000000-0000-0000-0000-0000000
 wait 1
 # The folder Reading (pinned, first) dragged below stay, wiggled there, back over itself and below
 # other: two new places, two ticks.
-cra://debug?reorder=folder&drag=F0000000-0000-0000-0000-000000000001&path=F0000000-0000-0000-0000-000000000201:0.9,F0000000-0000-0000-0000-000000000201:0.95,F0000000-0000-0000-0000-000000000001:0.5,F0000000-0000-0000-0000-000000000203:0.9
+weft://debug?reorder=folder&drag=F0000000-0000-0000-0000-000000000001&path=F0000000-0000-0000-0000-000000000201:0.9,F0000000-0000-0000-0000-000000000201:0.95,F0000000-0000-0000-0000-000000000001:0.5,F0000000-0000-0000-0000-000000000203:0.9
 expect-log reorder folder: ticks=2 places=insert 2,insert 2,none,insert 3$
 # The tab other dragged above stay, onto its middle (a split) and below it (its own place): two ticks.
-cra://debug?reorder=tab&drag=F0000000-0000-0000-0000-000000000203&path=F0000000-0000-0000-0000-000000000201:0.1,F0000000-0000-0000-0000-000000000201:0.5,F0000000-0000-0000-0000-000000000201:0.9
+weft://debug?reorder=tab&drag=F0000000-0000-0000-0000-000000000203&path=F0000000-0000-0000-0000-000000000201:0.1,F0000000-0000-0000-0000-000000000201:0.5,F0000000-0000-0000-0000-000000000201:0.9
 expect-log reorder tab: ticks=2 places=insert 1,split,none$

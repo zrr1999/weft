@@ -7,25 +7,25 @@
 budget rss=600 stalls50=10
 arg -NSUserKeyEquivalents
 arg {"Hide Sidebar"="^@h";"Show Sidebar"="^@s";}
-cra://debug?windowSize=1280x800
+weft://debug?windowSize=1280x800
 wait 2
-cra://debug?sidebarShown=start
+weft://debug?sidebarShown=start
 expect-log sidebar shown start: visible=1 menu=Hide Sidebar key=⌃⌘h
-cra://debug?key=h,4,1310720
+weft://debug?key=h,4,1310720
 wait 1
-cra://debug?sidebarShown=hidden
+weft://debug?sidebarShown=hidden
 expect-log sidebar shown hidden: visible=0 menu=Show Sidebar key=⌃⌘s
-cra://debug?key=s,1,1310720
+weft://debug?key=s,1,1310720
 wait 1
-cra://debug?sidebarShown=shown
+weft://debug?sidebarShown=shown
 expect-log sidebar shown shown: visible=1 menu=Hide Sidebar key=⌃⌘h
-cra://open?url=${PAGE}
+weft://open?url=${PAGE}
 wait 3
-cra://debug?key=h,4,1310720
+weft://debug?key=h,4,1310720
 wait 1
-cra://debug?sidebarShown=page-hidden
+weft://debug?sidebarShown=page-hidden
 expect-log sidebar shown page-hidden: visible=0 menu=Show Sidebar key=⌃⌘s
-cra://debug?key=s,1,1310720
+weft://debug?key=s,1,1310720
 wait 1
-cra://debug?sidebarShown=page-shown
+weft://debug?sidebarShown=page-shown
 expect-log sidebar shown page-shown: visible=1 menu=Hide Sidebar key=⌃⌘h

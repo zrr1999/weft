@@ -1,4 +1,4 @@
-import CraCEF
+import WeftCEF
 import Foundation
 
 /// Inference deliberately ignores cancellation and can finish in any order.
@@ -131,11 +131,11 @@ private final class MoveGate {
 @main
 enum TidyDownloadsServiceTests {
     static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-download-lifecycle-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-download-lifecycle-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        setenv("CRA_DATA_DIR", root.appendingPathComponent("profile").path, 1)
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_DATA_DIR", root.appendingPathComponent("profile").path, 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         try await replacementDuringEligibility(root)
         try await replacementDuringInference(root)
         try await destinationCallbackOwnership(root)
@@ -865,7 +865,7 @@ enum TidyDownloadsServiceTests {
             folders.append(folder)
         }
         DownloadDestinations.install(store: store)
-        guard let request = CraCEFRuntime.downloadDestinationHandler else { preconditionFailure("missing browser download handler") }
+        guard let request = WeftCEFRuntime.downloadDestinationHandler else { preconditionFailure("missing browser download handler") }
         // Include the initial configuration and changes to just one profile at a time.
         for changed in [nil, 2, 0, 1, 2] as [Int?] {
             if let changed {

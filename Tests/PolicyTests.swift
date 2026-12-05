@@ -27,6 +27,7 @@ enum PolicyTests {
         try defaultBrowserPicker()
         try openWithPDF()
         try iPhoneDefaultBrowser()
+        try iPhoneSyncIdentity()
         try iPhoneWebContentLoadsHTTP()
         print("Policies: \(checks) checks passed")
     }
@@ -78,7 +79,7 @@ enum PolicyTests {
         let plist = try Data(contentsOf: URL(fileURLWithPath: "resources/Info.plist"))
         let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
         expect((info?["NSUserActivityTypes"] as? [String])?.contains(NSUserActivityTypeBrowsingWeb) == true,
-               "macOS can offer Cra for web Handoff")
+               "macOS can offer Weft for web Handoff")
 
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
@@ -108,42 +109,42 @@ enum PolicyTests {
     // promise: #452
     /// #452: System Settings ▸ Desktop & Dock ▸ Default web browser lists only the apps that open
     /// http and https links and both public.html and public.xhtml files (DesktopSettings.appex asks
-    /// LSOpenWithMenuConstructor for that set). With public.html alone, Cra was missing from it.
+    /// LSOpenWithMenuConstructor for that set). With public.html alone, Weft was missing from it.
     private static func defaultBrowserPicker() throws {
         let plist = try Data(contentsOf: URL(fileURLWithPath: "resources/Info.plist"))
         let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
         let schemes = (info?["CFBundleURLTypes"] as? [[String: Any]] ?? [])
             .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
-        expect(schemes.contains("http") && schemes.contains("https"), "Cra opens http and https links")
+        expect(schemes.contains("http") && schemes.contains("https"), "Weft opens http and https links")
         let types = (info?["CFBundleDocumentTypes"] as? [[String: Any]] ?? [])
             .filter { ($0["CFBundleTypeRole"] as? String) == "Viewer" }
             .flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
-        expect(types.contains("public.html"), "Cra views HTML files")
-        expect(types.contains("public.xhtml"), "Cra views XHTML files, so the system's default browser picker lists it")
+        expect(types.contains("public.html"), "Weft views HTML files")
+        expect(types.contains("public.xhtml"), "Weft views XHTML files, so the system's default browser picker lists it")
     }
 
-    /// Finder's Open With lists Cra for a PDF, which opens in Chrome's PDF viewer, as a link from
-    /// another app does. Cra is only an Alternate for it: Preview stays the PDF app a double-click opens.
+    /// Finder's Open With lists Weft for a PDF, which opens in Chrome's PDF viewer, as a link from
+    /// another app does. Weft is only an Alternate for it: Preview stays the PDF app a double-click opens.
     private static func openWithPDF() throws {
         let plist = try Data(contentsOf: URL(fileURLWithPath: "resources/Info.plist"))
         let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
         let pdf = (info?["CFBundleDocumentTypes"] as? [[String: Any]] ?? [])
             .filter { ($0["LSItemContentTypes"] as? [String] ?? []).contains("com.adobe.pdf") }
-        expect(pdf.count == 1, "Cra declares PDF documents once, so Open With lists it")
-        expect(pdf.first?["CFBundleTypeRole"] as? String == "Viewer", "Cra only views PDFs")
-        expect(pdf.first?["LSHandlerRank"] as? String == "Alternate", "Cra never takes over PDFs from Preview")
+        expect(pdf.count == 1, "Weft declares PDF documents once, so Open With lists it")
+        expect(pdf.first?["CFBundleTypeRole"] as? String == "Viewer", "Weft only views PDFs")
+        expect(pdf.first?["LSHandlerRank"] as? String == "Alternate", "Weft never takes over PDFs from Preview")
     }
 
     // promise: #504 #536
     /// #504: iOS lists an app under Settings ▸ Apps ▸ Default Apps ▸ Browser App, and gives the
     /// app's own Settings page its "Default Browser App" row, only when the app is signed with
     /// Apple's managed `com.apple.developer.web-browser` entitlement (granted to the team 18 Nov
-    /// 2026, request 2557T8YX24). Without it "Set Cra as Default Browser" led to a page with nothing
+    /// 2026, request 2557T8YX24). Without it "Set Weft as Default Browser" led to a page with nothing
     /// to pick. Apple also asks for http and https in the Info.plist, and the entitlement rules out
     /// Universal Links (associated domains). #536: the same entitlement is what lets WebKit pass a
     /// site's passkey request to iOS; without it every passkey sign-in failed (PasskeyTests).
     private static func iPhoneDefaultBrowser() throws {
-        let entitlementsData = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Cra.entitlements"))
+        let entitlementsData = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Weft.entitlements"))
         let entitlements = try PropertyListSerialization.propertyList(from: entitlementsData, format: nil) as? [String: Any]
         expect(entitlements?["com.apple.developer.web-browser"] as? Bool == true,
                "the iPhone app is signed as a web browser, so iOS lets people make it the default")
@@ -156,11 +157,29 @@ enum PolicyTests {
         expect(schemes.contains("http") && schemes.contains("https"), "the iPhone app opens http and https links")
     }
 
+    private static func iPhoneSyncIdentity() throws {
+        let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/Weft.entitlements"))
+        let entitlements = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        let group = "$(WEFT_APP_GROUP)"
+        for path in ["Weft.entitlements", "Share.entitlements"] {
+            let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/" + path))
+            let grants = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            expect(grants?["com.apple.security.application-groups"] as? [String] == [group], "the shared inbox uses this fork's App Group")
+        }
+        for path in ["Info.plist", "Share-Info.plist"] {
+            let data = try Data(contentsOf: URL(fileURLWithPath: "iOS/Support/" + path))
+            let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            expect(info?["WeftAppGroup"] as? String == group, "the extension and app open the provisioned App Group")
+        }
+        expect(entitlements?["com.apple.developer.ubiquity-container-identifiers"] as? [String] == ["$(WEFT_ICLOUD_CONTAINER)"],
+               "the phone can use the container provisioned for the Mac")
+    }
+
     // promise: #568
     /// #568: every http:// address opened as a blank white page on the iPhone. With no
     /// NSAppTransportSecurity entry iOS refuses plain-http loads in the web view too (error -1022).
     /// NSAllowsArbitraryLoadsInWebContent is Apple's key for browsers: it lets web views load http
-    /// as Arc Search, Safari and Cra for Mac do, while the app's own requests stay under ATS. The
+    /// as Arc Search, Safari and Weft for Mac do, while the app's own requests stay under ATS. The
     /// broader NSAllowsArbitraryLoads would let those through as well, and iOS ignores the
     /// web-content key when it is set.
     private static func iPhoneWebContentLoadsHTTP() throws {
@@ -276,14 +295,14 @@ enum PolicyTests {
 
     private static func featureFlags() {
         expect(FeatureFlags(parsing: "").backdrop == .layer, "the calibrated backdrop layer is the default")
-        expect(FeatureFlags(parsing: "backdrop=material").backdrop == .material, "CRA_FLAGS picks the material path")
+        expect(FeatureFlags(parsing: "backdrop=material").backdrop == .material, "WEFT_FLAGS picks the material path")
         expect(FeatureFlags(parsing: "x=1&backdrop=material&y").backdrop == .material, "other keys around it are ignored")
         expect(FeatureFlags(parsing: "backdrop=glass").backdrop == .layer && FeatureFlags(parsing: "backdrop").backdrop == .layer,
                "an unknown value or a bare key keeps the default")
         expect(FeatureFlags(parsing: "backdrop=material").summary == "backdrop=material sidebarSlide=live", "the log line names the paths")
         // #613: ⌘S resizes the page as the sidebar slides, as Arc does; frozen keeps #317's page sized up front.
         expect(FeatureFlags(parsing: "").sidebarSlide == .live, "the sidebar's slide resizes the page live by default (Arc's)")
-        expect(FeatureFlags(parsing: "sidebarSlide=frozen&backdrop=material").sidebarSlide == .frozen, "CRA_FLAGS picks the frozen slide")
+        expect(FeatureFlags(parsing: "sidebarSlide=frozen&backdrop=material").sidebarSlide == .frozen, "WEFT_FLAGS picks the frozen slide")
         expect(FeatureFlags(parsing: "sidebarSlide=fast").sidebarSlide == .live, "an unknown slide keeps the default")
     }
 
@@ -291,7 +310,7 @@ enum PolicyTests {
     /// hidden one makes room for the next, and only the top level's pictures and videos count. A search in a Downloads
     /// folder of thousands of pictures found only what was among its newest 500 (30 Nov 2026).
     private static func mediaFolderScan() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cra-media-scan-\(UUID().uuidString)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("weft-media-scan-\(UUID().uuidString)")
         let fm = FileManager.default
         try fm.createDirectory(at: dir.appendingPathComponent("inner"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }

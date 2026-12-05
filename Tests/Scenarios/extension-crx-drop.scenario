@@ -5,20 +5,20 @@
 # of doing nothing. A real drag from another app's window took the same path on 0.1.49, 0.1.52 and main.
 # promise: #593
 budget rss=600
-cra://open?url=chrome://extensions/
+weft://open?url=chrome://extensions/
 wait 3
-cra://debug?pageJS=chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})
+weft://debug?pageJS=chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})
 wait 1
-cra://debug?dropFile=${FIXTURES}/DroppedCrx2.crx
+weft://debug?dropFile=${FIXTURES}/DroppedCrx2.crx
 expect-log dropFile: entered=.* performed=true
 expect-log info bars: Package is invalid: 'CRX_HEADER_INVALID'
-cra://debug?dropFile=${FIXTURES}/Dropped.crx
+weft://debug?dropFile=${FIXTURES}/Dropped.crx
 expect-log Chromium dialog [0-9]+ shown over window
 # Chrome enables Add a moment after the prompt shows.
 wait 1
-cra://debug?chromiumDialogs=Add extension
+weft://debug?chromiumDialogs=Add extension
 expect-log Chromium dialogs: frame=\{\{.*\}\} over=\{\{.*\}\} onScreen=true titleBarHidden=true
 expect-log Chromium dialog pressed Add extension
 wait 3
-cra://debug?cdp=Runtime.evaluate&params={"expression":"chrome.developerPrivate.getExtensionsInfo().then(l=>JSON.stringify(l.map(e=>[e.name,e.state])))","awaitPromise":true}
-expect-log Cra cdp Runtime.evaluate .*Cra Dropped CRX.*ENABLED
+weft://debug?cdp=Runtime.evaluate&params={"expression":"chrome.developerPrivate.getExtensionsInfo().then(l=>JSON.stringify(l.map(e=>[e.name,e.state])))","awaitPromise":true}
+expect-log Weft cdp Runtime.evaluate .*Weft Dropped CRX.*ENABLED

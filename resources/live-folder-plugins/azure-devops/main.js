@@ -1,26 +1,26 @@
 const presentation = {
     folderTitle: "Pull Requests",
-    menuTitle: "Pull Requests",
+    menuTitle: weft.localize("Pull Requests"),
     icon: "icon.svg",
     filters: [
-        {id: "authored", title: "My Pull Requests", enabledByDefault: true},
-        {id: "review", title: "Review Requests", enabledByDefault: true}
+        {id: "authored", title: weft.localize("My Pull Requests"), enabledByDefault: true},
+        {id: "review", title: weft.localize("Review Requests"), enabledByDefault: true}
     ],
-    groups: {title: "Repositories", description: "Repositories with active pull requests."},
+    groups: {title: weft.localize("Repositories"), description: weft.localize("Repositories with active pull requests.")},
     setup: {
         key: "server",
-        title: "Add an Azure DevOps Live Folder",
-        message: "Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile.",
+        title: weft.localize("Add an Azure DevOps Live Folder"),
+        message: weft.localize("Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile."),
         placeholder: "https://dev.azure.com/example",
         defaultValue: "",
-        invalidTitle: "That isn’t an Azure DevOps address",
-        invalidMessage: "Use the address you open Azure DevOps at, like https://dev.azure.com/example."
+        invalidTitle: weft.localize("That isn’t an Azure DevOps address"),
+        invalidMessage: weft.localize("Use the address you open Azure DevOps at, like https://dev.azure.com/example.")
     },
     statusMessages: {
-        notSignedIn: "Not signed in to Azure DevOps",
-        rateLimited: "Azure DevOps rate limit exceeded",
-        unexpectedPage: "Could not load pull requests. Check the organization’s address and your access.",
-        network: "Failed to update: Azure DevOps can’t be reached"
+        notSignedIn: weft.localize("Not signed in to Azure DevOps"),
+        rateLimited: weft.localize("Azure DevOps rate limit exceeded"),
+        unexpectedPage: weft.localize("Could not load pull requests. Check the organization’s address and your access."),
+        network: weft.localize("Failed to update: Azure DevOps can’t be reached")
     }
 };
 
@@ -40,7 +40,7 @@ function serverOf(settings) {
 
 function read(url) {
     // Without this header a signed-out request is sent to Microsoft's sign-in page instead of answering 401.
-    const response = cra.session.fetch(url, {headers: {Accept: "application/json", "X-TFS-FedAuthRedirect": "Suppress"}});
+    const response = weft.session.fetch(url, {headers: {Accept: "application/json", "X-TFS-FedAuthRedirect": "Suppress"}});
     if (response.status === 0) fail("network");
     if (response.status === 401) fail("notSignedIn");
     if (response.status === 429) fail("rateLimited");
@@ -120,9 +120,9 @@ return {
     signIn(input) {
         const server = serverOf(input.settings);
         return {
-            title: "Sign In to Azure DevOps…", url: server, warning: "Sign back in to Azure DevOps.",
-            emptyText: "Pull requests from you and your team will show up here automatically",
-            failureText: "We’re having trouble connecting to Azure DevOps; click here to see your Pull Requests.",
+            title: weft.localize("Sign In to Azure DevOps…"), url: server, warning: weft.localize("Sign back in to Azure DevOps."),
+            emptyText: weft.localize("Pull requests from you and your team will show up here automatically"),
+            failureText: weft.localize("We’re having trouble connecting to Azure DevOps; click here to see your Pull Requests."),
             failureURL: server + "/_pulls",
             instanceLabel: "Azure DevOps (" + label(server) + ")",
             detailLabel: label(server)

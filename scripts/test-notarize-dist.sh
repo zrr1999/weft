@@ -25,24 +25,24 @@ cat > "$T/stapler" <<'STUB'
 [ -e "$3/stapled" ]
 STUB
 chmod +x "$T/notarize" "$T/package" "$T/stapler"
-export LOG CRA_NOTARIZE="$T/notarize" CRA_PACKAGE="$T/package" CRA_STAPLER="$T/stapler"
+export LOG WEFT_NOTARIZE="$T/notarize" WEFT_PACKAGE="$T/package" WEFT_STAPLER="$T/stapler"
 fail() { echo "notarize-dist: $*" >&2; exit 1; }
-run() { : > "$LOG"; scripts/notarize-dist.sh "$T/Cra.app" "$T/Cra.dmg" > /dev/null; cat "$LOG"; }
+run() { : > "$LOG"; scripts/notarize-dist.sh "$T/Weft.app" "$T/Weft.dmg" > /dev/null; cat "$LOG"; }
 
 # A new build.
-mkdir -p "$T/Cra.app"
-echo pending > "$T/Cra.dmg.submission"
+mkdir -p "$T/Weft.app"
+echo pending > "$T/Weft.dmg.submission"
 got="$(run)"
-want="$(printf 'notarize Cra.dmg + Cra.app\npackage Cra.app stapled\nnotarize Cra.dmg')"
+want="$(printf 'notarize Weft.dmg + Weft.app\npackage Weft.app stapled\nnotarize Weft.dmg')"
 [ "$got" = "$want" ] || fail "a new build ran: $got"
-[ ! -e "$T/Cra.dmg.submission" ] || fail "the submission id was left behind"
+[ ! -e "$T/Weft.dmg.submission" ] || fail "the submission id was left behind"
 
 # A rerun that stopped on the second submission: the app is stapled, the DMG holds it.
 got="$(run)"
-[ "$got" = "notarize Cra.dmg" ] || fail "a rerun on the second submission ran: $got"
+[ "$got" = "notarize Weft.dmg" ] || fail "a rerun on the second submission ran: $got"
 
 # A rerun that stopped on the first: the app has no ticket yet.
-rm "$T/Cra.app/stapled"
+rm "$T/Weft.app/stapled"
 got="$(run)"
 [ "$got" = "$want" ] || fail "a rerun on the first submission ran: $got"
 echo "Notarize dist: the DMG is packed again with the stapled app and notarized; reruns resume either submission"

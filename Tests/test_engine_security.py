@@ -3,7 +3,7 @@
 stable has shipped? Run on Tests/Fixtures/EngineSecurity: Google's version history and the Chrome Releases feed as
 they stood on 24 Nov 2026, and Chromium's real commit messages for the tags involved (`git log` records).
 
-On 24 Nov 2026 Cra's engine was 159.0.8154.13, a Beta build the old check took for stable (it read the plain
+On 24 Nov 2026 Weft's engine was 159.0.8154.13, a Beta build the old check took for stable (it read the plain
 versions list). Chrome stable 158.0.8127.88/.89 shipped CVE-2026-134401 (Critical, Variations) on 23 Nov, and the
 old check, seeing 158 < 159, said the engine was up to date. The fix reached the 159 branch in 159.0.8154.45.
 """
@@ -27,7 +27,7 @@ spec.loader.exec_module(es)
 
 
 def run(*args, engine="159.0.8154.13", data=FIXTURES):
-    env = dict(os.environ, ENGINE_VERSION=engine, CRA_ENGINE_SECURITY_DATA=str(data))
+    env = dict(os.environ, ENGINE_VERSION=engine, WEFT_ENGINE_SECURITY_DATA=str(data))
     return subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True, cwd=ROOT)
 
 

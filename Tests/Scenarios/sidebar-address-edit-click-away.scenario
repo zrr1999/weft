@@ -5,30 +5,30 @@
 # page ended it: a click in the sidebar's own window never moved the keys from the field.
 budget rss=800 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "editAddressInPlace": true}
-cra://debug?windowSize=1200x800
-cra://open?url=${PAGE}?n=edit
+weft://debug?windowSize=1200x800
+weft://open?url=${PAGE}?n=edit
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 2
-cra://debug?urlFieldEdit=click
+weft://debug?urlFieldEdit=click
 expect-log url field click: editing .*n=edit, command bar closed
-cra://debug?clickAt=120,600
+weft://debug?clickAt=120,600
 wait 1
-cra://debug?urlFieldEdit=state
+weft://debug?urlFieldEdit=state
 expect-log url field state: not editing, command bar closed
 
 # The hidden sidebar, out at the edge.
-cra://action/toggleSidebar
+weft://action/toggleSidebar
 wait 1
-cra://debug?floatingSidebar=hold
+weft://debug?floatingSidebar=hold
 wait 1
-cra://debug?urlFieldEdit=click
+weft://debug?urlFieldEdit=click
 expect-log url field click: editing .*n=edit, command bar closed
-cra://debug?floatingSidebar=release
-cra://debug?floatingSidebar=pointerAway
+weft://debug?floatingSidebar=release
+weft://debug?floatingSidebar=pointerAway
 wait 1
-cra://debug?floatingSidebar=state:editing
+weft://debug?floatingSidebar=state:editing
 expect-log floating sidebar editing: out$
-cra://debug?clickAt=120,600&target=floating
+weft://debug?clickAt=120,600&target=floating
 wait 1
-cra://debug?urlFieldEdit=state
+weft://debug?urlFieldEdit=state
 expect-log url field state: not editing, command bar closed

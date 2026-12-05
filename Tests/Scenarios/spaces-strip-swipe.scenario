@@ -4,8 +4,8 @@
 # here) and the row scrolled in jerks over the cards, smoothly above and below them.
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
-cra://action/manageSpaces
+weft://action/manageSpaces
 wait 2
-cra://debug?spacesStripSwipe=whole
+weft://debug?spacesStripSwipe=whole
 expect-log spaces strip swipe whole: own=[01] up=1[01] moved=
 reject-log spaces strip swipe whole: no cards

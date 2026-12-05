@@ -21,7 +21,7 @@ concurrency:
 jobs:
   test:
     name: Tests
-    # No Chromium download: Packages/CraCore and the harnesses compile only the files they test.
+    # No Chromium download: Packages/WeftCore and the harnesses compile only the files they test.
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -30,25 +30,25 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # CraCore as the harnesses link it (scripts/harness-cracore.sh), kept between runs: a change that
-      # leaves CraCore alone links the last one instead of building it. The script checks the sources,
+      # WeftCore as the harnesses link it (scripts/harness-weftcore.sh), kept between runs: a change that
+      # leaves WeftCore alone links the last one instead of building it. The script checks the sources,
       # flags and compiler itself, so a copy that doesn't match is rebuilt, never used.
       - name: Compiler version
         id: swift
         run: echo "hash=$(xcrun swiftc --version 2>&1 | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore CraCore for the harnesses
-        id: cracore
+      - name: Restore WeftCore for the harnesses
+        id: weftcore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            build/harness-cracore
-            !build/harness-cracore/.building.*
-          key: harness-cracore-${{ runner.arch }}-${{ steps.swift.outputs.hash }}-${{ hashFiles('Packages/CraCore/Sources/CraCore/**/*.swift', 'scripts/harness-cracore.sh') }}
+            build/harness-weftcore
+            !build/harness-weftcore/.building.*
+          key: harness-weftcore-${{ runner.arch }}-${{ steps.swift.outputs.hash }}-${{ hashFiles('Packages/WeftCore/Sources/WeftCore/**/*.swift', 'scripts/harness-weftcore.sh') }}
 
       # Every test once, compiled with coverage; a failing test fails this step with its output.
-      # Gates: changed lines under test >= 70 %, CraCore >= 85 % (docs/testing.md).
-      - name: CraCore, harnesses and coverage
+      # Gates: changed lines under test >= 70 %, WeftCore >= 85 % (docs/testing.md).
+      - name: WeftCore, harnesses and coverage
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
@@ -59,19 +59,18 @@ jobs:
           fi
 
       # Also when a test failed: the library was built either way.
-      - name: Keep CraCore for the harnesses
-        if: always() && steps.cracore.outputs.cache-hit != 'true'
+      - name: Keep WeftCore for the harnesses
+        if: always() && steps.weftcore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            build/harness-cracore
-            !build/harness-cracore/.building.*
-          key: ${{ steps.cracore.outputs.cache-primary-key }}
+            build/harness-weftcore
+            !build/harness-weftcore/.building.*
+          key: ${{ steps.weftcore.outputs.cache-primary-key }}
 
   iphone:
     name: Build the iPhone app
-    # No Chromium and no signing: the app, its widgets and share extension for the simulator.
-    # Its UI tests (docs/ios.md) take over ten minutes and run on a Mac, not here.
+    # Two Chinese UI tests exercise the app on a simulator. The same build embeds both extensions.
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -79,18 +78,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build for the iOS simulator
+      - name: Test Simplified Chinese on iPhone
+        env:
+          WEFT_IOS_DOWNLOAD_RUNTIME: "1"
         run: |
-          set -o pipefail
-          xcodebuild -project iOS/Cra.xcodeproj -scheme Cra -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO build | tail -20
+          scripts/ios.sh test --no-fixtures WeftUITests/OnboardingTests/testSimplifiedChineseOnboarding \
+            WeftUITests/SettingsTests/testSimplifiedChineseSettingsAndWebsiteTitle
+          app=build/ios/Build/Products/Debug-iphonesimulator/weft.app
+          python3 -I scripts/check-localization.py --stringsdata build/ios/Build/Intermediates.noindex \
+            --bundle "$app" --bundle "$app/PlugIns/WeftShare.appex" --bundle "$app/PlugIns/WeftWidgets.appex"
 
       - name: Verify simulator bundle names and architectures
         run: |
           shopt -s nullglob
           app=build/ios/Build/Products/Debug-iphonesimulator/weft.app
-          for bundle in "$app" "$app/PlugIns/CraShare.appex" "$app/PlugIns/CraWidgets.appex"; do
+          for bundle in "$app" "$app/PlugIns/WeftShare.appex" "$app/PlugIns/WeftWidgets.appex"; do
             test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$bundle/Info.plist")" = weft
             exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Info.plist")
             for binary in "$bundle/$exe" "$bundle"/*.dylib; do
@@ -99,7 +101,7 @@ jobs:
           done
 
       - name: The app icon follows the Home Screen's Light, Dark and Tinted styles
-        # From iOS/Cra/Resources/AppIcon.icon (GitHub #952): actool compiles one icon stack per style.
+        # From iOS/Weft/Resources/AppIcon.icon (GitHub #952): actool compiles one icon stack per style.
         run: |
           info="$(xcrun assetutil --info build/ios/Build/Products/Debug-iphonesimulator/weft.app/Assets.car)"
           for style in UIAppearanceLight UIAppearanceDark ISAppearanceTintable; do
@@ -118,8 +120,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test installer and embedded binary architectures
-        run: python3 Tests/test_macos_architecture.py
+      - name: Test installer artwork and embedded binary architectures
+        run: |
+          python3 Tests/test_macos_architecture.py
+          swift scripts/make-dmg-background.swift
 
       - name: Cache the engine
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -129,11 +133,20 @@ jobs:
 
       - name: Build and verify the app bundle
         run: |
-          scripts/build.sh debug
+          WEFT_LOCALIZATION_DIR="$RUNNER_TEMP/weft-strings" scripts/build.sh debug
+          python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings" --bundle "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Contents/Info.plist")" = weft
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
           scripts/check-app-arch.sh "$APP"
+
+      - name: Test Simplified Chinese menus, shortcuts, app icons and expanded text
+        env:
+          WEFT_BUDGETS: report  # Performance budgets are calibrated for release builds.
+        run: |
+          scripts/scenario.sh simplified-chinese
+          scripts/scenario.sh simplified-chinese-expanded
+          scripts/scenario.sh app-icon-arc-set
 
       - name: Keep the app icon
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

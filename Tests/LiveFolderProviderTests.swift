@@ -1,6 +1,6 @@
 import Foundation
 
-/// The bundled providers' JavaScript, run by the real CraPluginHost: the cases the Swift GitHub and
+/// The bundled providers' JavaScript, run by the real WeftPluginHost: the cases the Swift GitHub and
 /// GitLab clients were tested on before they moved into `resources/live-folder-plugins`, plus each
 /// plugin's migration from the folders those clients saved.
 enum LiveFolderProviderTests {
@@ -385,7 +385,7 @@ enum LiveFolderProviderTests {
                 LiveFolderPluginResponse(status: 200, url: request.url, body: body)
             }.get()
             var live = LiveFolderData()
-            var plugin = LiveFolderPluginConfiguration(id: "cra.github", settings: [:], filters: ["authored"], sessionOrigins: ["https://github.com"])
+            var plugin = LiveFolderPluginConfiguration(id: "weft.github", settings: [:], filters: ["authored"], sessionOrigins: ["https://github.com"])
             plugin.snapshot = snapshot
             live.plugin = plugin
             return live

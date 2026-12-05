@@ -10,67 +10,67 @@ budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "nowPlayingStyle": "island"}
 pace 0.5
 
-cra://open?url=${ORIGIN}/now-playing.html
+weft://open?url=${ORIGIN}/now-playing.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"play()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"play()"}
 expect-log "value":"song:playing"
-cra://open?url=${PAGE}?n=other
+weft://open?url=${PAGE}?n=other
 expect-log GET /page\.html\?n=other
 wait 3
 
-cra://debug?nowPlaying=state&label=island
-expect-log Cra nowPlaying\[island\] media 127\.0\.0\.1 title="Slow Tides" artist="Harbour Lights" pos=[0-9] dur=120 art=32x32
-expect-log Cra nowPlaying\[island\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights" art=32x32 fill=#040506 times=.* buttons=skipBack/skipAhead
+weft://debug?nowPlaying=state&label=island
+expect-log Weft nowPlaying\[island\] media 127\.0\.0\.1 title="Slow Tides" artist="Harbour Lights" pos=[0-9] dur=120 art=32x32
+expect-log Weft nowPlaying\[island\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights" art=32x32 fill=#040506 times=.* buttons=skipBack/skipAhead
 
-cra://debug?nowPlaying=skip&seconds=15&label=skip
+weft://debug?nowPlaying=skip&seconds=15&label=skip
 wait 1
-cra://debug?nowPlaying=state&label=skipped
-expect-log Cra nowPlaying\[skipped\] media 127\.0\.0\.1 .* pos=(1[89]|2[0-9]|3[0-9]) dur=120
+weft://debug?nowPlaying=state&label=skipped
+expect-log Weft nowPlaying\[skipped\] media 127\.0\.0\.1 .* pos=(1[89]|2[0-9]|3[0-9]) dur=120
 
-cra://debug?nowPlaying=seek&seconds=33&label=seek
+weft://debug?nowPlaying=seek&seconds=33&label=seek
 wait 1
-cra://debug?nowPlaying=state&label=sought
-expect-log Cra nowPlaying\[sought\] media 127\.0\.0\.1 .* pos=3[3-9] dur=120
+weft://debug?nowPlaying=state&label=sought
+expect-log Weft nowPlaying\[sought\] media 127\.0\.0\.1 .* pos=3[3-9] dur=120
 
-cra://debug?nowPlayingStyle=arc
+weft://debug?nowPlayingStyle=arc
 wait 0.5
-cra://debug?nowPlaying=state&label=arc
-expect-log Cra nowPlaying\[arc\] card arc h=33
-reject-log Cra nowPlaying\[arc\] card island
+weft://debug?nowPlaying=state&label=arc
+expect-log Weft nowPlaying\[arc\] card arc h=33
+reject-log Weft nowPlaying\[arc\] card island
 
-cra://debug?nowPlayingStyle=island
+weft://debug?nowPlayingStyle=island
 wait 1
-cra://debug?nowPlaying=state&label=again
-expect-log Cra nowPlaying\[again\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights" art=32x32
+weft://debug?nowPlaying=state&label=again
+expect-log Weft nowPlaying\[again\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights" art=32x32
 
-cra://open?url=${ORIGIN}/now-playing.html?n=plain
+weft://open?url=${ORIGIN}/now-playing.html?n=plain
 expect-log GET /now-playing\.html\?n=plain
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"playPlain()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"playPlain()"}
 expect-log "value":"plain:playing"
-cra://open?url=${PAGE}?n=third
+weft://open?url=${PAGE}?n=third
 expect-log GET /page\.html\?n=third
 wait 3
-cra://debug?nowPlaying=state&label=two
-expect-log Cra nowPlaying\[two\] media 127\.0\.0\.1 title="" artist="" pos=[0-9] dur=120 art=32x32
-expect-log Cra nowPlaying\[two\] card island h=30 open=0 line="Plain Song" art=32x32
-expect-log Cra nowPlaying\[two\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights"
-cra://debug?nowPlaying=open&label=open
+weft://debug?nowPlaying=state&label=two
+expect-log Weft nowPlaying\[two\] media 127\.0\.0\.1 title="" artist="" pos=[0-9] dur=120 art=32x32
+expect-log Weft nowPlaying\[two\] card island h=30 open=0 line="Plain Song" art=32x32
+expect-log Weft nowPlaying\[two\] card island h=30 open=0 line="Slow Tides.{2}Harbour Lights"
+weft://debug?nowPlaying=open&label=open
 wait 1
-cra://debug?nowPlaying=state&label=opentwo
-expect-log Cra nowPlaying\[opentwo\] card island h=144 open=1 line="Plain Song"
-expect-log Cra nowPlaying\[opentwo\] card island h=144 open=1 line="Slow Tides
+weft://debug?nowPlaying=state&label=opentwo
+expect-log Weft nowPlaying\[opentwo\] card island h=144 open=1 line="Plain Song"
+expect-log Weft nowPlaying\[opentwo\] card island h=144 open=1 line="Slow Tides
 
-cra://debug?nowPlaying=fold&label=fold
-cra://open?url=${ORIGIN}/now-playing.html?n=live
+weft://debug?nowPlaying=fold&label=fold
+weft://open?url=${ORIGIN}/now-playing.html?n=live
 expect-log GET /now-playing\.html\?n=live
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"playLive()"}
+weft://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"playLive()"}
 expect-log "value":"live:playing"
-cra://open?url=${PAGE}?n=fourth
+weft://open?url=${PAGE}?n=fourth
 expect-log GET /page\.html\?n=fourth
 wait 3
-cra://debug?nowPlaying=state&label=live
-expect-log Cra nowPlaying\[live\] media 127\.0\.0\.1 title="Night Radio" artist="Harbour Lights" pos=[0-9] dur=live
-expect-log Cra nowPlaying\[live\] card island h=30 open=0 line="Night Radio.{2}Harbour Lights" .* times=Live/- buttons=previousTrack/nextTrack
+weft://debug?nowPlaying=state&label=live
+expect-log Weft nowPlaying\[live\] media 127\.0\.0\.1 title="Night Radio" artist="Harbour Lights" pos=[0-9] dur=live
+expect-log Weft nowPlaying\[live\] card island h=30 open=0 line="Night Radio.{2}Harbour Lights" .* times=Live/- buttons=previousTrack/nextTrack

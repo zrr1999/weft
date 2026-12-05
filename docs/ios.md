@@ -1,4 +1,4 @@
-# Cra for iPhone
+# Weft for iPhone
 
 The iPhone and iPad app. Where the Mac app matches Arc, this one matches Arc Search, Arc's
 iOS browser: the same screens, measurements, gestures and motion. What it has and what is
@@ -7,37 +7,38 @@ it was learned is in [arc-search-reference.md](arc-search-reference.md).
 
 ## Layout
 
-- `iOS/Cra.xcodeproj` — the Xcode project. It uses synchronized folders, so a file added
-  under `iOS/Cra` or `iOS/CraUITests` is in the build without touching the project file.
-- `iOS/Cra` — the app, UIKit on WKWebView (iOS requires WebKit, and Arc Search uses it too):
+- `iOS/Weft.xcodeproj` — the Xcode project. It uses synchronized folders, so a file added
+  under `iOS/Weft` or `iOS/WeftUITests` is in the build without touching the project file.
+- `iOS/Weft` — the app, UIKit on WKWebView (iOS requires WebKit, and Arc Search uses it too):
   `App` (delegates, launch options, settings file), `Browser` (the root controller and the
   bottom bar), `Search` (the search sheet and suggestions), `Tabs` (tab store, web view,
   tab switcher, favicons), `Theme`, `AI`.
 - `iOS/Support/Info.plist` — the app's Info.plist.
-- `iOS/CraUITests` — UI tests that drive the app with real taps in the simulator.
-- `Packages/CraCore/Sources/CraCore/Mobile` — the app's decisions and its measured layout:
+- `iOS/WeftUITests` — UI tests that drive the app with real taps in the simulator.
+- `Packages/WeftCore/Sources/WeftCore/Mobile` — the app's decisions and its measured layout:
   `MobileChrome` (search sheet and bottom bar), `MobileTabCarousel` (the tab switcher's
   cards), `MobileSuggestions`, `MobileTabs` (tabs, archive), `MobileSettings`. The layer
   rules in [AGENTS.md](../AGENTS.md) apply as on the Mac: a decision that needs no view goes
-  in CraCore with a test, and CraCore never imports UIKit.
+  in WeftCore with a test, and WeftCore never imports UIKit.
 
-The app shares CraCore with the Mac app (search engines, typed-address rules, cookie-banner
-rules, the sidebar model for synced Spaces). CraCore therefore also builds for iOS 17; the two
+The app shares WeftCore with the Mac app (search engines, typed-address rules, cookie-banner
+rules, the sidebar model for synced Spaces). WeftCore therefore also builds for iOS 17; the two
 pieces that start child processes are Mac-only.
 
-The bundle identifier is `dk.kildahl.cra`, the Mac app's, so both can use the iCloud container
-`iCloud.dk.kildahl.cra`.
+The simulator builds as `local.weft.browser`. For devices, set the Xcode build settings
+`WEFT_BUNDLE_ID`, `WEFT_APP_GROUP` and `WEFT_ICLOUD_CONTAINER` to identifiers registered
+to your team. Select the iCloud Documents container also granted to your Mac build.
 
 ## Build and run
 
     scripts/ios.sh run                       # build, install and launch in the simulator
-    scripts/ios.sh run -CraDataDir fresh     # with an empty data folder
-    scripts/ios.sh shot /tmp/cra.png         # screenshot
+    scripts/ios.sh run -WeftDataDir fresh     # with an empty data folder
+    scripts/ios.sh shot /tmp/weft.png         # screenshot
     scripts/ios.sh test                      # UI tests; screenshots in build/ios/test-screens
     scripts/ios.sh open                      # show the Simulator window
-    swift test --package-path Packages/CraCore --filter Mobile   # the decisions, on the Mac
+    swift test --package-path Packages/WeftCore --filter Mobile   # the decisions, on the Mac
 
-The simulator builds for arm64 on Apple silicon and boots without a window. `CRA_IOS_SIM` picks the device ("Cra iPhone 17" by
+The simulator builds for arm64 on Apple silicon and boots without a window. `WEFT_IOS_SIM` picks the device ("Weft iPhone 17" by
 default, created when missing). Xcode only builds for iOS when the iOS platform matching its
 SDK is installed: `xcodebuild -downloadPlatform iOS`.
 
@@ -45,32 +46,34 @@ Launch arguments put the app in a state for a screenshot or a test:
 
 | Argument | Effect |
 |---|---|
-| `-CraDataDir <path>` or `fresh` | A data folder of its own, or a new empty one |
-| `-CraOpenURL <address>` | Starts with that page in a tab |
-| `-CraType <text>` | Starts with that typed in the search field |
-| `-CraSearch NO` | Launches without the search sheet |
-| `-CraShortcut <type>` | Starts as the home-screen quick action of that type would (`change-icon`, `voice-search`, `search`) |
-| `-CraFakeModel YES` | Canned answers in place of the on-device model |
-| `-CraSummarize YES` | Summarizes the first page once it has loaded |
-| `-CraSyncDir <folder>` or `demo` | The folder the Mac's sidebar syncs into, or a made-up sidebar |
-| `-CraHoldConnecting YES` | Keeps the Spaces sheet on "Connecting", for a screenshot |
-| `-CraDemoSpaces <n>` | With `-CraSyncDir demo`, n more empty Spaces, more than the icon bar fits (#885) |
-| `-CraHoldPill YES` | Keeps the New Tab pill pressed in, as under a finger |
-| `-CraSyncDelay <seconds>` | Makes each read of the synced sidebar take that long |
-| `-CraFakeVoice <text>` | What voice search hears instead of the microphone |
-| `-CraShowVoice YES` | Holds the voice overlay up, for a screenshot |
-| `-CraOnboarding YES` | Shows onboarding on a test's data folder |
-| `-CraCountHaptics YES` | Counts each haptic tick in its control's accessibility value and a hidden `haptic-count` element, for UI tests; pull to refresh has no control, so it only adds to the total |
-| `-CraTraceNewTabDrawer YES` | Keeps the new tab drawer's rise, field morph, material and side-button state in hidden `new-tab-drawer-trace` and `new-tab-drawer-drag-trace` elements, for UI tests |
+| `-WeftDataDir <path>` or `fresh` | A data folder of its own, or a new empty one |
+| `-WeftOpenURL <address>` | Starts with that page in a tab |
+| `-WeftType <text>` | Starts with that typed in the search field |
+| `-WeftSearch NO` | Launches without the search sheet |
+| `-WeftShortcut <type>` | Starts as the home-screen quick action of that type would (`change-icon`, `voice-search`, `search`) |
+| `-WeftFakeModel YES` | Canned answers in place of the on-device model |
+| `-WeftSummarize YES` | Summarizes the first page once it has loaded |
+| `-WeftSyncDir <folder>` or `demo` | The folder the Mac's sidebar syncs into, or a made-up sidebar |
+| `-WeftHoldConnecting YES` | Keeps the Spaces sheet on "Connecting", for a screenshot |
+| `-WeftDemoSpaces <n>` | With `-WeftSyncDir demo`, n more empty Spaces, more than the icon bar fits (#885) |
+| `-WeftHoldPill YES` | Keeps the New Tab pill pressed in, as under a finger |
+| `-WeftSyncDelay <seconds>` | Makes each read of the synced sidebar take that long |
+| `-WeftFakeVoice <text>` | What voice search hears instead of the microphone |
+| `-WeftShowVoice YES` | Holds the voice overlay up, for a screenshot |
+| `-WeftOnboarding YES` | Shows onboarding on a test's data folder |
+| `-WeftCountHaptics YES` | Counts each haptic tick in its control's accessibility value and a hidden `haptic-count` element, for UI tests; pull to refresh has no control, so it only adds to the total |
+| `-WeftTraceNewTabDrawer YES` | Keeps the new tab drawer's rise, field morph, material and side-button state in hidden `new-tab-drawer-trace` and `new-tab-drawer-drag-trace` elements, for UI tests |
 
-Writing a UI test (`iOS/CraUITests`): pages are `data:` addresses passed with `-CraOpenURL`, so
+Writing a UI test (`iOS/WeftUITests`): pages are `data:` addresses passed with `-WeftOpenURL`, so
 no test needs the network. The exceptions are the tests that need a real http(s) page (`PopupTests`' form POSTs, `PlainHTTPTests`, `CertificateTests`, `ExternalLinkTests`, `TabSwitcherIconTests`):
-`scripts/ios.sh test` starts `iOS/Tests/popup_server.py` on a free loopback port for the run. XCUITest drops quotes from launch arguments, so a test page has none
+`scripts/ios.sh test` starts `iOS/Tests/popup_server.py` on a free loopback port for the run.
+For a selection that uses only native UI or `data:` pages, pass `--no-fixtures` before the test names.
+XCUITest drops quotes from launch arguments, so a test page has none
 (`<button onclick=alert(1234)>`, not `alert('hi')`), and typed addresses have no spaces
 (attributes separated by slashes). Web content changed by script does not reach the test's view
 of the page: assert on native UI instead (a menu label, a tab card's title).
 
-Data lives in the app's `Application Support/Cra`: `tabs.json` (open and archived tabs),
+Data lives in the app's `Application Support/Weft`: `tabs.json` (open and archived tabs),
 `settings.json`, and `Snapshots/` with each tab's last picture.
 
 ## Matching Arc Search
@@ -83,7 +86,7 @@ devices, and there is no Mac version. The reference is recorded footage, measure
    a row or column give edges to the pixel.
 2. The same state is put up in an iPhone 15 Pro simulator (3 px per point), and the same band
    of both is stacked at one scale to compare.
-3. The number goes into `Packages/CraCore/Sources/CraCore/Mobile` with a test that states it.
+3. The number goes into `Packages/WeftCore/Sources/WeftCore/Mobile` with a test that states it.
 
 Motion is measured the same way: an edge is followed frame by frame (30 a second) and a spring
 is fitted to how fast its distance to rest shrinks (`MobileMotion` has the fitted springs and
@@ -100,12 +103,16 @@ Summarize) used a cloud service that ends on 23 November 2026.
 
 ## TestFlight
 
-`scripts/ios-testflight.sh` archives a Release build signed for team 673A7J2J54 and uploads it
+Set `APPLE_TEAM_ID` and `WEFT_BUNDLE_ID`. The script derives the group and iCloud container
+from the bundle ID unless `WEFT_APP_GROUP` or `WEFT_ICLOUD_CONTAINER` is set. Uploads
+using the API key also take the fork's numeric App Store Connect record in `WEFT_ASC_APP_ID`.
+
+`scripts/ios-testflight.sh` archives a Release build signed by the configured Apple team and uploads it
 to App Store Connect; the build number is the commit count. It signs with the Apple ID in
 Xcode ▸ Settings ▸ Accounts, or with an App Store Connect API key given as `ASC_KEY_PATH`,
 `ASC_KEY_ID` and `ASC_ISSUER_ID` (the .p8 stays in `~/.appstoreconnect/private_keys`, never in
-the repo). The app record for `dk.kildahl.cra` has to exist in App Store Connect before the
-first upload. Builds are for iPhone and iPad (`TARGETED_DEVICE_FAMILY = 1,2`); `CRA_IOS_SIM="Cra iPad" scripts/ios.sh test …` runs the UI tests on an iPad simulator.
+the repo). The app record for the fork has to exist in App Store Connect before the
+first upload. Builds are for iPhone and iPad (`TARGETED_DEVICE_FAMILY = 1,2`); `WEFT_IOS_SIM="Weft iPad" scripts/ios.sh test …` runs the UI tests on an iPad simulator.
 Create other iPads (13-inch, mini) by hand with `xcrun simctl create "<name>" <type id>`; names must not contain parentheses.
 
 ### On the iPhone Duo
@@ -134,7 +141,7 @@ On the Duo, onboarding's demo phone is a miniature of the Duo's closed or unfold
 The closed-screen harness repro is these two tests, run together on the existing Duo:
 
 ```sh
-CRA_IOS_SIM="Cra Duo" scripts/ios.sh test CraUITests/GestureTests/testFlickingUpFromTheTabButtonTogglesTheTwoLatestTabs CraUITests/BrowseToggleTests/testBrowseForMeCanBeTheSearchEngine
+WEFT_IOS_SIM="Weft Duo" scripts/ios.sh test WeftUITests/GestureTests/testFlickingUpFromTheTabButtonTogglesTheTwoLatestTabs WeftUITests/BrowseToggleTests/testBrowseForMeCanBeTheSearchEngine
 ```
 
 On the unfixed harness the focused card is sought at an iPhone 17's fixed left edge, and
@@ -144,8 +151,8 @@ Create the Duo explicitly on the installed iOS 27.1 runtime (find its id with
 `xcrun simctl list runtimes`):
 
 ```sh
-xcrun simctl create "Cra Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo <iOS 27.1 runtime id>
-CRA_IOS_SIM="Cra Duo" scripts/ios.sh test CraUITests/GestureTests CraUITests/SettingsTests
+xcrun simctl create "Weft Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo <iOS 27.1 runtime id>
+WEFT_IOS_SIM="Weft Duo" scripts/ios.sh test WeftUITests/GestureTests WeftUITests/SettingsTests
 ```
 
 `scripts/ios.sh` would otherwise create an iPhone 17 under that name. Set posture (closed,
@@ -157,7 +164,7 @@ be pressed through Accessibility without the pointer. The closed and open screen
 older SDK does, stamp a copy of the built app with `vtool -set-build-version iossim 17.0 26.5 -replace` and re-sign it
 ad hoc with its entitlements. The harness takes geometry from the app's
 window because `app.frame` is portrait-swapped when open. XCTest screenshots can be black on
-the inner screen; `CRA_IOS_SIM="Cra Duo" scripts/ios.sh shot /tmp/duo.png` is the picture to
+the inner screen; `WEFT_IOS_SIM="Weft Duo" scripts/ios.sh shot /tmp/duo.png` is the picture to
 trust. Pass `--display` to `simctl io screenshot` too, or it can return the Duo's unlit display.
 On the open screen, `app.windows.firstMatch.screenshot()` produces pixels. The colour check
 tries screen, window, then app captures and reports which produced pixels. If all are blank,
@@ -218,32 +225,32 @@ Expected failures on the **open and half-open** Duo:
 | `SearchFieldTests/testTheIncognitoMaskIsHollowUntilItIsOn` | XCTest inner-screen capture is rotated against the window, so the pixel check samples the wrong spot |
 
 These lists record the research expectations, not exemptions in the harness. Other failures
-need hierarchy or `simctl` screenshot evidence to distinguish a harness miss from a Cra bug.
+need hierarchy or `simctl` screenshot evidence to distinguish a harness miss from a Weft bug.
 Locked test bodies and `Tests/promises.lock` stay unchanged.
 
 ## App Store
 
-Cra for iPhone is on the App Store (app 6834101298, "Cra Browser"): 0.1.0 (build 1265) was
+The upstream Cra for iPhone is on the App Store (app 6834101298, "Cra Browser"): 0.1.0 (build 1265) was
 released on 23 November 2026. Every upload goes to TestFlight first; an App Store version takes
 one of those builds. Once a version is released, Apple takes no more builds with its number, so
-the next submission starts by raising `MARKETING_VERSION` in `iOS/Cra.xcodeproj` (all eight
+the next submission starts by raising `MARKETING_VERSION` in `iOS/Weft.xcodeproj` (all eight
 build settings, the app and its extensions alike) before archiving. App Store versions keep the
 listing, screenshots and age rating of the last one; only the release notes are new.
 
 ## Share extension
 
-`iOS/CraShare` is "Cra" in other apps' share sheets. Done writes the link into
-`share-inbox.json` in the App Group `group.dk.kildahl.cra` (`MobileShareInbox`, a coordinated
+`iOS/WeftShare` is "Weft" in other apps' share sheets. Done writes the link into
+`share-inbox.json` in the App Group configured in `WEFT_APP_GROUP` (`MobileShareInbox`, a coordinated
 read-change-write); the app takes it each time it becomes active (`SharedLinks.swift`). A test
-can put a link in the inbox as the extension would with `-CraFakeShare <url>` (and
-`-CraFakeShareTo favorites`). Signing registers the App Group through the API key, like the
+can put a link in the inbox as the extension would with `-WeftFakeShare <url>` (and
+`-WeftFakeShareTo favorites`). Signing registers the App Group through the API key, like the
 iCloud container.
 
 ## Looking at the widgets
 
 A UI test can open the simulator's widget gallery: `XCUIDevice.shared.press(.home)`, then on
 `XCUIApplication(bundleIdentifier: "com.apple.springboard")` long-press an empty spot, tap Edit,
-Add Widget, type "Cra" into the gallery's search field, tap the result and take screenshots
+Add Widget, type "Weft" into the gallery's search field, tap the result and take screenshots
 (swipe left for the medium one). Keep such a test out of the suite: it leaves the home screen in
 edit mode.
 

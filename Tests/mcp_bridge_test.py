@@ -7,7 +7,7 @@ import sys
 import tempfile
 import threading
 
-with tempfile.TemporaryDirectory(prefix="cra-mcp-wire-", dir="/tmp") as folder:
+with tempfile.TemporaryDirectory(prefix="weft-mcp-wire-", dir="/tmp") as folder:
     path = str(pathlib.Path(folder) / "socket")
     listener = socket.socket(socket.AF_UNIX)
     listener.bind(path)

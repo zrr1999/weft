@@ -1,0 +1,126 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.13725,0.31373,0.32157,1.00000",
+      "srgb:0.06275,0.17255,0.19608,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 1
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 0
+      }
+    }
+  },
+  "groups": [
+    {
+      "name": "fold",
+      "layers": [
+        {
+          "name": "fold",
+          "image-name": "fold.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.33333,0.71765,0.66667,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.85,1.0"
+              }
+            }
+          ]
+        }
+      ],
+      "specular": "inside",
+      "blur-material": 0,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "ribbon",
+      "layers": [
+        {
+          "name": "ribbon",
+          "image-name": "ribbon.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.63137,0.93725,0.83529,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.85,1.0"
+              }
+            }
+          ]
+        }
+      ],
+      "specular": "inside",
+      "blur-material": 0,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "shuttle",
+      "layers": [
+        {
+          "name": "shuttle",
+          "image-name": "shuttle.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.95686,0.80392,0.56863,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "gray:0.85,1.0"
+              }
+            }
+          ]
+        }
+      ],
+      "specular": "inside",
+      "blur-material": 0,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared",
+    "circles": [
+      "watchOS"
+    ]
+  }
+}

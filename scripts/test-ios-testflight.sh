@@ -23,6 +23,10 @@ git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
 cat > "$T/bin/xcodebuild" <<'SH'
 #!/bin/bash
 if [[ " $* " == *" archive "* ]]; then
+  [[ " $* " == *" WEFT_BUNDLE_ID=org.example.weft.fixture "* &&
+     " $* " == *" WEFT_ICLOUD_CONTAINER=iCloud.org.example.weft.fixture "* &&
+     " $* " == *" WEFT_APP_GROUP=group.org.example.weft.fixture "* &&
+     " $* " == *" DEVELOPMENT_TEAM=TESTTEAM01 "* ]] || { echo "error: unexpected signing configuration"; exit 1; }
   while [ $# -gt 0 ]; do [ "$1" = -archivePath ] && mkdir -p "$2/Products/Applications/weft.app"; shift; done
   echo "** ARCHIVE SUCCEEDED **"; exit 0
 fi
@@ -39,7 +43,8 @@ chmod +x "$T/bin/xcodebuild" "$T/bin/swift"
 
 run() {
   rm -f "$T/swift-calls"
-  PATH="$T/bin:$PATH" FAKE_EXPORT="$1" ASC_KEY_PATH=/k.p8 ASC_KEY_ID=K ASC_ISSUER_ID=I \
+  APPLE_TEAM_ID=TESTTEAM01 WEFT_BUNDLE_ID=org.example.weft.fixture WEFT_ASC_APP_ID=456 \
+    PATH="$T/bin:$PATH" FAKE_EXPORT="$1" ASC_KEY_PATH=/k.p8 ASC_KEY_ID=K ASC_ISSUER_ID=I \
     "$repo/scripts/ios-testflight.sh" > "$T/out" 2>&1
 }
 
@@ -52,6 +57,6 @@ grep -q "train version '0.1.3' is closed" "$T/out" || fail "Apple's reason wasn'
 # An upload that goes through waits for Apple's verdict on that build.
 run ok || fail "an upload that went through failed: $(cat "$T/out")"
 grep -q "uploaded build 1" "$T/out" || fail "the upload wasn't reported: $(cat "$T/out")"
-grep -q "ios-build-status.swift .* 1$" "$T/swift-calls" || fail "the processing wait didn't run for build 1"
+grep -q "ios-build-status.swift 456 1$" "$T/swift-calls" || fail "the processing wait didn't run for build 1"
 
 echo "TestFlight upload: a refused export stops the script instead of reporting an upload"

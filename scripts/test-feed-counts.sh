@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-DIR="$(mktemp -d /tmp/cra-feed-counts.XXXXXX)"
+DIR="$(mktemp -d /tmp/weft-feed-counts.XXXXXX)"
 trap 'rm -rf "$DIR"' EXIT
 
 REPO_COPY="$DIR/repo"
@@ -47,11 +47,11 @@ case "\$1 \$2" in
     cat <<'JSON'
 {"assets": [
   {"name": "appcast.xml", "download_count": 1243},
-  {"name": "Cra.zip", "download_count": 466},
+  {"name": "Weft.zip", "download_count": 466},
   {"name": "appcast-stable.xml", "download_count": 31},
   {"name": "appcast-intel.xml", "download_count": 35},
   {"name": "appcast-stable-intel.xml", "download_count": 0},
-  {"name": "Cra.dmg", "download_count": 161}
+  {"name": "Weft.dmg", "download_count": 161}
 ]}
 JSON
     ;;
@@ -105,6 +105,6 @@ check "nor is anything uploaded for it" "$(grep -c '^release upload' "$LOG" || t
 WEB_FEATURES=none "$REPO_COPY/scripts/promote.sh" 0.1.43 > /dev/null 2>&1 && refused=no || refused=yes
 check "a release whose web features never ran isn't promoted" "$refused" yes
 check "and no commit is made" "$(commits)" 3
-WEB_FEATURES=none CRA_PROMOTE_UNTESTED="from before the check" "$REPO_COPY/scripts/promote.sh" 0.1.43 > /dev/null
-check "CRA_PROMOTE_UNTESTED promotes it anyway" "$(commits)" 4
+WEB_FEATURES=none WEFT_PROMOTE_UNTESTED="from before the check" "$REPO_COPY/scripts/promote.sh" 0.1.43 > /dev/null
+check "WEFT_PROMOTE_UNTESTED promotes it anyway" "$(commits)" 4
 exit $FAILED

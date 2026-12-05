@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Real-app MCP checks for an agent using Cra as it is: hidden tabs, rich editors, frames,
+"""Real-app MCP checks for an agent using Weft as it is: hidden tabs, rich editors, frames,
 shadow DOM, any key and mouse button, dialogs and the console. Uses a temporary profile and
-two localhost servers (two sites), and keeps Cra behind other apps (CRA_TEST_BACKGROUND)."""
+two localhost servers (two sites), and keeps Weft behind other apps (WEFT_TEST_BACKGROUND)."""
 import argparse
 import base64
 import http.server
@@ -17,13 +17,13 @@ import threading
 import time
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--app", default="build/CraDev.app")
+parser.add_argument("--app", default="build/WeftDev.app")
 options = parser.parse_args()
 app = Path(options.app).resolve()
 with (app / "Contents/Info.plist").open("rb") as file:
     executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
 # Short: a Unix socket path holds at most 104 bytes.
-folder = Path(tempfile.mkdtemp(prefix="cra-mcp-agent-", dir="/tmp"))
+folder = Path(tempfile.mkdtemp(prefix="weft-mcp-agent-", dir="/tmp"))
 profile = folder / "data"
 profile.mkdir()
 (profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
@@ -73,7 +73,7 @@ for server in servers:
 url = "http://127.0.0.1:" + str(servers[0].server_port)
 other_site = servers[1].server_port  # served as localhost: another site, so another process
 
-environment = dict(os.environ, CRA_DATA_DIR=str(profile), CRA_COMMAND_FILE=str(commands), CRA_TEST_BACKGROUND="1")
+environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
 log = (folder / "browser.log").open("ab")
 process = subprocess.Popen([str(executable), "-mcpEnabled", "YES", "-mcpAllowsScripts", "YES"], env=environment, stdout=log, stderr=log)
 
@@ -86,7 +86,7 @@ def listening():
         return False
 
 class Client:
-    def __init__(self, name="cra-agent"):
+    def __init__(self, name="weft-agent"):
         self.proc = subprocess.Popen([str(executable), "--mcp", str(socket_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.next_id = 0
         assert "result" in self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": name, "version": "1"}})
@@ -117,17 +117,17 @@ def failure(response):
     return response.get("error", {}).get("message") or (response["result"]["isError"] and response["result"]["content"][0]["text"])
 
 def activations():
-    """How often Cra asked to come to the front while in the background (the test copy refuses)."""
+    """How often Weft asked to come to the front while in the background (the test copy refuses)."""
     label = "a" + str(time.monotonic_ns())
     with commands.open("a") as file:
-        file.write("cra://debug?activations=" + label + "\n")
+        file.write("weft://debug?activations=" + label + "\n")
     line = eventually(lambda: next((l for l in (folder / "browser.log").read_text(errors="replace").splitlines() if "activations " + label + ":" in l), None))
     if "active=1" in line:
-        return None  # Cra is the active app already (nothing else is in front): requests aren't counted
+        return None  # Weft is the active app already (nothing else is in front): requests aren't counted
     return int(line.rsplit("background=", 1)[1].split()[0])
 
 def activation_check(name, condition_from, before):
-    """An activation check, skipped when Cra was or became the active app and couldn't count."""
+    """An activation check, skipped when Weft was or became the active app and couldn't count."""
     after = activations()
     if before is None or after is None:
         print("SKIP " + name + " (the test copy is the active app; nothing else is in front)", flush=True)
@@ -146,11 +146,11 @@ def window_titles():
 try:
     eventually(listening, timeout=30)
     client = Client()
-    # A new agent gets nothing until the user allows it; Cra asks once and remembers.
+    # A new agent gets nothing until the user allows it; Weft asks once and remembers.
     asked = client.tool("tabs_list")
-    check("a new agent waits for the user's answer", "asking the user to allow cra-agent" in failure(asked))
-    check("Cra asks the user", eventually(lambda: "Let \u201ccra-agent\u201d use Cra?" in window_titles(), timeout=20))
-    command("cra://debug?mcpAnswer=allow")
+    check("a new agent waits for the user's answer", "asking the user to allow weft-agent" in failure(asked))
+    check("Weft asks the user", eventually(lambda: "Let \u201cweft-agent\u201d use Weft?" in window_titles(), timeout=20))
+    command("weft://debug?mcpAnswer=allow")
     eventually(lambda: not client.tool("tabs_list")["result"]["isError"])
     client.close()
     client = Client()
@@ -159,7 +159,7 @@ try:
     asked_stranger = stranger.tool("tabs_list")
     check("a different agent waits for a decision", "asking the user to allow other-agent" in failure(asked_stranger))
     eventually(lambda: "other-agent" in window_titles(), timeout=20)
-    command("cra://debug?mcpAnswer=deny")
+    command("weft://debug?mcpAnswer=deny")
     check("refusing an agent closes its connection", eventually(lambda: stranger.proc.poll() is not None))
     stranger = Client("other-agent")
     check("a refused agent is refused again", "didn't allow other-agent" in failure(stranger.tool("tabs_list")))
@@ -167,10 +167,10 @@ try:
 
     advertised = client.call("tools/list")["result"]["tools"]
     check("33 tools advertised (history off)", len(advertised) == 33, [tool["name"] for tool in advertised])
-    command("cra://debug?mcpScripts=off")
+    command("weft://debug?mcpScripts=off")
     eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 32)
     check("page_evaluate is off unless the user turns it on", "page_evaluate is off" in failure(client.tool("page_evaluate", tabId="x", expression="1")))
-    command("cra://debug?mcpScripts=on")
+    command("weft://debug?mcpScripts=on")
     eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 33)
     def js(tab, expression):
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
@@ -181,7 +181,7 @@ try:
     before = activations()
     user_tab = value(client.tool("tab_open", url=url + "/index.html", select=True))["tabId"]
     tab = value(client.tool("tab_open", url=url + "/agent.html?cross=" + str(other_site)))["tabId"]
-    activation_check("tab_open never asks to bring Cra forward", lambda b, a: a == b, before)
+    activation_check("tab_open never asks to bring Weft forward", lambda b, a: a == b, before)
     value(client.tool("page_wait", tabId=tab, text="Bottom button"))
     listed = {t["id"]: t for t in value(client.tool("tabs_list"))}
     check("agent tab opens unselected in the today list", not listed[tab].get("selected") and listed[tab]["section"] == "today" and listed[tab]["space"])
@@ -221,10 +221,10 @@ try:
     check("split cleanup restores the user's selected tab", restored[user_tab].get("selected") is True and not restored[tab].get("selected"))
     # A split beside a tab in another space, without select=true, leaves the user's window where it is (#799):
     # no space switch, nothing picked; the split shows when the user next picks it.
-    command("cra://action/newSpace")
+    command("weft://action/newSpace")
     time.sleep(1)
-    command("cra://debug?spaceCreation=type:Agent%20Split")
-    command("cra://debug?spaceCreation=create")
+    command("weft://debug?spaceCreation=type:Agent%20Split")
+    command("weft://debug?spaceCreation=create")
     eventually(lambda: any(t["space"] == "Agent Split" for t in value(client.tool("tabs_list"))) or
                "Agent Split" in failure(client.tool("tab_open", url=url + "/index.html?probe", space="Nowhere")), timeout=10)
     far = value(client.tool("tab_open", url=url + "/index.html?far-anchor", space="Agent Split"))["tabId"]
@@ -277,8 +277,8 @@ try:
     check("10,000 characters fill a textarea in under 3 s", filled["seconds"] < 3 and js(tab, "document.getElementById('long').value.length") == 10000)
     check("over 20,000 characters is refused with a reason", "20000 characters" in failure(client.tool("page_type", tabId=tab, selector="#long", text="x" * 20001)))
 
-    value(client.tool("page_type", tabId=tab, selector="#q", text="cra mcp\n"))
-    check("a newline in a search box submits it", "searched=cra mcp" in events(tab))
+    value(client.tool("page_type", tabId=tab, selector="#q", text="weft mcp\n"))
+    check("a newline in a search box submits it", "searched=weft mcp" in events(tab))
     small = js(tab, "scrollY")
     value(client.tool("page_scroll", tabId=tab, dy=12))
     check("a small scroll is one real wheel step", js(tab, "scrollY") != small)
@@ -378,8 +378,8 @@ try:
     check("changes=false skips the report", "changes" not in quiet)
 
     # A field the page replaces when it's clicked (Wikipedia's search box) is followed.
-    swapped = value(client.tool("page_type", tabId=tab, selector="#swap", text="cra"))
-    check("typing follows a field replaced on focus", "retargeted" in swapped and js(tab, "document.getElementById('swap-live').value") == "cra", swapped)
+    swapped = value(client.tool("page_type", tabId=tab, selector="#swap", text="weft"))
+    check("typing follows a field replaced on focus", "retargeted" in swapped and js(tab, "document.getElementById('swap-live').value") == "weft", swapped)
     elements = value(client.tool("page_snapshot", tabId=tab))["elements"]
     old_ref = next(e["ref"] for e in elements if e["name"] == "Redraw me")
     value(client.tool("page_click", tabId=tab, selector="#redraw"))
@@ -429,10 +429,10 @@ try:
 
     # History: off until the user turns it on.
     check("history_search is off by default", "history_search is off" in failure(client.tool("history_search", query="agent fixture")))
-    command("cra://debug?mcpHistory=on")
+    command("weft://debug?mcpHistory=on")
     found = eventually(lambda: (lambda r: r if not r["result"]["isError"] and value(r)["count"] else None)(client.tool("history_search", query="agent fixture")))
     check("history_search finds visited pages", any("agent.html" in e["url"] for e in value(found)["entries"]))
-    command("cra://debug?mcpHistory=off")
+    command("weft://debug?mcpHistory=off")
 
     # Organizing tabs like the sidebar does.
     spare = value(client.tool("tab_open", url=url + "/index.html?spare"))["tabId"]
@@ -459,7 +459,7 @@ try:
     probe = value(client.tool("tab_open", url=url + "/probe.html"))["tabId"]
     value(client.tool("page_wait", tabId=probe, selector="#button", state="visible"))
     time.sleep(.5)
-    loaded = js(probe, "probe.mutations")  # what the page and Cra did while it loaded
+    loaded = js(probe, "probe.mutations")  # what the page and Weft did while it loaded
     value(client.tool("page_snapshot", tabId=probe))
     value(client.tool("page_click", tabId=probe, selector="#button"))
     value(client.tool("page_fill", tabId=probe, selector="#field", text="hello"))
@@ -472,7 +472,7 @@ try:
     value(client.tool("tab_close", tabId=probe))
 
     # Only web pages: a browser or extension page in the sidebar is listed but out of reach.
-    command("cra://open?url=chrome://version&background=1")
+    command("weft://open?url=chrome://version&background=1")
     browser_page = eventually(lambda: next((t for t in value(client.tool("tabs_list")) if t["url"].startswith("chrome://")), None))
     check("a browser page is marked as not a web page", browser_page.get("webPage") is False)
     check("agents can't work in browser pages", "isn't a web page" in failure(client.tool("page_read", tabId=browser_page["id"])))
@@ -482,7 +482,7 @@ try:
     value(client.tool("page_wait", tabId=sleepy))
     time.sleep(2.5)
     with commands.open("a") as file:
-        file.write("cra://debug?sleepTabs=1\n")
+        file.write("weft://debug?sleepTabs=1\n")
     eventually(lambda: not next(t for t in value(client.tool("tabs_list")) if t["id"] == sleepy)["loaded"])
     woken = client.tool("page_read", tabId=sleepy)
     check("a sleeping tab wakes for the request that needs it", "MCP" in value(woken)["text"] and next(t for t in value(client.tool("tabs_list")) if t["id"] == sleepy)["loaded"])
@@ -491,22 +491,22 @@ try:
     before = activations()
     value(client.tool("tab_show", tabId=tab))
     check("tab_show selects the tab", next(t for t in value(client.tool("tabs_list")) if t["id"] == tab).get("selected"))
-    activation_check("tab_show never asks to bring Cra forward", lambda b, a: a == b, before)
+    activation_check("tab_show never asks to bring Weft forward", lambda b, a: a == b, before)
     value(client.tool("tab_show", tabId=user_tab, activate=True))
     time.sleep(.5)
-    activation_check("activate=true does ask to bring Cra forward", lambda b, a: a > b, before)
+    activation_check("activate=true does ask to bring Weft forward", lambda b, a: a > b, before)
     value(client.tool("tab_close", tabId=user_tab))
     check("a today tab closes", user_tab not in [t["id"] for t in value(client.tool("tabs_list"))])
 
-    # The pill: Cra's toast names the agent and what it does while it acts; Take Over ends that
+    # The pill: Weft's toast names the agent and what it does while it acts; Take Over ends that
     # agent's session only. MCP stays on, so other agents keep working and the stopped one can
     # connect again. The face marks the tabs it worked in; its cursor shows only over a tab the
-    # user is looking at, and this Cra is behind other apps.
+    # user is looking at, and this Weft is behind other apps.
     bystander = Client()  # only reads, so the pill stays the acting agent's
     value(bystander.tool("tabs_list"))
     log = (folder / "browser.log").read_text(errors="replace")
-    check("acting shows the pill with the agent's name and its click", "mcp pill: cra-agent is clicking" in log)
-    check("the pill says when the agent types", "mcp pill: cra-agent is typing" in log)
+    check("acting shows the pill with the agent's name and its click", "mcp pill: weft-agent is clicking" in log)
+    check("the pill says when the agent types", "mcp pill: weft-agent is typing" in log)
     check("the rows of the tabs it works in show its face", "mcp faces: 1 tab" in log)
     cursor_events = [line for line in log.splitlines() if "mcp cursor:" in line]
     check("no cursor over tabs nobody is looking at", len(cursor_events) == hidden_cursor_baseline,
@@ -533,7 +533,7 @@ try:
     # by a smooth scroll the user can follow (not a jump), and a wheel scroll is paced under the
     # cursor. This copy is behind other apps, so the shown tab is counted as watched.
     value(client.tool("tab_show", tabId=tab))
-    command("cra://debug?mcpWatched=on")
+    command("weft://debug?mcpWatched=on")
     js(tab, "scrollTo(0, 0); window.scrolls = []; addEventListener('scroll', () => window.scrolls.push(Math.round(scrollY))); 1")
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
     log = (folder / "browser.log").read_text(errors="replace")
@@ -552,24 +552,24 @@ try:
     pill_log = lambda: (folder / "browser.log").read_text(errors="replace")
     check("the tab the user looks at gets the whole pill", "mcp pill look: full" in pill_log())
     # A step in a tab out of sight: back to the face; a click on the face opens the whole pill.
-    command("cra://debug?mcpWatched=off")
+    command("weft://debug?mcpWatched=off")
     faces = pill_log().count("mcp pill look: face")
     out_of_sight = value(client.tool("tab_open", url=url + "/agent.html?out-of-sight-again"))["tabId"]
     value(client.tool("page_click", tabId=out_of_sight, selector="#bottom"))
     check("a step out of sight shrinks the whole pill to its face", eventually(lambda: pill_log().count("mcp pill look: face") > faces))
     fulls = pill_log().count("mcp pill look: full")
-    command("cra://debug?mcpPill=open")
+    command("weft://debug?mcpPill=open")
     check("a click on the face opens the whole pill",
           eventually(lambda: "mcp pill: opened from the face" in pill_log() and pill_log().count("mcp pill look: full") > fulls))
     # The ×: the pill stays away while this agent works on, and ⌘. still takes over.
-    command("cra://debug?mcpPill=close")
+    command("weft://debug?mcpPill=close")
     check("the × puts the pill away", eventually(lambda: "mcp pill: closed until the session ends" in pill_log()))
     looks = pill_log().count("mcp pill look:")
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
     check("the agent keeps working after the ×", "bottom clicked" in events(tab)[-1:])
     time.sleep(.5)
     check("the pill stays away for the rest of the session", pill_log().count("mcp pill look:") == looks)
-    command("cra://debug?mcpPill=takeover")
+    command("weft://debug?mcpPill=takeover")
     check("⌘. takes over after the ×", eventually(lambda: "mcp pill: ⌘. took over" in pill_log()))
     check("Take Over ends the acting agent's session", eventually(lambda: client.proc.poll() is not None))
     check("Take Over takes its faces off the sidebar", eventually(lambda: "mcp faces: 0 tabs" in (folder / "browser.log").read_text(errors="replace")))
@@ -582,7 +582,7 @@ try:
 finally:
     if process.poll() is None:
         with commands.open("a") as file:
-            file.write("cra://debug?quit=1\n")
+            file.write("weft://debug?quit=1\n")
         try:
             process.wait(timeout=20)
         except subprocess.TimeoutExpired:

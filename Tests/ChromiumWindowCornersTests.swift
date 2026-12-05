@@ -36,7 +36,7 @@ enum ChromiumWindowCornersTests {
 
     /// Every corner query reports square: the frame view's configuration (private on macOS 26,
     /// public on 27) resolves to 0, the window's radii are 0, and the content view has no
-    /// configuration, so AppKit leaves Cra's own 6 pt mask on its layer alone.
+    /// configuration, so AppKit leaves Weft's own 6 pt mask on its layer alone.
     @MainActor
     private static func squareAtEveryLevel() {
         for docked in [true, false] {

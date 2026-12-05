@@ -5,9 +5,9 @@ diff --git a/third_party/blink/public/common/web_preferences/web_preferences.h b
    bool allow_running_insecure_content = false;
    // If true, taints all <canvas> elements, regardless of origin.
    bool disable_reading_from_canvas = false;
-+  // Cra: fingerprinting protection. Zero when off; otherwise a seed for this
++  // Weft: fingerprinting protection. Zero when off; otherwise a seed for this
 +  // profile and launch that Blink mixes with the top-level site.
-+  uint64_t cra_fingerprinting_seed = 0;
++  uint64_t weft_fingerprinting_seed = 0;
    // Strict mixed content checking disables both displaying and running insecure
    // mixed content, and disables embedder notifications that such content was
    // requested (thereby preventing user override).
@@ -18,8 +18,8 @@ diff --git a/third_party/blink/public/mojom/webpreferences/web_preferences.mojom
    bool allow_running_insecure_content;
    // If true, taint32s all <canvas> elements, regardless of origin.
    bool disable_reading_from_canvas;
-+  // Cra: fingerprinting protection seed, 0 when off.
-+  uint64 cra_fingerprinting_seed;
++  // Weft: fingerprinting protection seed, 0 when off.
++  uint64 weft_fingerprinting_seed;
    // Strict mixed content checking disables both displaying and running insecure
    // mixed content, and disables embedder notifications that such content was
    // requested (thereby preventing user override).
@@ -30,9 +30,9 @@ diff --git a/third_party/blink/public/common/web_preferences/web_preferences_moj
      return r.disable_reading_from_canvas;
    }
  
-+  static uint64_t cra_fingerprinting_seed(
++  static uint64_t weft_fingerprinting_seed(
 +      const blink::web_pref::WebPreferences& r) {
-+    return r.cra_fingerprinting_seed;
++    return r.weft_fingerprinting_seed;
 +  }
 +
    static bool strict_mixed_content_checking(
@@ -45,7 +45,7 @@ diff --git a/third_party/blink/common/web_preferences/web_preferences_mojom_trai
    out->container_culling_enabled = data.container_culling_enabled();
    out->allow_running_insecure_content = data.allow_running_insecure_content();
    out->disable_reading_from_canvas = data.disable_reading_from_canvas();
-+  out->cra_fingerprinting_seed = data.cra_fingerprinting_seed();
++  out->weft_fingerprinting_seed = data.weft_fingerprinting_seed();
    out->strict_mixed_content_checking = data.strict_mixed_content_checking();
    out->allow_geolocation_on_insecure_origins =
        data.allow_geolocation_on_insecure_origins();
@@ -57,9 +57,9 @@ diff --git a/third_party/blink/renderer/core/frame/settings.json5 b/third_party/
        name: "disableReadingFromCanvas",
        initial: false,
 +    },
-+    // Cra: fingerprinting protection seed, 0 when off.
++    // Weft: fingerprinting protection seed, 0 when off.
 +    {
-+      name: "craFingerprintingSeed",
++      name: "weftFingerprintingSeed",
 +      type: "uint64_t",
 +      initial: 0,
      },
@@ -72,8 +72,8 @@ diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_p
    settings->SetAllowRunningOfInsecureContent(
        prefs.allow_running_insecure_content);
    settings->SetDisableReadingFromCanvas(prefs.disable_reading_from_canvas);
-+  web_view_impl->GetPage()->GetSettings().SetCraFingerprintingSeed(
-+      prefs.cra_fingerprinting_seed);
++  web_view_impl->GetPage()->GetSettings().SetWeftFingerprintingSeed(
++      prefs.weft_fingerprinting_seed);
    settings->SetStrictMixedContentChecking(prefs.strict_mixed_content_checking);
  
    settings->SetStrictlyBlockBlockableMixedContent(
@@ -84,9 +84,9 @@ diff --git a/third_party/blink/renderer/core/workers/worker_settings.h b/third_p
    static std::unique_ptr<WorkerSettings> Copy(WorkerSettings*);
  
    bool DisableReadingFromCanvas() const { return disable_reading_from_canvas_; }
-+  // Cra: fingerprinting protection seed, 0 when off. Shared and service
++  // Weft: fingerprinting protection seed, 0 when off. Shared and service
 +  // workers have no frame to copy it from and keep 0.
-+  uint64_t CraFingerprintingSeed() const { return cra_fingerprinting_seed_; }
++  uint64_t WeftFingerprintingSeed() const { return weft_fingerprinting_seed_; }
    bool GetStrictMixedContentChecking() const {
      return strict_mixed_content_checking_;
    }
@@ -94,7 +94,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_settings.h b/third_p
    // For dedicated workers these flag values must remain unchanged throughout
    // the parent document lifecycle.
    bool disable_reading_from_canvas_ = false;
-+  uint64_t cra_fingerprinting_seed_ = 0;
++  uint64_t weft_fingerprinting_seed_ = 0;
    bool strict_mixed_content_checking_ = false;
    bool allow_running_of_insecure_content_ = false;
    bool strictly_block_blockable_mixed_content_ = false;
@@ -105,8 +105,8 @@ diff --git a/third_party/blink/renderer/core/workers/worker_settings.cc b/third_
        std::make_unique<WorkerSettings>(nullptr);
    new_settings->disable_reading_from_canvas_ =
        old_settings->disable_reading_from_canvas_;
-+  new_settings->cra_fingerprinting_seed_ =
-+      old_settings->cra_fingerprinting_seed_;
++  new_settings->weft_fingerprinting_seed_ =
++      old_settings->weft_fingerprinting_seed_;
    new_settings->strict_mixed_content_checking_ =
        old_settings->strict_mixed_content_checking_;
    new_settings->allow_running_of_insecure_content_ =
@@ -114,7 +114,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_settings.cc b/third_
  
  void WorkerSettings::CopyFlagValuesFromSettings(Settings* settings) {
    disable_reading_from_canvas_ = settings->GetDisableReadingFromCanvas();
-+  cra_fingerprinting_seed_ = settings->GetCraFingerprintingSeed();
++  weft_fingerprinting_seed_ = settings->GetWeftFingerprintingSeed();
    strict_mixed_content_checking_ = settings->GetStrictMixedContentChecking();
    allow_running_of_insecure_content_ =
        settings->GetAllowRunningOfInsecureContent();
@@ -125,8 +125,8 @@ diff --git a/third_party/blink/renderer/core/canvas_interventions/build.gni b/th
  # found in the LICENSE file.
  
  blink_core_sources_canvas_interventions = [
-+  "cra_fingerprinting.cc",
-+  "cra_fingerprinting.h",
++  "weft_fingerprinting.cc",
++  "weft_fingerprinting.h",
    "noise_hash.cc",
    "noise_hash.h",
    "noise_helper.cc",
@@ -137,7 +137,7 @@ diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc 
  #include "third_party/blink/renderer/bindings/core/v8/v8_image_encode_options.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_update_element_geometry_options.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/core/css/css_font_selector.h"
  #include "third_party/blink/renderer/core/css/style_change_reason.h"
  #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -146,7 +146,7 @@ diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc 
  
    scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
 +  if (source_buffer == kBackBuffer) {
-+    image_bitmap = CraNoiseImage(GetExecutionContext(), std::move(image_bitmap));
++    image_bitmap = WeftNoiseImage(GetExecutionContext(), std::move(image_bitmap));
 +  }
    if (image_bitmap) {
      std::unique_ptr<ImageDataBuffer> data_buffer =
@@ -157,7 +157,7 @@ diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc 
    CanvasAsyncBlobCreator* async_creator = nullptr;
 -  scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(kBackBuffer);
 +  scoped_refptr<StaticBitmapImage> image_bitmap =
-+      CraNoiseImage(GetExecutionContext(), Snapshot(kBackBuffer));
++      WeftNoiseImage(GetExecutionContext(), Snapshot(kBackBuffer));
    if (image_bitmap) {
      auto* options = ImageEncodeOptions::Create();
      options->setType(ImageEncoderUtils::MimeTypeName(encoding_mime_type));
@@ -168,7 +168,7 @@ diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
  #include "third_party/blink/renderer/bindings/core/v8/v8_element_geometry_update_event_init.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_update_element_geometry_options.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/core/css/css_font_selector.h"
  #include "third_party/blink/renderer/core/css/offscreen_font_selector.h"
  #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -177,7 +177,7 @@ diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
  
    base::TimeTicks start_time = base::TimeTicks::Now();
 -  scoped_refptr<StaticBitmapImage> image_bitmap = context_->GetImage();
-+  scoped_refptr<StaticBitmapImage> image_bitmap = CraNoiseImage(
++  scoped_refptr<StaticBitmapImage> image_bitmap = WeftNoiseImage(
 +      ExecutionContext::From(script_state), context_->GetImage());
    if (image_bitmap) {
      auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
@@ -189,7 +189,7 @@ diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_c
  #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_font_variant_caps.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_text_rendering.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_draw_element_image_options.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
  #include "third_party/blink/renderer/core/css/style_change_reason.h"
  #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
@@ -202,7 +202,7 @@ diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_c
 +                   static_cast<size_t>(image_data_pixmap.width()) * 4) {
 +      // SAFETY: the pixmap is ImageData's own buffer, height rows of
 +      // width * 4 bytes.
-+      CraNoisePixels(GetTopExecutionContext(),
++      WeftNoisePixels(GetTopExecutionContext(),
 +                     UNSAFE_BUFFERS(base::span(
 +                         static_cast<uint8_t*>(
 +                             image_data_pixmap.writable_addr()),
@@ -218,7 +218,7 @@ diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_ba
  #include "third_party/blink/renderer/bindings/core/v8/v8_union_htmlcanvaselement_offscreencanvas.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_webgl_copy_element_image_config.h"
  #include "third_party/blink/renderer/bindings/modules/v8/webgl_any.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/core/execution_context/execution_context.h"
  #include "third_party/blink/renderer/core/frame/local_dom_window.h"
  #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -226,11 +226,11 @@ diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_ba
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }
-+  // Cra: RGBA bytes packed row after row (WebGL2's pack row length and skips
++  // Weft: RGBA bytes packed row after row (WebGL2's pack row length and skips
 +  // left at 0) get the same noise as a 2D canvas readback.
 +  if (buffer || width <= 0 || height <= 0 || format != GL_RGBA ||
 +      type != GL_UNSIGNED_BYTE || (width * 4) % pack_alignment_ != 0 ||
-+      !CraFingerprintingKey(GetExecutionContext())) {
++      !WeftFingerprintingKey(GetExecutionContext())) {
 +    return;
 +  }
 +  if (IsWebGL2()) {
@@ -244,7 +244,7 @@ diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_ba
 +  }
 +  // SAFETY: ValidateReadPixelsFuncParameters checked that |data| holds height
 +  // rows of width * 4 bytes.
-+  CraNoisePixels(
++  WeftNoisePixels(
 +      GetExecutionContext(),
 +      UNSAFE_BUFFERS(base::span(data, static_cast<size_t>(width) * height * 4)),
 +      width, height);
@@ -258,7 +258,7 @@ diff --git a/third_party/blink/renderer/modules/webaudio/offline_audio_context.c
  #include "base/metrics/histogram_macros.h"
  #include "media/base/audio_glitch_info.h"
  #include "third_party/blink/public/platform/platform.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
@@ -269,7 +269,7 @@ diff --git a/third_party/blink/renderer/modules/webaudio/offline_audio_context.c
 +    for (unsigned i = 0; i < rendered_buffer->numberOfChannels(); ++i) {
 +      NotShared<DOMFloat32Array> channel = rendered_buffer->getChannelData(i);
 +      if (channel) {
-+        CraNoiseAudio(GetExecutionContext(), channel->AsSpan(), i);
++        WeftNoiseAudio(GetExecutionContext(), channel->AsSpan(), i);
 +      }
 +    }
  
@@ -282,7 +282,7 @@ diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc
  #include "base/feature_list.h"
  #include "build/build_config.h"
  #include "third_party/blink/public/common/features.h"
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
  #include "third_party/blink/renderer/core/execution_context/execution_context.h"
  #include "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.h"
  #include "third_party/blink/renderer/core/probe/core_probes.h"
@@ -290,9 +290,9 @@ diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc
  unsigned int NavigatorBase::hardwareConcurrency() const {
    unsigned int hardware_concurrency =
        NavigatorConcurrentHardware::hardwareConcurrency();
-+  // Cra: with fingerprinting protection on, every Mac says 8 (the most common
++  // Weft: with fingerprinting protection on, every Mac says 8 (the most common
 +  // count on Apple silicon).
-+  if (CraFingerprintingKey(GetExecutionContext())) {
++  if (WeftFingerprintingKey(GetExecutionContext())) {
 +    hardware_concurrency = 8;
 +  }
  
@@ -322,7 +322,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
      web_prefs->strict_mixed_content_checking = true;
    }
  
-+  // Cra: fingerprinting protection (Settings > Privacy), a pref Cra registers
++  // Weft: fingerprinting protection (Settings > Privacy), a pref Weft registers
 +  // on every profile. The seed is new each launch and differs per profile, so
 +  // a site can't match this profile's canvas, audio and so on to another
 +  // profile's or to an earlier launch; Blink mixes in the top-level site.
@@ -337,7 +337,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 +    }
 +    const uint64_t seed =
 +        base::HashInts64(launch_secret, base::FastHash(id.str()));
-+    web_prefs->cra_fingerprinting_seed = seed ? seed : 1;
++    web_prefs->weft_fingerprinting_seed = seed ? seed : 1;
 +  }
 +
    web_prefs->data_saver_enabled = IsDataSaverEnabled(profile);
@@ -350,22 +350,22 @@ diff --git a/chrome/browser/ui/prefs/pref_watcher.cc b/chrome/browser/ui/prefs/p
  #endif
      prefs::kPageColorsBlockList,
      prefs::kXSLTDeprecationBannerSuppressed,
-+    // Cra: Settings > Privacy > Fingerprinting protection, live in open pages.
++    // Weft: Settings > Privacy > Fingerprinting protection, live in open pages.
 +    "cra.fingerprinting_protection",
  };
  
  }  // namespace
-diff --git a/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h b/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h
+diff --git a/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h b/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h
 new file mode 100644
 --- /dev/null
-+++ b/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h
++++ b/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h
 @@ -0,0 +1,50 @@
-+// Copyright 2026 The Cra Authors
++// Copyright 2026 The Weft Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
-+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_CRA_FINGERPRINTING_H_
-+#define THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_CRA_FINGERPRINTING_H_
++#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_WEFT_FINGERPRINTING_H_
++#define THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_WEFT_FINGERPRINTING_H_
 +
 +#include <cstdint>
 +
@@ -378,24 +378,24 @@ new file mode 100644
 +class ExecutionContext;
 +class StaticBitmapImage;
 +
-+// Cra's fingerprinting protection (Settings > Privacy). The browser gives every
++// Weft's fingerprinting protection (Settings > Privacy). The browser gives every
 +// page a seed for its profile and launch (WebPreferences::
-+// cra_fingerprinting_seed, 0 when off). The key mixes that seed with the
++// weft_fingerprinting_seed, 0 when off). The key mixes that seed with the
 +// top-level site, so one site gets the same answers all session, while two
 +// sites, two profiles or two launches get different ones.
 +
 +// 0 when the protection is off for |context|. Windows and dedicated workers
 +// have a key; shared and service workers and worklets don't.
-+CORE_EXPORT uint64_t CraFingerprintingKey(ExecutionContext* context);
++CORE_EXPORT uint64_t WeftFingerprintingKey(ExecutionContext* context);
 +
 +// Canvas readback (toDataURL, toBlob, convertToBlob, getImageData, WebGL
 +// readPixels) carries Chromium's canvas noise: drawn pixels move by up to three
 +// levels per channel, the same way for the same drawing.
-+CORE_EXPORT scoped_refptr<StaticBitmapImage> CraNoiseImage(
++CORE_EXPORT scoped_refptr<StaticBitmapImage> WeftNoiseImage(
 +    ExecutionContext* context,
 +    scoped_refptr<StaticBitmapImage> image);
 +// |pixels| holds |width| x |height| tightly packed 8-bit RGBA or BGRA pixels.
-+CORE_EXPORT void CraNoisePixels(ExecutionContext* context,
++CORE_EXPORT void WeftNoisePixels(ExecutionContext* context,
 +                                base::span<uint8_t> pixels,
 +                                int width,
 +                                int height);
@@ -403,23 +403,23 @@ new file mode 100644
 +// OfflineAudioContext output: each non-zero sample moves by at most a
 +// hundred-thousandth of itself (about -100 dB), the same way for the same
 +// rendering.
-+CORE_EXPORT void CraNoiseAudio(ExecutionContext* context,
++CORE_EXPORT void WeftNoiseAudio(ExecutionContext* context,
 +                               base::span<float> samples,
 +                               unsigned channel);
 +
 +}  // namespace blink
 +
-+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_CRA_FINGERPRINTING_H_
-diff --git a/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.cc b/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.cc
++#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_CANVAS_INTERVENTIONS_WEFT_FINGERPRINTING_H_
+diff --git a/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.cc b/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.cc
 new file mode 100644
 --- /dev/null
-+++ b/third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.cc
++++ b/third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.cc
 @@ -0,0 +1,144 @@
-+// Copyright 2026 The Cra Authors
++// Copyright 2026 The Weft Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
 +
-+#include "third_party/blink/renderer/core/canvas_interventions/cra_fingerprinting.h"
++#include "third_party/blink/renderer/core/canvas_interventions/weft_fingerprinting.h"
 +
 +#include <bit>
 +#include <cmath>
@@ -470,29 +470,29 @@ new file mode 100644
 +
 +}  // namespace
 +
-+uint64_t CraFingerprintingKey(ExecutionContext* context) {
++uint64_t WeftFingerprintingKey(ExecutionContext* context) {
 +  if (auto* window = DynamicTo<LocalDOMWindow>(context)) {
 +    LocalFrame* frame = window->GetFrame();
 +    if (!frame || !frame->GetSettings() || !frame->Top()) {
 +      return 0;
 +    }
 +    const SecurityContext* top = frame->Top()->GetSecurityContext();
-+    return KeyForSite(frame->GetSettings()->GetCraFingerprintingSeed(),
++    return KeyForSite(frame->GetSettings()->GetWeftFingerprintingSeed(),
 +                      top ? top->GetSecurityOrigin() : nullptr);
 +  }
 +  if (auto* worker = DynamicTo<WorkerGlobalScope>(context)) {
 +    WorkerSettings* settings = worker->GetWorkerSettings();
-+    return settings ? KeyForSite(settings->CraFingerprintingSeed(),
++    return settings ? KeyForSite(settings->WeftFingerprintingSeed(),
 +                                 worker->top_level_frame_security_origin())
 +                    : 0;
 +  }
 +  return 0;
 +}
 +
-+scoped_refptr<StaticBitmapImage> CraNoiseImage(
++scoped_refptr<StaticBitmapImage> WeftNoiseImage(
 +    ExecutionContext* context,
 +    scoped_refptr<StaticBitmapImage> image) {
-+  const uint64_t key = CraFingerprintingKey(context);
++  const uint64_t key = WeftFingerprintingKey(context);
 +  if (!key || !image) {
 +    return image;
 +  }
@@ -523,7 +523,7 @@ new file mode 100644
 +      SkImages::RasterFromBitmap(bitmap), image->Orientation());
 +}
 +
-+void CraNoisePixels(ExecutionContext* context,
++void WeftNoisePixels(ExecutionContext* context,
 +                    base::span<uint8_t> pixels,
 +                    int width,
 +                    int height) {
@@ -531,17 +531,17 @@ new file mode 100644
 +      pixels.size() != static_cast<size_t>(width) * height * 4) {
 +    return;
 +  }
-+  const uint64_t key = CraFingerprintingKey(context);
++  const uint64_t key = WeftFingerprintingKey(context);
 +  if (!key) {
 +    return;
 +  }
 +  NoisePixels(NoiseHash(NoiseToken(key)), pixels, width, height);
 +}
 +
-+void CraNoiseAudio(ExecutionContext* context,
++void WeftNoiseAudio(ExecutionContext* context,
 +                   base::span<float> samples,
 +                   unsigned channel) {
-+  const uint64_t key = CraFingerprintingKey(context);
++  const uint64_t key = WeftFingerprintingKey(context);
 +  if (!key) {
 +    return;
 +  }

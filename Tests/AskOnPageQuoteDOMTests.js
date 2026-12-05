@@ -63,7 +63,7 @@ function liveRevalidationAndLease() {
   run(f, 'repeat.');
   vm.runInContext(fs.readFileSync(process.argv[3], 'utf8'), f.context);
   expect(run(f, 'repeat.', match) === null && f.effects.scrolls === before, 'the production compare-and-clear retires the pending effect lease');
-  f.context.__craAskQuote = parameters.lease;
+  f.context.__weftAskQuote = parameters.lease;
   f.document.URL += '?changed';
   expect(!run(f, 'repeat.', match)?.found && f.effects.scrolls === before, 'a changed live URL cannot scroll');
 }

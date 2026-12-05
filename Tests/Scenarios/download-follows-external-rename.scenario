@@ -3,11 +3,11 @@
 cases renamed Trip_2026 final-copy
 home
 budget rss=700 stalls50=30
-cra://open?url=${ORIGIN}/pack.zip
+weft://open?url=${ORIGIN}/pack.zip
 expect-log Download finished from a http: address
-cra://debug?libraryDownloads=before
+weft://debug?libraryDownloads=before
 expect-log library downloads before: pack\.zip: Zip Archive
 rename-download pack.zip @case@.zip
-repeat 8 cra://debug?libraryDownloads=after
+repeat 8 weft://debug?libraryDownloads=after
 expect-log library downloads after: @case@\.zip: Zip Archive
 reject-log library downloads after: pack\.zip:

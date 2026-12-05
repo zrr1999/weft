@@ -1,6 +1,6 @@
 #!/bin/bash
-# Fails when one of Cra's own binaries records an older macOS SDK than the one it was built with.
-# AppKit picks its behaviour by the SDK a binary was linked against, so a Cra that says it was
+# Fails when one of Weft's own binaries records an older macOS SDK than the one it was built with.
+# AppKit picks its behaviour by the SDK a binary was linked against, so a Weft that says it was
 # linked on SDK 14.0 gets macOS 14's window: 0.1.59 showed small, flat traffic lights on macOS 26
 # instead of the glass ones (GitHub #876). Xcode 27.2's Swift driver links with --sysroot, and clang
 # reads the SDK's version only from -isysroot (or SDKROOT, which Swift Build doesn't pass on), so
@@ -8,11 +8,11 @@
 # and runs this on what it built.
 #
 #   scripts/check-sdk-version.sh <binary>...      against `xcrun --sdk macosx --show-sdk-version`
-#   CRA_EXPECTED_SDK=27.2 scripts/check-sdk-version.sh <binary>...
+#   WEFT_EXPECTED_SDK=27.2 scripts/check-sdk-version.sh <binary>...
 set -euo pipefail
 
 [ $# -gt 0 ] || { echo "usage: scripts/check-sdk-version.sh <binary>..." >&2; exit 2; }
-expected="${CRA_EXPECTED_SDK:-$(xcrun --sdk macosx --show-sdk-version)}"
+expected="${WEFT_EXPECTED_SDK:-$(xcrun --sdk macosx --show-sdk-version)}"
 
 old=()
 for binary in "$@"; do
@@ -27,7 +27,7 @@ done
 
 if [ ${#old[@]} -gt 0 ]; then
   echo "check-sdk-version: linked as if on an SDK other than macOS $expected: ${old[*]}" >&2
-  echo "check-sdk-version: AppKit would give Cra that macOS's windows (#876); link with -isysroot <SDK>" >&2
+  echo "check-sdk-version: AppKit would give Weft that macOS's windows (#876); link with -isysroot <SDK>" >&2
   exit 1
 fi
 echo "check-sdk-version: $# binaries linked on macOS SDK $expected"

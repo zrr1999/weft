@@ -3,14 +3,14 @@
 # Arc's tab tips (giladgd, #944); a button's tip, off its button's corner, keeps every corner round.
 budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
-cra://open?url=${PAGE}?n=tip
+weft://open?url=${PAGE}?n=tip
 expect-log loaded 127\.0\.0\.1
 wait 1
-cra://debug?tooltipRow=n=tip
+weft://debug?tooltipRow=n=tip
 wait 0.5
-cra://debug?tooltipShown=row
+weft://debug?tooltipShown=row
 expect-log tooltip row: shown=1 pointing=topLeading$
-cra://debug?tooltip=Reload%20(⌘R)
+weft://debug?tooltip=Reload%20(⌘R)
 wait 0.5
-cra://debug?tooltipShown=button
+weft://debug?tooltipShown=button
 expect-log tooltip button: shown=1 pointing=none$

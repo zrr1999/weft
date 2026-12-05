@@ -4,19 +4,19 @@
 cases input textarea editable
 budget rss=850 stalls50=30
 profile ${FIXTURES}/TwoProfiles
-cra://open?url=${ORIGIN}/editor-selection.html?editor=@case@
+weft://open?url=${ORIGIN}/editor-selection.html?editor=@case@
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?cdp=Runtime.evaluate&params={"expression":"selectMiddle();'before '+readEditor()"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"before @case@/middle"
-cra://open?url=${PAGE}?n=other-tab
+weft://debug?cdp=Runtime.evaluate&params={"expression":"selectMiddle();'before '+readEditor()"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"before @case@/middle"
+weft://open?url=${PAGE}?n=other-tab
 wait 1
-cra://debug?selectTab=editor-selection.html
+weft://debug?selectTab=editor-selection.html
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'after tab '+readEditor()"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"after tab @case@/middle"
-cra://open?url=${PAGE}?n=other-space&space=A0000000-0000-0000-0000-000000000002
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'after tab '+readEditor()"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"after tab @case@/middle"
+weft://open?url=${PAGE}?n=other-space&space=A0000000-0000-0000-0000-000000000002
 wait 1
-cra://action/previousSpace
+weft://action/previousSpace
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'after space '+readEditor()"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"after space @case@/middle"
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'after space '+readEditor()"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"after space @case@/middle"

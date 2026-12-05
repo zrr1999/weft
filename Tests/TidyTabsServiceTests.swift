@@ -4,13 +4,13 @@ import Foundation
 @MainActor enum TidyTabsServiceTests {
     private static var checks = 0
     static func main() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-tidy-tabs-service-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-tidy-tabs-service-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        setenv("CRA_DATA_DIR", root.path, 1)
-        setenv("CRA_ARC_DIR", root.appendingPathComponent("NoArc").path, 1)
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_DATA_DIR", root.path, 1)
+        setenv("WEFT_ARC_DIR", root.appendingPathComponent("NoArc").path, 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         _ = TidyTabsService.fakeModel
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
         await entryGuards()
         await failureEndsTheRunLikeArc()
         await emptyAndFittedSuccess()
@@ -176,15 +176,15 @@ import Foundation
                    "fresh model eligibility rejects \(completed ? "delayed" : "pending") application without a refresh notification")
         }
         for completed in [false, true] {
-            setenv("CRA_TIDY_FAKE_MODEL", completed ? "1" : "off", 1)
+            setenv("WEFT_TIDY_FAKE_MODEL", completed ? "1" : "off", 1)
             let f = Fixture() // First variant keeps cached status off while fresh eligibility returns.
-            setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+            setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
             let task = f.service.tidy(f.sid, store: f.store)
             await f.generator.waitFor(1)
             if completed { f.generator.success(1); await task?.value }
-            setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+            setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
             f.service.refresh()
-            setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+            setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
             f.service.refresh()
             expect((completed || task?.isCancelled == true) && !f.store.tidyingSpaces.contains(f.sid) && f.clock.pendingCount == 0,
                    "real refresh synchronously invalidates same-turn unavailable/available, including cached-off status")
@@ -199,13 +199,13 @@ import Foundation
         await f.generator.waitFor(1)
         f.generator.success(1, proposals: [.init(name: "Unavailable", tabs: [0])])
         await task?.value
-        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "off", 1)
         expect(f.service.modelAvailable && !f.service.currentModelAvailable, "actual fresh status can precede the cached available UI status")
         f.clock.advance(by: TidyTabs.minimumRun)
         expect(f.store.tidiedTabs[f.sid] == nil && f.store.tabGroups(in: f.sid).isEmpty
                && f.service.tidy(f.sid, store: f.store) == nil,
                "production default fresh eligibility guards both delayed apply and public entry")
-        setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        setenv("WEFT_TIDY_FAKE_MODEL", "1", 1)
     }
 
     private static func removedSpace() async {

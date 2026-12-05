@@ -5,21 +5,21 @@
 # when a selection starts) and ⇧⌘C is typed as a key event, so the Edit menu's key equivalent runs.
 # Today lists the newest tab first: three (open), two, one.
 budget rss=700 stalls50=10
-cra://open?url=${PAGE}?n=one
+weft://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://open?url=${PAGE}?n=two%26utm_source=x
-cra://open?url=${PAGE}?n=three
+weft://open?url=${PAGE}?n=two%26utm_source=x
+weft://open?url=${PAGE}?n=three
 wait 2
-cra://debug?pickedCopy=c3&label=cmd
+weft://debug?pickedCopy=c3&label=cmd
 wait 1
 expect-log picked copy cmd: \S*n=three⏎\S*n=one picks=2$
-cra://debug?pickedCopy=s2&label=shift
+weft://debug?pickedCopy=s2&label=shift
 wait 1
 expect-log picked copy shift: \S*n=three⏎\S*n=two picks=2$
-cra://debug?pickedCopy=c2,c3&label=all
+weft://debug?pickedCopy=c2,c3&label=all
 wait 1
 expect-log picked copy all: \S*n=three⏎\S*n=two⏎\S*n=one picks=3$
 reject-log picked copy all: .*utm_source
-cra://debug?pickedCopy=&label=none
+weft://debug?pickedCopy=&label=none
 wait 1
 expect-log picked copy none: \S*n=three picks=0$

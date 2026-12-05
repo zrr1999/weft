@@ -46,7 +46,7 @@ struct TidyTitlesModelTests {
         ("Pasta alla Norma Recipe | Bon Appétit", "https://www.bonappetit.com/recipe/pasta-alla-norma", ["Pasta alla Norma"]),
         ("How to Train Your Dragon (2025) - IMDb", "https://www.imdb.com/title/tt26743210/", ["How to Train Your Dragon", "How to Train Your Dragon (2025)", "How to Train Your Dragon 2025"]),
         ("Linear – Plan and build products", "https://linear.app/", ["Linear"]),
-        ("Pull requests · VictorKildahl/cra", "https://github.com/VictorKildahl/cra/pulls", ["cra Pull Requests", "Pull Requests", "cra PRs"]),
+        ("Pull requests · VictorKildahl/cra", "https://github.com/VictorKildahl/cra/pulls", ["weft Pull Requests", "Pull Requests", "weft PRs"]),
         ("Swift Concurrency: Update an app - WWDC21 - Videos - Apple Developer", "https://developer.apple.com/videos/play/wwdc2021/10194/", ["Swift Concurrency", "Swift Concurrency Update", "Swift Concurrency: Update an app"]),
         ("Inbox (3) - victor@example.com - Gmail", "https://mail.google.com/mail/u/0/#inbox", ["Gmail", "Gmail Inbox", "Inbox"]),
         ("Lisbon Travel Guide: Best Things to Do in 2026 | Lonely Planet", "https://www.lonelyplanet.com/portugal/lisbon", ["Lisbon", "Lisbon Travel", "Things to Do in Lisbon", "Best Things to Do in Lisbon"]),

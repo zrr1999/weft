@@ -6,33 +6,33 @@
 cases 1 2 4
 budget rss=800 stalls50=30
 pace 0.5
-cra://open?url=${PAGE}?n=first
+weft://open?url=${PAGE}?n=first
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-repeat @case@ cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=prefix${i}'","userGesture":true}
+repeat @case@ weft://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=prefix${i}'","userGesture":true}
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=middle'","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=middle'","userGesture":true}
 wait 1.5
-cra://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=last'","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"location.href='${PAGE}?n=last'","userGesture":true}
 wait 1.5
-cra://action/goBack
+weft://action/goBack
 wait 1
-cra://debug?back=beforeClose
+weft://debug?back=beforeClose
 expect-log back beforeClose: selected=\S+n=middle back=1 today=1$
-cra://action/closeTab
+weft://action/closeTab
 wait 1
-cra://action/reopenClosedTab
+weft://action/reopenClosedTab
 wait 1.5
-cra://debug?back=afterReopen
+weft://debug?back=afterReopen
 expect-log back afterReopen: selected=\S+n=middle back=1 today=1$
-cra://action/goForward
+weft://action/goForward
 wait 1
-cra://debug?back=afterForward
+weft://debug?back=afterForward
 expect-log back afterForward: selected=\S+n=last back=1 today=1$
-cra://action/goBack
+weft://action/goBack
 wait 1
-cra://action/goBack
+weft://action/goBack
 wait 1
-repeat @case@ cra://action/goBack
+repeat @case@ weft://action/goBack
 wait 1
-cra://debug?back=afterBack
+weft://debug?back=afterBack
 expect-log back afterBack: selected=\S+n=first back=0 today=1$

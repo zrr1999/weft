@@ -5,8 +5,8 @@ budget rss=850 stalls50=30
 home
 profile ${FIXTURES}/TwoProfiles
 seed settings.json {"hasSeenImportPrompt":true,"downloadLocations":{"Default":{"folder":"${DOWNLOADS}/HomeFiles"},"B0000000-0000-0000-0000-000000000001":{"folder":"${DOWNLOADS}/WorkFiles"}}}
-cra://open?url=${TRICKLE}/release-download
-cra://open?url=${TRICKLE}/complete/@case@&space=A0000000-0000-0000-0000-000000000002
+weft://open?url=${TRICKLE}/release-download
+weft://open?url=${TRICKLE}/complete/@case@&space=A0000000-0000-0000-0000-000000000002
 expect-download-size WorkFiles/complete.bin @case@
-cra://open?url=${TRICKLE}/complete/@case@&space=A0000000-0000-0000-0000-000000000001
+weft://open?url=${TRICKLE}/complete/@case@&space=A0000000-0000-0000-0000-000000000001
 expect-download-size HomeFiles/complete.bin @case@

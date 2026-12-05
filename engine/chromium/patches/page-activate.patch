@@ -6,7 +6,7 @@ diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_content
  
  #include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
 +
-+#include "chrome/browser/cra_engine_hooks.h"
++#include "chrome/browser/weft_engine_hooks.h"
  
  #include "base/check_deref.h"
  #include "base/feature_list.h"
@@ -14,10 +14,10 @@ diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_content
      return;
    }
    browser_->GetTabStripModel()->ActivateTabAt(index);
-+  // Cra: the page asked to come to the front (window.focus(), or clients.focus() after a notification
-+  // click). Cra selects its tab and brings its own window forward; Chrome's window never shows.
-+  if (cra::g_page_activation) {
-+    cra::g_page_activation(contents, /*by_page=*/true);
++  // Weft: the page asked to come to the front (window.focus(), or clients.focus() after a notification
++  // click). Weft selects its tab and brings its own window forward; Chrome's window never shows.
++  if (weft::g_page_activation) {
++    weft::g_page_activation(contents, /*by_page=*/true);
 +    return;
 +  }
    window_->Activate();

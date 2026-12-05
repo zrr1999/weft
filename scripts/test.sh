@@ -2,7 +2,7 @@
 # Every test that runs without Chromium, a window server session or a profile: what CI runs
 # on each pull request. Seconds, and no vendor/cef needed.
 #   scripts/test.sh           all of them
-#   scripts/test.sh core      only Packages/CraCore (swift test)
+#   scripts/test.sh core      only Packages/WeftCore (swift test)
 # A new harness is one more `suite` line below.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ suite() {
   if ! "$@"; then failed+=("$name"); fi
 }
 
-suite "CraCore" swift test --package-path Packages/CraCore
+suite "WeftCore" swift test --package-path Packages/WeftCore
 suite "Shipped-issue tests" scripts/promises.py
 suite "Apple silicon installer and build targets" python3 Tests/test_macos_architecture.py
 suite "Shipped-issue lock" python3 Tests/test_promises.py
@@ -30,6 +30,8 @@ suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Linked SDK (#876)" scripts/test-sdk-version.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
+suite "String Catalog checks" python3 -I Tests/test_localization.py
+suite "Interface localization" scripts/test-interface-localization.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh
 if [ "${1:-}" != core ]; then
@@ -58,7 +60,7 @@ if [ "${1:-}" != core ]; then
   suite "Dialogs" scripts/test-dialogs.sh
   suite "Sidebar creation menu" scripts/test-sidebar-creation-menu.sh
   suite "Back and Forward history menu" scripts/test-back-forward-menu.sh
-  suite "Easel canvas" scripts/test-easel-canvas.sh
+  suite "Capture editor" scripts/test-capture-editor.sh
   suite "Extension state" scripts/test-extension-state.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
   suite "Store and importers" scripts/test-store.sh
@@ -72,6 +74,7 @@ if [ "${1:-}" != core ]; then
   suite "Content blocker" scripts/test-content-blocker.sh
   suite "WebKit stores" scripts/test-webkit-stores.sh
   suite "Update channels" scripts/test-update-channels.sh
+  suite "Release update signature" scripts/test-update-signature.sh
   suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh
@@ -94,7 +97,6 @@ if [ "${1:-}" != core ]; then
   suite "MCP transport" scripts/test-mcp-transport.sh
   suite "CEF download" python3 Tests/test_cef_download.py
   suite "CEF update check" python3 Tests/test_cef_update_check.py
-  suite "Sponsors" python3 Tests/test_sponsors.py
   suite "Lint" scripts/lint.py
 fi
 

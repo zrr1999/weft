@@ -5,46 +5,46 @@ cases 1 2 3
 budget rss=850 stalls50=30
 arg --host-resolver-rules=MAP weft-zoom.test 127.0.0.1
 profile ${FIXTURES}/TwoProfiles
-cra://open?url=${PAGE}?n=work&space=A0000000-0000-0000-0000-000000000002
+weft://open?url=${PAGE}?n=work&space=A0000000-0000-0000-0000-000000000002
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.workBase=devicePixelRatio"}
-cra://open?url=${PAGE}?n=zoom-source&space=A0000000-0000-0000-0000-000000000001
+weft://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.workBase=devicePixelRatio"}
+weft://open?url=${PAGE}?n=zoom-source&space=A0000000-0000-0000-0000-000000000001
 expect-log GET /page\.html\?n=zoom-source
 wait 0.5
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-cra://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.zoomBase=devicePixelRatio"}
-repeat @case@ cra://action/zoomIn
+weft://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.zoomBase=devicePixelRatio"}
+repeat @case@ weft://action/zoomIn
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.zoomed=devicePixelRatio;'raised '+(devicePixelRatio>Number(localStorage.zoomBase))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"raised true"
-cra://debug?cdp=Runtime.evaluate&params={"expression":"const u=new URL(location.href);u.hostname='weft-zoom.test';u.searchParams.set('base',localStorage.zoomBase);location.href=u.href","userGesture":true}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"localStorage.zoomed=devicePixelRatio;'raised '+(devicePixelRatio>Number(localStorage.zoomBase))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"raised true"
+weft://debug?cdp=Runtime.evaluate&params={"expression":"const u=new URL(location.href);u.hostname='weft-zoom.test';u.searchParams.set('base',localStorage.zoomBase);location.href=u.href","userGesture":true}
 expect-log loaded weft-zoom\.test \(HTTP 200\)
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'independent '+(devicePixelRatio===Number(new URL(location.href).searchParams.get('base')))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"independent true"
-cra://action/goBack
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'independent '+(devicePixelRatio===Number(new URL(location.href).searchParams.get('base')))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"independent true"
+weft://action/goBack
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'back '+location.hostname+' '+(devicePixelRatio===Number(localStorage.zoomed))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"back 127\.0\.0\.1 true"
-cra://action/closeTab
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'back '+location.hostname+' '+(devicePixelRatio===Number(localStorage.zoomed))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"back 127\.0\.0\.1 true"
+weft://action/closeTab
 wait 1
-cra://debug?back=closed
+weft://debug?back=closed
 expect-log back closed: .*today=0$
-cra://open?url=${PAGE}?n=same-host
+weft://open?url=${PAGE}?n=same-host
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'another tab '+(devicePixelRatio===Number(localStorage.zoomed))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"another tab true"
-cra://action/nextSpace
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'another tab '+(devicePixelRatio===Number(localStorage.zoomed))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"another tab true"
+weft://action/nextSpace
 wait 1
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'other profile '+[location.search==='?n=work',devicePixelRatio===Number(localStorage.workBase),localStorage.zoomed===undefined].every(Boolean)"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"other profile true"
-cra://action/previousSpace
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'other profile '+[location.search==='?n=work',devicePixelRatio===Number(localStorage.workBase),localStorage.zoomed===undefined].every(Boolean)"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"other profile true"
+weft://action/previousSpace
 relaunch
-cra://open?url=${PAGE}?n=relaunched&space=A0000000-0000-0000-0000-000000000001
+weft://open?url=${PAGE}?n=relaunched&space=A0000000-0000-0000-0000-000000000001
 expect-log GET /page\.html\?n=relaunched
 wait 0.6
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'after relaunch '+(devicePixelRatio===Number(localStorage.zoomed))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"after relaunch true"
-cra://action/resetZoom
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'after relaunch '+(devicePixelRatio===Number(localStorage.zoomed))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"after relaunch true"
+weft://action/resetZoom
 wait 0.6
-cra://debug?cdp=Runtime.evaluate&params={"expression":"'reset '+(devicePixelRatio===Number(localStorage.zoomBase))"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"reset true"
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'reset '+(devicePixelRatio===Number(localStorage.zoomBase))"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"reset true"

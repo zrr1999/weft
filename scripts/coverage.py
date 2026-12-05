@@ -4,22 +4,22 @@
   scripts/coverage.py                 against origin/main
   scripts/coverage.py --base <ref>
 
-Runs every harness (scripts/test-*.sh, Tests/test-*.sh) compiled with coverage, plus CraCore's
-`swift test --enable-code-coverage` when Packages/CraCore exists, and reports:
+Runs every harness (scripts/test-*.sh, Tests/test-*.sh) compiled with coverage, plus WeftCore's
+`swift test --enable-code-coverage` when Packages/WeftCore exists, and reports:
 
   - each measured source file's line coverage;
   - changed lines: of the lines this branch added or changed in files a harness compiles,
     how many ran. Below 70 % fails: new code pays its own way, nothing old has to be backfilled;
-  - CraCore below 85 % fails (pure code, every line a decision);
+  - WeftCore below 85 % fails (pure code, every line a decision);
   - changed files no harness compiles (views, CEF glue) are listed, not counted: they are
     covered by scenarios (scripts/scenario.sh), not by percentages.
 
 It is also CI's one run of those tests: a failing test fails it, with that suite's output, after
 every suite has run. Lint is separate (scripts/lint.py).
 
-Suites run CRA_TEST_JOBS at a time (default: one per core), CraCore's `swift test` among them;
+Suites run WEFT_TEST_JOBS at a time (default: one per core), WeftCore's `swift test` among them;
 most of a harness's time is waiting, not computing. The longest start first (FIRST), the harnesses
-that link CraCore once its library is built (scripts/harness-cracore.sh), and the ones in SERIAL
+that link WeftCore once its library is built (scripts/harness-weftcore.sh), and the ones in SERIAL
 (on screen, sheets, git) run alone afterwards.
 
 The summary goes to stdout and, in CI, to the job summary (GITHUB_STEP_SUMMARY). Progress and
@@ -39,14 +39,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANGED_MIN = 70.0
 CORE_MIN = 85.0
 NOT_HARNESSES = {"scripts/test-update.sh", "scripts/test.sh"}
-JOBS = max(1, int(os.environ.get("CRA_TEST_JOBS") or os.cpu_count() or 1))
+JOBS = max(1, int(os.environ.get("WEFT_TEST_JOBS") or os.cpu_count() or 1))
 # Run alone, after the others: windows ordered on screen or sheets that need the key window,
 # and the two that failed while another run of every suite shared the Mac.
 SERIAL = ["scripts/test-dialogs.sh", "scripts/test-pager-mask.sh",
           "scripts/test-pip-overlay.sh", "scripts/test-chromium-window-corners.sh", "scripts/test-feed-counts.sh"]
 # Started first, so none of them is what is left running at the end: the longest on CI (28 Nov 2026).
-LIBRARY = "CraCore library for the harnesses"
-FIRST = ["CraCore", LIBRARY, "scripts/test-store.sh", "Tests/test-browser-manager.sh", "scripts/test-easel-canvas.sh",
+LIBRARY = "WeftCore library for the harnesses"
+FIRST = ["WeftCore", LIBRARY, "scripts/test-store.sh", "Tests/test-browser-manager.sh", "scripts/test-capture-editor.sh",
          "scripts/test-link-summary-image.sh"]
 PRINT = threading.Lock()
 
@@ -104,27 +104,27 @@ def run_all(tasks, jobs):
     return results
 
 
-def links_cracore(harness):
+def links_weftcore(harness):
     with open(os.path.join(ROOT, harness)) as f:
-        return "harness-cracore.sh" in f.read()
+        return "harness-weftcore.sh" in f.read()
 
 
 def all_coverage(work, failures):
-    """({file: {line: count}} over every harness binary, the same for CraCore's own tests)."""
+    """({file: {line: count}} over every harness binary, the same for WeftCore's own tests)."""
     keep = os.path.join(work, "bin")
     os.makedirs(keep)
-    env = dict(os.environ, CRA_TEST_SWIFTC_FLAGS="-profile-generate -profile-coverage-mapping",
-               CRA_TEST_KEEP=keep, LLVM_PROFILE_FILE=os.path.join(work, "%p-%m.profraw"))
+    env = dict(os.environ, WEFT_TEST_SWIFTC_FLAGS="-profile-generate -profile-coverage-mapping",
+               WEFT_TEST_KEEP=keep, LLVM_PROFILE_FILE=os.path.join(work, "%p-%m.profraw"))
     scripts = sorted(glob.glob(os.path.join(ROOT, "scripts/test-*.sh")) + glob.glob(os.path.join(ROOT, "Tests/test-*.sh")))
     harnesses = [os.path.relpath(s, ROOT) for s in scripts]
     harnesses = [h for h in harnesses if h not in NOT_HARNESSES]
-    # CraCore's library once, before the harnesses that link it, so they don't all build it at once.
-    tasks = [("CraCore", lambda: core_coverage(failures), None),
-             (LIBRARY, lambda: suite(LIBRARY, ["bash", "-c", "source scripts/harness-cracore.sh"], failures, env=env), None)]
-    tasks += [(h, lambda h=h: suite(h, ["bash", h], failures, env=env), LIBRARY if links_cracore(h) else None)
+    # WeftCore's library once, before the harnesses that link it, so they don't all build it at once.
+    tasks = [("WeftCore", lambda: core_coverage(failures), None),
+             (LIBRARY, lambda: suite(LIBRARY, ["bash", "-c", "source scripts/harness-weftcore.sh"], failures, env=env), None)]
+    tasks += [(h, lambda h=h: suite(h, ["bash", h], failures, env=env), LIBRARY if links_weftcore(h) else None)
               for h in harnesses if h not in SERIAL]
     tasks.sort(key=lambda t: FIRST.index(t[0]) if t[0] in FIRST else len(FIRST))  # stable: the rest stay in order
-    core = run_all(tasks, JOBS)["CraCore"]
+    core = run_all(tasks, JOBS)["WeftCore"]
     for h in harnesses:
         if h in SERIAL:
             suite(h, ["bash", h], failures, env=env)
@@ -139,14 +139,14 @@ def all_coverage(work, failures):
 
 
 def core_coverage(failures):
-    pkg = os.path.join(ROOT, "Packages/CraCore")
+    pkg = os.path.join(ROOT, "Packages/WeftCore")
     if not os.path.isdir(pkg):
         return {}
-    suite("CraCore", ["swift", "test", "--package-path", pkg, "--enable-code-coverage"], failures)
-    if "CraCore" in failures:
+    suite("WeftCore", ["swift", "test", "--package-path", pkg, "--enable-code-coverage"], failures)
+    if "WeftCore" in failures:
         return {}
     # Per line, as the harnesses are: the JSON's segments only mark where regions start, so the
-    # other lines kept the 0 of a harness that compiles CraCore without running it.
+    # other lines kept the 0 of a harness that compiles WeftCore without running it.
     codecov = os.path.dirname(run(["swift", "test", "--package-path", pkg, "--show-codecov-path"]).strip())
     bin_path = run(["swift", "build", "--package-path", pkg, "--show-bin-path"]).strip()
     binary = next(b for b in glob.glob(os.path.join(bin_path, "*Tests.xctest/Contents/MacOS/*")) if not b.endswith(".dSYM"))
@@ -189,7 +189,7 @@ def pct(hit, total):
 
 def main():
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "origin/main"
-    work = tempfile.mkdtemp(prefix="cra-coverage.")
+    work = tempfile.mkdtemp(prefix="weft-coverage.")
     failures = []
     try:
         cov, core = all_coverage(work, failures)
@@ -215,9 +215,9 @@ def main():
     core_lines = [c for f, lines in core.items() if "/Sources/" in f for c in lines.values()]
     if core_lines:
         core_pct = pct(sum(1 for c in core_lines if c > 0), len(core_lines))
-        report.append(f"CraCore: {core_pct:.1f} % of {len(core_lines)} lines (minimum {CORE_MIN:.0f} %)")
+        report.append(f"WeftCore: {core_pct:.1f} % of {len(core_lines)} lines (minimum {CORE_MIN:.0f} %)")
         if core_pct < CORE_MIN:
-            failed.append(f"CraCore coverage {core_pct:.1f} % < {CORE_MIN:.0f} %")
+            failed.append(f"WeftCore coverage {core_pct:.1f} % < {CORE_MIN:.0f} %")
 
     changed = changed_lines(base)
     measured, hit, uncovered, unmeasured = 0, 0, [], []

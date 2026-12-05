@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts/promises.py"
 
 SCENARIO = """# promise: crash-fedcm-dialog
 # What the journey checks.
-cra://open?url=${PAGE}
+weft://open?url=${PAGE}
 expect-log loaded
 """
 
@@ -45,7 +45,7 @@ class PromisesTests(unittest.TestCase):
         (self.root / "scripts").mkdir()
         shutil.copy(SCRIPT, self.root / "scripts/promises.py")
         self.write("Tests/Scenarios/fedcm.scenario", SCENARIO)
-        self.write("Packages/CraCore/Tests/CraCoreTests/PerfTests.swift", CORE)
+        self.write("Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift", CORE)
         self.write("Tests/StoreTests.swift", HARNESS)
 
     def tearDown(self):
@@ -69,9 +69,9 @@ class PromisesTests(unittest.TestCase):
         lock = self.lock()
         entries = [line.split()[:2] for line in lock.splitlines() if not line.startswith("# ")]
         self.assertEqual(entries, [
-            ["#155", "Packages/CraCore/Tests/CraCoreTests/PerfTests.swift::themeFollowsMacOS"],
+            ["#155", "Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift::themeFollowsMacOS"],
             ["crash-fedcm-dialog", "Tests/Scenarios/fedcm.scenario"],
-            ["crash-perf-counter-overflow", "Packages/CraCore/Tests/CraCoreTests/PerfTests.swift::saturates"],
+            ["crash-perf-counter-overflow", "Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift::saturates"],
             ["crash-zen-favicon-size", "Tests/StoreTests.swift::zenFaviconSize"],
         ])
         result = self.run_script()
@@ -84,14 +84,19 @@ class PromisesTests(unittest.TestCase):
         self.assertRegex(lock, r"(?m)^web-page-repost +Tests/Scenarios/page-repost\.scenario  [0-9a-f]{12}$")
         result = self.run_script()
         self.assertIn("5 tests pinned for 1 issues and 3 crash fixes and 1 web features, unchanged", result.stdout)
-        self.write("Tests/Scenarios/page-repost.scenario", "# promise: web-page-repost\ncra://open?url=${PAGE}\n")
+        self.write("Tests/Scenarios/page-repost.scenario", "# promise: web-page-repost\nweft://open?url=${PAGE}\n")
         result = self.run_script()
         self.assertEqual(result.returncode, 1)
         self.assertIn("web-page-repost Tests/Scenarios/page-repost.scenario changed", result.stdout)
 
     def test_an_issue_line_keeps_its_old_format(self):
         lock = self.lock()
-        self.assertRegex(lock, r"(?m)^#155   Packages/CraCore/Tests/CraCoreTests/PerfTests\.swift::themeFollowsMacOS  [0-9a-f]{12}$")
+        self.assertRegex(lock, r"(?m)^#155   Packages/WeftCore/Tests/WeftCoreTests/PerfTests\.swift::themeFollowsMacOS  [0-9a-f]{12}$")
+
+    def test_weft_issues_are_pinned(self):
+        self.write("Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift",
+                   CORE.replace("VictorKildahl/cra/issues/155", "zrr1999/weft/issues/32"))
+        self.assertRegex(self.lock(), r"(?m)^#32 +Packages/WeftCore/Tests/WeftCoreTests/PerfTests\.swift::themeFollowsMacOS ")
 
     def test_a_changed_crash_test_fails(self):
         self.lock()
@@ -105,12 +110,12 @@ class PromisesTests(unittest.TestCase):
     def test_a_deleted_or_untagged_crash_test_fails(self):
         self.lock()
         (self.root / "Tests/Scenarios/fedcm.scenario").unlink()
-        self.write("Packages/CraCore/Tests/CraCoreTests/PerfTests.swift",
+        self.write("Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift",
                    CORE.replace('@Test(.bug(id: "crash-perf-counter-overflow")) func saturates', "@Test func saturates"))
         result = self.run_script()
         self.assertEqual(result.returncode, 1)
         self.assertIn("crash-fedcm-dialog Tests/Scenarios/fedcm.scenario is gone", result.stdout)
-        self.assertIn("crash-perf-counter-overflow Packages/CraCore/Tests/CraCoreTests/PerfTests.swift::saturates is gone",
+        self.assertIn("crash-perf-counter-overflow Packages/WeftCore/Tests/WeftCoreTests/PerfTests.swift::saturates is gone",
                       result.stdout)
 
     def test_a_new_crash_test_needs_the_lock(self):

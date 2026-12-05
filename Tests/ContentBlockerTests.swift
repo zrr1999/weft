@@ -1,6 +1,6 @@
 import Foundation
 
-/// The engine's ad and tracker matching (Sources/CraCEF/CraContentBlocker.h) on Cra's own list
+/// The engine's ad and tracker matching (Sources/WeftCEF/WeftContentBlocker.h) on Weft's own list
 /// (resources/blocklist/domains.txt), the list Block Ads & Trackers ships with.
 @main
 enum ContentBlockerTests {
@@ -12,12 +12,12 @@ enum ContentBlockerTests {
     }
 
     private static func blocks(_ request: String, on page: String) -> Bool {
-        cra_blocker_should_block(request, page)
+        weft_blocker_should_block(request, page)
     }
 
     // promise: #586
     /// Reddit stays usable with blocking on. These are the hosts reddit.com's pages loaded in a
-    /// signed-in Cra on 20 Nov 2026: the page, its static, image and avatar hosts, chat, telemetry
+    /// signed-in Weft on 20 Nov 2026: the page, its static, image and avatar hosts, chat, telemetry
     /// and Google's reCAPTCHA Enterprise, which its bot check runs. None is blocked on any Reddit
     /// page. Reddit's own trackers on the list are still blocked from other sites, and the cross-site
     /// one is blocked on Reddit too, so the list is in force.
@@ -44,8 +44,8 @@ enum ContentBlockerTests {
 
     static func main() {
         let list = try! String(contentsOfFile: "resources/blocklist/domains.txt", encoding: .utf8)
-        let count = list.withCString { cra_blocker_load($0) }
-        expect(count > 10_000, "Cra's list loaded \(count) domains")
+        let count = list.withCString { weft_blocker_load($0) }
+        expect(count > 10_000, "Weft's list loaded \(count) domains")
         redditLoadsWithBlockingOn()
         print("Content blocker: \(checks) checks passed")
     }

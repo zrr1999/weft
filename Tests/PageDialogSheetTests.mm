@@ -1,5 +1,5 @@
 // #951: JavaScript's native sheet follows its page until the user or Chromium closes it.
-#import "cra/page_dialog_sheet.h"
+#import "weft/page_dialog_sheet.h"
 
 static void require(BOOL condition, const char* message) {
   if (!condition) {
@@ -31,8 +31,8 @@ static NSWindow* browserWindow(void) {
   return window;
 }
 
-static CraPageDialogSheet* prompt(void) {
-  return [[CraPageDialogSheet alloc] initWithTitle:@"example.test says" message:@"Name?"
+static WeftPageDialogSheet* prompt(void) {
+  return [[WeftPageDialogSheet alloc] initWithTitle:@"example.test says" message:@"Name?"
                                            accept:@"OK" cancel:@"Cancel" prompt:@"Ada"];
 }
 
@@ -69,7 +69,7 @@ int main(void) {
       answer = response;
     };
 
-    CraPageDialogSheet* dialog = prompt();
+    WeftPageDialogSheet* dialog = prompt();
     [dialog showOverView:page completion:answered];
     waitFor(^BOOL { return sheetIsOverPage(sheetIn(first), page); }, "the sheet never opened over the right pane");
     NSWindow* sheet = sheetIn(first);

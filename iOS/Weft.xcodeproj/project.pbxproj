@@ -1,0 +1,712 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C0A000000000000000000030 /* WeftCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A000000000000000000031 /* WeftCore */; };
+		C0A000000000000000000052 /* domains.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0A000000000000000000050 /* domains.txt */; };
+		C0A000000000000000000053 /* NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0A000000000000000000051 /* NOTICE.txt */; };
+		C0A000000000000000000056 /* filters.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0A000000000000000000055 /* filters.txt */; };
+		C0A0000000000000000000B1 /* WeftShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000B0 /* WeftShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0A0000000000000000000B9 /* WeftCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A0000000000000000000B8 /* WeftCore */; };
+		C0A0000000000000000000A1 /* WeftWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000A0 /* WeftWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0A0000000000000000000C0 /* WeftCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A0000000000000000000C1 /* WeftCore */; };
+		C0A0000000000000000000D3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
+		C0A0000000000000000000D4 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
+		C0A0000000000000000000D5 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000D0 /* Localizable.xcstrings */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0A000000000000000000040 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0A000000000000000000010;
+			remoteInfo = Weft;
+		};
+		C0A0000000000000000000A2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0A0000000000000000000A4;
+			remoteInfo = WeftWidgets;
+		};
+		C0A0000000000000000000B2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0A0000000000000000000B4;
+			remoteInfo = WeftShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0A0000000000000000000A3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0A0000000000000000000A1 /* WeftWidgets.appex in Embed Foundation Extensions */,
+				C0A0000000000000000000B1 /* WeftShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C0A000000000000000000011 /* weft.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = weft.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A000000000000000000021 /* WeftUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WeftUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A000000000000000000005 /* Support */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Support; sourceTree = "<group>"; };
+		C0A000000000000000000050 /* domains.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = domains.txt; path = ../resources/blocklist/domains.txt; sourceTree = "<group>"; };
+		C0A000000000000000000051 /* NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = NOTICE.txt; path = ../resources/blocklist/NOTICE.txt; sourceTree = "<group>"; };
+		C0A000000000000000000055 /* filters.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = filters.txt; path = ../resources/blocklist/filters.txt; sourceTree = "<group>"; };
+		C0A0000000000000000000A0 /* WeftWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WeftWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A0000000000000000000B0 /* WeftShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WeftShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A0000000000000000000D0 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = Localizable.xcstrings; path = ../resources/Localizable.xcstrings; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C0A000000000000000000003 /* Weft */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Weft;
+			sourceTree = "<group>";
+		};
+		C0A000000000000000000004 /* WeftUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WeftUITests;
+			sourceTree = "<group>";
+		};
+		C0A0000000000000000000A5 /* WeftWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WeftWidgets;
+			sourceTree = "<group>";
+		};
+		C0A0000000000000000000B5 /* WeftShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WeftShare;
+			sourceTree = "<group>";
+		};
+		C0A0000000000000000000F1 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C0A000000000000000000013 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A000000000000000000030 /* WeftCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A000000000000000000023 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A0000000000000000000C0 /* WeftCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000A7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000B7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A0000000000000000000B9 /* WeftCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C0A000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				C0A000000000000000000003 /* Weft */,
+				C0A000000000000000000004 /* WeftUITests */,
+				C0A0000000000000000000A5 /* WeftWidgets */,
+				C0A0000000000000000000B5 /* WeftShare */,
+				C0A0000000000000000000F1 /* Shared */,
+				C0A000000000000000000005 /* Support */,
+				C0A0000000000000000000D0 /* Localizable.xcstrings */,
+				C0A000000000000000000054 /* Blocklist */,
+				C0A000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C0A000000000000000000054 /* Blocklist */ = {
+			isa = PBXGroup;
+			children = (
+				C0A000000000000000000050 /* domains.txt */,
+				C0A000000000000000000051 /* NOTICE.txt */,
+				C0A000000000000000000055 /* filters.txt */,
+			);
+			name = Blocklist;
+			sourceTree = "<group>";
+		};
+		C0A000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C0A000000000000000000011 /* weft.app */,
+				C0A000000000000000000021 /* WeftUITests.xctest */,
+				C0A0000000000000000000A0 /* WeftWidgets.appex */,
+				C0A0000000000000000000B0 /* WeftShare.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C0A000000000000000000010 /* Weft */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A000000000000000000015 /* Build configuration list for PBXNativeTarget "Weft" */;
+			buildPhases = (
+				C0A000000000000000000012 /* Sources */,
+				C0A000000000000000000013 /* Frameworks */,
+				C0A000000000000000000014 /* Resources */,
+				C0A0000000000000000000A3 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0A0000000000000000000A9 /* PBXTargetDependency */,
+				C0A0000000000000000000BB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0A000000000000000000003 /* Weft */,
+				C0A0000000000000000000F1 /* Shared */,
+			);
+			name = Weft;
+			packageProductDependencies = (
+				C0A000000000000000000031 /* WeftCore */,
+			);
+			productName = Weft;
+			productReference = C0A000000000000000000011 /* weft.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C0A000000000000000000020 /* WeftUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A000000000000000000025 /* Build configuration list for PBXNativeTarget "WeftUITests" */;
+			buildPhases = (
+				C0A000000000000000000022 /* Sources */,
+				C0A000000000000000000023 /* Frameworks */,
+				C0A000000000000000000024 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0A000000000000000000041 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0A000000000000000000004 /* WeftUITests */,
+			);
+			name = WeftUITests;
+			packageProductDependencies = (
+				C0A0000000000000000000C1 /* WeftCore */,
+			);
+			productName = WeftUITests;
+			productReference = C0A000000000000000000021 /* WeftUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C0A0000000000000000000A4 /* WeftWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A0000000000000000000AA /* Build configuration list for PBXNativeTarget "WeftWidgets" */;
+			buildPhases = (
+				C0A0000000000000000000A6 /* Sources */,
+				C0A0000000000000000000A7 /* Frameworks */,
+				C0A0000000000000000000A8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0A0000000000000000000A5 /* WeftWidgets */,
+			);
+			name = WeftWidgets;
+			productName = WeftWidgets;
+			productReference = C0A0000000000000000000A0 /* WeftWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C0A0000000000000000000B4 /* WeftShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0A0000000000000000000BE /* Build configuration list for PBXNativeTarget "WeftShare" */;
+			buildPhases = (
+				C0A0000000000000000000B6 /* Sources */,
+				C0A0000000000000000000B7 /* Frameworks */,
+				C0A0000000000000000000BA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0A0000000000000000000B5 /* WeftShare */,
+				C0A0000000000000000000F1 /* Shared */,
+			);
+			name = WeftShare;
+			packageProductDependencies = (
+				C0A0000000000000000000B8 /* WeftCore */,
+			);
+			productName = WeftShare;
+			productReference = C0A0000000000000000000B0 /* WeftShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C0A000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					C0A000000000000000000010 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					C0A000000000000000000020 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = C0A000000000000000000010;
+					};
+					C0A0000000000000000000A4 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					C0A0000000000000000000B4 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = C0A000000000000000000007 /* Build configuration list for PBXProject "Weft" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"zh-Hans",
+				Base,
+			);
+			mainGroup = C0A000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0A000000000000000000032 /* XCLocalSwiftPackageReference "../Packages/WeftCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C0A000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C0A000000000000000000010 /* Weft */,
+				C0A000000000000000000020 /* WeftUITests */,
+				C0A0000000000000000000A4 /* WeftWidgets */,
+				C0A0000000000000000000B4 /* WeftShare */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C0A000000000000000000014 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A0000000000000000000D3 /* Localizable.xcstrings in Resources */,
+				C0A000000000000000000052 /* domains.txt in Resources */,
+				C0A000000000000000000053 /* NOTICE.txt in Resources */,
+				C0A000000000000000000056 /* filters.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A000000000000000000024 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000A8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A0000000000000000000D4 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000BA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0A0000000000000000000D5 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C0A000000000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A000000000000000000022 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000A6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A0000000000000000000B6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0A000000000000000000041 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0A000000000000000000010 /* Weft */;
+			targetProxy = C0A000000000000000000040 /* PBXContainerItemProxy */;
+		};
+		C0A0000000000000000000A9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0A0000000000000000000A4 /* WeftWidgets */;
+			targetProxy = C0A0000000000000000000A2 /* PBXContainerItemProxy */;
+		};
+		C0A0000000000000000000BB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0A0000000000000000000B4 /* WeftShare */;
+			targetProxy = C0A0000000000000000000B2 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C0A000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				WEFT_BUNDLE_ID = local.weft.browser;
+				WEFT_APP_GROUP = "group.$(WEFT_BUNDLE_ID)";
+				WEFT_ICLOUD_CONTAINER = "iCloud.$(WEFT_BUNDLE_ID)";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C0A000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				WEFT_BUNDLE_ID = local.weft.browser;
+				WEFT_APP_GROUP = "group.$(WEFT_BUNDLE_ID)";
+				WEFT_ICLOUD_CONTAINER = "iCloud.$(WEFT_BUNDLE_ID)";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=iphonesimulator*]" = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C0A000000000000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Support/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Support/Weft.entitlements;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID)";
+				PRODUCT_MODULE_NAME = Weft;
+				PRODUCT_NAME = weft;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0A000000000000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Support/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Support/Weft.entitlements;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID)";
+				PRODUCT_MODULE_NAME = Weft;
+				PRODUCT_NAME = weft;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0A000000000000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Weft;
+			};
+			name = Debug;
+		};
+		C0A000000000000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Weft;
+			};
+			name = Release;
+		};
+		C0A0000000000000000000AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Support/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0A0000000000000000000AC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Support/Widgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0A0000000000000000000BC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Support/Share-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0A0000000000000000000BD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Support/Share-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WEFT_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C0A000000000000000000007 /* Build configuration list for PBXProject "Weft" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A000000000000000000008 /* Debug */,
+				C0A000000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0A000000000000000000015 /* Build configuration list for PBXNativeTarget "Weft" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A000000000000000000016 /* Debug */,
+				C0A000000000000000000017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0A000000000000000000025 /* Build configuration list for PBXNativeTarget "WeftUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A000000000000000000026 /* Debug */,
+				C0A000000000000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0A0000000000000000000AA /* Build configuration list for PBXNativeTarget "WeftWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A0000000000000000000AB /* Debug */,
+				C0A0000000000000000000AC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0A0000000000000000000BE /* Build configuration list for PBXNativeTarget "WeftShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0A0000000000000000000BC /* Debug */,
+				C0A0000000000000000000BD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C0A000000000000000000032 /* XCLocalSwiftPackageReference "../Packages/WeftCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/WeftCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C0A000000000000000000031 /* WeftCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WeftCore;
+		};
+		C0A0000000000000000000B8 /* WeftCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WeftCore;
+		};
+		C0A0000000000000000000C1 /* WeftCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0A000000000000000000032 /* XCLocalSwiftPackageReference "../Packages/WeftCore" */;
+			productName = WeftCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C0A000000000000000000001 /* Project object */;
+}

@@ -18,7 +18,7 @@ enum SidebarCreationMenuTests {
         expect(abs(inked.midX - 7) < 0.001 && abs(inked.midY - 7) < 0.001, "the plus turns about its own centre")
         SidebarPlusMark.turn(mark, open: true, animated: true)
         let turn = mark.animation(forKey: "turn") as? CASpringAnimation
-        // The layer's y runs up: a clockwise turn is a negative angle (#944: Cra turned it the other way).
+        // The layer's y runs up: a clockwise turn is a negative angle (#944: Weft turned it the other way).
         expect(abs(mark.transform.m12 - sin(-.pi / 4)) < 0.0001 && abs(mark.transform.m11 - cos(.pi / 4)) < 0.0001,
                "an open menu leaves the plus turned 45° clockwise into an ×, as Arc turns it")
         expect(turn.map { abs($0.stiffness - pow(2 * .pi / 0.2, 2)) < 0.01 && abs($0.damping - 4 * .pi * 0.5 / 0.2) < 0.01
@@ -43,7 +43,6 @@ enum SidebarCreationMenuTests {
         let entries = [
             ("New Space", "plus.rectangle.on.rectangle", "", true),
             ("New Folder", "folder", "", true),
-            ("New Easel", "scribble.variable", "⌃⇧E", true),
             ("New Boost", "paintbrush.pointed", "", false),
             ("New Split", "rectangle.split.2x1", "⌃⇧=", false),
             ("New Tab", "plus.rectangle", "⌘T", true),
@@ -54,34 +53,34 @@ enum SidebarCreationMenuTests {
         }
         var picks: [Int?] = []
         let menu = SidebarCreationMenuView(items: items) { picks.append($0) }
-        expect(menu.selected == 5, "Arc opens the menu with New Tab picked")
-        expect(menu.handleKey(key(36)) && picks == [5], "Return on a fresh menu makes a new tab")
-        for _ in 0..<4 { _ = menu.handleKey(key(125)) }
+        expect(menu.selected == 4, "Arc opens the menu with New Tab picked")
+        expect(menu.handleKey(key(36)) && picks == [4], "Return on a fresh menu makes a new tab")
+        for _ in 0..<3 { _ = menu.handleKey(key(125)) }
         _ = menu.handleKey(key(36))
-        expect(picks == [5, 5], "Down skips disabled Boost and Split rows")
+        expect(picks == [4, 4], "Down skips disabled Boost and Split rows")
         _ = menu.handleKey(key(125))
         _ = menu.handleKey(key(36))
         expect(picks.last == 0, "Down wraps from the last row to the first")
         _ = menu.handleKey(key(126))
         _ = menu.handleKey(key(36))
-        expect(picks.last == 5, "Up wraps from the first row to the last")
+        expect(picks.last == 4, "Up wraps from the first row to the last")
         _ = menu.handleKey(key(53))
         expect(picks.count == 5 && picks[4] == nil, "Escape dismisses without choosing a row")
-        expect(SidebarCreationMenuView.shortcutText("⌃⇧=") == "⌃+" && SidebarCreationMenuView.shortcutText("⌃⇧E") == "⌃⇧E",
+        expect(SidebarCreationMenuView.shortcutText("⌃⇧=") == "⌃+" && SidebarCreationMenuView.shortcutText("⌘T") == "⌘T",
                "Arc shows Add Split View's ⌃⇧= as ⌃+")
         expect(!menu.handleKey(key(0, characters: "a")), "unhandled keys can reach the browser's shortcuts")
         let buttons = menu.subviews.compactMap { $0 as? NSButton }
-        buttons[2].performClick(nil)
-        expect(picks.last == 2, "accessibility buttons select their own action")
+        buttons[1].performClick(nil)
+        expect(picks.last == 1, "accessibility buttons select their own action")
         let pickCount = picks.count
-        buttons[3].performClick(nil)
+        buttons[2].performClick(nil)
         expect(picks.count == pickCount, "disabled accessibility buttons cannot invoke an action")
 
         let parent = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 600, height: 500),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         parent.isReleasedWhenClosed = false
         parent.contentView = menu
-        let point = menu.convert(NSPoint(x: 80, y: 165), to: nil)
+        let point = menu.convert(NSPoint(x: 80, y: 125), to: nil)
         menu.mouseDown(with: mouse(.leftMouseDown, point: point, window: parent))
         menu.mouseUp(with: mouse(.leftMouseUp, point: point, window: parent))
         expect(picks.count == pickCount, "clicking a disabled row does not pick it")
@@ -153,7 +152,7 @@ enum SidebarCreationMenuTests {
         expect(parent.childWindows?.isEmpty != false && openStates.last == false, "moving the parent dismisses its menu")
         controller.close()
 
-        if let path = ProcessInfo.processInfo.environment["CRA_CREATION_MENU_SNAPSHOT"] {
+        if let path = ProcessInfo.processInfo.environment["WEFT_CREATION_MENU_SNAPSHOT"] {
             let preview = SidebarCreationMenuView(items: items) { _ in }
             parent.setContentSize(preview.frame.size)
             parent.contentView = preview

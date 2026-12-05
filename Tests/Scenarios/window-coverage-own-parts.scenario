@@ -8,8 +8,8 @@
 # promise: #533
 budget rss=700 stalls50=5
 
-cra://open?url=${PAGE}?n=coverage
+weft://open?url=${PAGE}?n=coverage
 expect-log loaded 127\.0\.0\.1
 wait 1
-cra://debug?windowCoverage=1
+weft://debug?windowCoverage=1
 expect-log window coverage: on screen, [0-9]+ in front \([1-9][0-9]* own parts, [1-9][0-9]* see-through\)

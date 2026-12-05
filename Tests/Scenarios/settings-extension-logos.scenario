@@ -4,15 +4,15 @@
 budget rss=600
 extension ${FIXTURES}/LogoExtension
 extension ${FIXTURES}/Extension
-cra://open?url=${PAGE}?n=logos
+weft://open?url=${PAGE}?n=logos
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 2
-cra://debug?extensionLogos=shown
+weft://debug?extensionLogos=shown
 expect-log extension logo shown: [a-p]{32} 32x32 48,128px$
 expect-log extension logo shown: ${EXTENSION_ID} none$
-cra://action/settings
+weft://action/settings
 wait 1
-cra://debug?settingsPane=extensions
+weft://debug?settingsPane=extensions
 wait 1
-cra://debug?windowState=extensions
+weft://debug?windowState=extensions
 expect-log window state extensions: settings visible=1 front=1 tab=extensions

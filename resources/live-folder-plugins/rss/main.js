@@ -1,6 +1,6 @@
 const presentation = {
     folderTitle: "RSS Feed",
-    menuTitle: "RSS Feed",
+    menuTitle: weft.localize("RSS Feed"),
     icon: "icon.svg",
     defaultRefreshInterval: 900,
     refreshIntervals: [300, 900, 1800, 3600, 7200, 14400, 28800],
@@ -8,40 +8,40 @@ const presentation = {
     optionGroups: [
         {
             id: "limit",
-            title: "Item Limit",
+            title: weft.localize("Item Limit"),
             choices: [
-                {id: "5", title: "5 items"},
-                {id: "10", title: "10 items"},
-                {id: "25", title: "25 items", enabledByDefault: true},
-                {id: "50", title: "50 items"}
+                {id: "5", title: weft.localize("5 items")},
+                {id: "10", title: weft.localize("10 items")},
+                {id: "25", title: weft.localize("25 items"), enabledByDefault: true},
+                {id: "50", title: weft.localize("50 items")}
             ]
         },
         {
             id: "range",
-            title: "Time Range",
+            title: weft.localize("Time Range"),
             choices: [
-                {id: "24h", title: "Last 24 hours"},
-                {id: "7d", title: "Last 7 days"},
-                {id: "30d", title: "Last 30 days"},
-                {id: "all", title: "All time", enabledByDefault: true}
+                {id: "24h", title: weft.localize("Last 24 hours")},
+                {id: "7d", title: weft.localize("Last 7 days")},
+                {id: "30d", title: weft.localize("Last 30 days")},
+                {id: "all", title: weft.localize("All time"), enabledByDefault: true}
             ]
         }
     ],
     setup: {
         key: "feed",
         allowQuery: true,
-        title: "Add an RSS Live Folder",
-        message: "Enter a feed URL or any website address to auto-discover its RSS or Atom feed.",
+        title: weft.localize("Add an RSS Live Folder"),
+        message: weft.localize("Enter a feed URL or any website address to auto-discover its RSS or Atom feed."),
         placeholder: "https://example.com/feed.xml",
         defaultValue: "",
-        invalidTitle: "That isn’t a valid web address",
-        invalidMessage: "Enter an http:// or https:// website or feed URL, like https://example.com/feed.xml."
+        invalidTitle: weft.localize("That isn’t a valid web address"),
+        invalidMessage: weft.localize("Enter an http:// or https:// website or feed URL, like https://example.com/feed.xml.")
     },
     statusMessages: {
-        notSignedIn: "Feed requires sign-in or access permission",
-        rateLimited: "Feed server rate limit exceeded",
-        unexpectedPage: "Could not find or parse an RSS or Atom feed at that address",
-        network: "Failed to update: feed can’t be reached"
+        notSignedIn: weft.localize("Feed requires sign-in or access permission"),
+        rateLimited: weft.localize("Feed server rate limit exceeded"),
+        unexpectedPage: weft.localize("Could not find or parse an RSS or Atom feed at that address"),
+        network: weft.localize("Failed to update: feed can’t be reached")
     }
 };
 
@@ -389,7 +389,7 @@ function finalizeItems(rawItems, limit, range, nowSeconds) {
 }
 
 function fetchFeed(url) {
-    const response = cra.session.fetch(url, {
+    const response = weft.session.fetch(url, {
         headers: {
             Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5"
         }
@@ -454,11 +454,11 @@ return {
         const feedTitle = input.state?.feedTitle || "";
         const host = hostOf(feedURL);
         return {
-            title: "Open Feed…",
+            title: weft.localize("Open Feed…"),
             url: feedURL || "https://example.com",
-            warning: "Sign in to access this feed.",
-            emptyText: "New articles from this feed will show up here automatically",
-            failureText: "We’re having trouble loading this feed; click here to open it in a tab.",
+            warning: weft.localize("Sign in to access this feed."),
+            emptyText: weft.localize("New articles from this feed will show up here automatically"),
+            failureText: weft.localize("We’re having trouble loading this feed; click here to open it in a tab."),
             failureURL: feedURL || undefined,
             instanceLabel: feedTitle ? feedTitle : "RSS (" + host + ")",
             detailLabel: feedURL || host

@@ -3,7 +3,7 @@
 #   scripts/promote.sh 0.1.46            rewrite the feeds on the latest release, set scripts/stable-version and
 #                                        commit it with scripts/feed-counts.tsv (push main afterwards)
 #   scripts/promote.sh 0.1.46 --dry-run  write them to build/promote and upload nothing
-# The latest GitHub release carries the feeds every Cra reads (releases/latest/download/...): appcast.xml
+# The latest GitHub release carries the feeds every Weft reads (releases/latest/download/...): appcast.xml
 # (the newest release for engine builds, then Stable) and appcast-stable.xml (Stable alone).
 # Promoting rewrites both from the two releases' own appcasts, so the signatures stay the ones the releases
 # were signed with. The next release carries Stable forward from scripts/stable-version, so push the commit.
@@ -13,34 +13,34 @@ cd "$(dirname "$0")/.."
 VERSION="${1:?usage: scripts/promote.sh <version> [--dry-run]}"
 VERSION="${VERSION#v}"
 DRY="${2:-}"
-REPO="${CRA_REPO:-zrr1999/weft}"
+REPO="${WEFT_REPO:-zrr1999/weft}"
 
 LATEST="$(gh release view -R "$REPO" --json tagName -q .tagName)"
 NEWEST="${LATEST#v}"
 gh release view -R "$REPO" "v$VERSION" --json tagName >/dev/null || { echo "No release v$VERSION" >&2; exit 1; }
 
 # Stable gets only a build whose web features passed (docs/web-features.md): release.sh ran them on it and put
-# web-features-arm64.txt in the release. CRA_PROMOTE_UNTESTED="<why>" promotes one without (a release from before
+# web-features-arm64.txt in the release. WEFT_PROMOTE_UNTESTED="<why>" promotes one without (a release from before
 # the check, an emergency); say why in the commit.
-if [ -z "${CRA_PROMOTE_UNTESTED:-}" ]; then
-  GATE="$(mktemp -d /tmp/cra-promote-gate.XXXXXX)"
+if [ -z "${WEFT_PROMOTE_UNTESTED:-}" ]; then
+  GATE="$(mktemp -d /tmp/weft-promote-gate.XXXXXX)"
   if ! gh release download -R "$REPO" "v$VERSION" -p "web-features-arm64.txt" -D "$GATE" --clobber 2>/dev/null; then
-    echo "Cra $VERSION has no web-features-arm64.txt: its web features were never run (CRA_PROMOTE_UNTESTED=\"<why>\")" >&2
+    echo "Weft $VERSION has no web-features-arm64.txt: its web features were never run (WEFT_PROMOTE_UNTESTED=\"<why>\")" >&2
     rm -rf "$GATE"; exit 1
   fi
   cat "$GATE/web-features-arm64.txt"
   grep -qx "result: passed" "$GATE/web-features-arm64.txt" ||
-    { echo "Cra $VERSION failed its web features: not promoted" >&2; rm -rf "$GATE"; exit 1; }
+    { echo "Weft $VERSION failed its web features: not promoted" >&2; rm -rf "$GATE"; exit 1; }
   rm -rf "$GATE"
 else
-  echo "Promoting without web features: $CRA_PROMOTE_UNTESTED"
+  echo "Promoting without web features: $WEFT_PROMOTE_UNTESTED"
 fi
 if [ "$(printf '%s\n%s\n' "$VERSION" "$NEWEST" | sort -V | tail -1)" != "$NEWEST" ]; then
-  echo "Cra $VERSION is newer than the latest release ($NEWEST)" >&2
+  echo "Weft $VERSION is newer than the latest release ($NEWEST)" >&2
   exit 1
 fi
 
-WORK="$(mktemp -d /tmp/cra-promote.XXXXXX)"
+WORK="$(mktemp -d /tmp/weft-promote.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 OUT="build/promote"
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -52,7 +52,7 @@ python3 scripts/appcast-feeds.py "$OUT" "$WORK/newest/appcast.xml" "$NEWEST" \
 
 # Replacing a feed starts its download count over, and those counts are the update checks the daily-users
 # estimate reads: keep them in scripts/feed-counts.tsv before the upload.
-COUNTS="$(CRA_REPO="$REPO" scripts/feed-counts.sh "$LATEST")"
+COUNTS="$(WEFT_REPO="$REPO" scripts/feed-counts.sh "$LATEST")"
 if [ "$DRY" = "--dry-run" ]; then
   printf '%s\n' "$COUNTS"
   echo "Dry run: feeds in $OUT, nothing uploaded, counts above not kept."

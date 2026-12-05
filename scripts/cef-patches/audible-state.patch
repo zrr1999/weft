@@ -20,7 +20,7 @@ index fc99b7df6..15643f863 100644
      scoped_refptr<CefBrowserInfo> browser_info)
 -    : browser_info_(browser_info) {}
 +    : browser_info_(browser_info) {
-+  // Cra: Chrome's tab recording indicator. CEF's OnMediaAccessChange only
++  // Weft: Chrome's tab recording indicator. CEF's OnMediaAccessChange only
 +  // fires for streams CEF's own permission flow allowed; Chrome-style pages
 +  // that get the camera or microphone through Chrome's flow never report it.
 +  capture_observation_.Observe(MediaCaptureDevicesDispatcher::GetInstance()
@@ -34,8 +34,8 @@ index fc99b7df6..15643f863 100644
    OnLoadEnd(frame, validated_url, http_status_code);
  }
  
-+// Cra: Chromium's audible state (Chrome's tab speaker icon), which CEF has no
-+// callback for. Delivered as a "Cra.audible" message from PID_BROWSER with the
++// Weft: Chromium's audible state (Chrome's tab speaker icon), which CEF has no
++// callback for. Delivered as a "Weft.audible" message from PID_BROWSER with the
 +// new state, then whether the page's media session is one Chrome's global
 +// media controls offer (MediaSessionImpl::IsControllable): a sound under 5 s,
 +// such as a notification ding, or Web Audio alone is not.
@@ -48,15 +48,15 @@ index fc99b7df6..15643f863 100644
 +  auto* session = static_cast<content::MediaSessionImpl*>(
 +      content::MediaSession::GetIfExists(web_contents()));
 +  CefRefPtr<CefProcessMessage> message =
-+      CefProcessMessage::Create("Cra.audible");
++      CefProcessMessage::Create("Weft.audible");
 +  message->GetArgumentList()->SetBool(0, audible);
 +  message->GetArgumentList()->SetBool(1, session && session->IsControllable());
 +  c->OnProcessMessageReceived(b, b->GetMainFrame(), PID_BROWSER, message);
 +}
 +
-+// Cra: whether the page uses the camera and the microphone, as Chrome's tab
++// Weft: whether the page uses the camera and the microphone, as Chrome's tab
 +// recording indicator (MediaStreamCaptureIndicator) counts them. Delivered as a
-+// "Cra.capture" message from PID_BROWSER with the camera and microphone states.
++// "Weft.capture" message from PID_BROWSER with the camera and microphone states.
 +void CefBrowserContentsDelegate::OnIsCapturingVideoChanged(
 +    content::WebContents* web_contents,
 +    bool is_capturing_video) {
@@ -83,7 +83,7 @@ index fc99b7df6..15643f863 100644
 +  auto indicator =
 +      MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
 +  CefRefPtr<CefProcessMessage> message =
-+      CefProcessMessage::Create("Cra.capture");
++      CefProcessMessage::Create("Weft.capture");
 +  message->GetArgumentList()->SetBool(0, indicator->IsCapturingVideo(wc));
 +  message->GetArgumentList()->SetBool(1, indicator->IsCapturingAudio(wc));
 +  c->OnProcessMessageReceived(b, b->GetMainFrame(), PID_BROWSER, message);
@@ -125,7 +125,7 @@ index ae50fee..1e99f05 100644
    void DidStopLoading() override;
 +  void OnAudioStateChanged(bool audible) override;
 +
-+  // MediaStreamCaptureIndicator::Observer methods (Cra: camera and microphone
++  // MediaStreamCaptureIndicator::Observer methods (Weft: camera and microphone
 +  // use, see SendCaptureState).
 +  void OnIsCapturingVideoChanged(content::WebContents* web_contents,
 +                                 bool is_capturing_video) override;

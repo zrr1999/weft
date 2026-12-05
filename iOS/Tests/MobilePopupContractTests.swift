@@ -9,7 +9,7 @@ final class UIImage {
     /// A capture that came back black (ImageSampling.swift): never one here.
     var looksBlank: Bool { false }
 }
-// CraCore's PageEngine (ProtectedMedia.swift), which PageHistory names, without the rest of that file.
+// WeftCore's PageEngine (ProtectedMedia.swift), which PageHistory names, without the rest of that file.
 public enum PageEngine: String, Equatable, Sendable {
     case chromium
     case webKit
@@ -80,7 +80,7 @@ final class PopupOwner: WebPageDelegate {
         print("Mobile popup ownership: \(checks) checks passed")
     }
     static func storeOwnership() {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("cra-popup-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("weft-popup-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = TabStore(directory: directory, now: { Date(timeIntervalSinceReferenceDate: 42) })
         let sourceTab = store.open(url: "https://source.example/")

@@ -1,10 +1,10 @@
 #!/bin/bash
-# No Cra binary calls Foundation's back-deployed Date <= / >= (crash-date-compare-27-2-beta). Xcode 27.2's SDK makes a
+# No Weft binary calls Foundation's back-deployed Date <= / >= (crash-date-compare-27-2-beta). Xcode 27.2's SDK makes a
 # Date <= check for macOS 27.2 and call a new, weakly linked symbol; a 27.2 beta without it called address 0, and 0.1.59
 # crashed opening the command bar.
-#   1. A probe built like Cra that compares Dates with `<=` and `>=` is caught by scripts/check-weak-imports.sh,
+#   1. A probe built like Weft that compares Dates with `<=` and `>=` is caught by scripts/check-weak-imports.sh,
 #      on an SDK that back-deploys them (27.2 and later; an older SDK has nothing to catch).
-#   2. The same comparisons written as CraCore's isAtOrBefore/isAtOrAfter (through `<`) pass it.
+#   2. The same comparisons written as WeftCore's isAtOrBefore/isAtOrAfter (through `<`) pass it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"

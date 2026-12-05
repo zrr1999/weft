@@ -4,45 +4,45 @@
 # menu a right-click gives (GitHub #649).
 home
 budget rss=600 stalls50=10
-cra://open?url=file://${FIXTURES}/Pages/downloads.html
+weft://open?url=file://${FIXTURES}/Pages/downloads.html
 expect-log loaded file:
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
-cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
+weft://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
 expect-log Download finished
 wait 1
 
 # ⇧⌘J: Downloads, then closed.
-cra://action/viewDownloads
+weft://action/viewDownloads
 wait 1
-cra://debug?libraryShown=j1
+weft://debug?libraryShown=j1
 expect-log library shown j1: downloads
-cra://debug?libraryMore=row
+weft://debug?libraryMore=row
 expect-log library more row: more=1 menu=Open .*Show in Finder
-cra://action/viewDownloads
+weft://action/viewDownloads
 wait 1
-cra://debug?libraryShown=j2
+weft://debug?libraryShown=j2
 expect-log library shown j2: closed
 
 # ⇧⌘L: the page last shown, then closed.
-cra://action/openLibrary
+weft://action/openLibrary
 wait 1
-cra://debug?libraryShown=l1
+weft://debug?libraryShown=l1
 expect-log library shown l1: downloads
-cra://action/openLibrary
+weft://action/openLibrary
 wait 1
-cra://debug?libraryShown=l2
+weft://debug?libraryShown=l2
 expect-log library shown l2: closed
 
 # From another page ⇧⌘J goes to Downloads, and closes it from there.
-cra://action/viewMedia
+weft://action/viewMedia
 wait 1
-cra://debug?libraryShown=media
+weft://debug?libraryShown=media
 expect-log library shown media: media
-cra://action/viewDownloads
+weft://action/viewDownloads
 wait 1
-cra://debug?libraryShown=switched
+weft://debug?libraryShown=switched
 expect-log library shown switched: downloads
-cra://action/viewDownloads
+weft://action/viewDownloads
 wait 1
-cra://debug?libraryShown=j3
+weft://debug?libraryShown=j3
 expect-log library shown j3: closed

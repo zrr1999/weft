@@ -1,0 +1,47 @@
+# Native menus and command search with Chinese selected for this app alone.
+arg -AppleLanguages
+arg (zh-Hans-CN)
+arg -AppleLocale
+arg zh_CN
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"searchSuggestions":false}
+weft://open?url=${PAGE}
+expect-log loaded 127\.0\.0\.1
+weft://debug?menuRows=%E6%96%87%E4%BB%B6&label=file
+expect-log menu rows file: 新建标签页…\|新建窗口\|.*\|恢复上次关闭的标签页\|
+weft://debug?spacesMenuChange=renameFirst&title=Settings
+weft://debug?sidebarMenus=sidebar
+expect-log sidebar menus sidebar: bar=更改空间图标…;重命名空间…;编辑主题颜色…;设置配置文件;搜索引擎;\|;新建文件夹;动态文件夹;\|;将“Settings”导出为文件夹;.* field=复制网址;共享;截取页面…;截取整页;\|;显示为工具栏
+weft://commandbar?query=View%20History
+wait 1
+weft://debug?commandBarRows=english
+expect-log command bar rows english: .*other:查看历史记录
+weft://commandbar?query=%E5%8E%86%E5%8F%B2
+wait 1
+weft://debug?commandBarRows=chinese
+expect-log command bar rows chinese: .*other:查看历史记录
+
+weft://commandbar?query=reopen
+wait 1
+weft://debug?commandBarRows=reopen-english
+expect-log command bar rows reopen-english: .*other:恢复上次关闭的标签页
+weft://commandbar?query=%E6%81%A2%E5%A4%8D
+wait 1
+weft://debug?commandBarRows=reopen-chinese
+expect-log command bar rows reopen-chinese: .*other:恢复上次关闭的标签页
+weft://action/closeTab
+weft://open?url=${PAGE}?n=restore-me
+expect-log GET .*n=restore-me
+weft://action/closeTab
+wait 1
+weft://debug?key=T,17,1179648&page=1&source=keyboard&app=1
+wait 1
+weft://debug?selectedTab=reopened
+expect-log selected tab reopened: \S+n=restore-me$
+
+weft://open?url=${ORIGIN}/features.html?n=zh-permissions
+expect-log GET /features.html\?n=zh-permissions
+wait 2
+weft://debug?cdp=Runtime.evaluate&params={"expression":"Notification.requestPermission()","userGesture":true}
+expect-log permission popover: 允许 127\.0\.0\.1:[0-9]+ 显示通知吗？
+weft://debug?permissionCard=%E6%9A%82%E4%B8%8D
+expect-log permission card: popover: .*显示通知吗？ .*; pressed 暂不

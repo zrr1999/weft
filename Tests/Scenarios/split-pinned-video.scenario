@@ -1,16 +1,26 @@
 # A pinned tab playing a video, then Add Split View (⌥Return in the command bar takes the same
-# path): the split shows a Today copy of the page and the pinned tab sleeps, as in Arc. Before
-# 4 Nov 2026 the pinned tab's video also opened in Picture in Picture, two videos at once
-# (reported on X).
-cra://open?url=file://${FIXTURES}/Pages/video.html
+# path): the split's Today copy takes over the pinned tab's page, so the video plays on in the split,
+# and the pinned tab sleeps without one, as in Arc (#1113). Before 4 Nov 2026 the pinned tab's video
+# also opened in Picture in Picture, two videos at once (reported on X).
+weft://open?url=${PAGE}?n=other-pane
+wait 1
+weft://open?url=file://${FIXTURES}/Pages/video.html
 expect-log loaded file:
-cra://action/pinTab
+weft://action/pinTab
 wait 1
 # Auto Picture in Picture asks only for a playing video with sound.
-cra://debug?cdp=Runtime.evaluate&params={"expression":"(v=>(v.muted=false,v.volume=1,v.play().then(()=>'playing:'+v.videoWidth)))(document.querySelector('video'))","awaitPromise":true,"userGesture":true}
-expect-log Cra cdp Runtime.evaluate .*"value":"playing:640"
-cra://action/addSplitView
-expect-log sleeps: its split copy shows the page
-expect-log tab sleep discards.* file:
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(v=>(v.muted=false,v.volume=1,v.play().then(()=>'playing:'+v.videoWidth)))(document.querySelector('video'))","awaitPromise":true,"userGesture":true}
+expect-log Weft cdp Runtime.evaluate .*"value":"playing:640"
+weft://action/addSplitView
+expect-log hands its page to its split copy
 wait 2
 reject-log enters Picture in Picture
+weft://commandbar?query=n%3Dother-pane
+wait 1
+weft://debug?commandBarPick=n=other-pane
+expect-log command bar pick n=other-pane: tab
+wait 1
+weft://debug?paneFocus=video.html
+expect-log page focus \S+: selects its pane
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(v=>v.paused?'paused':'playing '+(v.currentTime>0))(document.querySelector('video'))","returnByValue":true}
+expect-log Weft cdp Runtime.evaluate .*"value":"playing true"

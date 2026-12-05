@@ -1,0 +1,110 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct PluginsPane: View {
+    @State private var registry = LiveFolderPluginStore.shared
+    @State private var error: String?
+    @State private var preparing = false
+
+    var body: some View {
+        SettingsCardPane {
+            SettingsHeader(String(localized: "Live folder plugins"))
+            SettingsCard {
+                if registry.packages.isEmpty {
+                    SettingsCardRow {
+                        Text("No plugins installed.").font(.system(size: 13)).foregroundStyle(.secondary)
+                    } trailing: { EmptyView() }
+                }
+                ForEach(Array(registry.packages.sorted { $0.manifest.name < $1.manifest.name }.enumerated()), id: \.element.manifest.id) { index, package in
+                    if index > 0 { SettingsCardDivider() }
+                    SettingsCardRow {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(registry.displayText(package.manifest.name, for: package)) \(package.manifest.version)").font(.system(size: 13))
+                            Text(registry.isBundled(package) ? String(localized: "Built-in") : String(localized: "Installed plugin"))
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                    } trailing: {
+                        HStack(spacing: 12) {
+                            if !registry.isBundled(package) { Button("Remove…") { remove(package) } }
+                            Toggle("Enable \(registry.displayText(package.manifest.name, for: package))", isOn: Binding(
+                                get: { registry.isEnabled(package.manifest.id) },
+                                set: { enabled in Task { await registry.setEnabled(enabled, id: package.manifest.id) } }
+                            )).labelsHidden().toggleStyle(.arcSwitch)
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button("Add Plugin…") { add() }
+                Spacer()
+                if registry.reloading { ProgressView().controlSize(.small) }
+                Button("Reload Plugins") {
+                    Task {
+                        await registry.reload()
+                        await LiveFolderManager.shared.migrateFolders()
+                        LiveFolderManager.shared.refreshStale()
+                    }
+                }
+            }.padding(.top, 7.5)
+            SettingsFootnote(String(localized: "Create folders from the sidebar’s Live Folders menu. Disabling or removing a plugin keeps its existing folders and tabs."))
+            if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            ForEach(Array(registry.failures.enumerated()), id: \.offset) { _, message in
+                SettingsFootnote(message).foregroundStyle(.red)
+            }
+        }
+        .disabled(registry.reloading || preparing)
+    }
+
+    private func add() {
+        guard let window = AppDialog.parentWindow else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.zip]
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "Choose Plugin")
+        panel.message = String(localized: "Choose a ZIP archive containing a live folder plugin.")
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            preparing = true
+            Task {
+                defer { preparing = false }
+                do {
+                    let archive = try await Task.detached { try LiveFolderPluginArchive(url: url) }.value
+                    let package = archive.package
+                    var permissions = package.manifest.sessionOrigins.map { "• " + $0 }
+                    if package.manifest.sessionSetting != nil { permissions.append(String(localized: "• The address you enter when you add its folder")) }
+                    // A plugin reads these sites signed in as you, and can pass what it read from one to
+                    // another in an address: say so, since that is what the user is trusting it with.
+                    let message = permissions.isEmpty
+                        ? String(localized: "This plugin doesn’t use your browser session. It can’t read files or reach the network.")
+                        : String(localized: "This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, ")
+                            + String(localized: "and can send what it reads to any of them:\n\n") + permissions.joined(separator: "\n")
+                            + String(localized: "\n\nOnly add plugins from people you trust.")
+                    AppDialog(title: String(localized: "Add “\(package.manifest.name)”?"), message: message,
+                        actions: [DialogAction(String(localized: "Add Plugin")), .cancel]).present(over: window) { result in
+                        guard result == .alertFirstButtonReturn else { return }
+                        Task {
+                            do { try await registry.install(archive.package.directory); error = nil }
+                            catch { self.error = error.localizedDescription }
+                        }
+                    }
+                } catch { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private func remove(_ package: LiveFolderPluginPackage) {
+        guard let window = AppDialog.parentWindow else { return }
+        AppDialog(title: String(localized: "Remove “\(package.manifest.name)”?"),
+            message: String(localized: "The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar."),
+            actions: [DialogAction(String(localized: "Remove Plugin"), role: .destructive), .cancel]).present(over: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            Task {
+                do { try await registry.remove(package); error = nil }
+                catch { self.error = error.localizedDescription }
+            }
+        }
+    }
+}

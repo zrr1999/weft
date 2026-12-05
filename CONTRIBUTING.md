@@ -5,7 +5,7 @@ you can send. Code is welcome too, within the few rules below.
 
 ## What fits
 
-- **Arc parity by default.** Where Arc had a feature, Cra matches it: the same layout,
+- **Arc parity by default.** Where Arc had a feature, Weft matches it: the same layout,
   shortcuts, animations and hover states. When you change one, compare it with Arc and
   include a screenshot or clip of both. Arc isn't the only source of truth, though: if
   Arc's way is unintuitive or worse than it could be, open an issue that makes the case,
@@ -22,20 +22,23 @@ you can send. Code is welcome too, within the few rules below.
   search queries go to the search engine as a normal search would), shown only when Apple
   Intelligence is turned on. On the iPhone: Browse for Me and Summarize, shown on every iPhone
   that can run Apple Intelligence and asking to turn it on when it's off.
-- **English only, for now.** Like Arc, the interface isn't translated: keeping every
-  language in step with a UI that changes most days is more than one maintainer can carry.
-  Web pages and Chromium's own dialogs already follow the system language.
+- **Simplified Chinese ships first-class.** Simplified Chinese (`zh-Hans`) is our highest
+  localization priority. Include and review its translation in the same pull request as every
+  new or changed user-facing string, on Mac and iPhone, including widgets, extensions,
+  accessibility labels and bundled plugins. English is also supported and is the development
+  and fallback language. The interface follows the system’s per-app language setting. See the
+  [String Catalog workflow](docs/development.md#interface-localization).
 - **No account, and nothing shared without asking.** Everything stays on the user's Mac. The
   one exception is opt-in: anonymous usage stats and crash reports, off until the user turns
   them on ([docs/sharing.md](docs/sharing.md)). A feature doesn't add to what they send.
-- **Native first.** The app is AppKit and SwiftUI; web content is Chromium, Chrome's own framework with a thin layer of Cra's.
+- **Native first.** The app is AppKit and SwiftUI; web content is Chromium, Chrome's own framework with a thin layer of Weft's.
 
 For changes that need design feedback, describe the proposed interaction before implementing it.
 
 ### Features Arc never had
 
 Parity comes first: Arc is sunset on 22 December 2026, so the first job is that everything
-Arc did works in Cra, the way Arc did it. Arc is the reference, not the ceiling, though, and a
+Arc did works in Weft, the way Arc did it. Arc is the reference, not the ceiling, though, and a
 new feature fits when:
 
 - **It solves a real problem.** Start from what gets in your way, not from a feature another
@@ -51,14 +54,13 @@ new feature fits when:
   off, like Tidy Tabs.
 - **It stays out of the way.** People who never use it don't see new settings, badges or
   prompts.
-- **One person can keep it working.** Cra has one maintainer and a UI that changes most
-  days, which counts against anything that needs constant upkeep (it's why translations are
-  "not now").
+- **One person can keep it working.** Prefer features whose ongoing maintenance fits the
+  project, including the work to keep the supported languages current.
 
 What feels out of place: anything that needs a sign-in or a server, AI that sends pages
 away, a second design language, or a feature that's mostly settings.
 
-Where Cra already differs from Arc, it's one decision at a time with a reason: favorites
+Where Weft already differs from Arc, it's one decision at a time with a reason: favorites
 belong to each space, and a collapsed space header keeps the space's icon.
 
 Explain the problem, the part of weft it extends and how the interaction would work.
@@ -69,20 +71,20 @@ Explain the problem, the part of weft it extends and how the interaction would w
     cd weft
     scripts/build.sh          # fetches the engine on first run, builds build/weft.app
     scripts/build.sh debug    # debug build
-    scripts/dev.sh            # dev loop: debug CraDev.app, rebuilds + relaunches on save
+    scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save
 
 You need macOS 14+ on Apple silicon and Xcode 16+. With
 [just](https://just.systems) (`brew install just`), `just` lists every script with what it
 does, and `just build debug` runs `scripts/build.sh debug`.
-[docs/development.md](docs/development.md) has the code layout, the `cra://` scripting
-hooks and how to run a test instance next to your daily Cra.
+[docs/development.md](docs/development.md) has the code layout, the `weft://` scripting
+hooks and how to run a test instance next to your daily Weft.
 
 The iPhone app needs no Chromium, only Xcode 26 with the iOS platform
 (`xcodebuild -downloadPlatform iOS`):
 
     scripts/ios.sh build                          # builds into build/ios
-    scripts/ios.sh run -CraOpenURL https://example.com
-    scripts/ios.sh test CraUITests/PageMenuTests  # one UI test class
+    scripts/ios.sh run -WeftOpenURL https://example.com
+    scripts/ios.sh test WeftUITests/PageMenuTests  # one UI test class
 
 It matches Arc Search where the Mac app matches Arc; [docs/ios.md](docs/ios.md) has its layout
 and [docs/ios-parity.md](docs/ios-parity.md) what's done and what's missing. Bugs and requests
@@ -119,13 +121,13 @@ Use the optional sections for material limitations and concrete follow-up work.
 
 [docs/reviewing.md](docs/reviewing.md) lists what a review checks, so you can check it first.
 
-A Boost for the gallery on crabrowser.app/boosts needs no Swift: one `boost.json` in
+A Boost needs one `boost.json` in
 [boosts/](boosts/README.md), which says what a gallery Boost may do and how to send one.
 
 ## Chromium
 
-The engine is Chrome's own framework, built from a Chrome stable tag with Cra's layer
-(`engine/chromium/cra`), H.264/AAC and the patches in `engine/chromium/patches`
+The engine is Chrome's own framework, built from a Chrome stable tag with Weft's layer
+(`engine/chromium/weft`), H.264/AAC and the patches in `engine/chromium/patches`
 ([docs/chromium-engine.md](docs/chromium-engine.md)). Its version is pinned in
 `scripts/fetch-engine.sh`, which downloads the pinned Apple silicon build from upstream Cra, so you
 never need to build Chromium yourself. If your fix needs a change inside the engine, say so in
@@ -134,7 +136,7 @@ through each Chrome update.
 
 ## Conduct and governance
 
-Everyone in Cra's spaces follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Everyone in Weft's spaces follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 [GOVERNANCE.md](GOVERNANCE.md) says who decides what, and how.
 
 ## Security

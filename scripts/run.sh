@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build (if needed) and launch Cra. Pass --rebuild to force a build.
+# Build (if needed) and launch Weft. Pass --rebuild to force a build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "${1:-}" = "--rebuild" ] || [ ! -d build/weft.app ]; then scripts/build.sh "${2:-release}"; fi

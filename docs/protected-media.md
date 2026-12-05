@@ -1,33 +1,33 @@
 # Protected media (DRM)
 
-Spotify, Netflix, Disney+ and the other big services open in a WebKit page inside Cra, not a
+Spotify, Netflix, Disney+ and the other big services open in a WebKit page inside Weft, not a
 Chromium one. WebKit plays their DRM with Apple's FairPlay, which macOS gives every app for free.
 Everything else stays in Chromium.
 
 ## Confirmed playing
 
-- **Disney+**, signed in, on Cra 0.1.31: confirmed by a user in
+- **Disney+**, signed in, on Weft 0.1.31: confirmed by a user in
   [#66](https://github.com/VictorKildahl/cra/issues/66#issuecomment-6660281915) ("it works
   perfectly"), the issue that reported Disney+'s error 83 in Chromium.
-- **Prime Video**, signed in, on Cra 0.1.31: confirmed by another user in
+- **Prime Video**, signed in, on Weft 0.1.31: confirmed by another user in
   [#66](https://github.com/VictorKildahl/cra/issues/66#issuecomment-6666097911).
 - **EZDRM's public FairPlay stream**: plays end to end (certificate, licence, keys, 720p video).
 
 It isn't only a fixed list of sites. **Any other site whose Widevine fails moves to WebKit by
 itself**: when its licence is refused, its keys can't play or its licence request goes unanswered,
-the site plays in Safari's engine from then on, signed in, and Cra says so (see
+the site plays in Safari's engine from then on, signed in, and Weft says so (see
 [Widevine that fails](#widevine-that-fails)). A site that only asks for Widevine also gets a
 **Safari's Engine** switch in its Site Control Center, which moves it or takes it back by hand.
 
 A third kind is the site that is mostly not DRM: YouTube, where a film bought or rented plays at
-480p in Cra's Chromium among ordinary videos that play fine. There Cra asks, and moves only the
+480p in Weft's Chromium among ordinary videos that play fine. There Weft asks, and moves only the
 page that plays the film (see [Protected videos on an ordinary site](#protected-videos-on-an-ordinary-site)).
 That YouTube gives Safari's engine more than 480p for a purchase has not been checked with a real
 account yet.
 
 ## Why
 
-Chromium's Widevine CDM works in Cra: the component updater installs it, and sites whose licence
+Chromium's Widevine CDM works in Weft: the component updater installs it, and sites whose licence
 policy doesn't ask for more play (Shaka's Widevine demo does). The big services ask for more:
 **Verified Media Path** (VMP), a signature over the browser's own binaries (`.sig` files next to
 the framework and helpers) made with a certificate that Google licenses through paid partners.
@@ -37,7 +37,7 @@ Without it:
 - Disney+ shows error 83 (GitHub #66).
 - Netflix and Max refuse to play, or play in low quality.
 
-Getting VMP costs about €10,000 up front (castLabs: a code audit of Cra's Chromium build, then a
+Getting VMP costs about €10,000 up front (castLabs: a code audit of Weft's Chromium build, then a
 signing service at about a third of that per year), plus a Widevine licence agreement and a
 company. Re-signing every release and CEF build would also tie the release pipeline to a
 third party.
@@ -49,7 +49,7 @@ licence, keys usable, 720p playing). That is the whole requirement.
 
 ## How it works
 
-`ProtectedMediaSites` (CraCore) holds the rules, with tests:
+`ProtectedMediaSites` (WeftCore) holds the rules, with tests:
 
 - **Which pages:** the services' web players. Each host matches itself and its subdomains:
   `open.spotify.com`, `netflix.com`, `disneyplus.com`, `max.com`, `hbomax.com`,
@@ -66,13 +66,13 @@ licence, keys usable, 720p playing). That is the whole requirement.
 - **Any other site, by the user**: when a Chromium page asks for Widevine (PageScript's `drm`, a
   wrapper around `navigator.requestMediaKeySystemAccess`), the Site Control Center shows a
   **Safari's Engine** switch. The request counts for the page whichever of its frames made it
-  (`WidevineSignal` in CraCore): Fandango at Home's player is a frame of its own
+  (`WidevineSignal` in WeftCore): Fandango at Home's player is a frame of its own
   (`athome.fandango.com/bluesteel/player_frame.html`), and while only the top frame was asked
   that site never got the switch. Each frame's copy of the script tells the top frame's, in
-  Cra's world, on a name that is random per launch: a frame of the page's own origin raises the
+  Weft's world, on a name that is random per launch: a frame of the page's own origin raises the
   event on the top window, and one of another origin posts a message, which the top frame stops
   at its own listener. **Not seen in Chromium:** a player frame from another site. It runs in
-  another process, and Cra's page scripts go in through the page's own protocol session
+  another process, and Weft's page scripts go in through the page's own protocol session
   (`Page.addScriptToEvaluateOnNewDocument` in the bridge), which doesn't reach it. That needs
   the bridge to attach to such frames or to inject from the renderer. On, the site plays in WebKit from then on and the page reopens there.
   A WebKit page shows it on, so a listed site can be taken back to Chromium the same way
@@ -80,7 +80,7 @@ licence, keys usable, 720p playing). That is the whole requirement.
   Widevine fails doesn't wait for the switch: it moves by itself ([Widevine that fails](#widevine-that-fails)). They are players, not whole domains, except where nothing else signs in through the service (Max sends `play.max.com` on to `www.hbomax.com` and signs in on its own hosts):
   other sites send their "Sign in with Spotify/Tidal/Deezer" through `accounts.spotify.com`,
   `login.tidal.com` and `connect.deezer.com`, and those must finish in the engine they started in.
-- **A page Cra opens** (a tab restored or created, a link opened in a new tab, a Little Window, an
+- **A page Weft opens** (a tab restored or created, a link opened in a new tab, a Little Window, an
   address typed, a pinned tab reset) gets WebKit for a listed site and Chromium for anything else.
 - **A Chromium page's own navigation** (a link, a redirect, history) to a listed site is stopped
   before its request goes out. Then the tab's page opens again in WebKit at that address, in the
@@ -89,17 +89,17 @@ licence, keys usable, 720p playing). That is the whole requirement.
   can't move.
 - **A WebKit page stays in WebKit** wherever it navigates by itself, because sign-in goes through
   other sites (accounts.google.com, appleid.apple.com) and has to come back to the same cookies.
-  Only Cra's own navigation (the URL bar) picks the engine again.
+  Only Weft's own navigation (the URL bar) picks the engine again.
 - **A popup** (`window.open`) keeps its opener's engine, so `window.opener` still works for
   sign-in windows.
 
 ## Widevine that fails
 
-The services that want VMP refuse Cra's Chromium at the licence, and every one of them also
+The services that want VMP refuse Weft's Chromium at the licence, and every one of them also
 serves FairPlay to Safari. So a site that isn't on the list isn't left to fail: when its Widevine
 fails, it moves to WebKit as if its switch had been turned on.
 
-- **What counts as failing** (CraCore's `WidevineSignal`, in every frame as the request wrapper
+- **What counts as failing** (WeftCore's `WidevineSignal`, in every frame as the request wrapper
   is): a key session whose keys went to a `<video>` or `<audio>` element (`setMediaKeys`), and then
   its licence was refused (`MediaKeySession.update` rejected), every key came back
   `output-restricted` or `internal-error`, or a licence request (`message`) went unanswered for
@@ -110,8 +110,8 @@ fails, it moves to WebKit as if its switch had been turned on.
 - **Which pages** (`ProtectedMediaSites.movesWhenWidevineFails`): a Chromium page of any site
   that isn't listed and isn't mixed (a mixed site asks per video instead), and isn't one the user
   took back to Chromium. Not an incognito page, so no site is written to disk from one; its
-  switch still shows. The page tells Cra itself (`BrowserManager.watchWidevineFailure`): PageScript's
-  `drmFailNext()` in Cra's world is a promise left waiting in the page, which settles when
+  switch still shows. The page tells Weft itself (`BrowserManager.watchWidevineFailure`): PageScript's
+  `drmFailNext()` in Weft's world is a promise left waiting in the page, which settles when
   Widevine fails there. Nothing polls.
 - **The move** (`BrowserManager.moveSiteToSafariEngine`, the same as the switch turned on): the
   site goes into `protected-media.json`'s `added`, the cookies the page sends (its host's and
@@ -128,8 +128,8 @@ fails, it moves to WebKit as if its switch had been turned on.
   failing there moves it no more. Turning the switch on again lifts that.
 
 Scenario `widevine-fails` covers it with Clear Key, which every Chromium has and whose licence a
-fixture can refuse on purpose (`CRA_WIDEVINE_KEY_SYSTEMS=org.w3.clearkey` watches it as Widevine,
-`CRA_WIDEVINE_ANSWER_MS` shortens the wait). Whether a real service that isn't listed moves and
+fixture can refuse on purpose (`WEFT_WIDEVINE_KEY_SYSTEMS=org.w3.clearkey` watches it as Widevine,
+`WEFT_WIDEVINE_ANSWER_MS` shortens the wait). Whether a real service that isn't listed moves and
 then plays is a line in the release checklist: it needs an account.
 
 ## Protected videos on an ordinary site
@@ -137,12 +137,12 @@ then plays is a line in the release checklist: it needs an account.
 YouTube can't go on the list: every YouTube page would lose its extensions for the sake of the
 few that play a bought film. So YouTube is a **mixed site** (`ProtectedMediaSites.defaultMixedSites`:
 `youtube.com` and its subdomains, without `music.youtube.com`), and the engine is chosen per
-page. `ProtectedVideoPages` (CraCore, `ProtectedVideos.swift`) holds the rules, with tests:
+page. `ProtectedVideoPages` (WeftCore, `ProtectedVideos.swift`) holds the rules, with tests:
 
 **Fandango at Home** (Vudu, `athome.fandango.com`) is a mixed site too, for another reason: it
 has to arrive in WebKit signed in. Turned on whole with the Safari's Engine switch it arrived
 signed out, and its play page then sends itself to `/content/account/login` and reloads, about
-twice a second without end (19 Nov 2026; a plain `WKWebView` outside Cra does the same, and
+twice a second without end (19 Nov 2026; a plain `WKWebView` outside Weft does the same, and
 Chromium lands on the sign-in page). As a mixed site the film's page asks, moves alone and takes
 the session along. Its entry differs from YouTube's in three ways. The play path is the video
 (`/content/browse/play/<id>/<kind>`; its `returnUrl` isn't, `pathNamesVideo`). Its session is
@@ -152,14 +152,14 @@ live pages are asked about (`videoPaths`): its front page asks for Widevine twic
 playing, signed out too, and would otherwise get the prompt. A signed-out Chromium page is sent
 to sign in before it plays, so it isn't moved.
 
-- **When Cra asks:** a Chromium page of a mixed site that asks for Widevine, in any frame. The page tells Cra
-  itself: PageScript's `drmNext()` in Cra's world is a promise Cra leaves waiting in the page
+- **When Weft asks:** a Chromium page of a mixed site that asks for Widevine, in any frame. The page tells Weft
+  itself: PageScript's `drmNext()` in Weft's world is a promise Weft leaves waiting in the page
   (`BrowserManager.watchProtectedVideo`), which settles when the page calls
   `navigator.requestMediaKeySystemAccess('com.widevine…')`. Nothing polls. Once a page has
   asked, each `encrypted` media event counts as asking again, because a player that changes
   videos without a navigation may keep the key system it got. An ordinary YouTube video asks for
   neither (checked signed out, 19 Nov 2026), so it gets no prompt.
-- **The prompt** is Cra's toast, staying until it is answered: "Protected video: better quality
+- **The prompt** is Weft's toast, staying until it is answered: "Protected video: better quality
   with Safari's engine, no extensions", with **Once** and **Always**. Its ✕ leaves that page in
   Chromium, and the page isn't asked about again in that tab (another video is). The toast goes
   with its page when another tab comes to the front and returns with it. An incognito page
@@ -211,46 +211,46 @@ shows. Back doesn't cross the move: each engine keeps its own history, as with t
 A player in a frame of the same site counts for its page here too. Known gaps: a player frame
 from another site isn't seen (above), and Little Windows and Peeks don't prompt.
 
-`WebKitBrowser` (`Sources/Cra/Services/WebKit/`) is a `CraBrowser` subclass backed by a
+`WebKitBrowser` (`Sources/Weft/Services/WebKit/`) is a `WeftBrowser` subclass backed by a
 `WKWebView`. It hosts the way Alloy pages do: its view sits in `containerView`, which split view
-places in the pane, and it has no `hostWindow`. It sends the same delegate callbacks as CraCEF.
-It also answers the DevTools Protocol methods Cra calls from WebKit's own API:
+places in the pane, and it has no `hostWindow`. It sends the same delegate callbacks as WeftCEF.
+It also answers the DevTools Protocol methods Weft calls from WebKit's own API:
 
-| Cra calls | WebKit page |
+| Weft calls | WebKit page |
 |---|---|
-| `Runtime.evaluate`, isolated world | `evaluateJavaScript` / `callAsyncJavaScript` in the page world or in the `cra` content world, answered in the protocol's JSON. Both run as a user gesture. |
+| `Runtime.evaluate`, isolated world | `evaluateJavaScript` / `callAsyncJavaScript` in the page world or in the `weft` content world, answered in the protocol's JSON. Both run as a user gesture. |
 | `Page.captureScreenshot` | `takeSnapshot` (tab switcher, Capture); the full page goes through `createPDF` |
 | `Page.getLayoutMetrics` | the document's scroll size and the visual viewport |
 | `Storage.clearDataForOrigin`, `Network.clearBrowserCache` | the profile's `WKWebsiteDataStore` |
-| `Cra.setFreezingVote`, `Cra.load` | accepted; WebKit throttles hidden pages itself |
-| `Cra.discard`, `Cra.getFreezingState`, `Target.*` | an error. Tab sleeping then closes the page, and it loads again when shown; extension actions don't apply. |
-| `Cra.mediaSession`, `Cra.autoPictureInPicture` | never sent: a WebKit page's media session handlers go through PageScript's wrapper, and leaving its tab asks its video for Picture in Picture |
+| `Weft.setFreezingVote`, `Weft.load` | accepted; WebKit throttles hidden pages itself |
+| `Weft.discard`, `Weft.getFreezingState`, `Target.*` | an error. Tab sleeping then closes the page, and it loads again when shown; extension actions don't apply. |
+| `Weft.mediaSession`, `Weft.autoPictureInPicture` | never sent: a WebKit page's media session handlers go through PageScript's wrapper, and leaving its tab asks its video for Picture in Picture |
 
-PageScript's scripts run in WebKit as user scripts, in the page world and in a `cra` content
-world. With them come Cra's typed-text and long-task tracking, the sidebar player's media session
+PageScript's scripts run in WebKit as user scripts, in the page world and in a `weft` content
+world. With them come Weft's typed-text and long-task tracking, the sidebar player's media session
 buttons (through a wrapper around `setActionHandler` that only WebKit pages get; Chromium routes a
-page's handlers itself) and its volume. A small addition in the `cra` world reports what Chromium
-tells CraCEF natively: media playing, Picture in Picture and link hovers (the status bubble).
+page's handlers itself) and its volume. A small addition in the `weft` world reports what Chromium
+tells WeftCEF natively: media playing, Picture in Picture and link hovers (the status bubble).
 WebKit's `_isPlayingAudio` drives the speaker when this macOS has it.
 
-Cookies and storage live in WebKit, one persistent `WKWebsiteDataStore` per Cra profile and one
+Cookies and storage live in WebKit, one persistent `WKWebsiteDataStore` per Weft profile and one
 throwaway store per incognito session (`WebKitStores`). The store's identifier comes from the
-data folder plus the profile, so a test instance (`CRA_DATA_DIR`) never shares the daily one's.
+data folder plus the profile, so a test instance (`WEFT_DATA_DIR`) never shares the daily one's.
 Deleting a profile deletes its WebKit store at the next launch, together with its Chromium
 folder. The user agent is Safari's (`Version/<Safari's version> Safari/605.1.15`), because the
 services pick their DRM by browser.
 
-## How Cra tells the user
+## How Weft tells the user
 
 - **Once per service, a toast that stays**: the first time a service's page shows, "Spotify
   plays with Safari's engine" with a Why? button that opens the Site Control Center. It has no
-  timer and stays through Why?. Only its ✕ closes it, so Cra knows it was seen; the ✕ shows its
+  timer and stays through Why?. Only its ✕ closes it, so Weft knows it was seen; the ✕ shows its
   round fill only under the pointer. Services whose ✕ was pressed are kept in the
   `told` list of `protected-media.json`. One left open shows again the next session.
 - **The Site Control Center**: on a WebKit page, a Protected Media card takes the Extensions
   grid's place. It names the service, says why, and lists what that means here: you sign in once,
   extensions don't run, and Web Inspector opens instead of DevTools. Learn more opens
-  crabrowser.app/help/protected-media. Its Ad Blocking switch pauses the site as on a Chromium
+  the protected-media guide in the weft repository. Its Ad Blocking switch pauses the site as on a Chromium
   page (see "Ad blocking" below).
 - **Extension buttons**: pinned extensions in the toolbar, the sidebar's URL field and the
   sidebar's grid dim, and their tooltip says "Extensions don't run on Spotify".
@@ -263,7 +263,7 @@ address. A WebKit page signing in on accounts.spotify.com still counts as Spotif
 A WebKit page blocks with the lists Settings ▸ Privacy has on, as a Chromium page does
 (`WebKitContentBlocking`). WebKit has no per-request callback, so the network rules Chromium's
 blocker gets (`DesktopNetworkRules.compile`) are written as WebKit content-blocker lists
-(`WebKitContentRules`, CraCore) and compiled by WebKit into the data folder's `Blocklists/WebKit`
+(`WebKitContentRules`, WeftCore) and compiled by WebKit into the data folder's `Blocklists/WebKit`
 store. A list's name is its rules' digest, so an unchanged selection compiles nothing, at launch
 either. WebKit reads a list's rules in order, so they go out by Chromium's priority (blocks,
 exceptions, `$important` blocks, `$important` exceptions), and every list ends by letting the
@@ -285,8 +285,8 @@ Tested by `WebKitContentRulesTests` and `webkit-ad-blocking.scenario`.
 - **Chromium's logins and cookies**: the first visit to a service signs in again. The exception
   is a page moved for a protected video on a mixed site, whose sign-in cookies are copied.
 - **Chromium's site settings, HTTPS-Only and fingerprinting protection**
-  (fingerprinting-protection.patch is in Cra's Chromium): camera and microphone ask
-  through Cra's prompt on every visit.
+  (fingerprinting-protection.patch is in Weft's Chromium): camera and microphone ask
+  through Weft's prompt on every visit.
 - **Chrome's DevTools**: Develop ▸ Developer Tools opens WebKit's Web Inspector in its own window.
 - **Arc's Picture in Picture window**: the video goes to the system's own Picture in Picture
   window, with its controls. Auto Picture in Picture, the sidebar player's button and coming
@@ -294,27 +294,27 @@ Tested by `WebKitContentRulesTests` and `webkit-ad-blocking.scenario`.
   than Safari until its `allowsPictureInPictureMediaPlayback` preference is set (without it,
   `requestPictureInPicture()` answers NotSupportedError).
   View ▸ Picture in Picture takes WebKit's own toggle, as Safari's menu does (`_togglePictureInPicture`,
-  `WebKitPictureInPicture` in CraCore; it did nothing on a WebKit page until #585), and a second ask puts
+  `WebKitPictureInPicture` in WeftCore; it did nothing on a WebKit page until #585), and a second ask puts
   the video back. The sidebar player's button asks the page first and goes on to the same toggle when
   the page has no video or turns the request down.
   The system window's ↖ button is its Back to Tab: WebKit reports the press through its private
-  UI delegate call `_webViewFullscreenMayReturnToInline:` (Safari selects the tab there), and Cra
+  UI delegate call `_webViewFullscreenMayReturnToInline:` (Safari selects the tab there), and Weft
   selects the tab and brings its window up before the video lands. Until #585 the button did
   nothing: with the tab still hidden, the window stayed up. The window's ✕ pauses the video and
   puts it back without selecting anything.
   **A player that says no:** Netflix's player makes its video with `disablePictureInPicture`
-  (the default in its player script), and Cra's ask skipped such a video, so nothing opened and
+  (the default in its player script), and Weft's ask skipped such a video, so nothing opened and
   the log said nothing. WebKit doesn't hold a request to the attribute (macOS 27: both
   `requestPictureInPicture()` and `webkitSetPresentationMode` open such a video, as Safari's own
-  Enter Picture in Picture does), so on a WebKit page Cra now takes it like any other video:
+  Enter Picture in Picture does), so on a WebKit page Weft now takes it like any other video:
   from View ▸ Picture in Picture, from the sidebar player's button, and as its tab is left
-  (`PictureInPictureRequest` in CraCore). The Site Control Center's switch still turns leaving
+  (`PictureInPictureRequest` in WeftCore). The Site Control Center's switch still turns leaving
   the tab off for a site. A Chromium page's opted-out video is left alone, because Chromium
-  refuses the request. An ask that opens nothing says why in `cra.log` ("has no video for
+  refuses the request. An ask that opens nothing says why in `weft.log` ("has no video for
   Picture in Picture", "refuses Picture in Picture: …"). A player inside an iframe of a WebKit page isn't reached: WebKit has
   no way to run the ask in every frame.
 - **Chromium's fullscreen handling**: WebKit takes a fullscreen video to its own fullscreen
-  window, as in Safari, and Esc leaves it. That window covers Cra's, so the covered-window
+  window, as in Safari, and Esc leaves it. That window covers Weft's, so the covered-window
   auto Picture in Picture leaves a WebKit page in its own fullscreen alone
   (`PageEngines.isInOwnFullscreen`): a request made then got stuck in WebKit's transition, and
   that video never went to Picture in Picture again.
@@ -323,18 +323,18 @@ Tested by `WebKitContentRulesTests` and `webkit-ad-blocking.scenario`.
 
 ## Settings
 
-    defaults write dk.kildahl.cra webKitProtectedMedia -bool NO        # every page Chromium's again
+    defaults write com.zrr1999.weft webKitProtectedMedia -bool NO        # every page Chromium's again
 
 The Safari's Engine choices and the closed toasts are in the data folder's `protected-media.json`
 (`ProtectedMediaChoices`: `added`, `removed`, `told`, and `protectedVideos` for the mixed sites with
-Always, written only once it has an entry), so each test instance (`CRA_DATA_DIR`) keeps
-its own and never writes the daily Cra's. They are read at launch. A test instance takes `CRA_WEBKIT_DRM=0|1`,
-`CRA_WEBKIT_HOSTS=<host,host>` (the scenarios list `localhost`) and `CRA_MIXED_HOSTS=<host,host>`
+Always, written only once it has an entry), so each test instance (`WEFT_DATA_DIR`) keeps
+its own and never writes the daily Weft's. They are read at launch. A test instance takes `WEFT_WEBKIT_DRM=0|1`,
+`WEFT_WEBKIT_HOSTS=<host,host>` (the scenarios list `localhost`) and `WEFT_MIXED_HOSTS=<host,host>`
 (its own mixed sites; `protected-video-prompt` lists `127.0.0.1`).
 
 ## Testing
 
-- `swift test --package-path Packages/CraCore --filter "ProtectedMedia|ProtectedVideos"`: the rules.
+- `swift test --package-path Packages/WeftCore --filter "ProtectedMedia|ProtectedVideos"`: the rules.
 - `Tests/test-browser-manager.sh` (`pageEngineCase`): the real `BrowserManager` and
   `PageEngines` choosing engines, popups keeping their opener's engine, and handoffs in both
   directions keeping the split, its order and its focus. `protectedVideoCase`: a mixed site's
@@ -343,7 +343,7 @@ its own and never writes the daily Cra's. They are read at launch. A test instan
 - `scripts/scenario.sh widevine-in-a-frame`: a page whose player frame asks for Widevine
   (`frame-player.html`, the frame on the page's own origin as Fandango's is): the page's `drm`
   turns true, the page's own listener sees only the frame's own message, and the Site Control
-  Center's switch shows and works. A frame of another origin is covered by the CraCore test only
+  Center's switch shows and works. A frame of another origin is covered by the WeftCore test only
   (`aFramesRequestCountsForItsPage`), on stand-in windows.
 - `scripts/scenario.sh protected-video-prompt`: the running app on the fixture server as a
   mixed site (`film.html`). No prompt for an ordinary page; the prompt with Once, Always and ✕;
@@ -357,7 +357,7 @@ its own and never writes the daily Cra's. They are read at launch. A test instan
   while the tab is out of sight, a Little Window, tab sleep, waking and closing.
 - On screen (4 Nov 2026, a renamed test copy): a WebKit tab and a split with one engine per
   pane drawn in their cards. Picture in Picture opens from the player's button, on leaving the
-  tab, and after container and video fullscreen. Fullscreen enters and Esc leaves. ⌘F opens Cra's
+  tab, and after container and video fullscreen. Fullscreen enters and Esc leaves. ⌘F opens Weft's
   find bar with a count, and ⌘L opens the command bar with the page's address. In a background
   instance, EZDRM's public FairPlay stream played (licence, keys usable, 720p), and logged out,
   Spotify, Netflix, Disney+, Max, Apple TV, Apple Music, Prime Video and Tidal open in WebKit with
@@ -365,7 +365,7 @@ its own and never writes the daily Cra's. They are read at launch. A test instan
   tab in WebKit. A download from a WebKit page lands in Downloads.
 - `scripts/scenario.sh webkit-pip-opted-out` (#585): on a WebKit page whose video says no to
   Picture in Picture, View ▸ Picture in Picture opens it and a second ask puts it back, and
-  leaving the tab opens it too; the system window's back-to-tab press (`cra://debug?pipBackToTab=1`,
+  leaving the tab opens it too; the system window's back-to-tab press (`weft://debug?pipBackToTab=1`,
   as WebKit reports it) brings the tab to the front. `webkit-drm-tabs` keeps its video in the page with the site's
   automatic Picture in Picture off (it used `disablePictureInPicture` for that until #585).
 - Still by hand, with real accounts: Spotify plays track after track, Netflix and Disney+ play,

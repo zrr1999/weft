@@ -20,7 +20,7 @@ for p in all {
     fp += ri.ri_phys_footprint; cpu += ri.ri_user_time + ri.ri_system_time; wk += ri.ri_pkg_idle_wkups + ri.ri_interrupt_wkups
     var path = [CChar](repeating: 0, count: 4096); proc_pidpath(p, &path, 4096)
     let n = String(cString: path)
-    let k = n.contains("(Renderer)") ? "renderer" : n.contains("(GPU)") ? "gpu" : n.contains("(Plugin)") ? "plugin" : n.hasSuffix("MacOS/Cra") ? "browser" : n.contains("Cra Helper.app") ? "utility" : "other:" + (n.split(separator: "/").last.map(String.init) ?? "?")
+    let k = n.contains("(Renderer)") ? "renderer" : n.contains("(GPU)") ? "gpu" : n.contains("(Plugin)") ? "plugin" : n.hasSuffix("MacOS/Weft") ? "browser" : n.contains("Weft Helper.app") ? "utility" : "other:" + (n.split(separator: "/").last.map(String.init) ?? "?")
     kinds[k, default: 0] += ri.ri_phys_footprint
     kcpu[k, default: 0] += ri.ri_user_time + ri.ri_system_time
     kwk[k, default: 0] += ri.ri_pkg_idle_wkups + ri.ri_interrupt_wkups
