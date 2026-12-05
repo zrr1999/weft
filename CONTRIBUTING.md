@@ -129,7 +129,7 @@ A Boost needs one `boost.json` in
 The engine is Chrome's own framework, built from a Chrome stable tag with Weft's layer
 (`engine/chromium/weft`), H.264/AAC and the patches in `engine/chromium/patches`
 ([docs/chromium-engine.md](docs/chromium-engine.md)). Its version is pinned in
-`scripts/fetch-engine.sh`, which downloads the pinned Apple silicon build from upstream Cra, so you
+`engine/chromium/RELEASE`. `scripts/fetch-engine.sh` downloads that Apple silicon build from upstream Cra, so you
 never need to build Chromium yourself. If your fix needs a change inside the engine, say so in
 the issue first: the maintainer rebuilds the engine for it, and every patch has to be carried
 through each Chrome update.

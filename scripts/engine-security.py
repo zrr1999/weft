@@ -371,10 +371,9 @@ def issue_body(report: Report) -> str:
         out += ["", f"Move to **`{show(report.target)}`**: {kind}. On the Mac that builds the engine "
                     "(docs/chromium-engine.md):", "", "```sh",
                 f"CHROMIUM_TAG={show(report.target)} scripts/build-chromium.sh all",
-                "scripts/publish-engine.sh", "```", "",
-                f"Then pin the published `ENGINE_REPO`, `ENGINE_RELEASE` and `ENGINE_VERSION={show(report.target)}` "
-                "in `scripts/fetch-engine.sh` (and `CHROMIUM_TAG` in "
-                "`scripts/build-chromium.sh`), run the scenarios on `build/weft.app`, commit and release."]
+                "```", "", "Set `engine/chromium/RELEASE` to the new engine tag and run `scripts/publish-engine.sh`. "
+                "Set `ENGINE_REPO` in `scripts/fetch-engine.sh` if publishing from a fork. "
+                "Run the scenarios on `build/weft.app`, commit and release."]
     else:
         out += ["", f"No build of the engine's branch (`{show(branch(report.engine))}`) has every fix yet. Watch for a "
                     f"newer tag, or move to Chrome stable `{show(report.stable)}`."]
@@ -422,9 +421,11 @@ def file_issue(report: Report) -> None:
 def pinned_engine() -> Version:
     pinned = os.environ.get("ENGINE_VERSION")
     if not pinned:
-        m = re.search(r'^ENGINE_VERSION="\$\{ENGINE_VERSION:-([\d.]+)\}"', (ROOT / "scripts/fetch-engine.sh").read_text(),
-                      re.M)
-        pinned = m.group(1)
+        release = (ROOT / "engine/chromium/RELEASE").read_text().strip()
+        match = re.fullmatch(r"engine-(\d+\.\d+\.\d+\.\d+)-\d+", release)
+        if not match:
+            raise Unreadable(f"Could not read engine version from engine/chromium/RELEASE: {release!r}")
+        pinned = match.group(1)
     return version(pinned)
 
 
