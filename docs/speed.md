@@ -10,6 +10,7 @@ CodSpeed times process launch to the first contentful paint reported by a restor
 The two cases restore a synthetic sidebar with one or 300 tabs and load the selected tab from localhost.
 Each sample gets a fresh copy of the same profile. Profile setup, compilation and quitting run outside
 the measurement. CI uses the Release build and records five samples per case after a warm-up.
+Run `CI - Tests` manually in GitHub Actions to measure just these two cases.
 The GitHub Actions artifact `browser-startup-timings` contains the CodSpeed statistics for both cases.
 
 ```sh
