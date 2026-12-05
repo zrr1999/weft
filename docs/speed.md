@@ -10,6 +10,7 @@ CodSpeed times process launch to the first contentful paint reported by a restor
 The two cases restore a synthetic sidebar with one or 300 tabs and load the selected tab from localhost.
 Each sample gets a fresh copy of the same profile. Profile setup, compilation and quitting run outside
 the measurement. CI uses the Release build and records five samples per case after a warm-up.
+Run `CI - Tests` manually in GitHub Actions to measure just these two cases.
 The GitHub Actions artifact `browser-startup-timings` contains the CodSpeed statistics for both cases.
 
 ```sh
@@ -17,9 +18,8 @@ scripts/build.sh release
 uv run --no-project --with pytest-codspeed==5.0.4 python -m pytest scripts/perf/test_browser_startup.py --codspeed --codspeed-mode=walltime
 ```
 
-Set `WEFT_APP` to a saved Release bundle to compare engine versions on the same Mac. The same command
-also measures a bundle built with `WEFT_ENGINE=cef scripts/build.sh release`. Use an awake display so
-the page paints.
+Set `WEFT_APP` to a saved Release bundle to compare engine versions on the same Mac.
+Keep the display awake so the page paints.
 
 `scripts/perf/bench.sh` measures one build from outside the app, on a local bench page, in a
 background copy with its own data folder; `scripts/perf/rounds.sh` interleaves several builds;

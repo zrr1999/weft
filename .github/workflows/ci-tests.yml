@@ -10,16 +10,18 @@ on:
 
   merge_group:
     types: [checks_requested]
+  workflow_dispatch:  # Run only the startup benchmarks.
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
+    if: github.event_name != 'workflow_dispatch'
     name: Tests
     # No Chromium download: Packages/WeftCore and the harnesses compile only the files they test.
     runs-on: xcode-27
@@ -73,6 +75,7 @@ jobs:
           key: ${{ steps.weftcore.outputs.cache-primary-key }}
 
   iphone:
+    if: github.event_name != 'workflow_dispatch'
     name: Build the iPhone app
     # Two Chinese UI tests exercise the app on a simulator. The same build embeds both extensions.
     runs-on: xcode-27
@@ -114,6 +117,7 @@ jobs:
           done
 
   build:
+    if: github.event_name != 'workflow_dispatch'
     name: Build weft.app
     runs-on: xcode-27
     timeout-minutes: 45
@@ -129,7 +133,8 @@ jobs:
           python3 Tests/test_macos_architecture.py
           swift scripts/make-dmg-background.swift
 
-      - name: Cache the engine
+      - &engine-cache
+        name: Cache the engine
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor/engine
@@ -181,4 +186,67 @@ jobs:
         with:
           name: scenario-logs
           path: build/scenarios
+          if-no-files-found: ignore
+
+  benchmark-inputs:
+    name: Check browser benchmark inputs
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.paths.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          range="$BASE_SHA..$HEAD_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then range="$BASE_SHA...$HEAD_SHA"; fi
+          if [[ "$BASE_SHA" =~ ^0+$ ]] ||
+             ! git diff --quiet "$range" -- .github/workflows/ci-tests.yml Package.swift Packages/WeftCore \
+              Sources Tests/Fixtures/LongSidebarProfile engine resources scripts; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  startup:
+    needs: benchmark-inputs
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.benchmark-inputs.outputs.changed == 'true') }}
+    name: Browser startup (arm64)
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *engine-cache
+      - name: Build the release app
+        run: scripts/build.sh release
+      - name: Install the benchmark harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/weft-benchmarks"
+          "$RUNNER_TEMP/weft-benchmarks/bin/pip" install pytest-codspeed==5.0.4
+          echo "$RUNNER_TEMP/weft-benchmarks/bin" >> "$GITHUB_PATH"
+      - name: Measure launch to first contentful paint
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        env:
+          COLUMNS: '160'
+        with:
+          mode: walltime
+          run: |
+            python -m pytest -q -p no:cacheprovider scripts/perf/test_browser_startup.py --codspeed &&
+              cp "$CODSPEED_PROFILE_FOLDER"/results/*.json "$RUNNER_TEMP/weft-startup.json"
+      - name: Keep the measured timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-startup-timings
+          path: ${{ runner.temp }}/weft-startup.json
           if-no-files-found: ignore
