@@ -296,7 +296,7 @@ final class ExtensionActions {
 
     /// Gets each side panel request with the Weft tab it is for (nil: no Weft tab, e.g. the panel
     /// page itself or a Little Window). Chromium sends them while action updates are on
-    /// (scripts/cef-patches/extension-side-panels.patch).
+    /// (engine/chromium/patches/extension-side-panels.patch).
     var sidePanelHandler: ((ExtensionSidePanelRequest, UUID?) -> Void)?
 
     private func sidePanelRequested(_ params: String) {

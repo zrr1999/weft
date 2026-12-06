@@ -1,9 +1,10 @@
 # Chromium engine: Weft on Chrome's own framework, without CEF
 
-Decided 13 Nov 2026. Weft moves from CEF to Chrome's own `//chrome:chrome_framework` with a thin layer of Weft's own
-code linked in. The Swift app and WeftCore don't change: the layer is a second implementation of the bridge in
-`Sources/WeftCEF/include/WeftCEF.h`, in its own app build, and Weft switches over in one go once it does everything the
-CEF one does.
+Weft uses Chrome's `//chrome:chrome_framework` with the bridge in `engine/chromium/weft`.
+The Swift module `WeftCEF` keeps the interface to that bridge. Chrome supplies the helpers.
+The migration notes below describe the November 2026 switch. To check an old profile with a
+current build, run `scripts/scenario.sh cef-profile-cookies`. With an archived CEF build,
+`scripts/engine-migration.sh` also checks that the tab's back and forward history survives.
 
 The default Apple silicon download is the pinned upstream `Cra Framework.framework`. Its install
 name, Objective-C symbols and private DevTools domain are fixed in that binary. SwiftPM selects
@@ -138,8 +139,7 @@ What the scenarios can't reach, checked by hand on a release build (`scripts/rel
 
 **15 Nov 2026: merged into main** (engine-158.0.8127.37-8), not yet released. Nothing left before the release but
 Victor's call: a real Intel Mac and the Touch ID passkey check are skipped (his call; Intel users report). The numbers the switch made worse (tab
-switch, idle CPU, idle wakeups: "Speed, 14 Nov" below) are fixed ("15 Nov, -7"). A CEF build is still
-`WEFT_ENGINE=cef scripts/build.sh`.
+switch, idle CPU, idle wakeups: "Speed, 14 Nov" below) are fixed ("15 Nov, -7"). The transition release still supported building on CEF.
 
 - 13 Nov 2026: decided; CEF 158 not built.
 - 13 Nov 2026, step 1 done, **go**. `engine/spike.sh` on Chromium 156.0.8078.96 (`out/Chrome_arm64`, the CEF tree with

@@ -307,8 +307,3 @@ enum WebKitStores {
         done()
     }
 }
-
-/// The engine Weft runs on (Sources/Weft/App/EngineFramework.swift): the Chromium engine here.
-enum EngineFramework {
-    static let isChromiumEngine = true
-}

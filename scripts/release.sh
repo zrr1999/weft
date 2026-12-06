@@ -16,13 +16,8 @@ IDENTITY="${WEFT_SIGN_IDENTITY:--}"
 
 # A release ships an engine with every security fix Chrome stable has shipped: Chromium fixes security bugs only in
 # its newest builds. WEFT_ALLOW_OLD_ENGINE=1 ships the pinned one anyway (an urgent fix while the new engine
-# is still building); say so in the release notes. WEFT_ENGINE=cef releases on CEF, with CEF's check.
-if [[ "${WEFT_ENGINE:-chromium}" = cef ]]; then
-  if [[ "${WEFT_ALLOW_OLD_CEF:-}" != 1 ]]; then
-    scripts/check-cef-update.sh --check ||
-      { echo "Release stopped: CEF is behind (WEFT_ALLOW_OLD_CEF=1 to ship it anyway)" >&2; exit 1; }
-  fi
-elif [[ "${WEFT_ALLOW_OLD_ENGINE:-}" != 1 ]]; then
+# is still building); say so in the release notes.
+if [[ "${WEFT_ALLOW_OLD_ENGINE:-}" != 1 ]]; then
   scripts/check-engine-update.sh --check ||
     { echo "Release stopped: the engine lacks Chrome stable's security fixes (WEFT_ALLOW_OLD_ENGINE=1 to ship it anyway)" >&2; exit 1; }
 fi

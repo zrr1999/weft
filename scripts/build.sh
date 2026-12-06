@@ -12,8 +12,6 @@
 # scripts/fetch-engine.sh downloads into vendor/engine.
 #   WEFT_ENGINE_OUT=~/chromium.noindex/src/out/Weft_arm64 scripts/build.sh
 #                               takes the engine from a local scripts/build-chromium.sh build instead
-#   WEFT_ENGINE=cef scripts/build.sh
-#                               builds on CEF (vendor/cef, scripts/fetch-cef.sh), as before the switch
 #   WEFT_ENGINE_TEST=1           a test app of its own (com.zrr1999.weft.engine, executable WeftEngine,
 #                               build/engine/weft.app) that never meets an installed Weft
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
@@ -26,29 +24,14 @@ VERSION="${WEFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${WEFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
 scripts/require-arm64.sh
-CEF_DIR=vendor/cef
 FINAL_APP="$ROOT/build/weft.app"
-SWIFT_ARGS=(-c "$CONFIG" --arch arm64)
-ENGINE="${WEFT_ENGINE:-chromium}"
 EXE=Weft
-if [ "$ENGINE" = chromium ]; then
-  if [ -n "${WEFT_ENGINE_OUT:-}" ]; then
-    FRAMEWORKS="$WEFT_ENGINE_OUT/Weft.app/Contents/Frameworks"
-  else
-    ENGINE_DIR=vendor/engine scripts/fetch-engine.sh
-    FRAMEWORKS="$ROOT/vendor/engine"
-  fi
-  export WEFT_ENGINE=chromium WEFT_ENGINE_FRAMEWORKS="$FRAMEWORKS"  # read by Package.swift
-  source scripts/engine-framework.sh
-  FW_NAME=$(engine_framework "$FRAMEWORKS") || { echo "No engine in $FRAMEWORKS" >&2; exit 1; }
-  # Its own SwiftPM folder: Package.swift differs between the engines.
-  SWIFT_ARGS=(-c "$CONFIG" --arch arm64 --scratch-path "$ROOT/build/swiftpm-engine-arm64")
-  if [ "${WEFT_ENGINE_TEST:-}" = 1 ]; then
-    FINAL_APP="$ROOT/build/engine/weft.app"
-    EXE=WeftEngine
-  fi
-else
-  CEF_DIR="$CEF_DIR" scripts/fetch-cef.sh
+source scripts/engine-framework.sh
+select_build_engine
+SWIFT_ARGS=(-c "$CONFIG" --arch arm64 --scratch-path "$ROOT/build/swiftpm-engine-arm64")
+if [ "${WEFT_ENGINE_TEST:-}" = 1 ]; then
+  FINAL_APP="$ROOT/build/engine/weft.app"
+  EXE=WeftEngine
 fi
 scripts/fetch-sparkle.sh
 
@@ -118,62 +101,34 @@ cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments-gl
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
-if [ "$ENGINE" = chromium ]; then
-  if [ "$FW_NAME" = "Cra Framework" ]; then
-    # These names are looked up inside the signed upstream binary.
-    /usr/libexec/PlistBuddy -c 'Set :NSPrincipalClass CraApplication' "$APP/Contents/Info.plist"
-    if [ -n "${WEFT_GOOGLE_API_KEY:-}" ]; then
-      /usr/libexec/PlistBuddy -c "Copy :WeftGoogleAPIKey :CraGoogleAPIKey" "$APP/Contents/Info.plist"
-    fi
+if [ "$FW_NAME" = "Cra Framework" ]; then
+  # These names are looked up inside the signed upstream binary.
+  /usr/libexec/PlistBuddy -c 'Set :NSPrincipalClass CraApplication' "$APP/Contents/Info.plist"
+  if [ -n "${WEFT_GOOGLE_API_KEY:-}" ]; then
+    /usr/libexec/PlistBuddy -c "Copy :WeftGoogleAPIKey :CraGoogleAPIKey" "$APP/Contents/Info.plist"
   fi
-  ditto "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
-  FRAMEWORK="$APP/Contents/Frameworks/$FW_NAME.framework"
-  cp resources/brand/weft-product-32.png "$FRAMEWORK/Resources/product_logo_32.png"
-  # The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
-  for helper in "$FRAMEWORK"/Helpers/*.app; do
-    helper_name="$(basename "$helper" .app)"
-    helper_name="${helper_name/#Cra Helper/Weft Helper}"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleName $helper_name" -c "Set :CFBundleDisplayName $helper_name" "$helper/Contents/Info.plist"
-    rm -f "$helper/Contents/Resources/Assets.car"
-    /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
-    case "$helper" in
-      *"Alerts).app")
-        cp "$ICON_OUT/AppIcon.icns" "$helper/Contents/Resources/app.icns"
-        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist"
-        ;;
-    esac
-  done
-else
-  FW_NAME="Chromium Embedded Framework"
-  cp -R "$ROOT/$CEF_DIR/Release/$FW_NAME.framework" "$APP/Contents/Frameworks/"
 fi
+ditto "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
+FRAMEWORK="$APP/Contents/Frameworks/$FW_NAME.framework"
+cp resources/brand/weft-product-32.png "$FRAMEWORK/Resources/product_logo_32.png"
+# The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
+for helper in "$FRAMEWORK"/Helpers/*.app; do
+  helper_name="$(basename "$helper" .app)"
+  helper_name="${helper_name/#Cra Helper/Weft Helper}"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleName $helper_name" -c "Set :CFBundleDisplayName $helper_name" "$helper/Contents/Info.plist"
+  rm -f "$helper/Contents/Resources/Assets.car"
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
+  case "$helper" in
+    *"Alerts).app")
+      cp "$ICON_OUT/AppIcon.icns" "$helper/Contents/Resources/app.icns"
+      /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist"
+      ;;
+  esac
+done
 # Sparkle's XPC services are only for sandboxed apps; Weft uses Autoupdate and Updater.app.
 # APFS clones keep both slices, so copy the files when thinning the framework.
 ditto --noclone --arch arm64 "$ROOT/vendor/sparkle/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
-
-# CEF needs one helper app per process type (see cef_variables.cmake,
-# CEF_HELPER_APP_SUFFIXES). Format: "<name suffix>|<plist suffix>".
-# Chrome's framework has its own helpers inside it (Versions/<version>/Helpers).
-[ "$ENGINE" = chromium ] || for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Renderer)|.renderer"; do
-  NAME_SUFFIX="${entry%%|*}"
-  PLIST_SUFFIX="${entry#*|}"
-  HELPER="$APP/Contents/Frameworks/Weft Helper${NAME_SUFFIX}.app"
-  mkdir -p "$HELPER/Contents/MacOS"
-  cp "$BIN/WeftHelper" "$HELPER/Contents/MacOS/Weft Helper${NAME_SUFFIX}"
-  sed -e "s/__NAME_SUFFIX__/${NAME_SUFFIX}/g" -e "s/__PLIST_SUFFIX__/${PLIST_SUFFIX}/g" \
-      -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" \
-      resources/Helper-Info.plist > "$HELPER/Contents/Info.plist"
-  echo -n "APPL????" > "$HELPER/Contents/PkgInfo"
-  # Chromium posts page notifications from the Alerts helper too, so macOS asks for it and lists
-  # it under System Settings ▸ Notifications: Weft's name and icon there, like Arc's helper.
-  if [ "$NAME_SUFFIX" = " (Alerts)" ]; then
-    mkdir -p "$HELPER/Contents/Resources"
-    cp "$ICON_OUT/AppIcon.icns" "$HELPER/Contents/Resources/AppIcon.icns"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" -c "Add :CFBundleIconFile string AppIcon" \
-      -c "Add :NSUserNotificationAlertStyle string alert" "$HELPER/Contents/Info.plist"
-  fi
-done
 
 # The Dock tile plug-in (Info.plist NSDockTilePlugIn), a SwiftPM dynamic library in a bundle.
 DOCK_TILE="$APP/Contents/PlugIns/WeftDockTile.docktileplugin"
@@ -195,17 +150,8 @@ scripts/check-weak-imports.sh "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/We
 # macOS's malware check could fail on a Mac without that Xcode (GitHub #720, 0.1.54 for Intel). It goes before
 # signing; nothing in the bundle may point outside it and the system after that.
 scripts/check-load-paths.sh --strip "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/WeftPluginHost" \
-  "$APP"/Contents/Frameworks/*.app/Contents/MacOS/* "$DOCK_TILE/Contents/MacOS/WeftDockTile"
+  "$DOCK_TILE/Contents/MacOS/WeftDockTile"
 scripts/check-load-paths.sh "$APP"
-
-# Helpers link the framework at launch (Sources/WeftHelper/main.cc says why: ~12 MB less in each
-# page, GPU and utility process). The path has to resolve inside the bundle or no page starts.
-if [ "$ENGINE" = cef ]; then
-HELPER_EXE="$APP/Contents/Frameworks/Weft Helper.app/Contents/MacOS/Weft Helper"
-FW_LINK="$(otool -L "$HELPER_EXE" | grep -o '@executable_path/.*Chromium Embedded Framework' || true)"
-[ -n "$FW_LINK" ] && [ -f "$(dirname "$HELPER_EXE")/${FW_LINK#@executable_path/}" ] ||
-  { echo "Weft Helper doesn't link the framework at launch (${FW_LINK:-no load command})" >&2; exit 1; }
-fi
 
 # Every app in the bundle shows Weft's icon. macOS takes a bundle's icon from its asset catalog (CFBundleIconName)
 # before its .icns, and Chrome's alerts helpers carry Chromium's: the "Weft" notification prompt and every page's
@@ -224,7 +170,7 @@ done
 
 # Code signing, innermost first. Ad-hoc by default; set WEFT_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
-# hardened runtime, timestamps and the CEF entitlements. scripts/release.sh
+# hardened runtime, timestamps and the Chromium entitlements. scripts/release.sh
 # then notarizes the result.
 IDENTITY="${WEFT_SIGN_IDENTITY:--}"
 sign() {  # sign <path> [entitlements]
@@ -239,27 +185,24 @@ sign() {  # sign <path> [entitlements]
 }
 FW="$APP/Contents/Frameworks/$FW_NAME.framework"
 # The slash: Chrome's framework is versioned, Libraries is a symlink to Versions/<version>/Libraries, and find
-# doesn't descend a symlinked start point (CEF's flat framework had a real folder).
+# doesn't descend a symlinked start point.
 find "$FW/Libraries/" -name '*.dylib' -print0 2>/dev/null | while IFS= read -r -d '' lib; do sign "$lib"; done
-if [ "$ENGINE" = chromium ]; then
-  # Chrome's helpers and tools inside the framework, before the framework itself.
-  for h in "$FW"/Versions/Current/Helpers/*; do
-    case "$h" in
-      *.app) sign "$h" "$ROOT/resources/WeftHelper.entitlements" ;;  # pages, GPU, utilities: JIT and devices
-      *) sign "$h" ;;                                               # crashpad handler, app-mode loader
-    esac
-  done
-fi
+# Chrome's helpers and tools inside the framework, before the framework itself.
+for h in "$FW"/Versions/Current/Helpers/*; do
+  case "$h" in
+    *.app) sign "$h" "$ROOT/resources/WeftHelper.entitlements" ;;  # pages, GPU, utilities: JIT and devices
+    *) sign "$h" ;;                                               # crashpad handler, app-mode loader
+  esac
+done
 sign "$FW"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
 sign "$SPARKLE/Versions/B/Autoupdate"
 sign "$SPARKLE/Versions/B/Updater.app"
 sign "$SPARKLE"
 sign "$APP/Contents/MacOS/WeftPluginHost"
-for h in "$APP"/Contents/Frameworks/*.app; do if [ -e "$h" ]; then sign "$h" "$ROOT/resources/WeftHelper.entitlements"; fi; done
 sign "$DOCK_TILE"
 # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
-# keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
+# keychain group ("<app id>.webauthn", engine/chromium/patches) and, once Apple approves
 # it, iCloud Keychain (web-browser.public-key-credential). With
 # WEFT_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
 # it allows; macOS refuses to launch an app that claims more. See docs/release.md.

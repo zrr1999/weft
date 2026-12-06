@@ -18,9 +18,8 @@ below passed, which failed, and how each was checked.
   stats and crash reports of docs/sharing.md, which a PR doesn't add fields to without the
   privacy page changing with it). A feature bigger
   than a bug fix had an issue or a discussion first.
-- **Off-limits unless it's the point:** the release pipeline, signing, the CEF pin in
-  `scripts/fetch-cef.sh`, `scripts/cef-patches`. A change that needs a new CEF patch is
-  discussed before it's written; the maintainer builds CEF.
+- **Off-limits unless it's the point:** the release pipeline, signing, the Chromium engine pin and
+  `engine/chromium/patches`. Discuss new patches before starting a Chromium rebuild.
 - **No secrets** in code, fixtures or test data, and no real browsing data in `Tests/Fixtures`.
 
 ## 2. Arc parity

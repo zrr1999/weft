@@ -22,14 +22,6 @@ public final class WeftDownloadInfo { public init() {} }
 /// WeftCEF.h's media session states (#411).
 @objc public enum WeftMediaSessionState: Int { case inactive, active, ducking, suspended }
 
-/// The runtime switches BrowserManager's helpers read.
-@MainActor
-public enum WeftCEFRuntime {
-    public static var hosting = true
-    public static func chromeHosting() -> Bool { hosting }
-    public static func supportsSparePages() -> Bool { hosting }
-}
-
 @objc public enum WeftLinkWindow: Int { case new, incognito, little }
 @objc public enum WeftFindAction: Int { case show, next, previous }
 @objc public enum WeftExclusiveAccessNotice: Int { case none, fullscreen, fullscreenPointerLock, pointerLock, keyboardLock, browserFullscreen, extensionFullscreen }

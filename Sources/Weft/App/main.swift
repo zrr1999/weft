@@ -70,7 +70,7 @@ MainActor.assumeIsolated {
     let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree)
     var paths = extensions.paths
     var scopes = extensions.profiles
-    if profileIsFree && EngineFramework.isChromiumEngine {
+    if profileIsFree {
         do {
             paths.append(try ChromiumFilterLists.install())
             scopes = scopes.map { $0 + ",*" }
@@ -85,15 +85,14 @@ MainActor.assumeIsolated {
     let locale = ChromiumLocale.pick(available: framework.flatMap { Bundle(url: $0) }?.localizations ?? [],
                                      preferredLanguages: Locale.preferredLanguages)
     WeftLog.note("chromium locale: \(locale ?? "en-US (default)") for \(Locale.preferredLanguages.prefix(3).joined(separator: ","))")
-    let useChromeStyle = ProcessInfo.processInfo.environment["WEFT_CHROME_STYLE"] == "1"
-    // Freed last, right before the pipe is made (in initialize on CEF, as runMessageLoop starts on the engine).
+    // Release the descriptors before Chromium creates the DevTools pipe.
     let freed = DevToolsPipeDescriptors.release()
     WeftLog.note(DevToolsPipeDescriptors.logLine(found: pipeDescriptorsAtLaunch, freed: freed))
     let started = WeftCEFRuntime.initialize(withCachePath: AppPaths.chromiumCache.path,
                                            userAgentProduct: "",
                                            logPath: AppPaths.log.path,
                                            locale: locale,
-                                           useChromeStyle: useChromeStyle,
+                                           useChromeStyle: false, // Retained in the prebuilt engine’s selector.
                                            useMockKeychain: !SafeStorage.usesKeychain)
     // Chromium didn't start: another Weft is running and got our command line (just activate it), or it failed.
     @MainActor func didNotStart() -> Never {
@@ -110,7 +109,7 @@ MainActor.assumeIsolated {
     }
     if !started { didNotStart() }
 
-    // Once Chromium is up: at once with CEF, inside runMessageLoop with Chrome's framework.
+    // Chromium calls this from runMessageLoop once startup is complete.
     var ready = false
     WeftCEFRuntime.whenReady {
         ready = true

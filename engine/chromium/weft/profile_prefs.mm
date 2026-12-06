@@ -1,5 +1,4 @@
-// profile_prefs.h says what this is. Each setting says why Weft sets it where the CEF bridge did
-// (Sources/WeftCEF/WeftCEF.mm, ApplyProfilePreferences and the secure DNS observers).
+// Applies Weft's profile preferences and observes secure DNS changes.
 
 #include "weft/profile_prefs.h"
 

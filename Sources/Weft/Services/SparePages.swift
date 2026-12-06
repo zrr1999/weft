@@ -2,14 +2,14 @@ import AppKit
 import WeftCEF
 
 /// One Chromium page per profile made ahead, which the next tab that needs a page takes (SparePage
-/// in WeftCore): the ~34 ms CEF spends making a page's window then falls between clicks, not on one.
+/// in WeftCore). This moves the cost of creating a page between clicks.
 /// Shared by every window's BrowserManager. A spare has no delegate and no tab; its window stays
 /// hidden and extensions don't see it (Weft.setSpare) until a tab takes it.
 @MainActor
 final class SparePages {
     static let shared = SparePages()
 
-    /// WEFT_SPARE_PAGES=0 turns spares off (for measuring and for a CEF without Weft.setSpare).
+    /// WEFT_SPARE_PAGES=0 turns spares off for measuring.
     static let isEnabled = ProcessInfo.processInfo.environment["WEFT_SPARE_PAGES"] != "0"
 
     private var spares: [String: WeftBrowser] = [:]
@@ -27,7 +27,7 @@ final class SparePages {
     /// Makes `profilePath`'s next spare `SparePage.refillDelay` from now, unless it has one.
     func refill(profilePath: String?, frame: NSRect, clock: Scheduler) {
         let key = SparePage.key(profilePath: profilePath)
-        guard Self.isEnabled, WeftCEFRuntime.supportsSparePages(), spares[key] == nil, pending[key] == nil else { return }
+        guard Self.isEnabled, spares[key] == nil, pending[key] == nil else { return }
         pending[key] = clock.after(SparePage.refillDelay) { [weak self] in
             guard let self else { return }
             self.pending[key] = nil

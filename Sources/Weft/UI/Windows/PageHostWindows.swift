@@ -14,7 +14,7 @@ enum PageHostWindows {
     private static var observers: [NSObjectProtocol] = []
 
     static func install() {
-        guard EngineFramework.isChromiumEngine, observers.isEmpty else { return }
+        guard observers.isEmpty else { return }
         let center = NotificationCenter.default
         for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { note in

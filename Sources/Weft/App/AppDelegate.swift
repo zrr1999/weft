@@ -71,7 +71,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installURLEventHandler()
         observeFrontmostApp()
         PerfCEF.install(app: self)
-        WeftCEFRuntime.setChromeHosting(store.settings.chromeEngine)
         // PageScript's scripts, with the filter lists' scriptlets as the last run left them (#845).
         FilterPageScripts.install(table: nil)
         // WebKit pages' ad blocking, as the last run compiled it, until the lists are read again.
@@ -4050,21 +4049,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 store.setSearchEngine(keyword, forSpace: store.focusedSpaceID)
                 return
             }
-            if let spikeURL = dict["chromeSpike"] {
-                WeftCEFRuntime.spikeChromeWindow(withURL: spikeURL) { [weak self] w in
-                    guard let self, let host = self.main.window else { return }
-                    w.styleMask.insert(.fullSizeContentView)
-                    w.titlebarAppearsTransparent = true
-                    w.titleVisibility = .hidden
-                    w.isMovable = false
-                    w.hasShadow = false
-                    host.addChildWindow(w, ordered: .above)
-                    let rect = self.main.shell.webContainer.convert(self.main.shell.webContainer.bounds, to: nil)
-                    w.setFrame(host.convertToScreen(rect), display: true)
-                    w.orderFront(nil)
-                }
-                return
-            }
             // browserWindows=<label>: each browser window's kind, space, tabs (URLs), open tab and frame (#219, #220),
             // the Library page its sidebar shows (#590) and the profile its pages load in (#954).
             if let label = dict["browserWindows"] {
@@ -5140,7 +5124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return """
         weft \(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))
-        \(EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion(), cef: WeftCEFRuntime.cefVersion()))
+        \(EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion()))
         macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)
         """
     }
@@ -5151,7 +5135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let info = Bundle.main.infoDictionary
         copy(WeftVersion.line(short: info?["CFBundleShortVersionString"] as? String ?? "dev",
                              build: info?["CFBundleVersion"] as? String ?? "",
-                             engine: EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion(), cef: WeftCEFRuntime.cefVersion())))
+                             engine: EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion())))
         settingsController?.showToast(String(localized: "weft version copied to clipboard"), colors: ShinyToast.colors(main.focusedSpace.theme))
     }
 
@@ -5415,7 +5399,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.windowsMenu = window
 
         let help = NSMenu(title: String(localized: "Help"))
-        help.addItem(withTitle: EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion(), cef: WeftCEFRuntime.cefVersion()), action: nil, keyEquivalent: "")
+        help.addItem(withTitle: EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion()), action: nil, keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(item("essentialShortcuts"))
         help.addItem(item("releaseNotes"))

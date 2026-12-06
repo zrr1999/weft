@@ -15,7 +15,11 @@ CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.45}"
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 "$REPO/scripts/require-arm64.sh"
-DEPOT="${DEPOT_TOOLS:-$HOME/cef-build.noindex/depot_tools}"
+DEPOT="${DEPOT_TOOLS:-$ROOT/depot_tools}"
+# Reuse an existing depot_tools checkout from the old build layout.
+if [ -z "${DEPOT_TOOLS:-}" ] && [ ! -d "$DEPOT" ] && [ -d "$HOME/cef-build.noindex/depot_tools" ]; then
+  DEPOT="$HOME/cef-build.noindex/depot_tools"
+fi
 export PATH="$DEPOT:$PATH" DEPOT_TOOLS_UPDATE=0
 OUT="out/Weft_arm64"
 

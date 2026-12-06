@@ -41,13 +41,12 @@ struct ExtensionsPane: View {
                 Button("Add Unpacked Extension…") { addExtension() }
                 Spacer()
                 Button("Open Chrome’s Extension Manager") { actions.openURL("chrome://extensions") }
-                    .disabled(!store.settings.chromeEngine)
             }
             .padding(.top, 7.5)
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
-            SettingsFootnote(store.settings.chromeEngine
-                             ? (extensions.needsRestart ? String(localized: "Restart weft to apply the change.") : String(localized: "Extensions load when weft starts."))
-                             : String(localized: "Extensions need the Chrome engine (Advanced tab)."))
+            SettingsFootnote(extensions.needsRestart
+                             ? String(localized: "Restart weft to apply the change.")
+                             : String(localized: "Extensions load when weft starts."))
             // Live Folder plugins have no Arc tab either: they sit under the extensions.
             PluginsPane().settingsNested().padding(.top, 20)
         }

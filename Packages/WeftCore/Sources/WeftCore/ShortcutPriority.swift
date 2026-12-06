@@ -4,7 +4,7 @@ import Foundation
 /// per shortcut in Settings ▸ Shortcuts (GitHub #374). The raw values are Arc's own
 /// (`overrideWebView`, `promptAfterConsumedByWebView`, `low`), as keybindings.json stores them.
 ///
-/// Weft hears a key twice around the page (Sources/WeftCEF/WeftCEF.mm): before the page sees it
+/// Weft hears a key twice around the page (engine/chromium/weft/bridge.mm): before the page sees it
 /// (CEF's OnPreKeyEvent), and again if the page left it alone (OnKeyEvent). Prefer Weft takes it
 /// at the first point; Prefer Websites only at the second; Use Both gives the page the first press
 /// and takes the next one when the page kept the first (UseBothPresses).

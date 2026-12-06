@@ -10,10 +10,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @{{just_executable()}} --justfile {{quote(justfile())}} --list --unsorted
 
-# Downloads the pinned CEF and Sparkle into vendor/ (build does this too)
+# Downloads the pinned Chromium engine and Sparkle into vendor/ (build does this too)
 [group('build')]
 fetch:
-    scripts/fetch-cef.sh
+    scripts/fetch-engine.sh
     scripts/fetch-sparkle.sh
 
 # Builds build/weft.app; `debug` for a debug build
@@ -86,22 +86,7 @@ appcast *args:
 release version:
     WEFT_VERSION="$1" scripts/release.sh
 
-# Is a newer stable CEF out? Prints only; the daily workflow opens the issue
-[group('cef')]
-check-cef-update:
-    scripts/check-cef-update.sh --dry-run
-
-# Builds the pinned CEF from source with H.264/AAC and scripts/cef-patches (~80 GB, hours)
-[group('cef')]
-build-cef:
-    scripts/build-cef.sh
-
-# Uploads that build as the pre-release cef-<version>-codecsN
-[group('cef')]
-publish-cef:
-    scripts/publish-cef.sh
-
-# Moves Weft to <cef_version>: build, publish, pin, rebuild
-[group('cef')]
-update-cef cef_version:
-    scripts/update-cef.sh "$1"
+# Compare the pinned engine with Chrome stable's security fixes
+[group('engine')]
+check-engine-update:
+    scripts/check-engine-update.sh

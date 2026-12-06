@@ -3,7 +3,7 @@ import WeftCEF
 
 /// Page translation (#310): Chromium detects and translates; Weft keeps its state per page for
 /// Arc's translate button and popover, and runs their actions through Weft.* methods
-/// (scripts/cef-patches/translate-ui.patch, freezing-vote.patch).
+/// (engine/chromium/patches/translate-ui.patch, weft/page_protocol.mm).
 extension BrowserManager {
     func browser(_ browser: WeftBrowser, didChangeTranslateState state: String) {
         guard let id = tabID(of: browser), let rt = runtimes[id], let t = PageTranslation(json: state) else { return }

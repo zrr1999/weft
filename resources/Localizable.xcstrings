@@ -5076,17 +5076,6 @@
         }
       }
     },
-    "Chrome engine for pages" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Chrome 引擎载入网页"
-          }
-        }
-      }
-    },
     "Chromium asked whether to wait or close the page." : {
       "localizations" : {
         "zh-Hans" : {
@@ -8576,17 +8565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扩展会在 weft 启动时载入。"
-          }
-        }
-      }
-    },
-    "Extensions need the Chrome engine (Advanced tab)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "扩展需要 Chrome 引擎，可在“高级”中设置。"
           }
         }
       }
@@ -15025,17 +15003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "优先通过 HTTPS 载入网页。打开不支持 HTTPS 的公共网站前会提醒你。192.168… 或 .local 等局域网地址按原样打开。"
-          }
-        }
-      }
-    },
-    "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when weft restarts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Chromium 载入网页，支持 Chrome 扩展和开发者工具。重新启动后生效。"
           }
         }
       }

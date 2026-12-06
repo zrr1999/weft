@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// (Dia lists "dataslayer" after "Vercel"), then Add Extension…, Manage Extensions…
 /// and Pin Extensions…. Rebuilt each time it opens, so new folders show up at once.
 @MainActor
-final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
+final class ExtensionsMenu: NSObject, NSMenuDelegate {
     private unowned let app: AppDelegate
 
     init(app: AppDelegate) { self.app = app }
@@ -243,14 +243,6 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         choose.state = style.imageFile != nil ? .on : .off
         menu.addItem(choose)
         return menu
-    }
-
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        // Extensions only run in Chrome-style pages.
-        switch item.action {
-        case #selector(runExtension(_:)), #selector(manageExtensions): return app.store.settings.chromeEngine
-        default: return true
-        }
     }
 
     private static func menuIcon(_ image: NSImage?) -> NSImage? {

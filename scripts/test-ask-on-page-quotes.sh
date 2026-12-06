@@ -1,5 +1,5 @@
 #!/bin/bash
-# Production bounded quote scripts on a controlled DOM surface, and each bridge's isolated-world evaluation.
+# Production bounded quote scripts on a controlled DOM surface, and the Chromium bridge's isolated-world evaluation.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/weft-ask-quotes.XXXXXX")"
@@ -14,22 +14,18 @@ import Foundation
     }
 }
 SWIFT
-# The isolated-world evaluation of each bridge, verbatim: the engine's (what ships) and CEF's.
-for bridge in engine/chromium/weft/bridge.mm Sources/WeftCEF/WeftCEF.mm; do
-  mkdir -p "$TEST_DIR/$(dirname "$bridge")"
-  python3 - "$bridge" "$TEST_DIR/$(dirname "$bridge")/QuoteEvaluation+Production.mm" <<'PYBRIDGE'
+# Exercise the production implementation without launching Chromium.
+python3 - "$TEST_DIR/QuoteEvaluation+Production.mm" <<'PYBRIDGE'
 from pathlib import Path
 import sys
-source = Path(sys.argv[1]).read_text()
+source = Path("engine/chromium/weft/bridge.mm").read_text()
 start = source.index("- (void)evaluateInIsolatedWorld:")
-end = min(source.index(marker, start) for marker in ("- (BOOL)startAgentDownload:", "- (WeftSSLStatus*)sslStatus") if marker in source[start:])
-Path(sys.argv[2]).write_text(source[start:end])
+end = source.index("- (WeftSSLStatus*)sslStatus", start)
+Path(sys.argv[1]).write_text(source[start:end])
 PYBRIDGE
-  xcrun clang++ -std=c++17 -fobjc-arc -Wno-nullability-completeness -I "$TEST_DIR/$(dirname "$bridge")" \
-    -framework Foundation Tests/AskOnPageEvaluationTests.mm -o "$TEST_DIR/ask-quote-evaluation-tests"
-  printf '%s: ' "$bridge"
-  "$TEST_DIR/ask-quote-evaluation-tests"
-done
+xcrun clang++ -std=c++17 -fobjc-arc -Wno-nullability-completeness -I "$TEST_DIR" \
+  -framework Foundation Tests/AskOnPageEvaluationTests.mm -o "$TEST_DIR/ask-quote-evaluation-tests"
+"$TEST_DIR/ask-quote-evaluation-tests"
 C=Packages/WeftCore/Sources/WeftCore
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   "$C/SpaceTheme.swift" "$C/AskOnPage.swift" "$C/AskOnPagePrompt.swift" "$C/AskOnPageContent.swift" \

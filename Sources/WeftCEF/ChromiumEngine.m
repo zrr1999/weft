@@ -1,5 +1,5 @@
-// On Chrome's own framework (WEFT_ENGINE=chromium in Package.swift) the bridge is built into the framework
-// (engine/chromium/weft/bridge.mm); SwiftPM still wants a source file for the WeftCEF module.
+// The framework implements the bridge in engine/chromium/weft/bridge.mm.
+// SwiftPM links this AppKit shim and the protocol adapter for prebuilt engines.
 
 #import "WeftCEF.h"
 
