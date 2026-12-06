@@ -4,7 +4,7 @@ import WeftCEF
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     /// The store, clock and flags; built the same way by the test hosts.
     let composition = AppComposition()
     var store: SidebarStore { composition.store }
@@ -4421,6 +4421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(pasteAsPlainText(_:)) { return pageTakingPasteAndMatchStyle != nil }
+        if item.representedObject as? String == ArcSidebarSnapshots.restoreNewestCommand { return refreshArcSidebarRestore(item) }
         if let id = item.representedObject as? String, let title = flippingTitle(id), item.title != title { item.title = title }
         // The menu bar's Tabs rows can act only when there is something to act on (WeftCore TabsMenu, #622).
         if let id = item.representedObject as? String, item.menu === tabsMenu, let state = tabsMenuState(id) {
@@ -5159,6 +5160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: BrowsingDataClear.pageURL, select: true)
             normal.showWindow(nil)
         default:
+            if restoreFrozenArcSidebar(id) { break }
             if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
                 let tabs = store.numberedTabs(in: store.focusedSpaceID)
                 // ⌘9 is the last one (Arc's "Go to last Sidebar Item").
@@ -5171,6 +5173,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if let c = current, n - 1 < store.spaceOrder.count { store.moveTabAndFollow(c, toSpace: store.spaceOrder[n - 1]) }
             }
         }
+    }
+
+    /// Called before the app menu opens. A hidden item is not validated, so this is what shows
+    /// Restore Arc Sidebar once a snapshot exists, and hides it again when the folder is empty.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let item = menu.items.first(where: { $0.representedObject as? String == ArcSidebarSnapshots.restoreNewestCommand }) else { return }
+        _ = refreshArcSidebarRestore(item)
+    }
+
+    /// The app menu's Restore Arc Sidebar row: hidden until an import has frozen one, a single
+    /// day acts in one click, and several days open as a submenu.
+    private func refreshArcSidebarRestore(_ item: NSMenuItem) -> Bool {
+        let rows = ArcSidebarSnapshots.restoreRows(ArcSidebarSnapshots.list(in: ArcSidebarSnapshots.directory(in: AppPaths.supportDir)))
+        item.isHidden = rows.isEmpty
+        guard let first = rows.first else {
+            item.submenu = nil
+            return false
+        }
+        if rows.count == 1 {
+            item.submenu = nil
+            item.title = String(localized: "Restore Arc Sidebar from \(first.title)")
+            return true
+        }
+        item.title = String(localized: "Restore Arc Sidebar")
+        let menu = NSMenu()
+        for row in rows {
+            let child = NSMenuItem(title: row.title, action: #selector(menuAction(_:)), keyEquivalent: "")
+            child.representedObject = ArcSidebarSnapshots.commandID(for: row.snapshot)
+            child.target = self
+            menu.addItem(child)
+        }
+        item.submenu = menu
+        return true
+    }
+
+    /// `weft://action/restoreArcSidebar` and `restoreArcSidebar:<name>`. False when `id` is some other command.
+    private func restoreFrozenArcSidebar(_ id: String) -> Bool {
+        let newest = id == ArcSidebarSnapshots.restoreNewestCommand
+        guard newest || id.hasPrefix(ArcSidebarSnapshots.commandPrefix) else { return false }
+        let snapshots = ArcSidebarSnapshots.list(in: ArcSidebarSnapshots.directory(in: AppPaths.supportDir))
+        let snapshot = ArcSidebarSnapshots.snapshot(forCommand: id, among: snapshots) ?? (newest ? snapshots.first : nil)
+        guard let snapshot, store.restoreArcSidebar(snapshot) != nil else {
+            NSSound.beep()
+            return true
+        }
+        return true
     }
 
     /// Help ▸ Troubleshooting ▸ Copy Weft Info: what a bug report needs about this copy.
@@ -5338,6 +5386,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(item("clearBrowsingData"))
         appMenu.addItem(.separator())
         appMenu.addItem(item("importData"))
+        let restoreArc = NSMenuItem(title: String(localized: "Restore Arc Sidebar"), action: #selector(menuAction(_:)), keyEquivalent: "")
+        restoreArc.representedObject = ArcSidebarSnapshots.restoreNewestCommand
+        restoreArc.target = self
+        appMenu.addItem(restoreArc)
+        appMenu.delegate = self
         appMenu.addItem(item("checkForUpdates"))
         appMenu.addItem(.separator())
         appMenu.addItem(std("Hide weft", #selector(NSApplication.hide(_:)), "h", beforePage: true))

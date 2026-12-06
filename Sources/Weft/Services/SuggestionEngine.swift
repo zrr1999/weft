@@ -605,6 +605,17 @@ final class SuggestionEngine {
                                    url: nil, faviconKey: nil, symbol: a.symbol ?? "command", trailing: a.primary?.display, score: s),
                         store.ranking.commandUsage[a.id] ?? 0))
         }
+        // One row per frozen Arc sidebar, and none when the folder is empty, so the command stays out of the way.
+        let frozen = ArcSidebarSnapshots.restoreRows(ArcSidebarSnapshots.list(in: ArcSidebarSnapshots.directory(in: AppPaths.supportDir)))
+        for row in frozen {
+            let english = "Restore Arc Sidebar from \(row.title)"
+            let title = String(localized: "Restore Arc Sidebar from \(row.title)")
+            let s = max(nameScore(title, triggers: [row.snapshot.day]), nameScore(english, triggers: ["restore", "arc sidebar", row.snapshot.day]))
+            guard s > 0 else { continue }
+            let id = ArcSidebarSnapshots.commandID(for: row.snapshot)
+            out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: String(localized: "Command"),
+                                   url: nil, faviconKey: nil, symbol: "clock.arrow.circlepath", trailing: nil, score: s), 0))
+        }
         // The profile's "New documents" app as one command, "New Google Doc" (Arc, #375); none while it's "——".
         if let doc = newDocumentApp {
             let s = nameScore(doc.commandName, triggers: doc.triggers)
