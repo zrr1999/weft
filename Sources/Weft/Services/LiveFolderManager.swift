@@ -38,16 +38,16 @@ final class LiveFolderManager {
         return folder.liveFolder?.plugin?.snapshot?.items.first { $0.url == url }
     }
 
-    static let rowStatusRequestFinished = Notification.Name("LiveFolderRowStatusRequestFinished")
+    static let checkVisibleRowStatuses = Notification.Name("LiveFolderCheckVisibleRowStatuses")
     @ObservationIgnored private var rowStatusRequests: Set<UUID> = []
 
     /// The list asks only for rows on screen. Finishing a request gives the next visible row a slot.
     func requestRowStatus(for tab: UUID) {
         guard rowStatusRequests.count < 3, !rowStatusRequests.contains(tab),
-              let store, let folder = store.liveFolder(containing: tab), let live = folder.liveFolder,
+              let store, let folder = store.liveFolder(containing: tab), !refreshing.contains(folder.id), let live = folder.liveFolder,
               let configuration = live.plugin, configuration.id == "weft.github", live.lastError == nil,
               configuration.sessionOrigins.contains("https://github.com"),
-              let item = pullRequestItem(for: tab), item.rowStatus == nil, store.item(tab)?.tab?.liveGoneAt == nil,
+              let item = pullRequestItem(for: tab), store.needsPullRequestStatus(for: tab, item: item),
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
               let entry = LiveFolderPluginStore.shared.entries[configuration.id],
               let context = store.liveRequestContext(folder.id) else { return }
@@ -57,7 +57,7 @@ final class LiveFolderManager {
         Task {
             defer {
                 rowStatusRequests.remove(tab)
-                NotificationCenter.default.post(name: Self.rowStatusRequestFinished, object: nil)
+                NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
             }
             let status: PullRequestRowStatus
             do {
@@ -162,6 +162,8 @@ final class LiveFolderManager {
                 refresh(folder.id)
             }
         }
+        // A row can become due between two list refreshes, including just after a tab switch.
+        NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
     }
 
     /// The service asked for a sign-in, or the plugin's last answer holds some items back until one

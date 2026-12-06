@@ -2214,16 +2214,47 @@ enum StoreTests {
         store.applyPluginResults(.init(items: [item]), to: folder.id)
         let context = store.liveRequestContext(folder.id)!
         let previousFetch = clock.now
-        let status = PullRequestRowStatus(conflicts: true, checks: .init(failed: 1))
+        var status = PullRequestRowStatus(conflicts: true, checks: .init(failed: 1))
+        let tab = store.children(of: folder.id).first!.id
         func current() -> PullRequestRowStatus? { store.item(folder.id)?.liveFolder?.plugin?.snapshot?.items.first?.rowStatus }
+        func due() -> Bool {
+            let row = store.item(folder.id)!.liveFolder!.plugin!.snapshot!.items[0]
+            return store.needsPullRequestStatus(for: tab, item: row)
+        }
+        expect(due(), "a new PR can load its first status")
         store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        status.fetchedAt = previousFetch
         expect(current() == status, "a visible PR receives the status from its own snapshot")
         clock.advance(by: 120)
         store.applyPluginResults(.init(items: [item]), to: folder.id)
-        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
-        expect(current() == nil, "a new fetch on the same commit rejects an earlier CI result")
+        expect(current() == status, "a list refresh keeps the cached status of an inactive PR on the same commit")
+        let space = store.focusedSpaceID
+        store.updateWindow(nil) { $0.selectedTabPerSpace[space] = tab }
+        expect(!due(), "restoring the selected tab does not start frequent PR updates")
+        store.selectTab(tab)
+        expect(due(), "opening the PR picks up a two-minute-old status immediately")
+        let window = store.activeWindowID
+        let other = store.addWindow(spaceID: space, frame: nil)
+        store.activeWindowID = other.id
+        expect(!due(), "a selection in a background window does not keep the PR active")
+        store.activeWindowID = window
+        store.removeWindow(other.id)
+        store.selectTab(nil)
+        expect(!due(), "leaving the PR restores the hourly interval")
+        clock.advance(by: 3479)
+        store.applyPluginResults(.init(items: [item]), to: folder.id)
+        expect(!due(), "list refreshes leave the original status timestamp intact")
+        clock.advance(by: 1)
+        expect(due(), "the inactive PR is due an hour after its status was checked")
+        let late = PullRequestRowStatus(checks: .init(passed: 1))
+        store.applyPullRequestStatus(late, for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        expect(current() == status, "a new fetch on the same commit rejects an earlier CI result")
+        var pushed = item
+        pushed.revision = "def"
+        store.applyPluginResults(.init(items: [pushed]), to: folder.id)
+        expect(current() == nil && due(), "a push invalidates the previous commit's result")
         store.updateLiveFolder(folder.id) { $0.plugin?.sessionOrigins = [] }
-        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: clock.now, context: context)
+        store.applyPullRequestStatus(late, for: pushed, to: folder.id, lastFetch: clock.now, context: context)
         expect(current() == nil, "revoking the session grant drops an in-flight result")
     }
 

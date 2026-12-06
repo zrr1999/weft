@@ -68,6 +68,39 @@ struct PullRequestPreviewTests {
         #expect(try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(malformed.utf8)).summary == "Conflicts")
     }
 
+    @Test func rowStatusUsesTheLastCheckTimeAndTheCurrentSelection() throws {
+        var status = try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(#"{"conflicts":true}"#.utf8))
+        #expect(status.isRefreshDue(now: now, active: false))
+        status.fetchedAt = now
+        let saved = try JSONEncoder().encode(status)
+        let cached = try JSONDecoder().decode(PullRequestRowStatus.self, from: saved)
+        #expect(!cached.isRefreshDue(now: now.addingTimeInterval(119), active: true))
+        #expect(cached.isRefreshDue(now: now.addingTimeInterval(120), active: true))
+        #expect(!cached.isRefreshDue(now: now.addingTimeInterval(3599), active: false))
+        #expect(cached.isRefreshDue(now: now.addingTimeInterval(3600), active: false))
+        #expect(cached.isRefreshDue(now: now.addingTimeInterval(-1), active: false))
+    }
+
+    @Test func aListRefreshReusesOnlyTheMatchingPullRequestVersion() {
+        var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
+        item.rowStatus = PullRequestRowStatus(checks: .init(pending: 1))
+        item.rowStatus?.fetchedAt = now
+        func refreshed(_ change: (inout LiveFolderPluginItem) -> Void) -> PullRequestRowStatus? {
+            var incoming = item
+            incoming.rowStatus = nil
+            change(&incoming)
+            var snapshot = LiveFolderPluginSnapshot(items: [incoming])
+            snapshot.reusePullRequestStatuses(from: .init(items: [item]))
+            return snapshot.items.first?.rowStatus
+        }
+        #expect(refreshed { $0.updatedAt = now.addingTimeInterval(60) } == item.rowStatus)
+        #expect(refreshed { $0.url += "0" } == nil)
+        #expect(refreshed { $0.revision = "two" } == nil)
+        item.revision = nil
+        #expect(refreshed { $0.title = "New title" } == item.rowStatus)
+        #expect(refreshed { $0.updatedAt = now.addingTimeInterval(60) } == nil)
+    }
+
     @Test func cacheFetchesOncePerKey() {
         var cache = PullRequestChecksCache()
         var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")

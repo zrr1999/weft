@@ -32,6 +32,19 @@ public struct PullRequestChecksCache {
     }
 }
 
+extension LiveFolderPluginSnapshot {
+    /// Match the PR and its head commit, using the update time when GitHub omits the SHA.
+    public mutating func reusePullRequestStatuses(from previous: Self) {
+        var cached: [PullRequestChecksCache.Key: PullRequestRowStatus] = [:]
+        for item in previous.items where item.rowStatus != nil {
+            cached[.init(item)] = item.rowStatus
+        }
+        for index in items.indices {
+            items[index].rowStatus = cached[.init(items[index])]
+        }
+    }
+}
+
 public enum PullRequestPreview {
     public struct Label: Equatable {
         public var name: String

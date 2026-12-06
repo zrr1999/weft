@@ -216,7 +216,12 @@ returns a 404 for that rollup, the plugin tries the same checks page as the hove
 That page can establish failing or pending jobs. A passing CI label requires the full rollup.
 Each part can appear independently. Empty or unreadable results leave the author visible.
 
-The result is stored on the matching snapshot item. A successful folder refresh replaces
-the snapshot and makes visible rows eligible again, including PRs on the same revision.
-Expanding the folder and scrolling bring additional rows into view. The sidebar also
-shows the summary when hover previews are turned off.
+Weft records the completion time with each result, including empty answers. A folder
+refresh carries it forward by PR URL and head SHA, falling back to the PR's update time
+when the SHA is missing. A new revision or a saved result without a timestamp is due
+on first display. The list can therefore discover new PRs on its own schedule.
+
+While Weft is in front, a visible row is due after one hour. A PR the user selected
+in the active window is due after two minutes for as long as it stays selected.
+Selecting a PR with an older result requests an update immediately. Restoring a window
+or scrolling a row into view uses the hourly interval. Hover previews are independent.

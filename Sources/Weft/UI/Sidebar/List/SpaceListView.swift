@@ -194,7 +194,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         document.list = self
         document.wantsLayer = true
         scrollView.documentView = document
-        for name in [LiveFolderManager.rowStatusRequestFinished, NSApplication.didBecomeActiveNotification] {
+        for name in [LiveFolderManager.checkVisibleRowStatuses, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(requestVisiblePullRequestStatuses), name: name, object: nil)
         }
         scrollView.contentView.postsBoundsChangedNotifications = true

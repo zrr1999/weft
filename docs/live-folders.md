@@ -211,5 +211,6 @@ Known limit: commit statuses (for example, a Vercel deployment status) are absen
 The sidebar shows conflicts, failing and pending CI counts, or a passing or skipped CI
 result before the author. On GitHub PR subpages it keeps the same summary. The folder
 reads the merge box and checks rollup through the space’s GitHub session as rows come
-on screen, up to three PRs at a time. The next folder refresh checks them again, since
-a rerun or a change to the base branch can change either result on the same head SHA.
+on screen, up to three PRs at a time. On the same commit, each visible row reuses its
+result for an hour. A PR the user selects in the active window refreshes every two
+minutes until they leave it. A new commit makes the row eligible immediately.

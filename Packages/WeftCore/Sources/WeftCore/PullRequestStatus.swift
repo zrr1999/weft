@@ -33,18 +33,26 @@ public struct PullRequestChecks: Codable, Equatable {
 public struct PullRequestRowStatus: Codable, Equatable {
     public var conflicts: Bool?
     public var checks: PullRequestChecks?
+    /// Stamped by the browser when the row request finishes, independently of the folder list.
+    public var fetchedAt: Date?
 
     public init(conflicts: Bool? = nil, checks: PullRequestChecks? = nil) {
         self.conflicts = conflicts
         self.checks = checks
     }
 
-    private enum CodingKeys: String, CodingKey { case conflicts, checks }
+    private enum CodingKeys: String, CodingKey { case conflicts, checks, fetchedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         conflicts = try? c.decode(Bool.self, forKey: .conflicts)
         checks = try? c.decode(PullRequestChecks.self, forKey: .checks)
+        fetchedAt = try? c.decode(Date.self, forKey: .fetchedAt)
+    }
+
+    public func isRefreshDue(now: Date, active: Bool) -> Bool {
+        guard let fetchedAt, fetchedAt <= now else { return true }
+        return now.timeIntervalSince(fetchedAt) >= (active ? 120 : 3600)
     }
 
     public var summary: String? { summary(compact: false) }
