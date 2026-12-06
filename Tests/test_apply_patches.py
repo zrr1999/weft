@@ -3,7 +3,10 @@
 already patched. It used to ask each patch whether it was in (`git apply --reverse --check`), and a patch whose
 lines a later patch edits next to answered no, so apply.sh stopped on the tree it had made (30 Nov 2026,
 extension-profiles.patch). Run by scripts/test.sh."""
+import os
 import pathlib
+import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -26,6 +29,33 @@ def diff(path: str, old: str, new: str) -> str:
         body = body.replace("@@ -1,0 ", "@@ -0,0 ", 1)
         return f"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n{body}"
     return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n{body}"
+
+
+class PatchInventory(unittest.TestCase):
+    def test_every_patch_has_one_source_purpose_and_removal_condition(self):
+        root = SCRIPT.parent / "patches"
+        patches = runpy.run_path(str(SCRIPT))["series"](root)
+        self.assertCountEqual(patches, root.rglob("*.patch"))
+        documented = []
+        for line in (root / "README.md").read_text().splitlines():
+            if not line.startswith("| `"):
+                continue
+            with self.subTest(row=line):
+                name, source, purpose, remove_when = (cell.strip() for cell in line.strip("|").split("|"))
+                self.assertTrue(name.endswith(".patch`"))
+                for field in (source, purpose, remove_when):
+                    self.assertNotIn(field.lower(), ("", "-", "?", "todo", "tbd"))
+                documented.append(root / name.strip("`"))
+        for patch in patches:
+            # Chromium backports travel with the upstream bug, commit and expiry in the patch header.
+            header = re.split(r"^(?:diff --git |--- |\+\+\+ |@@ )", patch.read_text(), maxsplit=1, flags=re.M)[0]
+            if re.search(r"^Bug: \d+", header, re.M):
+                with self.subTest(patch=patch.name):
+                    self.assertRegex(header, r"\bCVE-\d{4}-\d+\b")
+                    self.assertRegex(header, r"\b[0-9a-f]{12,40}\b")
+                    self.assertRegex(" ".join(header.split()), r"\bDrop it when .{12,}")
+                    documented.append(patch)
+        self.assertCountEqual(documented, patches)
 
 
 class ApplyPatches(unittest.TestCase):
@@ -83,6 +113,51 @@ class ApplyPatches(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual(again.stdout, "")
         self.assertEqual({p: (self.src / p).stat().st_mtime_ns for p in mtimes}, mtimes)
+
+    def check_upstream(self, **extra):
+        root = pathlib.Path(self.dir.name)
+        curl = root / "curl"
+        curl.write_text("""#!/bin/sh
+echo "$@" >> "$REQUESTS"
+while [ "$1" != "--output" ]; do shift; done
+case "$*" in
+    *new.cc) printf 404 ;;
+    *) cp "$ORIGINAL" "$2"; printf '%s' "$STATUS" ;;
+esac
+""")
+        curl.chmod(0o755)
+        env = dict(os.environ, PATH=self.dir.name + os.pathsep + os.environ["PATH"],
+                   REQUESTS=str(root / "requests"), ORIGINAL=str(self.src / "chrome/service.cc"),
+                   ENGINE_VERSION="120.0.6099.10", STATUS="200")
+        env.update(extra)
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), "--check-upstream",
+                               "--patches", str(self.patches), "--no-hooks"], env=env, text=True, capture_output=True)
+
+    def test_upstream_check_replays_the_series_without_a_checkout(self):
+        self.neighbours()
+        result = self.check_upstream()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        requests = pathlib.Path(self.dir.name, "requests").read_text()
+        self.assertEqual(requests.count("/120.0.6099.10/chrome/service.cc"), 1)
+        self.assertEqual((self.src / "chrome/service.cc").read_text(), SERVICE)
+
+    def test_upstream_rejects_context_drift_and_download_failures(self):
+        self.neighbours()
+        self.write("chrome/service.cc", SERVICE.replace("line 7", "changed context"))
+        # A runner can put its scratch folder inside a checkout. Git must still apply every hunk.
+        result = self.check_upstream(TMPDIR=str(self.src))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("profiles.patch", result.stderr)
+        result = self.check_upstream(STATUS="503")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("HTTP 503", result.stderr)
+
+    def test_upstream_rejects_invalid_tags_before_downloading(self):
+        self.neighbours()
+        result = self.check_upstream(ENGINE_VERSION="main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("four-part Chromium tag", result.stderr)
+        self.assertFalse(pathlib.Path(self.dir.name, "requests").exists())
 
     def test_a_file_changed_by_hand_is_set_back(self):
         want = self.neighbours()

@@ -23,13 +23,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Check GitHub workflows
         run: |
           python3 -m venv "$RUNNER_TEMP/workflow-lint"
           "$RUNNER_TEMP/workflow-lint/bin/pip" install --only-binary=:all: jactionlint==2.4.0
           "$RUNNER_TEMP/workflow-lint/bin/jactionlint" --no-online .github/workflows/*.yml
+      - name: Apply the series and hooks to the pinned Chromium sources
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          # A missing base (e.g. a multi-commit push in this shallow checkout) also runs the check.
+          if ! git diff --quiet "$BASE_SHA" HEAD -- engine/chromium/patches engine/chromium/apply-patches.py \
+              engine/chromium/RELEASE scripts/engine-version.sh scripts/fetch-engine.sh scripts/build-chromium.sh \
+              scripts/engine-security.py Tests/test_apply_patches.py .github/workflows/ci-static-checks.yml; then
+            python3 -I engine/chromium/apply-patches.py --check-upstream
+          fi
       - name: Check source rules, harness registration and shipped regression tests
         run: |
+          python3 -I Tests/test_apply_patches.py
           python3 -I scripts/lint.py
           python3 -I scripts/check-localization.py
           python3 -I Tests/test_localization.py
