@@ -192,8 +192,8 @@ extension LiveFolderData {
     }
 
     public func effectiveRefreshInterval(default defaultInterval: TimeInterval) -> TimeInterval {
-        guard let refreshInterval, refreshInterval.isFinite, refreshInterval > 0 else { return defaultInterval }
-        return refreshInterval
+        if let refreshInterval, refreshInterval.isFinite, refreshInterval > 0 { return refreshInterval }
+        return plugin?.id == "weft.github" ? PullRequestRowStatus.refreshInterval : defaultInterval
     }
 
     public func isRefreshDue(now: Date, defaultInterval: TimeInterval, retryInterval: TimeInterval) -> Bool {

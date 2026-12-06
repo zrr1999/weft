@@ -50,9 +50,12 @@ public struct PullRequestRowStatus: Codable, Equatable {
         fetchedAt = try? c.decode(Date.self, forKey: .fetchedAt)
     }
 
+    /// The GitHub list and the PR selected in the active window share this interval.
+    static let refreshInterval: TimeInterval = 5 * 60
+
     public func isRefreshDue(now: Date, active: Bool) -> Bool {
         guard let fetchedAt, fetchedAt <= now else { return true }
-        return now.timeIntervalSince(fetchedAt) >= (active ? 120 : 3600)
+        return now.timeIntervalSince(fetchedAt) >= (active ? Self.refreshInterval : 60 * 60)
     }
 
     public enum Indicator { case blocked, pending, passed, skipped }

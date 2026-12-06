@@ -219,9 +219,9 @@ Each part can appear independently. Empty or unreadable results leave the author
 Weft records the completion time with each result, including empty answers. A folder
 refresh carries it forward by PR URL and head SHA, falling back to the PR's update time
 when the SHA is missing. A new revision or a saved result without a timestamp is due
-on first display. The list can therefore discover new PRs on its own schedule.
+on first display.
 
-While Weft is in front, a visible row is due after one hour. A PR the user selected
-in the active window is due after two minutes for as long as it stays selected.
-Selecting a PR with an older result requests an update immediately. Restoring a window
-or scrolling a row into view uses the hourly interval. Hover previews are independent.
+While Weft is in front, the PR list and the PR selected by the user in the active
+window refresh every five minutes. Other visible rows refresh hourly. Selecting a PR
+whose result is at least five minutes old requests an update immediately. Restoring a
+window or scrolling a row into view uses the hourly interval. Hover previews are independent.

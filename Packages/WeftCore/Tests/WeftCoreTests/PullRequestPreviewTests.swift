@@ -79,14 +79,22 @@ struct PullRequestPreviewTests {
         #expect(PullRequestRowStatus().indicator == nil)
     }
 
-    @Test func rowStatusUsesTheLastCheckTimeAndTheCurrentSelection() throws {
+    @Test func listAndActiveRowUseFiveMinutesAndInactiveRowsUseOneHour() throws {
+        var folder = LiveFolderData()
+        folder.plugin = .init(id: "weft.github", settings: [:], filters: [], sessionOrigins: [])
+        folder.lastFetch = now
+        #expect(!folder.isRefreshDue(now: now.addingTimeInterval(299), defaultInterval: 120, retryInterval: 30))
+        #expect(folder.isRefreshDue(now: now.addingTimeInterval(300), defaultInterval: 120, retryInterval: 30))
+        folder.plugin?.id = "weft.gitlab"
+        #expect(folder.effectiveRefreshInterval(default: 120) == 120)
+
         var status = try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(#"{"conflicts":true}"#.utf8))
         #expect(status.isRefreshDue(now: now, active: false))
         status.fetchedAt = now
         let saved = try JSONEncoder().encode(status)
         let cached = try JSONDecoder().decode(PullRequestRowStatus.self, from: saved)
-        #expect(!cached.isRefreshDue(now: now.addingTimeInterval(119), active: true))
-        #expect(cached.isRefreshDue(now: now.addingTimeInterval(120), active: true))
+        #expect(!cached.isRefreshDue(now: now.addingTimeInterval(299), active: true))
+        #expect(cached.isRefreshDue(now: now.addingTimeInterval(300), active: true))
         #expect(!cached.isRefreshDue(now: now.addingTimeInterval(3599), active: false))
         #expect(cached.isRefreshDue(now: now.addingTimeInterval(3600), active: false))
         #expect(cached.isRefreshDue(now: now.addingTimeInterval(-1), active: false))

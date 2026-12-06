@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 /// Keeps live folders current on Dia's schedule (its LiveFolderRefreshTrigger: periodicRefresh,
-/// windowFocus, manualRefresh, configChanged, externalTrigger): every two minutes while a Weft window
+/// windowFocus, manualRefresh, configChanged, externalTrigger): at the folder's interval while Weft
 /// is active, when a window takes focus, when the user asks, and when a folder's plugin asks after a
 /// page moved (GitHub: a pull request created or reviewed in a tab). The requests and their reading
 /// are the plugins' (resources/live-folder-plugins, docs/live-folder-plugins.md); tabs, timing and
@@ -119,7 +119,7 @@ final class LiveFolderManager {
         }
     }
 
-    /// Dia's github-live-folder-min-refresh-interval-seconds (120 in its flag cache, 27 Oct 2026).
+    /// Fallback for plugins that omit defaultRefreshInterval.
     nonisolated static let refreshInterval: TimeInterval = 120
     /// Dia's github-live-folder-post-merge/-post-review-retention-seconds (120 each): an item
     /// that left the results stays this long before its tab goes.

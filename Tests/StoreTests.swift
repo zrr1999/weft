@@ -2225,14 +2225,14 @@ enum StoreTests {
         store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
         status.fetchedAt = previousFetch
         expect(current() == status, "a visible PR receives the status from its own snapshot")
-        clock.advance(by: 120)
+        clock.advance(by: 300)
         store.applyPluginResults(.init(items: [item]), to: folder.id)
         expect(current() == status, "a list refresh keeps the cached status of an inactive PR on the same commit")
         let space = store.focusedSpaceID
         store.updateWindow(nil) { $0.selectedTabPerSpace[space] = tab }
         expect(!due(), "restoring the selected tab does not start frequent PR updates")
         store.selectTab(tab)
-        expect(due(), "opening the PR picks up a two-minute-old status immediately")
+        expect(due(), "opening the PR picks up a five-minute-old status immediately")
         let window = store.activeWindowID
         let other = store.addWindow(spaceID: space, frame: nil)
         store.activeWindowID = other.id
@@ -2241,7 +2241,7 @@ enum StoreTests {
         store.removeWindow(other.id)
         store.selectTab(nil)
         expect(!due(), "leaving the PR restores the hourly interval")
-        clock.advance(by: 3479)
+        clock.advance(by: 3600 - 300 - 1)
         store.applyPluginResults(.init(items: [item]), to: folder.id)
         expect(!due(), "list refreshes leave the original status timestamp intact")
         clock.advance(by: 1)
