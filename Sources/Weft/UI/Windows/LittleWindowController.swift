@@ -5,8 +5,8 @@ import SwiftUI
 /// Arc's Little Arc, here a "Little Window": links from other apps (and ⌥⌘N)
 /// open in a small, sidebar-less window with its own Chromium browser. The
 /// page is not in the sidebar. Closing the window archives it to the Library
-/// (Arc: archive source `littleArc`); "Open in <Space>" (⌘O) promotes it into a
-/// space's Today list, moving the live browser into the main window.
+/// (Arc: archive source `littleArc`). "Open in <Space>" (⌘O) returns to an existing
+/// tab in that space or moves the live browser into a new Today tab.
 ///
 /// Geometry and colours were measured from Arc 1.168's Little Arc on 24 Oct
 /// 2026 (docs/arc-reverse-engineering.md, "Little Arc"): a 46pt strip with
@@ -223,7 +223,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// picture on its way back to the card's place.
     private enum SwipeLook { case none, picturing, following(PeekTransition), settling }
     private var swipeLook = SwipeLook.none
-    /// The Peek closed, and its page is asked whether it may go ("Leave site?", #944): Cancel brings it back.
+    /// A Peek closing or a Little Window yielding to an existing tab can ask "Leave site?" (#944).
     private var closeQuestion: PageCloseAsk?
     /// What ⇧⌘T offered before this close, given back when Cancel keeps the Peek.
     private var closedPeekBefore: (url: String, tabID: UUID?, at: Date)?
@@ -1881,11 +1881,10 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// The space the "Open in" button names, and Tabs ▸ "Open in <space>" with it (TabsMenu).
     var openInSpace: Space { store.space(state.targetSpaceID) ?? store.focusedSpace }
 
-    /// Move the page into a space (nil = the window's target space) as a Today
-    /// tab, in the window already showing that space if there is one (Arc). The
-    /// live browser goes with it, so history, scroll position and logins stay.
+    /// Open in the window already showing the destination space if there is one.
+    /// A Peek's Expand and a site's popup always take their own live page with them.
     func promote(to spaceID: UUID?) {
-        guard let b = browser, hasPage else { return }
+        guard let b = browser, hasPage, closeQuestion == nil else { return }
         closeCapture()
         closePopup()
         commandBar.close()
@@ -1908,6 +1907,10 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if spaceID == nil { refreshTarget() }
         let wanted = spaceID ?? state.targetSpaceID
         let sid = store.space(wanted) != nil && !store.isIncognito(space: wanted) ? wanted : store.focusedSpaceID
+        if !isPeek, !isPopupHost, state.profileID == store.profileID(space: sid),
+           LittleWindowTarget.existingTab(for: b.currentURL, in: store.visibleTabs(in: sid), selected: nil) != nil {
+            return switchToExistingPage(in: sid, closing: b)
+        }
         // Held: closing this window can make another browser window key, which changes app.main.
         let target = app.useNormalWindow(forSpace: sid)
         let tab = store.createTab(url: b.currentURL, title: b.currentTitle, in: sid, select: true, window: target.windowID)
@@ -1918,6 +1921,37 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         browser = nil
         target.browsers.adopt(b, for: tab.id)
         window?.close()
+        bringForward(target)
+    }
+
+    /// The original tab keeps its page. Ask the duplicate before discarding it, so Cancel
+    /// leaves a draft in the Little Window and the browser's selection alone.
+    private func switchToExistingPage(in sid: UUID, closing page: WeftBrowser) {
+        let url = page.currentURL
+        let ask = PageCloseAsk(browser: page) { [weak self] outcome in
+            guard let self else { return }
+            closeQuestion = nil
+            guard outcome != .stayed else { return }
+            promoted = true
+            movedToTab = true
+            // On .closed, browserDidClose closes the window as soon as this returns.
+            if outcome == .forced { closeWindow() }
+            // Pick the window only after confirmation. While the prompt was up the tab
+            // could have moved, navigated or closed.
+            let target = app.useNormalWindow(forSpace: sid)
+            let selected = store.selectedTabID(in: sid, window: target.windowID)
+            if let id = LittleWindowTarget.existingTab(for: url, in: store.visibleTabs(in: sid), selected: selected) {
+                store.selectTab(id, in: sid, window: target.windowID)
+            } else {
+                store.createTab(url: url, in: sid, select: true, window: target.windowID)
+            }
+            bringForward(target)
+        }
+        closeQuestion = ask
+        ask.start()
+    }
+
+    private func bringForward(_ target: MainWindowController) {
         target.showWindow(nil)
         target.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

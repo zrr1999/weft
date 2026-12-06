@@ -6479,15 +6479,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         commandBarLostTheKeys()
     }
 
-    // The sidebar header's toggle moves into the traffic lights' place while they are gone (Arc).
+    // The page prepares for the new size now. The sidebar toggle must wait until AppKit
+    // has moved the traffic lights out of its row, even when restoring a saved window.
     func windowWillEnterFullScreen(_ notification: Notification) {
-        sidebarUI.windowFullscreen = true; shell.windowFullscreen = true
+        shell.windowFullscreen = true
         (window as? WeftWindow)?.fullScreenChanged()
     }
     func windowWillExitFullScreen(_ notification: Notification) { sidebarUI.windowFullscreen = false; shell.windowFullscreen = false }
-    func windowDidEnterFullScreen(_ notification: Notification) {
+
+    private func syncFullScreenLayout() {
+        let fullScreen = window?.styleMask.contains(.fullScreen) == true
+        sidebarUI.windowFullscreen = fullScreen
+        shell.windowFullscreen = fullScreen
         (window as? WeftWindow)?.fullScreenChanged()
         shell.needsLayout = true
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        syncFullScreenLayout()
         // Remembered for the next launch (#426), unless a page's video took the window there.
         if !pageFullscreenWindow.enteredForPage { store.updateWindow(windowID) { $0.fullScreen = true } }
         if let toast = pendingNoticeToast {
@@ -6496,9 +6505,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         runAfterFullScreen()
     }
-    func windowDidFailToEnterFullScreen(_ window: NSWindow) { runAfterFullScreen() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        syncFullScreenLayout()
+        runAfterFullScreen()
+    }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { syncFullScreenLayout() }
     func windowDidExitFullScreen(_ notification: Notification) {
-        (window as? WeftWindow)?.fullScreenChanged()
+        syncFullScreenLayout()
         // Put away into the menu bar, it leaves full screen only to order out: it comes back in it.
         if !isPutAway { store.updateWindow(windowID) { $0.fullScreen = false } }
         // Left with the green button or ⌃⌘F while a video was fullscreen: the page leaves too.
@@ -6507,7 +6520,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if shell.contentFullscreen { shell.contentFullscreen = false }
         floatingSidebar?.sidebarVisibilityChanged()
         pageFullscreenWindow.windowLeftFullScreen()
-        shell.needsLayout = true
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {

@@ -46,6 +46,10 @@ jobs:
             !build/harness-weftcore/.building.*
           key: harness-weftcore-${{ runner.arch }}-${{ steps.swift.outputs.hash }}-${{ hashFiles('Packages/WeftCore/Sources/WeftCore/**/*.swift', 'scripts/harness-weftcore.sh') }}
 
+      # The timing budget is separate from the instrumented correctness harnesses.
+      - name: Uninstrumented observer budget
+        run: scripts/test-perf.sh --observer-budget
+
       # Every test once, compiled with coverage; a failing test fails this step with its output.
       # Gates: changed lines under test >= 70 %, WeftCore >= 85 % (docs/testing.md).
       - name: WeftCore, harnesses and coverage

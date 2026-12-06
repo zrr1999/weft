@@ -24,4 +24,23 @@ public struct LittleWindowTarget: Equatable, Sendable {
     }
 
     public func space(lastUsed: UUID) -> UUID { picked ?? lastUsed }
+
+    /// "Open in" looks at the pages in the destination space, including the current page of a pin
+    /// that has left its home. Prefer the selected copy, then the first one in sidebar order.
+    public static func existingTab(for url: String, in tabs: [SidebarItem], selected: UUID?) -> UUID? {
+        guard let address = URLComponents(string: url), address.scheme == "https" || address.scheme == "http",
+              address.host != nil else { return nil }
+        let current = selected.flatMap { id in tabs.first { $0.id == id }?.tab }
+        func preferred(_ matches: (String) -> Bool) -> UUID? {
+            if let current, matches(current.url) { return selected }
+            return tabs.first { item in item.tab.map { matches($0.url) } ?? false }?.id
+        }
+        if let exact = preferred({ $0 == url }) { return exact }
+
+        // A link to a PR as a whole can return to a review in Files changed or Commits.
+        // A link to a particular view, filter or comment needs its own exact destination.
+        guard address.query == nil, address.fragment == nil, address.percentEncodedPath.split(separator: "/").count == 4,
+              let pr = PullRequestKey.identity(for: url)?.lowercased() else { return nil }
+        return preferred { PullRequestKey.identity(for: $0)?.lowercased() == pr }
+    }
 }

@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// GitHub #91: the performance recorder on a real main run loop, with its files in a temporary
@@ -10,6 +11,11 @@ enum PerfTests {
 
     @MainActor
     static func main() {
+        if CommandLine.arguments.dropFirst().first == "--observer-budget" {
+            theObserverStaysWithinItsBudget()
+            print("Observer budget: \(checks) checks passed")
+            return
+        }
         defer { try? FileManager.default.removeItem(at: root) }
         availableFilesystemCapacityIsSampled()
         stallsAreRecordedWithTheirBreadcrumbs()
@@ -328,19 +334,40 @@ enum PerfTests {
         return out
     }
 
-    /// The observer's self-cost counts the CPU its stall reports use, not time the main thread
-    /// spent waiting in one, and never multiplies a report out as if every callback made one.
-    /// Before, one callback in 256 was timed by the wall clock and multiplied by 256, a stall
-    /// report included. Here each stall report waits 2 ms off the CPU.
+    /// Test the estimator, not the speed of the build or the runner. A stall report
+    /// incurs CPU work and a much longer wait, even when it ends a sampled callback.
     @MainActor static func theObserversCostIsCPUNotWaiting() {
+        let bookkeepingNs: UInt64 = 1_000, reportCPUNs: UInt64 = 7_000, waitNs: UInt64 = 2_000_000
+        var wall: UInt64 = 1, cpu: UInt64 = 0
+        var reports = 0
+        let wallClock = { () -> UInt64 in
+            defer { wall += bookkeepingNs }
+            return wall
+        }
+        let observer = MainLoopObserver(stallMs: 0, slowMs: 60_000, hangMs: 60_000,
+                                        onStall: { _, _, _ in
+                                            reports += 1
+                                            wall += reportCPUNs + waitNs
+                                            cpu += reportCPUNs
+                                        }, onSlow: { _, _, _ in }, onHang: { _, _, _ in }, onWatch: {})
+        let turns = MainLoopObserver.timedEvery
+        // The odd sample interval hits one wake-up and one end-of-pass report.
+        for _ in 0..<turns {
+            observer.callback(.afterWaiting, wallClock: wallClock, cpuClock: { cpu })
+            observer.callback(.beforeWaiting, wallClock: wallClock, cpuClock: { cpu })
+        }
+        let d = observer.drain()
+        expect(d.callbacks == 2 * turns && reports == turns, "both callback kinds and every report ran")
+        let expected = UInt64(2 * turns) * bookkeepingNs + UInt64(turns) * reportCPUNs
+        expect(d.observerNs == expected, "bookkeeping is extrapolated, report CPU is counted once and waiting is excluded")
+    }
+
+    /// A separate benchmark with the real clocks and run loop, compiled without instrumentation.
+    @MainActor static func theObserverStaysWithinItsBudget() {
         let observer = MainLoopObserver(stallMs: 0, slowMs: 60_000, hangMs: 60_000,
                                         onStall: { _, _, _ in usleep(2_000) }, onSlow: { _, _, _ in }, onHang: { _, _, _ in }, onWatch: {})
         observer.start()
-        // One extra turn, so callbacks that end a pass (and report the stall) fall on the old
-        // one-in-256 timing too.
-        RunLoop.main.run(mode: .default, before: Date())
-        // A turn every 5 ms, longer than the 2 ms wait, so the loop sleeps between turns: each
-        // turn is a pass of two callbacks however slow the build (sanitizers) or the Mac.
+        // Leave time for the loop to sleep between turns, after the 2 ms stall report.
         var turns = 0
         let timer = Timer(timeInterval: 0.005, repeats: true) { _ in turns += 1 }
         RunLoop.main.add(timer, forMode: .common)
@@ -351,7 +378,8 @@ enum PerfTests {
         let d = observer.drain()
         let perCallback = Double(d.observerNs) / Double(max(d.callbacks, 1))
         expect(d.callbacks >= 512, "the loop turned often enough to time some callbacks (\(d.callbacks))")
-        expect(perCallback < 100_000, "a callback costs its CPU, not the 2 ms it waited (\(Int(perCallback)) ns each)")
+        expect(perCallback < 100_000, "uninstrumented callbacks stay below 100 µs on average (\(Int(perCallback)) ns each)")
+        print("Observer callback: \(Int(perCallback)) ns on average (\(d.callbacks) callbacks)")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {

@@ -3,6 +3,10 @@
 # session marker, ownership and the recording switch. Its files go to a temporary folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ "${1:-}" == --observer-budget && -n "${WEFT_TEST_SWIFTC_FLAGS:-}" ]]; then
+  echo "The observer budget must run without instrumentation." >&2
+  exit 2
+fi
 TEST_DIR="$(mktemp -d /tmp/weft-perf-tests.XXXXXX)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
@@ -10,5 +14,5 @@ xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   Sources/Weft/Perf/PerfSamplers.swift Sources/Weft/Perf/PerfFiles.swift Sources/Weft/Perf/PerfRecorder.swift \
   Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Persistence.swift Packages/WeftCore/Sources/WeftCore/DataFolderPath.swift \
   Tests/PerfTests.swift -o "$TEST_DIR/perf-tests"
-"$TEST_DIR/perf-tests"
+"$TEST_DIR/perf-tests" "$@"
 [ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/perf-tests" "$WEFT_TEST_KEEP/"
