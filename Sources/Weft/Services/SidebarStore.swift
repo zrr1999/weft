@@ -806,6 +806,7 @@ final class SidebarStore {
             activeWindowID = window
             pageLeftIncognito(window)
         }
+        LocalTimeline.note(kind: LocalTimeline.pageOpened, id: tab.id.uuidString)
         return tab
     }
 
@@ -1590,6 +1591,7 @@ final class SidebarStore {
         sp.children.insert(tab.id, at: after ? idx + 1 : idx)
         items[split.id] = sp
         if select { selectTab(tab.id, window: window) } else { touch() }
+        LocalTimeline.note(kind: LocalTimeline.pageOpened, id: tab.id.uuidString)
         return tab
     }
 
