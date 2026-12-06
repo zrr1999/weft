@@ -29,7 +29,8 @@ public enum LocalTimeline {
     }
 
     public static func fileURL() -> URL {
-        fileURL(home: FileManager.default.homeDirectoryForCurrentUser)
+        // homeDirectoryForCurrentUser is unavailable in the iPhone build of WeftCore.
+        fileURL(home: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
     }
 
     /// Queues one record for the shared file and returns without waiting for the disk.
