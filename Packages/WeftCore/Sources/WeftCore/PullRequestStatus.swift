@@ -55,6 +55,18 @@ public struct PullRequestRowStatus: Codable, Equatable {
         return now.timeIntervalSince(fetchedAt) >= (active ? 120 : 3600)
     }
 
+    public enum Indicator { case blocked, pending, passed, skipped }
+
+    /// A merge conflict takes precedence even when every check passed.
+    public var indicator: Indicator? {
+        if conflicts == true { return .blocked }
+        guard let checks else { return nil }
+        if checks.failed > 0 { return .blocked }
+        if checks.pending > 0 { return .pending }
+        if checks.passed > 0 { return .passed }
+        return checks.skipped > 0 ? .skipped : nil
+    }
+
     public var summary: String? { summary(compact: false) }
 
     public func summary(compact: Bool) -> String? {

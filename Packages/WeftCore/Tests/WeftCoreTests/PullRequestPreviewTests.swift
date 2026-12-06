@@ -68,6 +68,17 @@ struct PullRequestPreviewTests {
         #expect(try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(malformed.utf8)).summary == "Conflicts")
     }
 
+    @Test func rowIndicatorShowsTheMostUrgentKnownStatus() {
+        #expect(PullRequestRowStatus(conflicts: true).indicator == .blocked)
+        #expect(PullRequestRowStatus(conflicts: true, checks: .init(passed: 4)).indicator == .blocked)
+        #expect(PullRequestRowStatus(checks: .init(passed: 1, failed: 1, pending: 2)).indicator == .blocked)
+        #expect(PullRequestRowStatus(checks: .init(passed: 2, pending: 1)).indicator == .pending)
+        #expect(PullRequestRowStatus(checks: .init(passed: 2, skipped: 1)).indicator == .passed)
+        #expect(PullRequestRowStatus(checks: .init(skipped: 2)).indicator == .skipped)
+        #expect(PullRequestRowStatus(conflicts: false, checks: .init()).indicator == nil)
+        #expect(PullRequestRowStatus().indicator == nil)
+    }
+
     @Test func rowStatusUsesTheLastCheckTimeAndTheCurrentSelection() throws {
         var status = try JSONDecoder().decode(PullRequestRowStatus.self, from: Data(#"{"conflicts":true}"#.utf8))
         #expect(status.isRefreshDue(now: now, active: false))
