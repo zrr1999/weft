@@ -188,6 +188,7 @@ final class MCPServer {
                         guard self.authorize(client: client, name: protocolSession.clientName ?? "", peer: peer, completion: completion) else { return }
                         self.lastTool = name
                         self.noteActivity(agent: MCPAgents.displayName(protocolSession.clientName ?? ""), session: owner, tool: name, arguments: arguments)
+                        LocalTimeline.note(kind: LocalTimeline.agentAction, name: name)
                         self.perform(name, arguments: arguments, owner: owner, canContinue: { [weak self] in
                             self?.enabled == true && self?.generation == session && self?.stoppedSessions.contains(owner) == false
                                 && reply.isPending && !reply.isCancelled
