@@ -137,7 +137,7 @@ struct MCPAgentSurfaceTests {
         #expect(!returned.contains(password))
     }
 
-    @Test func incognitoPageIsNotAListedTab() {
+    @Test func incognitoPageIsNotAListedTab() throws {
         let result = MCPAgentResult.tabs([
             .ordinary(MCPListedTab(json: [
                 "id": "1", "title": "News", "url": "https://news.example",
@@ -148,10 +148,13 @@ struct MCPAgentSurfaceTests {
             .incognito(page),
         ])
         let text = toolText(result)
-        #expect(text.contains("News"))
-        #expect(text.contains("https://news.example"))
-        #expect(text.contains("\"selected\":true"))
-        #expect(text.contains("Hello"))
+        // JSONSerialization writes slashes as \/, so the URL is read back, not matched raw.
+        let rows = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [[String: Any]])
+        #expect(rows.count == 1)
+        #expect(rows[0]["title"] as? String == "News")
+        #expect(rows[0]["url"] as? String == "https://news.example")
+        #expect(rows[0]["selected"] as? Bool == true)
+        #expect((rows[0]["dialog"] as? [String: Any])?["message"] as? String == "Hello")
         #expect(!text.contains(page.title))
         #expect(!text.contains("9912"))
         #expect(!text.contains(password))
