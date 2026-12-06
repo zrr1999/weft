@@ -2158,6 +2158,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if let e = ExtensionStore.shared.entries.first(where: { $0.extensionID == id }) { ExtensionStore.shared.remove(e) }
                 return
             }
+            // Replay a restore that AppKit starts but cannot finish, without taking over a Space.
+            if let step = dict["fullscreenRestore"], HitchMonitor.background, let w = main.window, !w.styleMask.contains(.fullScreen) {
+                if step == "begin" { main.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: w)) }
+                if step == "fail" { main.windowDidFailToEnterFullScreen(w) }
+                return
+            }
             // fullscreen=state&label=<l>: whether the window is in full screen and what windows.json
             // keeps for it (#426).
             if dict["fullscreen"] == "state", let w = main.window {
