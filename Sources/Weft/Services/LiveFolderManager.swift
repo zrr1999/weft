@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 /// Keeps live folders current on Dia's schedule (its LiveFolderRefreshTrigger: periodicRefresh,
-/// windowFocus, manualRefresh, configChanged, externalTrigger): every two minutes while a Weft window
+/// windowFocus, manualRefresh, configChanged, externalTrigger): at the folder's interval while Weft
 /// is active, when a window takes focus, when the user asks, and when a folder's plugin asks after a
 /// page moved (GitHub: a pull request created or reviewed in a tab). The requests and their reading
 /// are the plugins' (resources/live-folder-plugins, docs/live-folder-plugins.md); tabs, timing and
@@ -29,59 +29,52 @@ final class LiveFolderManager {
     @ObservationIgnored private var signInChecks: [UUID: DispatchWorkItem] = [:]
 
     static let checksChanged = Notification.Name("LiveFolderChecksChanged")
-    @ObservationIgnored private var checksCaches: [String: PullRequestChecksCache] = [:]
+    static let checkVisibleRowStatuses = Notification.Name("LiveFolderCheckVisibleRowStatuses")
+    @ObservationIgnored private var pullRequests = PullRequestRequests()
 
-    func pullRequestItem(for tab: UUID) -> LiveFolderPluginItem? {
-        guard let store, let url = store.item(tab)?.tab?.liveItemURL,
-              PullRequestPreview.identity(for: url) != nil,
-              let folder = store.liveFolder(containing: tab) else { return nil }
-        return folder.liveFolder?.plugin?.snapshot?.items.first { $0.url == url }
-    }
-
-    func checks(for item: LiveFolderPluginItem, tab: UUID) -> PullRequestChecks? {
-        let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.checks(for: .init(item))
-    }
-
-    func reservesChecksSlot(for item: LiveFolderPluginItem, tab: UUID) -> Bool {
-        let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.reservesSlot(for: .init(item)) ?? true
-    }
-
-    /// Best effort, entirely separate from refresh: no folder state or error is written.
-    func fetchChecks(for item: LiveFolderPluginItem, tab: UUID) {
-        guard let store, let folder = store.liveFolder(containing: tab), let configuration = folder.liveFolder?.plugin,
-              let context = store.liveRequestContext(folder.id),
+    /// The visible row and its card join the same request. Only the card needs failing job names.
+    func requestRowStatus(for tab: UUID, hover: Bool = false) {
+        guard NSApp.isActive, pullRequests.hasCapacity, let store, let folder = store.liveFolder(containing: tab),
+              !refreshing.contains(folder.id), let live = folder.liveFolder, live.lastError == nil,
+              let configuration = live.plugin, configuration.sessionOrigins.contains("https://github.com"),
+              let item = store.pullRequestItem(for: tab),
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
-              let entry = LiveFolderPluginStore.shared.entries[configuration.id] else { return }
+              let entry = LiveFolderPluginStore.shared.entries[configuration.id],
+              let context = store.liveRequestContext(folder.id) else { return }
+        let key = PullRequestKey(item, profile: context.profile, folder: folder.id)
+        guard let ticket = pullRequests.begin(key, status: item.rowStatus, demand: store.pullRequestDemand(for: tab, item: item),
+                                              now: store.clock.now, hover: hover) else { return }
         let profile = store.profilePath(item: tab)
-        let scope = profile ?? ""
-        let key = PullRequestChecksCache.Key(item)
-        if checksCaches[scope] == nil { checksCaches[scope] = PullRequestChecksCache() }
-        guard checksCaches[scope]!.begin(key) else { return }
+        let lastFetch = live.lastFetch
         Task {
-            var checks: PullRequestChecks?
-            do {
-                struct Input: Encodable {
-                    var url: String
-                    var revision: String?
-                    var settings: [String: String]
-                    var state: [String: String]
-                }
-                struct Output: Decodable { var checks: PullRequestChecks? }
-                let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
-                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "checks", input: JSONEncoder().encode(input),
-                    origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) }, profile: profile,
-                    isCurrent: { store.liveRequestContext(folder.id) == context })
-                checks = try JSONDecoder().decode(Output.self, from: data).checks
-            } catch { checks = nil }
-            checksCaches[scope]?.finish(key, checks: checks)
-            WeftLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
-            NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+            struct Input: Encodable {
+                let url: String
+                let revision: String?
+                let settings: [String: String]
+                let state: [String: String]
+            }
+            let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
+            let method = ticket.resource == .status ? "rowStatus" : "checks"
+            let data = try? await LiveFolderPluginStore.shared.invoke(entry.package, method: method,
+                input: JSONEncoder().encode(input),
+                origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) }, profile: profile,
+                isCurrent: { store.liveRequestContext(folder.id) == context && LiveFolderPluginStore.shared.isEnabled(configuration.id) })
+            guard pullRequests.finish(ticket) else { return }
+            defer { notifyPullRequests() }
+            let reply = PullRequestUpdate(resource: ticket.resource, data: data)
+            guard LiveFolderPluginStore.shared.isEnabled(configuration.id),
+                  store.applyPullRequestUpdate(reply, for: item, to: folder.id, lastFetch: lastFetch, context: context) else { return }
+            if case .headChanged = reply, !refreshing.contains(folder.id) { refresh(folder.id, force: true) }
         }
     }
 
-    /// Dia's github-live-folder-min-refresh-interval-seconds (120 in its flag cache, 27 Oct 2026).
+    /// The card may now have details to fetch, and a waiting row can use the released slot.
+    private func notifyPullRequests() {
+        NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+        NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
+    }
+
+    /// Fallback for plugins that omit defaultRefreshInterval.
     nonisolated static let refreshInterval: TimeInterval = 120
     /// Dia's github-live-folder-post-merge/-post-review-retention-seconds (120 each): an item
     /// that left the results stays this long before its tab goes.
@@ -124,6 +117,8 @@ final class LiveFolderManager {
                 refresh(folder.id)
             }
         }
+        // A row can become due between two list refreshes, including just after a tab switch.
+        NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
     }
 
     /// The service asked for a sign-in, or the plugin's last answer holds some items back until one
@@ -221,6 +216,7 @@ final class LiveFolderManager {
             defer {
                 refreshing.remove(id)
                 if pendingRefresh.remove(id) != nil { refresh(id, force: true) }
+                else if configuration.id == "weft.github" { notifyPullRequests() }
             }
             do {
                 var metadata = configuration

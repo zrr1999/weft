@@ -135,7 +135,7 @@ public enum SidebarTabPreview: Equatable, Sendable {
         case nil: break
         }
         if NotionCalendarPreview.isNotionCalendar(url) { return settings.notionCalendarPreviews ? .notionCalendar : nil }
-        if PullRequestPreview.identity(for: url) != nil { return settings.pullRequestPreviews ? .pullRequest : nil }
+        if PullRequestKey.identity(for: url) != nil { return settings.pullRequestPreviews ? .pullRequest : nil }
         return nil
     }
 

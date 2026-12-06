@@ -116,15 +116,18 @@ public struct TabData: Codable, Equatable {
         self.faviconKey = URL(string: url)?.host
     }
 
-    /// The line under the tab's title in the sidebar. Arc 1.171 (TabCellState.subtitle) has only
-    /// two: the host and port of a site in developer mode (GitHub #88), else a live folder pull
-    /// request's author. A pinned tab that left its page shows Arc's slash, never its host (#139).
-    public func sidebarSubtitle(developerMode: Bool) -> String? {
+    /// Developer mode uses the host as the subtitle. A live PR puts its current status first so
+    /// that narrowing the sidebar truncates the author or host before the merge blockers.
+    public func sidebarSubtitle(developerMode: Bool, pullRequestStatus: PullRequestRowStatus? = nil) -> String? {
+        let detail: String?
         if developerMode, let u = URL(string: url), let host = u.host?.replacingOccurrences(of: "www.", with: "") {
-            return u.port.map { "\(host):\($0)" } ?? host
+            detail = u.port.map { "\(host):\($0)" } ?? host
+        } else {
+            detail = URL(string: url)?.host == "github.com" ? liveSubtitle : nil
         }
-        if let liveSubtitle, URL(string: url)?.host == "github.com" { return liveSubtitle }
-        return nil
+        guard let summary = pullRequestStatus?.summary, let liveItemURL,
+              LiveItemPage.shows(url, item: liveItemURL) else { return detail }
+        return [summary, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

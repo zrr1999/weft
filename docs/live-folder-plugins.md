@@ -116,7 +116,8 @@ imports, filesystem access and browser globals are not exposed. Promise results 
 | `describe()` | Empty object | Native presentation description |
 | `refresh(input)` | `settings`, `filters`, `state`, `groups`, session grants and cached metadata | Complete snapshot |
 | `signIn(input)` | Folder configuration | Sign-in action and instance-specific strings |
-| `checks(input)` (optional) | `url`, `revision`, `settings`, `state` | Hover-card `{checks: {passed, failed, pending, skipped, failing}}`, or `{}` |
+| `rowStatus(input)` (GitHub) | `url`, `revision`, `settings`, `state` | `{conflicts?, checks?}` or `{headChanged: true}` |
+| `checks(input)` (GitHub) | `url`, `revision`, `settings`, `state` | Job details `{checks: {passed, failed, pending, skipped, failing}}`, or `{}` |
 | `pageChanged(input)` | `url`, `previousURL`, `settings`, `state` | `{state, refreshAfter, checkSignIn}` |
 
 `pageChanged` runs only when a tab in the folder’s profile moves to or from one of the folder’s
@@ -191,18 +192,33 @@ The helper uses an explicit `(deny default)` profile: macOS terminates binaries 
 newer that select a legacy named profile such as `pure-computation` (see `sandbox_init(3)`).
 The dev build uses `build/WeftDev.app` and `build/dev-data` by default.
 
-## Pull request hover checks
+## GitHub pull request status
 
-`checks({url, revision, settings, state})` is optional and used only on hover of a live PR row.
-The GitHub plugin makes one GET to `<url>/checks` with the same JSON headers as refresh, through
-`weft.session.fetch` and the folder's exact session origins and profile. It reads labelled job SVGs
-and the names in `a.SideNav-subItem` from the JSON-wrapped HTML, excluding suite headings.
-Unknown job icons, sign-in/SSO, non-2xx and malformed answers return `{}`. Failed names are in
-page order, limited to three. Skipped jobs are separate from passed/failed/pending totals.
+The sidebar and hover card read the same snapshot. For each visible PR the GitHub plugin
+uses the folder's session grant and profile to read `page_data/merge_box` for conflicts
+and `page_data/status_checks` for the CI rollup, including expected checks and commit
+statuses. If the merge box reports a different head SHA, Weft drops the old result and
+refreshes the list. A 404 on the rollup lets the plugin try `<url>/checks` for evidence
+of failed or pending jobs. Only the rollup can establish that CI passed.
 
-The app invokes this method off the main thread through the usual plugin host. Missing methods
-(`Unknown plugin method`) and every other error mean no checks, without changing folder state,
-items, alerts or `lastError`. Snapshot content shows first and the card updates in place.
-A per-run, in-memory cache (separate per profile) fetches once per URL and revision, falling back
-to updatedAt without a revision; even an empty or failed answer finishes that key. It is never
-persisted and refresh does not request checks.
+Weft saves the last successful value and time for conflicts and CI separately. An explicit
+clear or empty rollup replaces the corresponding value. An unavailable field keeps its
+previous value, marked **Last known** when displayed. A failed attempt starts the usual
+retry interval without advancing the time of the last success. A status failure leaves
+the folder's sign-in state and alerts alone.
+
+Within a profile, windows and spaces share results and in-flight requests by PR URL and
+head SHA. Without a SHA, the key uses `updatedAt`. Without either, results expire on the
+next list refresh. Replies from an obsolete request, folder configuration or list are
+discarded. At most three PR requests run at once, including requests for job names.
+
+While Weft is in front, the default list interval and the interval for the PR selected
+by the user in the active window are five minutes. Other visible PRs use one hour.
+Selecting a PR rechecks its age immediately. Hovering or restoring a window keeps the
+hourly interval for rows the user hasn't selected.
+
+When the rollup reports failures without names, the open card can ask `checks(input)`
+for up to three names from the JSON-wrapped HTML at `<url>/checks`. The card accepts
+them only if the failure count agrees with the current rollup. This lookup runs at most
+once per rollup per session, including an empty or failed lookup. Names live in memory
+until the rollup changes. They never replace the counts or change the refresh time.

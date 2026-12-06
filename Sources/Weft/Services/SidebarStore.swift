@@ -66,6 +66,8 @@ final class SidebarStore {
     /// Per window, the tab shown before the selected one: a close goes back to it (CloseSuccessor).
     /// Not saved: after a relaunch it has no page, so Arc wouldn't go back to it either.
     @ObservationIgnored private var previousTab: [UUID: UUID] = [:]
+    /// Explicit picks only. Restoring a window or closing to a successor does not activate a PR.
+    @ObservationIgnored private var pickedLiveTabs: [UUID: UUID] = [:]
     /// Per window, every tab it showed before, newest first: a Favorite's ⌘W walks back through them (#870).
     @ObservationIgnored private var shownTabs: [UUID: ShownTabs<UUID>] = [:]
     /// Per window and space, the pinned row a collapsed pinned section keeps in sight (PinnedPeek).
@@ -308,6 +310,7 @@ final class SidebarStore {
         // showed is the one a close goes back to (CloseSuccessor; Arc counts space switches too).
         let shown = { (s: WindowSession) in s.focusedSpaceID.flatMap { s.selectedTabPerSpace[$0] } }
         if shown(w) != shown(prefs.windows[i]) {
+            pickedLiveTabs[w.id] = nil
             previousTab[w.id] = shown(prefs.windows[i])
             if let left = shown(prefs.windows[i]) { shownTabs[w.id, default: ShownTabs()].left(left) }
         }
@@ -373,6 +376,7 @@ final class SidebarStore {
         guard prefs.windows.count > 1, let gone = prefs.windows.first(where: { $0.id == id }) else { return }
         let own = isStandalone(window: id) ? gone.focusedSpaceID : nil
         prefs.windows.removeAll { $0.id == id }
+        pickedLiveTabs[id] = nil
         pinnedPeeks[id] = nil
         if activeWindowID == id { activeWindowID = prefs.windows.first { !isStandalone(window: $0.id) }?.id ?? prefs.windows[0].id }
         if let sid = own, let space = spaces[sid] {
@@ -830,6 +834,7 @@ final class SidebarStore {
             $0.focusedSpaceID = sid
             $0.selectedTabPerSpace[sid] = id
         }
+        if it.tab?.liveItemURL != nil { pickedLiveTabs[w] = id }
         favoritesClosedWithCmdW.remove(id)
         noteShown(id)
         if !isIncognito(space: sid) {
@@ -1133,6 +1138,7 @@ final class SidebarStore {
         storedThemes = [:]
         previousTab = [:]
         shownTabs = [:]
+        pickedLiveTabs = [:]
         for s in doc.spaces { spaces[s.id] = s }
         profiles = doc.profiles ?? []
         defaultProfileName = doc.defaultProfileName
@@ -2392,6 +2398,11 @@ final class SidebarStore {
         live.lastFetch = clock.now
         live.lastError = nil
         var cached = snapshot
+        if let plugin = live.plugin, plugin.id == "weft.github", plugin.sessionOrigins.contains("https://github.com") {
+            let profile = profileDirectoryName(item: folderID)
+            let snapshots = githubFolders(profile: profile).compactMap { $0.liveFolder?.plugin?.snapshot }
+            cached.reusePullRequestStatuses(from: snapshots, profile: profile)
+        }
         let incoming = Set(snapshot.items.map(\.url))
         let retained = Set(folder.children.compactMap { items[$0]?.tab?.liveItemURL })
         cached.items += (live.plugin?.snapshot?.items ?? []).filter { !incoming.contains($0.url) && retained.contains($0.url) }
@@ -2426,6 +2437,57 @@ final class SidebarStore {
             }
         }
         if changed { touch() }
+    }
+
+    private func githubFolders(profile: String) -> [SidebarItem] {
+        liveFolders.filter { folder in
+            guard let plugin = folder.liveFolder?.plugin, plugin.id == "weft.github",
+                  plugin.sessionOrigins.contains("https://github.com") else { return false }
+            return profileDirectoryName(item: folder.id) == profile
+        }
+    }
+
+    func pullRequestItem(for tab: UUID) -> LiveFolderPluginItem? {
+        guard let data = items[tab]?.tab, let url = data.liveItemURL, data.liveGoneAt == nil,
+              LiveItemPage.shows(data.url, item: url), PullRequestKey.identity(for: url) != nil,
+              let live = liveFolder(containing: tab)?.liveFolder, live.lastError != .notSignedIn,
+              let plugin = live.plugin, plugin.id == "weft.github" else { return nil }
+        return plugin.snapshot?.items.first { $0.url == url }
+    }
+
+    func pullRequestDemand(for tab: UUID, item: LiveFolderPluginItem) -> PullRequestDemand {
+        guard let data = items[tab]?.tab, data.liveGoneAt == nil, LiveItemPage.shows(data.url, item: item.url) else { return .off }
+        return pickedLiveTabs[activeWindowID] == tab && selectedTabID == tab ? .active : .inactive
+    }
+
+    /// Commit once for every copy of this version in the same profile. Jobs may supply
+    /// failure names for the rollup that requested them, never replacement counts.
+    @discardableResult
+    func applyPullRequestUpdate(_ reply: PullRequestUpdate, for item: LiveFolderPluginItem, to folderID: UUID,
+                                lastFetch: Date?, context: LiveRequestContext) -> Bool {
+        let key = PullRequestKey(item, profile: context.profile, folder: folderID)
+        guard liveRequestContext(folderID) == context, let live = items[folderID]?.liveFolder,
+              live.lastFetch == lastFetch, live.lastError == nil,
+              let current = live.plugin?.snapshot?.items.first(where: { $0.url == item.url }),
+              PullRequestKey(current, profile: context.profile, folder: folderID) == key else { return false }
+        var status = current.rowStatus ?? PullRequestRowStatus()
+        switch reply {
+        case .status(let result): status.update(result, at: clock.now)
+        case .failureNames(let details):
+            guard current.rowStatus?.checksAt == item.rowStatus?.checksAt else { return false }
+            status.addFailureNames(details)
+        case .headChanged:
+            status = PullRequestRowStatus()
+            status.update(.init(), at: clock.now)
+        }
+        for folder in githubFolders(profile: context.profile) {
+            guard let index = folder.liveFolder?.plugin?.snapshot?.items.firstIndex(where: {
+                PullRequestKey($0, profile: context.profile, folder: folder.id) == key
+            }) else { continue }
+            items[folder.id]?.liveFolder?.plugin?.snapshot?.items[index].rowStatus = status
+        }
+        touch()
+        return true
     }
 
     func applyLiveFailure(_ error: LiveFolderError, to folderID: UUID, context: LiveRequestContext? = nil) {

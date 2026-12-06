@@ -110,11 +110,12 @@ session permissions and the provider API are documented in [Live folder plugins]
   (`LiveItemPage`, #697). Closing or dragging a tab out adds it to `hiddenItems`, and refreshes leave it out
   as Arc's do (#697 asked for them to come back; Arc keeps them out); Reopen Closed Tab puts it back.
   Nothing can be dropped into a live folder.
-- Refresh, on Dia's schedule: at most every 120 s and only while Weft is the active app; when any Weft window
-  becomes key; from the folder's button and menu (10 s apart); forced when a filter changes; forced 5 s and
-  45 s after a tab goes from a repository's compare page to a pull request (one was just created) or to a
-  `#pullrequestreview-` anchor (a review was submitted). One GitHub folder per space ("New GitHub Live
-  Folder" in the sidebar menus and command bar). Not copied: Dia's realtime updates (see below).
+- Weft refreshes the GitHub PR list every five minutes by default while the app is active.
+  Focusing a window checks whether the list is due. The folder button and menu allow manual
+  refreshes 10 s apart. Changing a filter forces a refresh. Creating a PR from a compare page
+  or submitting a review (`#pullrequestreview-`) triggers refreshes after 5 s and 45 s.
+  Each space can have one GitHub folder, added through "New GitHub Live Folder" in the
+  sidebar menus or command bar. Weft uses polling. Dia also receives realtime updates (see above).
 - Import: Arc's live folder (`automaticLiveFolderData` with `dataSource.github`) comes over as a Weft live
   folder with its `attributes`, `hiddenRepositories` and `hiddenItems`; its tabs keep `liveItemID.url` as
   `liveItemURL`. Arc's `lastFetch` stays behind, so the first refresh runs at once and marks nothing unread.
@@ -149,7 +150,8 @@ session permissions and the provider API are documented in [Live folder plugins]
 ## GitLab live folders (Weft only; contributed by STRENCH0, #223)
 
 Arc has no GitLab source (only `dataSource.github`), so Weft's GitLab folder is Arc's GitHub folder with
-GitLab as the source: the same folder row, menus, dialogs, refresh schedule and hidden items.
+GitLab as the source. It shares the folder row, menus, dialogs and hidden items, and refreshes
+every two minutes by default.
 - Live Folders ▸ (space and sidebar menus, Arc's submenu): **GitHub** ✓ while the space has one, then
   **GitLab (host)** ✓ per GitLab folder, then **GitLab…**. A ✓ item asks Arc's "Delete your %@ Live Folder?"
   ("You can restore this folder at any time by right-clicking the sidebar.", Delete Folder `↩`).
@@ -185,7 +187,7 @@ The plugin keeps the draft, comments, up to ten labels, nonzero task totals, upd
 40-hex head SHA; the first known details win when filters overlap. The private capture is
 not a fixture; the dashboard fixture uses made-up data and these keys only.
 
-Checks on hover use `GET https://github.com/<owner>/<repo>/pull/<number>/checks` with
+To fill in missing names of failed jobs on hover, the plugin uses `GET https://github.com/<owner>/<repo>/pull/<number>/checks` with
 `Accept: application/json`, `X-Requested-With: XMLHttpRequest`, `GitHub-Verified-Fetch: true`.
 Runtime verification on public `cli/cli` PRs 15108, 13788 and 14927 confirmed JSON
 wrapping HTML in `payload["pullRequestsChecksRoute.Main"].value`. The HTML contains
@@ -206,6 +208,21 @@ entry per app/workflow section and name. An unreadable section header falls back
 check-name deduplication. Skipped checks count as done: the card shows
 `(passed + skipped) / (passed + skipped + failed + pending)`, like GitHub's card.
 
-Known limit: commit statuses (for example, a Vercel deployment status) are absent from
-`/checks`, so the card can count one fewer than GitHub when a PR has them.
-There is no review state, row glyph, prefetch, polling, POST, token or API-host request.
+The card and sidebar both use the merge box's checks rollup. It includes commit statuses
+and required checks that have no job on `/checks`. The job page can supply names for an
+existing failure count. A mismatch leaves the names out and keeps the rollup intact.
+
+The sidebar shows conflicts and CI results before the author, including both failing and
+pending counts. A solid dot beside the summary turns red for a merge conflict or any
+failed check. A conflict takes priority even when CI passes. Otherwise, the dot is
+amber for pending checks, green for passing checks and gray when all checks were
+skipped. The summary follows the PR across its GitHub subpages.
+
+The folder reads the merge box and checks rollup through the space’s GitHub session as
+rows come on screen, up to three PRs at a time. The PR the user selects in the active
+window uses the same five-minute interval as the list. Other visible rows reuse their
+results for an hour. A new commit makes the row eligible immediately. Hovering shares the
+same request and leaves the row's interval alone. If one field is temporarily unavailable,
+the other can update and Weft marks retained results **Last known**. An explicit resolution
+or empty rollup clears the corresponding status. See [GitHub pull request status](live-folder-plugins.md#github-pull-request-status)
+for cache lifetime and request limits.

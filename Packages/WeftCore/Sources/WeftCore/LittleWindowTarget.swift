@@ -40,7 +40,7 @@ public struct LittleWindowTarget: Equatable, Sendable {
         // A link to a PR as a whole can return to a review in Files changed or Commits.
         // A link to a particular view, filter or comment needs its own exact destination.
         guard address.query == nil, address.fragment == nil, address.percentEncodedPath.split(separator: "/").count == 4,
-              let pr = PullRequestPreview.identity(for: url)?.lowercased() else { return nil }
-        return preferred { PullRequestPreview.identity(for: $0)?.lowercased() == pr }
+              let pr = PullRequestKey.identity(for: url)?.lowercased() else { return nil }
+        return preferred { PullRequestKey.identity(for: $0)?.lowercased() == pr }
     }
 }

@@ -913,6 +913,7 @@ struct TabRowModel: Equatable {
     var customTitle: Bool
     var renameText: String
     var subtitle: String?
+    var pullRequestStatus: PullRequestRowStatus?
     var icon: NSImage?
     var flipIcon: Bool
     var liveIcon: NSImage?
@@ -944,11 +945,31 @@ struct TabRowModel: Equatable {
     var tidyRename: TidyTitlesService.Effect? = nil
 }
 
+/// A solid dot with stronger foreground tones on tinted spaces.
+private final class PullRequestStatusIcon: NSImageView {
+    static let width: CGFloat = 11
+
+    convenience init(_ indicator: PullRequestRowStatus.Indicator, colors: SidebarColors) {
+        self.init(frame: .zero)
+        image = SidebarSymbols.image("circle.fill", size: 7, weight: .semibold)
+        contentTintColor = switch indicator {
+        case .blocked: NSColor(hex: colors.isDark ? "#FF7B72" : "#A40E26")
+        case .pending: NSColor(hex: colors.isDark ? "#E3B341" : "#7D4E00")
+        case .passed: NSColor(hex: colors.isDark ? "#56D364" : "#116329")
+        case .skipped: colors.textSecondary
+        }
+        setAccessibilityElement(false)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private(set) var model: TabRowModel?
     private let favicon = SidebarFaviconView()
     private let titleLabel = NSTextField.sidebarLabel(size: WeftMetrics.titleSize)
     private let subtitleLabel = NSTextField.sidebarLabel(size: 11)
+    private var statusIcon: PullRequestStatusIcon?
     private var renameField: NSTextField?
     private var accessories: [NSView] = []
     private var focusRing: FocusRingLayer?
@@ -1005,7 +1026,15 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     func apply(_ m: TabRowModel) {
         guard m != model else { return }
         // A subtitle coming or going moves the title (developer mode on a live tab, GitHub #88).
-        if (m.subtitle == nil) != (model?.subtitle == nil) || m.depth != model?.depth || m.navigatedAway != model?.navigatedAway {
+        if (m.subtitle == nil) != (model?.subtitle == nil) || m.depth != model?.depth
+            || m.navigatedAway != model?.navigatedAway || m.editing != model?.editing {
+            needsLayout = true
+        }
+        let indicator = m.pullRequestStatus?.indicator
+        if indicator != model?.pullRequestStatus?.indicator {
+            statusIcon?.removeFromSuperview()
+            statusIcon = indicator.map { PullRequestStatusIcon($0, colors: colors) }
+            if let statusIcon { addSubview(statusIcon) }
             needsLayout = true
         }
         model = m
@@ -1017,6 +1046,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         titleLabel.textColor = colors.textPrimary
         refreshSubtitle()
         setAccessibilityLabel(m.title)
+        setAccessibilityHelp(m.pullRequestStatus?.summary == nil ? nil : m.subtitle)
         if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
         // The keyboard's ring wins over developer mode's; they differ in tone and dash length.
         let ring: Bool? = m.focusRing ? false : (m.developerMode && m.selected ? true : nil)
@@ -1313,10 +1343,19 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         overIcon ? (separating ? String(localized: "Separate From Pinned Tab") : String(localized: "Back to Pinned URL")) : model?.subtitle
     }
 
+    private func fittedSubtitle(width: CGFloat) -> String? {
+        guard let text = shownSubtitle, !overIcon, let status = model?.pullRequestStatus,
+              let summary = status.summary, let font = subtitleLabel.font else { return shownSubtitle }
+        for candidate in [text, summary] where (candidate as NSString).size(withAttributes: [.font: font]).width <= width {
+            return candidate
+        }
+        return status.summary(compact: true)
+    }
+
     private func refreshSubtitle() {
         // A fade-out still running ends here: the label shows what it should, fully.
         if subtitleLabel.alphaValue < 1, shownSubtitle != nil { subtitleFade += 1; subtitleLabel.alphaValue = 1 }
-        subtitleLabel.stringValue = shownSubtitle ?? ""
+        subtitleLabel.stringValue = fittedSubtitle(width: subtitleLabel.bounds.width - 2 * SidebarText.inset) ?? ""
         // Arc draws the subtitle bright while the rename sweeps in.
         subtitleLabel.textColor = renameSweep.isActive ? colors.textPrimary : colors.textTertiary
         subtitleLabel.isHidden = shownSubtitle == nil || renameField != nil
@@ -1515,11 +1554,18 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }
         let textWidth = trailing.textWidth
         let th = titleLabel.intrinsicContentSize.height
-        if shownSubtitle != nil {
+        let iconWidth = PullRequestStatusIcon.width
+        statusIcon?.isHidden = overIcon || m.editing || textWidth < iconWidth
+        let leading = statusIcon?.isHidden == false ? iconWidth + 3 : 0
+        let subtitleWidth = max(0, textWidth - leading)
+        if let subtitle = fittedSubtitle(width: subtitleWidth) {
+            if subtitleLabel.stringValue != subtitle { subtitleLabel.stringValue = subtitle }
             let sh = subtitleLabel.intrinsicContentSize.height
             let top = (h - th - 1 - sh) / 2
             titleLabel.frame = NSRect(x: x - SidebarText.inset, y: top, width: textWidth + 2 * SidebarText.inset, height: th)
-            subtitleLabel.frame = NSRect(x: x - SidebarText.inset, y: top + th + 1, width: textWidth + 2 * SidebarText.inset, height: sh)
+            statusIcon?.frame = NSRect(x: x, y: top + th + 1, width: iconWidth, height: sh)
+            subtitleLabel.frame = NSRect(x: x + leading - SidebarText.inset, y: top + th + 1,
+                                         width: subtitleWidth + 2 * SidebarText.inset, height: sh)
         } else {
             titleLabel.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: textWidth + 2 * SidebarText.inset, height: th)
         }

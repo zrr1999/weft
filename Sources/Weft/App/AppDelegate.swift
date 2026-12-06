@@ -1841,6 +1841,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // PR scenario: persist the checkbox across relaunch, and read the real panel.
             if let value = dict["pullRequestPreviews"] { store.settings.pullRequestPreviews = value == "1"; return }
             if let label = dict["previewShown"] {
+                if let card = FavoritePreviewCard.shared.debugPullRequest, let checks = card.checks {
+                    WeftLog.note("PR preview \(label): conflicts=\(card.conflicts) CI=\(checks.passed)/\(checks.total) \(checks.state)")
+                }
                 WeftLog.note("preview card \(label): \(FavoritePreviewCard.shared.isShown ? "shown" : "none")"); return
             }
             // previewFill=<label>[&out=<png>]: "preview card fill <label>: #RRGGBB", the shown card's background as drawn,

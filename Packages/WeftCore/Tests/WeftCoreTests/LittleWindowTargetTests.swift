@@ -69,8 +69,10 @@ struct LittleWindowTargetTests {
     @Test func aPullRequestLinkReturnsToTheReviewButSpecificLinksKeepTheirDestination() {
         let pr = "https://github.com/team/app/pull/9"
         let files = SidebarItem.tab("https://github.com/Team/App/pull/9/files", parent: nil)
+        let commits = SidebarItem.tab(pr + "/commits", parent: nil)
         let exact = SidebarItem.tab(pr, parent: nil)
         #expect(LittleWindowTarget.existingTab(for: pr, in: [files], selected: nil) == files.id)
+        #expect(LittleWindowTarget.existingTab(for: pr, in: [files, commits], selected: commits.id) == commits.id)
         #expect(LittleWindowTarget.existingTab(for: pr, in: [files, exact], selected: files.id) == exact.id)
         for other in [pr + "0", pr + "/checks", pr + "#issuecomment-42", pr + "?w=1",
                       "https://github.com/team/other/pull/9", "https://example.test/team/app/pull/9"] {

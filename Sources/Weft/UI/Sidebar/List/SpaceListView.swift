@@ -194,6 +194,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         document.list = self
         document.wantsLayer = true
         scrollView.documentView = document
+        for name in [LiveFolderManager.checkVisibleRowStatuses, NSApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(requestVisiblePullRequestStatuses), name: name, object: nil)
+        }
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
         // A legacy scroller narrows the clip view when it appears or goes (rows added, the
@@ -448,14 +451,15 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let developerMode = store.settings.isDeveloperMode(url: tab.url)
                 // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
                 let tidyRename = tidyEffects[item.id]
-                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode)
+                let status = tidyRename == nil && tab.liveItemURL != nil ? store.pullRequestItem(for: id)?.rowStatus : nil
+                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode, pullRequestStatus: status)
                 // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
                 let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
                 let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
                     ? row.parent.flatMap { store.liveFolder(containing: $0) }?.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon } : nil
                 return .tab(TabRowModel(
                     id: item.id, depth: row.depth, pinned: pinned, title: title, customTitle: item.title != nil,
-                    renameText: item.title ?? title, subtitle: subtitle,
+                    renameText: item.title ?? title, subtitle: subtitle, pullRequestStatus: status,
                     icon: img, flipIcon: flip, liveIcon: liveIcon,
                     editing: renaming == item.id, selected: selected,
                     highlighted: picks.isEmpty ? selected && !placeholder : picks.contains(item.id),
@@ -613,6 +617,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         scrollToRenaming()
         if wasSynced { revealActiveRow() } else { lastActive = activeRowKey() }
         updateJumpPill(animated: synced)
+        requestVisiblePullRequestStatuses()
     }
 
     private static func fits(_ v: SidebarRowView, _ k: Kind) -> Bool {
@@ -654,6 +659,16 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .divider(let hasToday, let tidy): (v as? DividerRowView)?.apply(hasToday: hasToday, tidy: tidy)
         case .groupHeader(let m): (v as? GroupHeaderRowView)?.apply(m)
         case .newTab(let active): (v as? NewTabRowView)?.apply(active: active)
+        }
+    }
+
+    @objc private func requestVisiblePullRequestStatuses() {
+        guard NSApp.isActive, window?.isVisible == true, !isHiddenOrHasHiddenAncestor,
+              store.showsSpace(spaceID, in: self, window: ui.windowID) else { return }
+        let clip = scrollView.contentView.bounds
+        for row in rows[rowIndices(near: (clip.minY, clip.maxY))] where placed(row).intersects(clip) {
+            guard row.kind == .tab, let id = row.itemID, store.item(id)?.tab?.liveItemURL != nil else { continue }
+            LiveFolderManager.shared.requestRowStatus(for: id)
         }
     }
 
@@ -937,6 +952,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             guard !Task.isCancelled else { return }
             ArcTooltipController.shared.paused = false
             self?.scrolling = false
+            self?.requestVisiblePullRequestStatuses()
             self?.refreshHover()
         }
         updateHairlines(animated: true)
@@ -1310,7 +1326,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
         guard let tab = row as? TabRowView, tab !== previewRow, let m = tab.model, m.pinned, !m.selected, !m.editing,
               ui.draggingID == nil, NSEvent.pressedMouseButtons == 0, let tabURL = store.item(m.id)?.tab?.url else { return }
-        let item = LiveFolderManager.shared.pullRequestItem(for: m.id)
+        let item = store.pullRequestItem(for: m.id)
         let url = item?.url ?? tabURL
         guard let kind = SidebarTabPreview.kind(for: url, settings: store.settings),
               kind != .pullRequest || item != nil else { return }
