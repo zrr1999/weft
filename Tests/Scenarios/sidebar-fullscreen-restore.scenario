@@ -1,0 +1,13 @@
+# A failed full-screen restore leaves all three window buttons in the sidebar. The toggle must
+# still take clicks at its windowed centre, clear of the close and minimise buttons.
+budget rss=600 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+seed windows.json {"sidebarWidth": 272}
+weft://debug?fullscreenRestore=begin
+weft://debug?hitAt=94,24
+expect-log hit at 94,24: SidebarGlyphButton < SidebarTopBarView
+weft://debug?fullscreenRestore=fail
+weft://debug?windowState=interrupted
+expect-log window state interrupted: main0 fullscreen=0 .* layout=0 sidebarUI=0 lightsHidden=0 lights=1\.0,1\.0,1\.0
+weft://debug?hitAt=95,24
+expect-log hit at 95,24: SidebarGlyphButton < SidebarTopBarView
