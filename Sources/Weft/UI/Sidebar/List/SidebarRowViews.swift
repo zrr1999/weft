@@ -945,20 +945,19 @@ struct TabRowModel: Equatable {
     var tidyRename: TidyTitlesService.Effect? = nil
 }
 
-/// GitHub's status shapes, with stronger foreground tones on tinted spaces.
+/// A solid dot with stronger foreground tones on tinted spaces.
 private final class PullRequestStatusIcon: NSImageView {
     static let width: CGFloat = 11
 
     convenience init(_ indicator: PullRequestRowStatus.Indicator, colors: SidebarColors) {
         self.init(frame: .zero)
-        let (symbol, tint): (String, NSColor) = switch indicator {
-        case .blocked: ("xmark.circle.fill", NSColor(hex: colors.isDark ? "#FF7B72" : "#A40E26"))
-        case .pending: ("circle.fill", NSColor(hex: colors.isDark ? "#E3B341" : "#7D4E00"))
-        case .passed: ("checkmark.circle", NSColor(hex: colors.isDark ? "#56D364" : "#116329"))
-        case .skipped: ("minus.circle", colors.textSecondary)
+        image = SidebarSymbols.image("circle.fill", size: 7, weight: .semibold)
+        contentTintColor = switch indicator {
+        case .blocked: NSColor(hex: colors.isDark ? "#FF7B72" : "#A40E26")
+        case .pending: NSColor(hex: colors.isDark ? "#E3B341" : "#7D4E00")
+        case .passed: NSColor(hex: colors.isDark ? "#56D364" : "#116329")
+        case .skipped: colors.textSecondary
         }
-        image = SidebarSymbols.image(symbol, size: indicator == .pending ? 7 : 10, weight: .semibold)
-        contentTintColor = tint
         setAccessibilityElement(false)
     }
 

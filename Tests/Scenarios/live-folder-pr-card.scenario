@@ -9,7 +9,7 @@ seed windows.json {"expandedFolders":["F0000000-0000-0000-0000-000000000001"],"s
 weft://open?url=${PAGE}
 wait 3
 snapshot TabRowView,0 github-live-pr-status
-# The status icon is part of the row. A click on it must reach the tab.
+# The solid red status dot is part of the row. A click on it must reach the tab.
 weft://debug?hitAt=68,304
 expect-log hit at 68,304: TabRowView <
 weft://debug?pullRequestPreviews=1

@@ -211,10 +211,10 @@ check-name deduplication. Skipped checks count as done: the card shows
 Known limit: commit statuses (for example, a Vercel deployment status) are absent from
 `/checks`, so the card can count one fewer than GitHub when a PR has them.
 The sidebar shows conflicts and CI results before the author, including both failing and
-pending counts. A red cross marks a conflict or a failed check, even when CI passes on
-a conflicting PR. Otherwise, an amber dot means checks are pending, a green check means
-CI passed, and a gray minus means all checks were skipped. The summary follows the PR
-across its GitHub subpages.
+pending counts. A solid dot beside the summary turns red for a merge conflict or any
+failed check. A conflict takes priority even when CI passes. Otherwise, the dot is
+amber for pending checks, green for passing checks and gray when all checks were
+skipped. The summary follows the PR across its GitHub subpages.
 
 The folder reads the merge box and checks rollup through the space’s GitHub session as
 rows come on screen, up to three PRs at a time. The PR the user selects in the active
