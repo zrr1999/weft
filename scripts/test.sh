@@ -30,6 +30,7 @@ suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
+suite "Packaged Chromium helpers and software WebGL" scripts/test-engine-helpers.sh
 suite "Linked SDK (#876)" scripts/test-sdk-version.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
 suite "String Catalog checks" python3 -I Tests/test_localization.py

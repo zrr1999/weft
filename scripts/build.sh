@@ -108,23 +108,8 @@ if [ "$FW_NAME" = "Cra Framework" ]; then
     /usr/libexec/PlistBuddy -c "Copy :WeftGoogleAPIKey :CraGoogleAPIKey" "$APP/Contents/Info.plist"
   fi
 fi
-ditto "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents/Frameworks/$FW_NAME.framework"
-FRAMEWORK="$APP/Contents/Frameworks/$FW_NAME.framework"
-cp resources/brand/weft-product-32.png "$FRAMEWORK/Resources/product_logo_32.png"
-# The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
-for helper in "$FRAMEWORK"/Helpers/*.app; do
-  helper_name="$(basename "$helper" .app)"
-  helper_name="${helper_name/#Cra Helper/Weft Helper}"
-  /usr/libexec/PlistBuddy -c "Set :CFBundleName $helper_name" -c "Set :CFBundleDisplayName $helper_name" "$helper/Contents/Info.plist"
-  rm -f "$helper/Contents/Resources/Assets.car"
-  /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
-  case "$helper" in
-    *"Alerts).app")
-      cp "$ICON_OUT/AppIcon.icns" "$helper/Contents/Resources/app.icns"
-      /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName weft" "$helper/Contents/Info.plist"
-      ;;
-  esac
-done
+embed_engine_framework "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents"
+
 # Sparkle's XPC services are only for sandboxed apps; Weft uses Autoupdate and Updater.app.
 # APFS clones keep both slices, so copy the files when thinning the framework.
 ditto --noclone --arch arm64 "$ROOT/vendor/sparkle/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
@@ -274,7 +259,7 @@ fi
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 mkdir -p "$FINAL_APP"
-rsync -a --delete "$APP/" "$FINAL_APP/"
+sync_app_bundle "$APP" "$FINAL_APP"
 "$LSREGISTER" -u "$APP" >/dev/null 2>&1 || true
 "$LSREGISTER" -u "$FINAL_APP" >/dev/null 2>&1 || true
 echo "Built $FINAL_APP"
@@ -284,7 +269,7 @@ echo "Built $FINAL_APP"
 if [ -n "${WEFT_INSTALL_DIR:-}" ]; then
   INSTALL_APP="$WEFT_INSTALL_DIR/weft.app"
   mkdir -p "$WEFT_INSTALL_DIR"
-  rsync -a --delete "$FINAL_APP/" "$INSTALL_APP/"
+  sync_app_bundle "$FINAL_APP" "$INSTALL_APP"
   "$LSREGISTER" -u "$INSTALL_APP" >/dev/null 2>&1 || true
   echo "Installed $INSTALL_APP"
 fi
