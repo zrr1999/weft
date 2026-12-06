@@ -1,5 +1,6 @@
 import AppKit
 import WeftCEF
+import WeftCore
 import Darwin
 import Observation
 
@@ -15,8 +16,8 @@ final class MCPServer {
     }
     /// Agents the user answered, remembered by identity (MCPAgents). Settings lists and forgets them.
     var agents: [MCPAgent] { settings.agents }
-    /// page_evaluate: off unless the user turns it on, since a script can read anything a page
-    /// holds, passwords Chromium filled in included (an agent's click counts as the user's gesture).
+    /// page_evaluate: off unless the user turns it on. When it is on, the script result is an
+    /// MCPAgentResult: a password or a control's current value is not stored in it.
     var allowsScripts: Bool {
         get { settings.allowsScripts }
         set { settings.allowsScripts = newValue }
@@ -569,9 +570,24 @@ final class MCPServer {
                     }
                 } else if name == "page_evaluate" {
                     let expression = arguments["expression"] as! String
+                    // Read the controls before and after the script. A script can copy a password
+                    // out and then clear the field; either reading still withholds those characters.
+                    let before: MCPSecrets
+                    do { before = try await page.controlSecrets(cdp) }
+                    catch { throw MCPCDP.Failure(message: "Field values could not be read.") }
                     // Non-input stdio EOF still drains the response, as the bridge contract promises.
-                    let value = try await cdp.call("Runtime.evaluate", ["expression": expression, "returnByValue": true, "awaitPromise": true, "timeout": 10000], timeout: 15, cleanup: true)
-                    result = try MCPCDP.content(value)
+                    let evaluated: Any
+                    var failed = false
+                    do {
+                        evaluated = try await cdp.call("Runtime.evaluate", ["expression": expression, "returnByValue": true, "awaitPromise": true, "timeout": 10000], timeout: 15, cleanup: true)
+                    } catch {
+                        evaluated = ["error": error.localizedDescription]
+                        failed = true
+                    }
+                    let after: MCPSecrets
+                    do { after = try await page.controlSecrets(cdp) }
+                    catch { throw MCPCDP.Failure(message: "Field values could not be read.") }
+                    result = MCPAgentResult.disclosing(evaluated, secrets: before.union(after), failed: failed).content()
                 } else {
                     result = try await page.run(name, arguments: arguments, cdp: cdp)
                 }
@@ -625,7 +641,9 @@ final class MCPServer {
             ["id": id.uuidString, "title": tab.browser.currentTitle, "url": tab.browser.currentURL,
              "owned": true, "loaded": tab.browser.isCreated && !tab.browser.isClosed, "closed": tab.browser.isClosed, "windowless": true]
         }
-        return tabs
+        // Listing fields only. An incognito page is not a row (mcpTab already skipped it);
+        // a body, password or value key cannot be added here without changing MCPListedTab.
+        return tabs.map { MCPListedTab(json: $0).object() }
     }
 
     private static func text(_ result: [String: Any]) -> String {

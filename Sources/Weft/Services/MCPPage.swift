@@ -1,5 +1,6 @@
 import AppKit
 import WeftCEF
+import WeftCore
 
 /// Bounded CDP calls shared by page inspection and native input. No DevTools port is opened.
 @MainActor
@@ -383,6 +384,53 @@ final class MCPPage {
         }
     }
 
+    /// Passwords and current control values, read in an isolated world so the page's own scripts
+    /// are unchanged. The strings stay in `MCPSecrets` and are not a tool result.
+    func controlSecrets(_ cdp: MCPCDP) async throws -> MCPSecrets {
+        let context = try await cdp.context()
+        let response = try await cdp.call("Runtime.evaluate", [
+            "expression": Self.controlValuesScript, "contextId": context, "returnByValue": true, "timeout": 5000,
+        ], timeout: 8)
+        guard let result = response["result"] as? [String: Any], let value = result["value"],
+              let secrets = MCPSecrets.collected(value) else {
+            throw MCPCDP.Failure(message: "Field values could not be read.")
+        }
+        return secrets
+    }
+
+    /// Inputs, textareas and contenteditables, including open shadow roots and same-site frames.
+    /// A password is listed only as a password. Empty controls are skipped.
+    private static let controlValuesScript = """
+    (() => {
+      const passwords = [], fields = [], seen = new Set();
+      const skip = {button:1, submit:1, reset:1, image:1, checkbox:1, radio:1, file:1, hidden:1};
+      function add(list, text) {
+        if (typeof text !== "string" || !text || seen.has(text)) return;
+        seen.add(text);
+        list.push(text);
+      }
+      function visit(root) {
+        if (!root || !root.querySelectorAll) return;
+        for (const el of root.querySelectorAll("input, textarea, [contenteditable]")) {
+          if (el instanceof HTMLInputElement) {
+            const type = (el.type || "text").toLowerCase();
+            if (skip[type]) continue;
+            if (type === "password") add(passwords, el.value);
+            else add(fields, el.value);
+          } else if (el instanceof HTMLTextAreaElement) add(fields, el.value);
+          else if (el.isContentEditable) {
+            add(fields, el.innerText || "");
+            add(fields, el.textContent || "");
+          }
+        }
+        for (const el of root.querySelectorAll("*")) if (el.shadowRoot) visit(el.shadowRoot);
+        for (const frame of root.querySelectorAll("iframe")) { try { visit(frame.contentDocument); } catch (e) {} }
+      }
+      visit(document);
+      return {passwords, fields};
+    })()
+    """
+
     /// Roles a page_snapshot with interactive=true keeps (with headings, to tell sections apart).
     private static let interactiveRoles: Set<String> = ["button", "link", "textbox", "searchbox", "combobox", "checkbox", "radio", "switch",
         "slider", "spinbutton", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "option", "listbox", "treeitem", "heading", "Iframe"]
@@ -452,18 +500,20 @@ final class MCPPage {
                 let role = (node["role"] as? [String: Any])?["value"] as? String ?? ""
                 if ["InlineTextBox", "generic", "none", "RootWebArea"].contains(role) && index > 0 || ["InlineTextBox", "generic", "none"].contains(role) { continue }
                 let name = (node["name"] as? [String: Any])?["value"] as? String ?? ""
-                var row: [String: Any] = ["role": role, "name": String(name.prefix(500))]
-                if depth > 0 { row["frame"] = depth }
+                var properties: [String: Any] = [:]
                 for property in node["properties"] as? [[String: Any]] ?? [] {
-                    if let key = property["name"] as? String, ["checked", "selected", "expanded", "disabled", "focused", "required", "level"].contains(key),
-                       let value = (property["value"] as? [String: Any])?["value"] { row[key] = value }
+                    if let key = property["name"] as? String,
+                       let value = (property["value"] as? [String: Any])?["value"] { properties[key] = value }
                 }
                 let backend = node["backendDOMNodeId"] as? Int
-                if !["StaticText", "LineBreak"].contains(role), let backend, let ref = references.reference(node: backend, document: document) {
-                    row["ref"] = ref
-                    refInfo[ref] = (role, String(name.prefix(500)))
+                var ref: String?
+                if !["StaticText", "LineBreak"].contains(role), let backend, let assigned = references.reference(node: backend, document: document) {
+                    ref = assigned
+                    refInfo[assigned] = (role, String(name.prefix(500)))
                 }
-                if let backend, crossSite.contains(backend) { row["crossSite"] = "Content of another site: use page_screenshot and x/y." }
+                let cross = backend.map { crossSite.contains($0) } == true ? "Content of another site: use page_screenshot and x/y." : nil
+                // MCPAgentElement has no value field, so an accessibility value cannot be a row.
+                let row = MCPAgentElement(role: role, name: String(name.prefix(500)), ref: ref, frame: depth > 0 ? depth : nil, crossSite: cross, properties: properties).object()
                 let keep = (!interactive || Self.interactiveRoles.contains(role))
                     && (needle.map { $0.isEmpty || name.lowercased().contains($0) || role.lowercased() == $0 } ?? true)
                 if keep {

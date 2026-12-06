@@ -228,7 +228,7 @@ try:
     check('agent tab has visible rendering without a window', js(client,agent,'document.visibilityState')=='visible')
     check('windowless viewport is 1280x800',js(client,agent,'[innerWidth,innerHeight]')==[1280,800])
     result=value(client.tool('page_fill',{'tabId':agent,'selector':'#name','text':'Unsichtbar 👋 Ä'}))
-    check('windowless Unicode input is trusted', result['trustedEvents']['keydown']==result['trustedEvents']['keyup'] and js(client,agent,'document.querySelector("#name").value')=='Unsichtbar 👋 Ä')
+    check('windowless Unicode input is trusted', result['trustedEvents']['keydown']==result['trustedEvents']['keyup'] and js(client,agent,'document.querySelector("#name").value === "Unsichtbar 👋 Ä"') is True)
     check('background input does not alter foreground page',js(client,normal,'document.querySelector("#name").value')=='')
     screenshot=client.tool('page_screenshot',{'tabId':agent})
     check('windowless screenshot',screenshot['result']['content'][0]['type']=='image')

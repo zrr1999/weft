@@ -1,5 +1,6 @@
 import AppKit
 import WeftCEF
+import WeftCore
 
 /// The agent's cursor over its tab (AgentCursor): told where the pointer goes and when it presses.
 /// While the user is on the tab (isWatched), the pointer glides slowly enough to follow and rests
@@ -229,9 +230,11 @@ final class MCPInput {
         """, arguments: [value])
         let state = (response["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
         guard state["ok"] as? Bool == true else { throw Failure(message: "The \(type) input refused \"\(value)\" (min, max or step?). It was put back.") }
-        var result: [String: Any] = ["status": "completed", "input": "value", "value": state["value"] ?? value]
-        if let held = state["value"] as? String, held != value { result["note"] = "The input holds \(held) (it rounds or snaps values)." }
-        return content(result)
+        let held = state["value"] as? String
+        var result: [String: Any] = ["status": "completed", "input": "value"]
+        if let held, held != value { result["note"] = "The input rounded or snapped the value." }
+        // The read-back is how we know the control accepted it. It is not a tool result.
+        return MCPAgentResult.disclosing(result, secrets: MCPSecrets(fieldValues: held.map { [$0] } ?? [])).content()
     }
 
     /// A point of the viewport in CSS pixels: anything at all, iframes and canvas included. The
