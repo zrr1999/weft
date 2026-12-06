@@ -148,6 +148,13 @@ jobs:
           scripts/scenario.sh simplified-chinese-expanded
           scripts/scenario.sh app-icon-arc-set
 
+      - name: Open a legacy CEF cookie store and a profile with Chrome hosting disabled
+        env:
+          WEFT_BUDGETS: report  # This job builds Debug. Profile assertions and clean shutdown are required.
+        run: |
+          scripts/scenario.sh cef-profile-cookies
+          scripts/scenario.sh legacy-engine-setting
+
       - name: Keep the app icon
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
