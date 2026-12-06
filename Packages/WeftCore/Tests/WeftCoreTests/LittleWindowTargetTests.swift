@@ -38,4 +38,43 @@ struct LittleWindowTargetTests {
         t.forget { $0 != random }
         #expect(t.space(lastUsed: personal) == personal)
     }
+
+    @Test func openInMatchesTheCurrentPageAndPrefersTheSelectedCopy() {
+        let url = "https://example.test/search?q=swift#results"
+        let first = SidebarItem.tab(url, parent: nil)
+        let second = SidebarItem.tab(url, parent: nil)
+        let tabs = [first, second]
+        #expect(LittleWindowTarget.existingTab(for: url, in: tabs, selected: second.id) == second.id)
+        #expect(LittleWindowTarget.existingTab(for: url, in: tabs, selected: nil) == first.id)
+        for other in ["https://example.test/search?q=rust#results", "https://example.test/search?q=swift#more",
+                      "https://example.test/search", "https://example.test/Search?q=swift#results"] {
+            #expect(LittleWindowTarget.existingTab(for: other, in: tabs, selected: first.id) == nil)
+        }
+
+        var away = first
+        var page = TabData(url: url)
+        page.url = "https://example.test/elsewhere"
+        away.data = .tab(page)
+        #expect(LittleWindowTarget.existingTab(for: url, in: [away], selected: nil) == nil)
+        #expect(LittleWindowTarget.existingTab(for: page.url, in: [away], selected: nil) == away.id)
+    }
+
+    @Test func internalPagesAndEmptyPanesKeepTheirOwnBrowser() {
+        for url in ["", "about:blank", "chrome://settings/", "data:text/html,hello"] {
+            let tab = SidebarItem.tab(url, parent: nil)
+            #expect(LittleWindowTarget.existingTab(for: url, in: [tab], selected: tab.id) == nil)
+        }
+    }
+
+    @Test func aPullRequestLinkReturnsToTheReviewButSpecificLinksKeepTheirDestination() {
+        let pr = "https://github.com/team/app/pull/9"
+        let files = SidebarItem.tab("https://github.com/Team/App/pull/9/files", parent: nil)
+        let exact = SidebarItem.tab(pr, parent: nil)
+        #expect(LittleWindowTarget.existingTab(for: pr, in: [files], selected: nil) == files.id)
+        #expect(LittleWindowTarget.existingTab(for: pr, in: [files, exact], selected: files.id) == exact.id)
+        for other in [pr + "0", pr + "/checks", pr + "#issuecomment-42", pr + "?w=1",
+                      "https://github.com/team/other/pull/9", "https://example.test/team/app/pull/9"] {
+            #expect(LittleWindowTarget.existingTab(for: other, in: [files, exact], selected: nil) == nil)
+        }
+    }
 }

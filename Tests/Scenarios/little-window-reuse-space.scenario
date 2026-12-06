@@ -1,0 +1,33 @@
+# The same address in another space is a different destination. A routed Little Window
+# returns to Work's tab and its live page even with Home in front.
+budget rss=900 stalls50=30
+pace 0.5
+profile ${FIXTURES}/TwoProfiles
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true}
+
+weft://open?space=A0000000-0000-0000-0000-000000000002&url=${PAGE}?n=shared
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?cdp=Runtime.evaluate&params={"expression":"window.marker='work'"}
+expect-log "value":"work"
+
+# No match in Home. Keep the Little Window's live page in a new Home tab.
+weft://open?little=1&space=A0000000-0000-0000-0000-000000000001&url=${PAGE}?n=shared
+wait 2
+weft://debug?cdp=Runtime.evaluate&target=little&params={"expression":"window.marker='home'"}
+expect-log "value":"home"
+weft://debug?littleToolbar=clickOpen
+weft://debug?browserWindows=home
+expect-log browser windows home: kind=normal space=Home .*open=\S*n=shared .*active=1
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'kept '+window.marker"}
+expect-log "value":"kept home"
+
+# Work already has the page. Do not use Home's copy or create a second Work tab.
+weft://open?little=1&space=A0000000-0000-0000-0000-000000000002&url=${PAGE}?n=shared
+wait 2
+weft://debug?littleToolbar=clickOpen
+weft://debug?browserWindows=work
+expect-log browser windows work: kind=normal space=Work .*open=\S*n=shared .*active=1
+weft://debug?back=work
+expect-log back work: selected=\S+n=shared back=0 today=1$
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'kept '+window.marker"}
+expect-log "value":"kept work"
