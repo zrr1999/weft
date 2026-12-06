@@ -1,0 +1,52 @@
+# External links follow the route, including its profile and window. Home and Work
+# have different sign-ins. Study, created in Home, uses Home's profile.
+budget rss=900 stalls50=30
+pace 0.5
+profile ${FIXTURES}/TwoProfiles
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"defaultLinkDestination":{"littleWindow":{}},"linkRoutes":[{"id":"E0000000-0000-0000-0000-000000000001","match":"contains","text":"n=routed","destination":{"littleWindow":{"space":"A0000000-0000-0000-0000-000000000002"}}},{"id":"E0000000-0000-0000-0000-000000000002","match":"contains","text":"n=direct","destination":{"space":{"_0":"A0000000-0000-0000-0000-000000000002"}}}]}
+
+weft://open?space=A0000000-0000-0000-0000-000000000002&url=${PAGE}?n=routed
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?cdp=Runtime.evaluate&params={"expression":"window.marker='work'"}
+expect-log "value":"work"
+weft://open?url=${PAGE}?n=direct
+weft://open?url=${PAGE}?n=private
+weft://action/newWindow
+wait 1
+weft://open?space=A0000000-0000-0000-0000-000000000001&url=${PAGE}?n=routed
+wait 1
+
+# The route to Work wins even when the exact URL is in front in Home.
+weft://debug?externalURL=${PAGE}?n=routed
+weft://debug?littleShown=routed
+expect-log little shown routed: windows=0
+weft://debug?browserWindows=routed
+expect-log browser windows routed: kind=normal space=Work .*open=\S*n=routed .*active=1
+expect-log browser windows routed: kind=normal space=Home .*open=\S*n=routed .*active=0
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'kept '+window.marker"}
+expect-log "value":"kept work"
+
+# A route straight to the space also reuses the tab, without adding to Today.
+weft://debug?externalURL=${PAGE}?n=direct
+weft://debug?back=direct
+expect-log back direct: selected=\S+n=direct back=0 today=3$
+
+# With no named destination, a tab in another space on the same profile is reachable.
+weft://open?space=A0000000-0000-0000-0000-000000000001&url=${PAGE}?n=home
+weft://action/newSpace
+weft://debug?spaceCreation=type:Study
+weft://debug?spaceCreation=create
+wait 3
+expect-log space creation made "Study" on Default
+weft://open?url=${PAGE}?n=study
+weft://debug?externalURL=${PAGE}?n=home
+weft://debug?littleShown=shared
+expect-log little shown shared: windows=0
+weft://debug?browserWindows=shared
+expect-log browser windows shared: kind=normal space=Home .*open=\S*n=home .*active=1
+
+# The only matching tab is on Work's profile. Open the usual Home Little Window.
+weft://debug?externalURL=${PAGE}?n=private
+wait 2
+weft://debug?littleShown=separate
+expect-log little shown separate: windows=1 space=Home profile=Default

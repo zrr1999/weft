@@ -16,8 +16,8 @@ public enum LinkMatchStyle: String, Codable, CaseIterable, Identifiable {
 /// with ProfileDestination `mostRecent | space(id) | profile(…)`. Its editor only offers
 /// space(mostRecent), space(id) and littleArc(mostRecent); a hand-written littleArc(space)
 /// only picked the page's profile and still said "Open in <most recent space>".
-/// A space destination opens a new foreground tab in that space's Today list (also when
-/// the URL is already open) and switches the window to the space.
+/// Arc opens a new foreground tab even when the URL is already open. Weft first looks
+/// for an existing tab, then uses the destination for a new page.
 /// A Little Window may name a space (#258, past Arc): the page loads in that space's
 /// profile and "Open in" / ⌘O sends it there; nil is the space in use, as in Arc.
 public enum LinkDestination: Codable, Hashable {

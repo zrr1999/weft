@@ -64,3 +64,20 @@ public struct SiteProfiles: Codable, Equatable, Sendable {
         try c.encode(bySite)
     }
 }
+
+extension LinkDestination {
+    /// Where a link from another app can return to a tab. A named destination stays in
+    /// that space. A plain Little Window can follow the page to another space, but only
+    /// with the sign-ins it would have used for a new page. `spaces` is the normal sidebar.
+    public func tabSearchOrder(for url: String, lastUsed: UUID, in spaces: [Space], siteProfiles: SiteProfiles) -> [UUID] {
+        switch self {
+        case .mostRecentSpace: return [lastUsed]
+        case .space(let id): return [spaces.contains { $0.id == id } ? id : lastUsed]
+        case .littleWindow(let requested):
+            if let requested, spaces.contains(where: { $0.id == requested }) { return [requested] }
+            let first = siteProfiles.space(for: url, lastUsed: lastUsed, in: spaces) ?? lastUsed
+            guard let target = spaces.first(where: { $0.id == first }) else { return [] }
+            return [first] + spaces.compactMap { $0.id != first && $0.profileID == target.profileID ? $0.id : nil }
+        }
+    }
+}

@@ -1,0 +1,29 @@
+# A link from another app returns to the live page, without opening a Little Window first.
+budget rss=900 stalls50=30
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"defaultLinkDestination":{"littleWindow":{}}}
+
+weft://open?url=${PAGE}?n=review
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://action/pinTab
+weft://debug?cdp=Runtime.evaluate&params={"expression":"document.querySelector('input').value='unfinished review'"}
+expect-log "value":"unfinished review"
+weft://open?url=${PAGE}?n=other
+weft://debug?back=away
+expect-log back away: selected=\S+n=other back=0 today=1$
+
+weft://debug?externalURL=${PAGE}?n=review
+weft://debug?littleShown=direct
+weft://debug?back=direct
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'original: '+document.querySelector('input').value"}
+expect-log little shown direct: windows=0
+expect-log back direct: selected=\S+n=review back=0 today=1$
+expect-log "value":"original: unfinished review"
+
+# A different query is a different page. The usual Little Window still opens.
+weft://debug?externalURL=${PAGE}?n=another
+wait 2
+weft://debug?littleShown=miss
+expect-log little shown miss: windows=1
+weft://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'new: '+location.search"}
+expect-log "value":"new: \?n=another"
