@@ -169,6 +169,18 @@ struct ImportPlan {
     }
 }
 
+extension ImportPlan: CustomStringConvertible {
+    /// The parsed plan. `arcSidebar` is the file's own bytes, so two reads of one sidebar that
+    /// differ only by a duplicate id (the later entry wins) still describe the same plan.
+    var description: String {
+        let fields = Mirror(reflecting: self).children.compactMap { child -> String? in
+            guard let label = child.label, label != "arcSidebar" else { return nil }
+            return "\(label): \(child.value)"
+        }
+        return "ImportPlan(\(fields.joined(separator: ", ")))"
+    }
+}
+
 extension ImportedSpace {
     var itemCount: Int {
         func count(_ items: [ImportedItem]) -> Int { items.reduce(0) { $0 + ($1.isFolder ? count($1.children) : 1) } }
