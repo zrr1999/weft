@@ -822,10 +822,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             store.activeWindowID = before.window
         }
         // Links from other apps never land in an incognito window (Chrome does the same).
-        useNormalWindow()
+        let last = useNormalWindow()
         // Arc's Air Traffic Control: the first matching route, else the default
         // ("Links from other apps open in Little Arc").
-        switch store.settings.destination(forExternalURL: url) {
+        let destination = store.settings.destination(forExternalURL: url)
+        let spaces = destination.tabSearchOrder(for: url, lastUsed: last.focusedSpaceID, in: store.orderedSpaces,
+                                                siteProfiles: store.prefs.siteProfiles)
+        for space in spaces {
+            let window = normalWindowID(forSpace: space, last: last)
+            let selected = store.selectedTabID(in: space, window: window)
+            guard let tab = LittleWindowTarget.existingTab(for: url, in: store.visibleTabs(in: space), selected: selected) else { continue }
+            store.activeWindowID = window
+            store.selectTab(tab, in: space, window: window)
+            main.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        switch destination {
         case .littleWindow(let space):
             // #258: the route's space names the page's profile and where ⌘O sends it.
             openLittleWindow(url: url, space: openableSpace(space), fromOtherApp: true)
@@ -1023,13 +1036,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @discardableResult
     func useNormalWindow(forSpace spaceID: UUID) -> MainWindowController {
         let last = useNormalWindow()
-        guard !last.isStandalone else { return last }
+        store.activeWindowID = normalWindowID(forSpace: spaceID, last: last)
+        return main
+    }
+
+    /// Looking for an existing page must leave the active window alone on a miss.
+    private func normalWindowID(forSpace spaceID: UUID, last: MainWindowController) -> UUID {
+        guard !last.isStandalone, last.focusedSpaceID != spaceID, mainWindows.count > 1 else { return last.windowID }
         var seen = Set<UUID>()
         let normal = NSApp.orderedWindows.compactMap { w in mainWindows.first { $0.window === w } }
             .filter { !$0.isStandalone && seen.insert($0.windowID).inserted }
             .map { (id: $0.windowID, space: store.focusedSpaceID(window: $0.windowID)) }
-        store.activeWindowID = SpaceWindow.window(for: spaceID, windows: normal, lastUsed: last.windowID)
-        return main
+        return SpaceWindow.window(for: spaceID, windows: normal, lastUsed: last.windowID)
     }
 
     /// Arc's New Window (⌘N): another window on the space in use, cascaded from the

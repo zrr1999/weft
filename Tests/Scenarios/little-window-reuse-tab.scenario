@@ -1,7 +1,7 @@
 # "Open in" returns to the page already in this space, without replacing its live browser.
 budget rss=900 stalls50=30
 pace 0.5
-seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 
 weft://open?url=${PAGE}?n=review
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
@@ -12,8 +12,8 @@ weft://open?url=${PAGE}?n=other
 weft://debug?back=away
 expect-log back away: selected=\S+n=other back=0 today=1$
 
-# Click the toolbar button from a second copy of the pinned page.
-weft://debug?externalURL=${PAGE}?n=review
+# Explicitly request a Little Window. An external link would now return to the pin directly.
+weft://open?little=1&url=${PAGE}?n=review
 wait 2
 weft://debug?littleToolbar=clickOpen
 expect-log littleToolbar clickOpen: clicked
@@ -25,7 +25,7 @@ weft://debug?cdp=Runtime.evaluate&params={"expression":"'original: '+document.qu
 expect-log "value":"original: unfinished review"
 
 # The Little Window gets a chance to warn about unsaved work. Cancel keeps both pages.
-weft://debug?externalURL=${PAGE}?n=other
+weft://open?little=1&url=${PAGE}?n=other
 wait 2
 weft://debug?target=little&cdp=Runtime.evaluate&params={"expression":"addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = '' }); window.draft='in progress'"}
 expect-log "value":"in progress"

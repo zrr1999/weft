@@ -13,6 +13,26 @@ struct SiteProfilesTests {
               createdAt: Date(timeIntervalSince1970: 0), profileID: profile)
     }
 
+    @Test func externalLinksLookInTheDestinationProfileStartingWithTheSpaceInUse() {
+        let home = space(1, profile: nil), study = space(2, profile: nil)
+        let office = space(3, profile: work), team = space(4, profile: work)
+        let spaces = [study, office, home, team]
+        let url = "https://github.com/team/app/pull/9"
+        var sites = SiteProfiles()
+        func search(_ destination: LinkDestination) -> [UUID] {
+            destination.tabSearchOrder(for: url, lastUsed: home.id, in: spaces, siteProfiles: sites)
+        }
+
+        #expect(search(.littleWindowInUse) == [home.id, study.id])
+        sites.remember(work, for: url)
+        #expect(search(.littleWindowInUse) == [office.id, team.id])
+        #expect(search(.littleWindow(space: study.id)) == [study.id])
+        #expect(search(.littleWindow(space: UUID())) == [office.id, team.id])
+        #expect(search(.space(team.id)) == [team.id])
+        #expect(search(.space(UUID())) == [home.id])
+        #expect(search(.mostRecentSpace) == [home.id])
+    }
+
     /// Nothing picked for a site yet: no profile of its own, and the Little Window follows the window used last.
     @Test func aSiteNobodyPickedAProfileForHasNone() {
         #expect(SiteProfiles().profile(for: "https://gitlab.example.com/a") == nil)
