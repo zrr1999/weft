@@ -193,10 +193,14 @@ extension LiveFolderData {
 
     public func effectiveRefreshInterval(default defaultInterval: TimeInterval) -> TimeInterval {
         if let refreshInterval, refreshInterval.isFinite, refreshInterval > 0 { return refreshInterval }
-        return plugin?.id == "weft.github" ? PullRequestRowStatus.refreshInterval : defaultInterval
+        return plugin?.id == "weft.github" ? PullRequestDemand.list.interval : defaultInterval
     }
 
     public func isRefreshDue(now: Date, defaultInterval: TimeInterval, retryInterval: TimeInterval) -> Bool {
+        if plugin?.id == "weft.github", refreshInterval == nil {
+            if let lastFetch, lastFetch > now { return false }
+            return PullRequestDemand.list.plan(lastAttempt: lastFetch, now: now, inFlight: false) == .fetch
+        }
         let last = lastFetch ?? .distantPast
         let interval = effectiveRefreshInterval(default: defaultInterval)
         let failing = lastError != nil || lastError == .notSignedIn || plugin?.snapshot?.warning != nil

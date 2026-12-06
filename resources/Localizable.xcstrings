@@ -11174,6 +11174,17 @@
         }
       }
     },
+    "Last known" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次状态"
+          }
+        }
+      }
+    },
     "Last tool: %@" : {
       "extractionState" : "manual",
       "localizations" : {

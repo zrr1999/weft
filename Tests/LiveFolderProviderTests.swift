@@ -111,8 +111,18 @@ enum LiveFolderProviderTests {
             }
             return LiveFolderPluginResponse(status: 200, url: request.url, body: body)
         }
-        let status = try JSONDecoder().decode(PullRequestRowStatus.self, from: statusData)
+        guard case .status(let status) = PullRequestUpdate(resource: .status, data: statusData) else {
+            fatalError("Expected the PR's status")
+        }
         check(status == .init(conflicts: true, checks: .init(failed: 1, pending: 4)), "merge conflicts and required jobs awaiting a run coexist")
+        let changedHead = try invoke(github, "rowStatus", input: ["url": url, "revision": draft.revision!],
+                                     origins: origins, executable: executable) { request in
+            check(request.url.contains("/merge_box?"), "a different head stops before the checks request")
+            return LiveFolderPluginResponse(status: 200, url: request.url, body: #"{"pullRequest":{"headRefOid":"other"}}"#)
+        }
+        guard case .headChanged = PullRequestUpdate(resource: .status, data: changedHead) else {
+            fatalError("A different SHA must invalidate the cached PR")
+        }
         func read(_ body: String, status: Int = 200, finalURL: String? = nil) throws -> [String: Any] {
             var count = 0
             let result = try invoke(github, "checks", input: ["url": url, "revision": "a", "settings": [:], "state": ["keep": "me"]],

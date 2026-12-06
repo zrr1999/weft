@@ -29,94 +29,49 @@ final class LiveFolderManager {
     @ObservationIgnored private var signInChecks: [UUID: DispatchWorkItem] = [:]
 
     static let checksChanged = Notification.Name("LiveFolderChecksChanged")
-    @ObservationIgnored private var checksCaches: [String: PullRequestChecksCache] = [:]
-
-    func pullRequestItem(for tab: UUID) -> LiveFolderPluginItem? {
-        guard let store, let url = store.item(tab)?.tab?.liveItemURL,
-              PullRequestPreview.identity(for: url) != nil,
-              let folder = store.liveFolder(containing: tab) else { return nil }
-        return folder.liveFolder?.plugin?.snapshot?.items.first { $0.url == url }
-    }
-
     static let checkVisibleRowStatuses = Notification.Name("LiveFolderCheckVisibleRowStatuses")
-    @ObservationIgnored private var rowStatusRequests: Set<UUID> = []
+    @ObservationIgnored private var pullRequests = PullRequestRequests()
 
-    /// The list asks only for rows on screen. Finishing a request gives the next visible row a slot.
-    func requestRowStatus(for tab: UUID) {
-        guard rowStatusRequests.count < 3, !rowStatusRequests.contains(tab),
-              let store, let folder = store.liveFolder(containing: tab), !refreshing.contains(folder.id), let live = folder.liveFolder,
-              let configuration = live.plugin, configuration.id == "weft.github", live.lastError == nil,
-              configuration.sessionOrigins.contains("https://github.com"),
-              let item = pullRequestItem(for: tab), store.needsPullRequestStatus(for: tab, item: item),
+    /// The visible row and its card join the same request. Only the card needs failing job names.
+    func requestRowStatus(for tab: UUID, hover: Bool = false) {
+        guard NSApp.isActive, pullRequests.hasCapacity, let store, let folder = store.liveFolder(containing: tab),
+              !refreshing.contains(folder.id), let live = folder.liveFolder, live.lastError == nil,
+              let configuration = live.plugin, configuration.sessionOrigins.contains("https://github.com"),
+              let item = store.pullRequestItem(for: tab),
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
               let entry = LiveFolderPluginStore.shared.entries[configuration.id],
               let context = store.liveRequestContext(folder.id) else { return }
+        let key = PullRequestKey(item, profile: context.profile, folder: folder.id)
+        guard let ticket = pullRequests.begin(key, status: item.rowStatus, demand: store.pullRequestDemand(for: tab, item: item),
+                                              now: store.clock.now, hover: hover) else { return }
+        let profile = store.profilePath(item: tab)
         let lastFetch = live.lastFetch
-        let profile = store.profilePath(item: tab)
-        rowStatusRequests.insert(tab)
         Task {
-            defer {
-                rowStatusRequests.remove(tab)
-                NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
+            struct Input: Encodable {
+                let url: String
+                let revision: String?
+                let settings: [String: String]
+                let state: [String: String]
             }
-            let status: PullRequestRowStatus
-            do {
-                struct Input: Encodable { let url: String; let revision: String? }
-                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "rowStatus",
-                    input: JSONEncoder().encode(Input(url: item.url, revision: item.revision)),
-                    origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) },
-                    profile: profile,
-                    isCurrent: { store.liveRequestContext(folder.id) == context && LiveFolderPluginStore.shared.isEnabled(configuration.id) })
-                status = try JSONDecoder().decode(PullRequestRowStatus.self, from: data)
-            } catch {
-                status = PullRequestRowStatus()
-            }
-            guard LiveFolderPluginStore.shared.isEnabled(configuration.id) else { return }
-            store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: lastFetch, context: context)
+            let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
+            let method = ticket.resource == .status ? "rowStatus" : "checks"
+            let data = try? await LiveFolderPluginStore.shared.invoke(entry.package, method: method,
+                input: JSONEncoder().encode(input),
+                origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) }, profile: profile,
+                isCurrent: { store.liveRequestContext(folder.id) == context && LiveFolderPluginStore.shared.isEnabled(configuration.id) })
+            guard pullRequests.finish(ticket) else { return }
+            defer { notifyPullRequests() }
+            let reply = PullRequestUpdate(resource: ticket.resource, data: data)
+            guard LiveFolderPluginStore.shared.isEnabled(configuration.id),
+                  store.applyPullRequestUpdate(reply, for: item, to: folder.id, lastFetch: lastFetch, context: context) else { return }
+            if case .headChanged = reply, !refreshing.contains(folder.id) { refresh(folder.id, force: true) }
         }
     }
 
-    func checks(for item: LiveFolderPluginItem, tab: UUID) -> PullRequestChecks? {
-        let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.checks(for: .init(item))
-    }
-
-    func reservesChecksSlot(for item: LiveFolderPluginItem, tab: UUID) -> Bool {
-        let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.reservesSlot(for: .init(item)) ?? true
-    }
-
-    /// Best effort, entirely separate from refresh: no folder state or error is written.
-    func fetchChecks(for item: LiveFolderPluginItem, tab: UUID) {
-        guard let store, let folder = store.liveFolder(containing: tab), let configuration = folder.liveFolder?.plugin,
-              let context = store.liveRequestContext(folder.id),
-              LiveFolderPluginStore.shared.isEnabled(configuration.id),
-              let entry = LiveFolderPluginStore.shared.entries[configuration.id] else { return }
-        let profile = store.profilePath(item: tab)
-        let scope = profile ?? ""
-        let key = PullRequestChecksCache.Key(item)
-        if checksCaches[scope] == nil { checksCaches[scope] = PullRequestChecksCache() }
-        guard checksCaches[scope]!.begin(key) else { return }
-        Task {
-            var checks: PullRequestChecks?
-            do {
-                struct Input: Encodable {
-                    var url: String
-                    var revision: String?
-                    var settings: [String: String]
-                    var state: [String: String]
-                }
-                struct Output: Decodable { var checks: PullRequestChecks? }
-                let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
-                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "checks", input: JSONEncoder().encode(input),
-                    origins: configuration.sessionOrigins.map { try LiveFolderSessionOrigin($0) }, profile: profile,
-                    isCurrent: { store.liveRequestContext(folder.id) == context })
-                checks = try JSONDecoder().decode(Output.self, from: data).checks
-            } catch { checks = nil }
-            checksCaches[scope]?.finish(key, checks: checks)
-            WeftLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
-            NotificationCenter.default.post(name: Self.checksChanged, object: nil)
-        }
+    /// The card may now have details to fetch, and a waiting row can use the released slot.
+    private func notifyPullRequests() {
+        NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+        NotificationCenter.default.post(name: Self.checkVisibleRowStatuses, object: nil)
     }
 
     /// Fallback for plugins that omit defaultRefreshInterval.
@@ -261,6 +216,7 @@ final class LiveFolderManager {
             defer {
                 refreshing.remove(id)
                 if pendingRefresh.remove(id) != nil { refresh(id, force: true) }
+                else if configuration.id == "weft.github" { notifyPullRequests() }
             }
             do {
                 var metadata = configuration

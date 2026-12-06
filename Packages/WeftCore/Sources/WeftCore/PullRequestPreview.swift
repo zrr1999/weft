@@ -1,46 +1,21 @@
 import Foundation
 
-/// An empty or failed answer is finished too; only a new item version starts another request.
-public struct PullRequestChecksCache {
-    public struct Key: Hashable {
-        public var url: String
-        public var revision: String?
-        public var updatedAt: Date?
-        public init(_ item: LiveFolderPluginItem) {
-            url = item.url; revision = item.revision; updatedAt = item.revision == nil ? item.updatedAt : nil
-        }
-    }
-    private enum Entry { case fetching, finished(PullRequestChecks?) }
-    private var entries: [Key: Entry] = [:]
-    public init() {}
-    public mutating func begin(_ key: Key) -> Bool {
-        guard entries[key] == nil else { return false }
-        entries[key] = .fetching
-        return true
-    }
-    public mutating func finish(_ key: Key, checks: PullRequestChecks?) { entries[key] = .finished(checks) }
-    public func reservesSlot(for key: Key) -> Bool {
-        if case .finished(let checks) = entries[key] {
-            guard let checks else { return false }
-            return checks.passed + checks.failed + checks.pending + checks.skipped > 0
-        }
-        return true
-    }
-    public func checks(for key: Key) -> PullRequestChecks? {
-        if case .finished(let checks) = entries[key] { return checks }
-        return nil
-    }
-}
-
 extension LiveFolderPluginSnapshot {
-    /// Match the PR and its head commit, using the update time when GitHub omits the SHA.
-    public mutating func reusePullRequestStatuses(from previous: Self) {
-        var cached: [PullRequestChecksCache.Key: PullRequestRowStatus] = [:]
-        for item in previous.items where item.rowStatus != nil {
-            cached[.init(item)] = item.rowStatus
+    /// All snapshots must come from the same GitHub profile. Without a version a result
+    /// belongs only to its original list, even when the PR URL survives a refresh.
+    public mutating func reusePullRequestStatuses(from snapshots: [Self], profile: String) {
+        var cached: [PullRequestKey: PullRequestRowStatus] = [:]
+        for snapshot in snapshots {
+            for item in snapshot.items {
+                guard let status = item.rowStatus else { continue }
+                let key = PullRequestKey(item, profile: profile)
+                guard key.isVersioned else { continue }
+                if let saved = cached[key], (saved.lastAttempt ?? .distantPast) >= (status.lastAttempt ?? .distantPast) { continue }
+                cached[key] = status
+            }
         }
         for index in items.indices {
-            items[index].rowStatus = cached[.init(items[index])]
+            items[index].rowStatus = cached[PullRequestKey(items[index], profile: profile)]
         }
     }
 }
@@ -52,7 +27,7 @@ public enum PullRequestPreview {
         public var textColor: RGB? { color.map { PullRequestPreview.labelTextColor($0) } }
     }
     public struct Checks: Equatable {
-        public enum State { case passed, failed, pending }
+        public enum State { case passed, failed, pending, skipped }
         public var state: State
         public var passed: Int
         public var total: Int
@@ -64,6 +39,9 @@ public enum PullRequestPreview {
         public var author: String?
         public var draft: Bool
         public var age: String?
+        public var conflicts: Bool
+        public var hasStaleValues: Bool
+        public var reservesChecksSlot: Bool
         public var checks: Checks?
         public var failing: [String]
         public var extraFailing: Int
@@ -71,40 +49,34 @@ public enum PullRequestPreview {
         public var tasks: LiveFolderPluginItem.Details.Tasks?
         public var labels: [Label]
         public var extraLabels: Int
-        public func showsStatusRow(reservingChecks: Bool) -> Bool {
-            reservingChecks || draft || checks != nil || commentCount != nil || tasks != nil
+        public var showsStatusRow: Bool {
+            reservesChecksSlot || conflicts || draft || commentCount != nil || tasks != nil
         }
     }
 
-    public static func identity(for url: String) -> String? {
-        guard let u = URLComponents(string: url), u.scheme == "https", u.host?.lowercased() == "github.com",
-              u.user == nil, u.password == nil, u.port == nil else { return nil }
-        let parts = u.path.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count >= 5, !parts[1].isEmpty, !parts[2].isEmpty, parts[3] == "pull",
-              !parts[4].isEmpty, parts[4].allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-        return "\(parts[1])/\(parts[2]) #\(parts[4])"
-    }
-
-    public static func card(item: LiveFolderPluginItem, checks: PullRequestChecks?, now: Date) -> Card {
-        let identity = identity(for: item.url)?.components(separatedBy: " #") ?? []
+    public static func card(item: LiveFolderPluginItem, now: Date) -> Card {
+        let status = item.rowStatus
+        let identity = PullRequestKey.identity(for: item.url)?.components(separatedBy: " #") ?? []
         let labels = item.details?.labels ?? []
         var card = Card(repo: identity.first ?? "", number: identity.last ?? "", title: item.title,
                         author: item.subtitle.flatMap { $0.isEmpty ? nil : $0 }, draft: item.details?.draft == true,
                         age: item.updatedAt.map { age(seconds: max(0, now.timeIntervalSince($0))) },
-                        failing: [], extraFailing: 0,
+                        conflicts: status?.conflicts == true, hasStaleValues: status?.hasStaleValues == true,
+                        reservesChecksSlot: status == nil, failing: [], extraFailing: 0,
                         commentCount: item.details?.commentCount.flatMap { $0 > 0 ? $0 : nil }, tasks: item.details?.tasks,
                         labels: labels.prefix(3).map { Label(name: $0.name, color: rgb($0.color)) },
                         extraLabels: max(0, labels.count - 3))
-        if let checks {
+        if let checks = status?.checks {
             let done = checks.passed + checks.skipped
             let total = done + checks.failed + checks.pending
             if total > 0 {
-                card.checks = Checks(state: checks.failed > 0 ? .failed : checks.pending > 0 ? .pending : .passed,
+                card.reservesChecksSlot = true
+                card.checks = Checks(state: checks.failed > 0 ? .failed : checks.pending > 0 ? .pending : checks.passed > 0 ? .passed : .skipped,
                                      passed: done, total: total)
             }
             if checks.failed > 0 {
-                card.failing = Array(checks.failing.prefix(3))
-                card.extraFailing = max(0, checks.failed - card.failing.count)
+                card.failing = Array((status?.failureNames ?? checks.failing).prefix(min(3, checks.failed)))
+                card.extraFailing = card.failing.isEmpty ? 0 : max(0, checks.failed - card.failing.count)
             }
         }
         return card

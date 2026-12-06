@@ -29,33 +29,62 @@ public struct PullRequestChecks: Codable, Equatable {
     }
 }
 
-/// The two independent parts of a GitHub PR's sidebar subtitle.
+/// Both fields are read in one pass, but either can fail without invalidating the other.
 public struct PullRequestRowStatus: Codable, Equatable {
-    public var conflicts: Bool?
-    public var checks: PullRequestChecks?
-    /// Stamped by the browser when the row request finishes, independently of the folder list.
-    public var fetchedAt: Date?
+    public private(set) var conflicts: Bool?
+    public private(set) var checks: PullRequestChecks?
+    public private(set) var conflictsAt: Date?
+    public private(set) var checksAt: Date?
+    public private(set) var failedAt: Date?
+    /// Hover detail lasts only until the next rollup. An empty array records an unsuccessful lookup.
+    public private(set) var failureNames: [String]?
 
     public init(conflicts: Bool? = nil, checks: PullRequestChecks? = nil) {
         self.conflicts = conflicts
         self.checks = checks
     }
 
-    private enum CodingKeys: String, CodingKey { case conflicts, checks, fetchedAt }
+    private enum CodingKeys: String, CodingKey { case conflicts, checks, conflictsAt, checksAt, failedAt }
+    private enum Legacy: String, CodingKey { case fetchedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         conflicts = try? c.decode(Bool.self, forKey: .conflicts)
         checks = try? c.decode(PullRequestChecks.self, forKey: .checks)
-        fetchedAt = try? c.decode(Date.self, forKey: .fetchedAt)
+        let legacy = try? decoder.container(keyedBy: Legacy.self).decode(Date.self, forKey: .fetchedAt)
+        if conflicts != nil { conflictsAt = (try? c.decode(Date.self, forKey: .conflictsAt)) ?? legacy }
+        if checks != nil { checksAt = (try? c.decode(Date.self, forKey: .checksAt)) ?? legacy }
+        failedAt = try? c.decode(Date.self, forKey: .failedAt)
     }
 
-    /// The GitHub list and the PR selected in the active window share this interval.
-    static let refreshInterval: TimeInterval = 5 * 60
+    public var lastAttempt: Date? { failedAt ?? checksAt ?? conflictsAt }
 
-    public func isRefreshDue(now: Date, active: Bool) -> Bool {
-        guard let fetchedAt, fetchedAt <= now else { return true }
-        return now.timeIntervalSince(fetchedAt) >= (active ? Self.refreshInterval : 60 * 60)
+    public var hasStaleValues: Bool {
+        guard let failedAt else { return false }
+        return (conflicts == true && conflictsAt != failedAt) || (checks != nil && checksAt != failedAt)
+    }
+
+    public mutating func update(_ reply: Self, at now: Date) {
+        if let conflicts = reply.conflicts {
+            self.conflicts = conflicts
+            conflictsAt = now
+        }
+        if let checks = reply.checks {
+            self.checks = checks
+            checksAt = now
+            failureNames = nil
+        }
+        failedAt = reply.conflicts == nil || reply.checks == nil ? now : nil
+    }
+
+    var needsFailureNames: Bool {
+        guard let checks, checks.failed > 0, checks.failing.isEmpty, failureNames == nil else { return false }
+        return checksAt == lastAttempt
+    }
+
+    public mutating func addFailureNames(_ details: PullRequestChecks?) {
+        guard needsFailureNames else { return }
+        failureNames = details?.failed == checks?.failed ? details?.failing : []
     }
 
     public enum Indicator { case blocked, pending, passed, skipped }
@@ -91,6 +120,7 @@ public struct PullRequestRowStatus: Codable, Equatable {
                 }
             }
         }
+        if !parts.isEmpty && hasStaleValues { parts.append(String(localized: "Last known")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

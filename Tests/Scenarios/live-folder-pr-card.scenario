@@ -1,5 +1,5 @@
-# Snapshot card on a live PR (even its /files tab), with no network grant so the hover
-# checks request fails soft through the real sandbox. The 250 pt sidebar shows the
+# Snapshot card on a live PR (even its /files tab). Without a network grant the
+# card still reads the same persisted rollup as the row. The 250 pt sidebar shows the
 # stored conflict and CI counts before hovering, even with preview cards turned off.
 # A future lastFetch keeps a window activation from replacing the offline fixture during the snapshot.
 budget rss=700 stalls50=10
@@ -16,9 +16,9 @@ weft://debug?pullRequestPreviews=1
 weft://debug?hover=TabRowView,0
 wait 2
 expect-log preview card shown: [0-9]+x[0-9]+ pinned$
-expect-log pull request checks: empty
 weft://debug?previewShown=offline
 expect-log preview card offline: shown
+expect-log PR preview offline: conflicts=true CI=11/16 failed
 reject-log fault:
 weft://debug?previewDismiss=1
 weft://debug?previewShown=dismissed

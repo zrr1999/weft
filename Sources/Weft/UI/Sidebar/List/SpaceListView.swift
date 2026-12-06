@@ -451,12 +451,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let developerMode = store.settings.isDeveloperMode(url: tab.url)
                 // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
                 let tidyRename = tidyEffects[item.id]
-                let status = tab.liveItemURL.flatMap { url -> PullRequestRowStatus? in
-                    guard tidyRename == nil, tab.liveGoneAt == nil, LiveItemPage.shows(tab.url, item: url),
-                          let live = store.liveFolder(containing: id)?.liveFolder, live.lastError == nil,
-                          live.plugin?.id == "weft.github" else { return nil }
-                    return live.plugin?.snapshot?.items.first { $0.url == url }?.rowStatus
-                }
+                let status = tidyRename == nil && tab.liveItemURL != nil ? store.pullRequestItem(for: id)?.rowStatus : nil
                 let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode, pullRequestStatus: status)
                 // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
                 let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
@@ -1331,7 +1326,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
         guard let tab = row as? TabRowView, tab !== previewRow, let m = tab.model, m.pinned, !m.selected, !m.editing,
               ui.draggingID == nil, NSEvent.pressedMouseButtons == 0, let tabURL = store.item(m.id)?.tab?.url else { return }
-        let item = LiveFolderManager.shared.pullRequestItem(for: m.id)
+        let item = store.pullRequestItem(for: m.id)
         let url = item?.url ?? tabURL
         guard let kind = SidebarTabPreview.kind(for: url, settings: store.settings),
               kind != .pullRequest || item != nil else { return }

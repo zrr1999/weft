@@ -28,9 +28,7 @@ final class FavoritePreviewCard {
         var recentPages: () -> [RecentPagesPreview.Page] = { [] }
         var favicon: (String) -> NSImage? = { _ in nil }
         var pullRequest: () -> LiveFolderPluginItem? = { nil }
-        var checks: (LiveFolderPluginItem) -> PullRequestChecks? = { _ in nil }
-        var reservesChecksSlot: (LiveFolderPluginItem) -> Bool = { _ in true }
-        var fetchChecks: (LiveFolderPluginItem) -> Void = { _ in }
+        var refreshPullRequest: () -> Void = {}
 
         /// A pinned tab's row: the card goes right of this view (the sidebar's list), level with
         /// the row's top, instead of under a favorite's tile.
@@ -70,7 +68,7 @@ final class FavoritePreviewCard {
             LiveCalendarClient.shared.refresh(favorite: Self.googleCalendar(target), profilePath: target.profilePath, ifOlderThan: 60)
         case .outlookMail, .outlookCalendar: OutlookClient.shared.refresh(favorite: target.favorite, profilePath: target.profilePath, ifOlderThan: 60)
         case .pullRequest:
-            if let item = target.pullRequest() { target.fetchChecks(item) }
+            target.refreshPullRequest()
         case .recentPages, nil: break
         }
         let work = DispatchWorkItem { [weak self, weak tile] in
@@ -144,6 +142,7 @@ final class FavoritePreviewCard {
         case .calendar, .notionCalendar, .outlookMail, .outlookCalendar: break
         case .pullRequest:
             guard target.pullRequest() != nil else { dismiss(animated: false); return }
+            target.refreshPullRequest()
         default: return
         }
         if panel != nil { refreshPanel() } else { showIfReady() }
@@ -193,8 +192,7 @@ final class FavoritePreviewCard {
             return AnyView(CalendarPreviewView(state: state, now: Date(), service: service, actions: calendarActions(target)))
         case .pullRequest:
             guard let item = target.pullRequest() else { return nil }
-            return AnyView(PullRequestPreviewView(card: PullRequestPreview.card(item: item, checks: target.checks(item), now: Date()),
-                                                  reservesChecksSlot: target.reservesChecksSlot(item),
+            return AnyView(PullRequestPreviewView(card: PullRequestPreview.card(item: item, now: Date()),
                                                   open: { [weak self] in self?.open(item.url) }))
         case .outlookMail:
             guard let state = OutlookClient.shared.state(for: target.favorite, profilePath: target.profilePath) else { return nil }
@@ -287,6 +285,11 @@ final class FavoritePreviewCard {
     // MARK: Testing
 
     var isShown: Bool { panel != nil }
+
+    var debugPullRequest: PullRequestPreview.Card? {
+        guard isShown, let item = target?.pullRequest() else { return nil }
+        return PullRequestPreview.card(item: item, now: Date())
+    }
 
     /// weft://debug?gmailPreview=<unread>: the card for a sample inbox where Arc's 264 pt sidebar
     /// has its fourth favorite tile.
@@ -386,10 +389,8 @@ extension FavoritePreviewCard.Target {
             return favicons.image(for: page) ?? FaviconKey.key(for: page).flatMap { favicons.image(forKey: FaviconKey.siteKey(of: $0)) }
         }
         if beside != nil {
-            t.pullRequest = { LiveFolderManager.shared.pullRequestItem(for: id) }
-            t.checks = { LiveFolderManager.shared.checks(for: $0, tab: id) }
-            t.reservesChecksSlot = { LiveFolderManager.shared.reservesChecksSlot(for: $0, tab: id) }
-            t.fetchChecks = { LiveFolderManager.shared.fetchChecks(for: $0, tab: id) }
+            t.pullRequest = { [weak store] in store?.pullRequestItem(for: id) }
+            t.refreshPullRequest = { LiveFolderManager.shared.requestRowStatus(for: id, hover: true) }
         }
         t.beside = beside
         return t
@@ -1030,7 +1031,6 @@ private struct EventBlock: View {
 /// Snapshot first, checks when available, in the existing Previews chrome.
 private struct PullRequestPreviewView: View {
     let card: PullRequestPreview.Card
-    let reservesChecksSlot: Bool
     let open: () -> Void
     @State private var hovered = false
 
@@ -1054,21 +1054,20 @@ private struct PullRequestPreviewView: View {
                         .lineLimit(3).truncationMode(.tail)
                     Text(meta).font(.system(size: 12)).foregroundStyle(CardStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if card.showsStatusRow(reservingChecks: reservesChecksSlot) {
+                    if card.showsStatusRow {
                         FlowRow(spacing: 8) {
                             if card.draft { status("circle.fill", String(localized: "Draft"), dot: true) }
+                            if card.conflicts { status("circle.fill", String(localized: "Conflicts"), color: red, dot: true) }
                             // Keep the snapshot's status items in place when checks arrive.
-                            if reservesChecksSlot {
+                            if card.reservesChecksSlot {
                                 ZStack(alignment: .leading) {
-                                    status("checkmark", "00/00").hidden()
+                                    status("circle.fill", "00/00", dot: true).hidden()
                                     if let checks = card.checks {
-                                        status(checks.state == .passed ? "checkmark" : checks.state == .failed ? "xmark" : "circle.fill",
-                                               "\(checks.passed)/\(checks.total)",
-                                               color: checks.state == .passed ? green : checks.state == .failed ? red : amber,
-                                               dot: checks.state == .pending)
+                                        status("circle.fill", "\(checks.passed)/\(checks.total)", color: checkColor(checks.state), dot: true)
                                     }
                                 }
                             }
+                            if card.hasStaleValues { status("clock", String(localized: "Last known")) }
                             if let count = card.commentCount { status("bubble.left", "\(count)") }
                             if let tasks = card.tasks { status("checklist", "\(tasks.done)/\(tasks.total)") }
                         }
@@ -1111,6 +1110,15 @@ private struct PullRequestPreviewView: View {
             .onTapGesture(perform: open)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton))
+    }
+
+    private func checkColor(_ state: PullRequestPreview.Checks.State) -> Color {
+        switch state {
+        case .passed: green
+        case .failed: red
+        case .pending: amber
+        case .skipped: CardStyle.secondary
+        }
     }
 
     private func status(_ icon: String, _ text: String, color: Color = CardStyle.secondary, dot: Bool = false) -> some View {

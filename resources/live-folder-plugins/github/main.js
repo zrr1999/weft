@@ -303,7 +303,7 @@ function pageData(url, name) {
     } catch (_) { return {}; }
 }
 function rollupChecks(summary) {
-    if (!Array.isArray(summary) || !summary.length) return null;
+    if (!Array.isArray(summary)) return null;
     const checks = {passed: 0, failed: 0, pending: 0, skipped: 0, failing: []};
     const states = {
         SUCCESS: "passed", COMPLETED: "passed", NEUTRAL: "skipped", SKIPPED: "skipped",
@@ -321,8 +321,11 @@ function rollupChecks(summary) {
 function rowStatus(input) {
     if (!isPullURL(input.url)) return {};
     const pull = pageData(input.url, "merge_box?merge_method=MERGE&bypass_requirements=false").data?.pullRequest;
-    if (pull?.headRefOid && input.revision && pull.headRefOid !== input.revision) return {};
-    const status = pull?.mergeStateStatus === "DIRTY" ? {conflicts: true} : {};
+    if (pull?.headRefOid && input.revision && pull.headRefOid !== input.revision) return {headChanged: true};
+    // Missing or still computing is not evidence that a previous conflict was resolved.
+    const status = {};
+    if (pull?.mergeable === "CONFLICTING" || pull?.mergeStateStatus === "DIRTY") status.conflicts = true;
+    else if (pull?.mergeable === "MERGEABLE" || ["CLEAN", "UNSTABLE", "HAS_HOOKS"].includes(pull?.mergeStateStatus)) status.conflicts = false;
     const result = pageData(input.url, "status_checks");
     const counts = result.missing ? checks(input).checks : rollupChecks(result.data?.statusRollup?.summary);
     // /checks omits commit statuses and expected jobs. It can prove a failure or pending job,

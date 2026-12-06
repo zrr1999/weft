@@ -2219,12 +2219,24 @@ enum StoreTests {
         func current() -> PullRequestRowStatus? { store.item(folder.id)?.liveFolder?.plugin?.snapshot?.items.first?.rowStatus }
         func due() -> Bool {
             let row = store.item(folder.id)!.liveFolder!.plugin!.snapshot!.items[0]
-            return store.needsPullRequestStatus(for: tab, item: row)
+            return store.pullRequestDemand(for: tab, item: row).plan(lastAttempt: row.rowStatus?.lastAttempt, now: clock.now, inFlight: false) == .fetch
         }
         expect(due(), "a new PR can load its first status")
-        store.applyPullRequestStatus(status, for: item, to: folder.id, lastFetch: previousFetch, context: context)
-        status.fetchedAt = previousFetch
+        store.applyPullRequestUpdate(.status(status), for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        status.update(status, at: previousFetch)
         expect(current() == status, "a visible PR receives the status from its own snapshot")
+        expect(store.pullRequestItem(for: tab)?.rowStatus == status, "the row and card read this snapshot")
+        let sibling = store.createSpace(title: "Sibling", emoji: "", focus: false)
+        let shared = store.createPluginFolder(config, title: "Shared", inSpace: sibling.id)!
+        store.applyPluginResults(.init(items: [item]), to: shared.id)
+        func siblingStatus() -> PullRequestRowStatus? { store.item(shared.id)?.liveFolder?.plugin?.snapshot?.items.first?.rowStatus }
+        expect(siblingStatus() == status, "the same PR in another space reuses its profile's cached result")
+        let otherSpace = store.createSpace(title: "Other", emoji: "", focus: false)
+        store.setProfile(store.createProfile(name: "Work").id, forSpace: otherSpace.id)
+        let separate = store.createPluginFolder(config, title: "Private", inSpace: otherSpace.id)!
+        store.applyPluginResults(.init(items: [item]), to: separate.id)
+        func separateStatus() -> PullRequestRowStatus? { store.item(separate.id)?.liveFolder?.plugin?.snapshot?.items.first?.rowStatus }
+        expect(separateStatus() == nil, "another profile cannot inherit a PR status")
         clock.advance(by: 300)
         store.applyPluginResults(.init(items: [item]), to: folder.id)
         expect(current() == status, "a list refresh keeps the cached status of an inactive PR on the same commit")
@@ -2247,15 +2259,45 @@ enum StoreTests {
         clock.advance(by: 1)
         expect(due(), "the inactive PR is due an hour after its status was checked")
         let late = PullRequestRowStatus(checks: .init(passed: 1))
-        store.applyPullRequestStatus(late, for: item, to: folder.id, lastFetch: previousFetch, context: context)
+        store.applyPullRequestUpdate(.status(late), for: item, to: folder.id, lastFetch: previousFetch, context: context)
         expect(current() == status, "a new fetch on the same commit rejects an earlier CI result")
+        let listFetch = store.item(folder.id)?.liveFolder?.lastFetch
+        func reply(_ result: PullRequestRowStatus) {
+            store.applyPullRequestUpdate(.status(result), for: item, to: folder.id, lastFetch: listFetch, context: context)
+        }
+        reply(.init())
+        expect(current()?.conflicts == true && current()?.checks == status.checks, "a failed refresh keeps the last known PR status")
+        expect(!due(), "an unavailable PR does not spin the visible row queue")
+        clock.advance(by: 300)
+        store.selectTab(tab)
+        expect(due(), "switching to an unavailable PR uses the active retry interval")
+        reply(.init(checks: .init(passed: 2)))
+        expect(current()?.conflicts == true && current()?.checks?.passed == 2, "a CI-only response cannot clear a conflict")
+        expect(siblingStatus() == current() && separateStatus() == nil, "a partial result updates only the same profile")
+        reply(.init(conflicts: false))
+        expect(current()?.conflicts == false && current()?.checks?.passed == 2, "resolving a conflict preserves unavailable CI")
+        reply(.init(conflicts: false, checks: .init()))
+        expect(current()?.summary == nil && !due(), "an explicitly empty rollup clears old CI and is cached")
+        reply(.init(conflicts: false, checks: .init(failed: 1, pending: 4)))
+        let beforeRerun = store.item(folder.id)!.liveFolder!.plugin!.snapshot!.items[0]
+        let names = PullRequestUpdate.failureNames(.init(failed: 1, failing: ["Build"]))
+        store.applyPullRequestUpdate(names, for: beforeRerun, to: folder.id, lastFetch: listFetch, context: context)
+        expect(current()?.failureNames == ["Build"] && siblingStatus()?.checks?.pending == 4, "hover adds names without changing rollup counts")
+        clock.advance(by: 300)
+        reply(.init(conflicts: false, checks: .init(failed: 1)))
+        expect(!store.applyPullRequestUpdate(names, for: beforeRerun, to: folder.id, lastFetch: listFetch, context: context),
+               "late hover names do not describe a rerun of the same commit")
+        store.applyPullRequestUpdate(.headChanged, for: item, to: folder.id, lastFetch: listFetch, context: context)
+        expect(current()?.summary == nil && !due(), "a different head retires the old state without spinning on the old commit")
         var pushed = item
         pushed.revision = "def"
         store.applyPluginResults(.init(items: [pushed]), to: folder.id)
         expect(current() == nil && due(), "a push invalidates the previous commit's result")
         store.updateLiveFolder(folder.id) { $0.plugin?.sessionOrigins = [] }
-        store.applyPullRequestStatus(late, for: pushed, to: folder.id, lastFetch: clock.now, context: context)
+        store.applyPullRequestUpdate(.status(late), for: pushed, to: folder.id, lastFetch: clock.now, context: context)
         expect(current() == nil, "revoking the session grant drops an in-flight result")
+        store.applyLiveFailure(.notSignedIn, to: shared.id)
+        expect(store.pullRequestItem(for: store.children(of: shared.id)[0].id) == nil, "a signed-out folder hides its cached PR")
     }
 
     @MainActor

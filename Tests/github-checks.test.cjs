@@ -42,10 +42,18 @@ assert.deepEqual(rowStatus({"/page_data/merge_box": conflict, "/page_data/status
     conflicts: true, checks: {passed: 10, failed: 1, pending: 4, skipped: 1, failing: []}
 });
 assert.deepEqual(rowStatus({"/page_data/merge_box": conflict}), {conflicts: true});
-assert.deepEqual(rowStatus({"/page_data/merge_box": conflict, "/page_data/status_checks": mixedChecks}, "old"), {});
+const clear = {pullRequest: {mergeStateStatus: "CLEAN", headRefOid: "abc"}};
+const emptyRollup = {statusRollup: {summary: []}};
+assert.deepEqual(rowStatus({"/page_data/merge_box": clear, "/page_data/status_checks": emptyRollup}),
+    {conflicts: false, checks: {passed: 0, failed: 0, pending: 0, skipped: 0, failing: []}});
+assert.deepEqual(rowStatus({"/page_data/merge_box": {pullRequest: {mergeStateStatus: "UNKNOWN"}}}), {});
+assert.deepEqual(rowStatus({"/page_data/merge_box": conflict, "/page_data/status_checks": mixedChecks}, "old"), {headChanged: true});
 assert.deepEqual(rowStatus({"/page_data/merge_box": {pullRequest: {mergeStateStatus: "BLOCKED"}},
     "/page_data/status_checks": {statusRollup: {summary: [{state: "UNKNOWN", count: 1}, {state: "SUCCESS", count: 1}]}}
 }), {});
+assert.deepEqual(rowStatus({"/page_data/merge_box": {pullRequest: {mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE"}}}), {conflicts: false});
+assert.deepEqual(rowStatus({"/page_data/status_checks": mixedChecks}).checks.pending, 4);
+assert.deepEqual(rowStatus({"/page_data/status_checks": {statusRollup: {}}}), {});
 assert.deepEqual(rowStatus({"/checks": fixture}), {}, "jobs alone cannot establish that all required CI passed");
 const failingJobs = JSON.parse(fs.readFileSync("Tests/Fixtures/LiveFolders/github-checks-failing.json", "utf8"));
 assert.deepEqual(rowStatus({"/checks": failingJobs}).checks, {passed: 0, failed: 2, pending: 1, skipped: 1, failing: ["Build & test", "Lint"]});

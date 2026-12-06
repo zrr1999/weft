@@ -2398,9 +2398,10 @@ final class SidebarStore {
         live.lastFetch = clock.now
         live.lastError = nil
         var cached = snapshot
-        if let plugin = live.plugin, plugin.id == "weft.github", plugin.sessionOrigins.contains("https://github.com"),
-           let previous = plugin.snapshot {
-            cached.reusePullRequestStatuses(from: previous)
+        if let plugin = live.plugin, plugin.id == "weft.github", plugin.sessionOrigins.contains("https://github.com") {
+            let profile = profileDirectoryName(item: folderID)
+            let snapshots = githubFolders(profile: profile).compactMap { $0.liveFolder?.plugin?.snapshot }
+            cached.reusePullRequestStatuses(from: snapshots, profile: profile)
         }
         let incoming = Set(snapshot.items.map(\.url))
         let retained = Set(folder.children.compactMap { items[$0]?.tab?.liveItemURL })
@@ -2438,22 +2439,55 @@ final class SidebarStore {
         if changed { touch() }
     }
 
-    func needsPullRequestStatus(for tab: UUID, item: LiveFolderPluginItem) -> Bool {
-        guard let data = items[tab]?.tab, data.liveGoneAt == nil, LiveItemPage.shows(data.url, item: item.url) else { return false }
-        let active = pickedLiveTabs[activeWindowID] == tab && selectedTabID == tab
-        return item.rowStatus?.isRefreshDue(now: clock.now, active: active) ?? true
+    private func githubFolders(profile: String) -> [SidebarItem] {
+        liveFolders.filter { folder in
+            guard let plugin = folder.liveFolder?.plugin, plugin.id == "weft.github",
+                  plugin.sessionOrigins.contains("https://github.com") else { return false }
+            return profileDirectoryName(item: folder.id) == profile
+        }
     }
 
-    /// A check can finish on the same commit after a folder refresh or a profile change.
-    func applyPullRequestStatus(_ status: PullRequestRowStatus, for item: LiveFolderPluginItem, to folderID: UUID,
-                                lastFetch: Date?, context: LiveRequestContext) {
+    func pullRequestItem(for tab: UUID) -> LiveFolderPluginItem? {
+        guard let data = items[tab]?.tab, let url = data.liveItemURL, data.liveGoneAt == nil,
+              LiveItemPage.shows(data.url, item: url), PullRequestKey.identity(for: url) != nil,
+              let live = liveFolder(containing: tab)?.liveFolder, live.lastError != .notSignedIn,
+              let plugin = live.plugin, plugin.id == "weft.github" else { return nil }
+        return plugin.snapshot?.items.first { $0.url == url }
+    }
+
+    func pullRequestDemand(for tab: UUID, item: LiveFolderPluginItem) -> PullRequestDemand {
+        guard let data = items[tab]?.tab, data.liveGoneAt == nil, LiveItemPage.shows(data.url, item: item.url) else { return .off }
+        return pickedLiveTabs[activeWindowID] == tab && selectedTabID == tab ? .active : .inactive
+    }
+
+    /// Commit once for every copy of this version in the same profile. Jobs may supply
+    /// failure names for the rollup that requested them, never replacement counts.
+    @discardableResult
+    func applyPullRequestUpdate(_ reply: PullRequestUpdate, for item: LiveFolderPluginItem, to folderID: UUID,
+                                lastFetch: Date?, context: LiveRequestContext) -> Bool {
+        let key = PullRequestKey(item, profile: context.profile, folder: folderID)
         guard liveRequestContext(folderID) == context, let live = items[folderID]?.liveFolder,
               live.lastFetch == lastFetch, live.lastError == nil,
-              let index = live.plugin?.snapshot?.items.firstIndex(where: { $0.url == item.url && $0.revision == item.revision })
-        else { return }
-        var checked = status
-        checked.fetchedAt = clock.now
-        updateLiveFolder(folderID) { $0.plugin?.snapshot?.items[index].rowStatus = checked }
+              let current = live.plugin?.snapshot?.items.first(where: { $0.url == item.url }),
+              PullRequestKey(current, profile: context.profile, folder: folderID) == key else { return false }
+        var status = current.rowStatus ?? PullRequestRowStatus()
+        switch reply {
+        case .status(let result): status.update(result, at: clock.now)
+        case .failureNames(let details):
+            guard current.rowStatus?.checksAt == item.rowStatus?.checksAt else { return false }
+            status.addFailureNames(details)
+        case .headChanged:
+            status = PullRequestRowStatus()
+            status.update(.init(), at: clock.now)
+        }
+        for folder in githubFolders(profile: context.profile) {
+            guard let index = folder.liveFolder?.plugin?.snapshot?.items.firstIndex(where: {
+                PullRequestKey($0, profile: context.profile, folder: folder.id) == key
+            }) else { continue }
+            items[folder.id]?.liveFolder?.plugin?.snapshot?.items[index].rowStatus = status
+        }
+        touch()
+        return true
     }
 
     func applyLiveFailure(_ error: LiveFolderError, to folderID: UUID, context: LiveRequestContext? = nil) {

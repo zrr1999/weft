@@ -15,6 +15,9 @@ struct InterfaceLocalizationTests {
         }
         let prStatus = PullRequestRowStatus(conflicts: true, checks: .init(failed: 1, pending: 4))
         precondition(prStatus.summary == (chinese ? "有冲突 · CI 1 失败 · 4 等待" : "Conflicts · CI 1 failed · 4 pending"))
+        var cached = prStatus
+        cached.update(.init(), at: Date(timeIntervalSince1970: 1000))
+        precondition(cached.summary == (chinese ? "有冲突 · CI 1 失败 · 4 等待 · 上次状态" : "Conflicts · CI 1 failed · 4 pending · Last known"))
         // The region supplies decimal separators even when the interface language is Chinese.
         precondition(Locale.weftInterface.region == Locale.Region("DE"))
         precondition(DownloadRow.progress(1_500_000, of: 2_000_000) == "1,5/2,0 MB")
