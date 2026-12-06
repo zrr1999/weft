@@ -132,11 +132,13 @@ final class MainLoopObserver: @unchecked Sendable {
         }
     }
 
-    private func callback(_ activity: CFRunLoopActivity) {
+    // Drive accounting with independent clocks in the harness without scheduling a run loop.
+    func callback(_ activity: CFRunLoopActivity, wallClock: () -> UInt64 = Perf.now,
+                  cpuClock: () -> UInt64 = MainLoopObserver.threadCPU) {
         untilTimed -= 1
         let timed = untilTimed == 0
         if timed { untilTimed = Self.timedEvery }
-        let now = Perf.now()
+        let now = wallClock()
         let raw = activity.rawValue
         var pass = 0.0, stalled = false
         os_unfair_lock_lock(lock)
@@ -161,7 +163,7 @@ final class MainLoopObserver: @unchecked Sendable {
         os_unfair_lock_unlock(lock)
         // Timed and multiplied out: the bookkeeping every callback does, a clock read and a lock.
         if timed {
-            let cost = Perf.now() &- now
+            let cost = wallClock() &- now
             os_unfair_lock_lock(lock)
             s.pointee.sampledNs += cost
             s.pointee.sampled += 1
@@ -170,9 +172,9 @@ final class MainLoopObserver: @unchecked Sendable {
         // A stall's report is rare and costs more, so it is counted in full, never multiplied
         // out, and by the thread's CPU clock: time spent waiting or preempted in it is no cost.
         if stalled {
-            let cpu = Self.threadCPU()
+            let cpu = cpuClock()
             onStall(pass, now, launch ? "launch" : Self.currentMode())
-            let cost = Self.threadCPU() &- cpu
+            let cost = cpuClock() &- cpu
             withLock { $0.stallReportNs += cost }
         }
     }
