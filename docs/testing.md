@@ -187,13 +187,28 @@ A reference is Weft's own drawing, so it can only be as right as Weft was when i
 Before recording one again (`WEFT_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
 compare that view with Arc 1:1 on screen, and put both in the PR.
 
+## Bug properties
+
+A shipped bug's row in `promises.lock` is one example. The same decision is also checked over
+generated inputs, from a fixed seed, in `Packages/WeftCore`'s `*BugPropertyTests`: import
+(#742, #809), the sidebar (#88, #139, #228, #618, #921) and MCP tab search (#796), plus the
+redaction of network URLs. `scripts/test.sh` runs one round, 64 draws. The close button's
+sixteen flag combinations are the whole decision, so that one runs through them once. A failure
+names the seed and the draw.
+
+    WEFT_PROPERTY_ROUNDS=2000000 scripts/property.sh          # the same seed, all night
+    WEFT_PROPERTY_SEED=12345 WEFT_PROPERTY_ROUND=678 scripts/property.sh
+
+`scripts/fuzz.sh` is separate. A mutated importer fixture only has to parse without crashing.
+
 ## Nightly
 
 `.github/workflows/ce-nightly.yml`: every scenario on both backdrop paths, the harnesses under
 AddressSanitizer, ThreadSanitizer and UBSan (`WEFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
 (`scripts/fuzz.sh`), and on Mondays mutation testing. Xcode's toolchain has no libFuzzer on
 macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leaves its input
-in `build/fuzz/crash-input`.
+in `build/fuzz/crash-input`. The bug properties above are not part of that job; raise
+`WEFT_PROPERTY_ROUNDS` to run them for the night.
 
 On GitHub's runners the scenarios run with `WEFT_BUDGETS=report`: budgets (stalls, memory, the
 recorder's cost) and snapshot differences go in the job summary but don't fail the job, because

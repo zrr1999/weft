@@ -84,6 +84,7 @@
 #88    Packages/WeftCore/Tests/WeftCoreTests/DismissingClickTests.swift::closedWithoutAClick  a2593763fe16
 #88    Packages/WeftCore/Tests/WeftCoreTests/DismissingClickTests.swift::theClosingClickDoesNotReopen  3300c4839f6d
 #88    Packages/WeftCore/Tests/WeftCoreTests/DismissingClickTests.swift::theNextClickOpens  9cf0eeb51035
+#88    Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::theSubtitleIsTheHostInDeveloperModeOtherwiseAPullRequest  6d07825145ab
 #88    Packages/WeftCore/Tests/WeftCoreTests/SidebarModelTests.swift::sidebarSubtitle  879c6c151d6d
 #88    Packages/WeftCore/Tests/WeftCoreTests/SidebarModelTests.swift::toolbarShowsTheHostOnlyUnlessAsked  f6ce32167e2f
 #88    Packages/WeftCore/Tests/WeftCoreTests/ToolbarCompositionTests.swift::theDeveloperBar  78543026ea38
@@ -214,6 +215,9 @@
 #137   Packages/WeftCore/Tests/WeftCoreTests/ShippedPlatformTests.swift::permissionSheetNamesMIDIAndTheClipboard  5c70fda1e187
 #138   Tests/BrowserManagerLifecycleTests.swift::devToolsCase  76008e9b3836
 #138   Tests/PolicyTests.swift::devToolsToggle  5786fe494c6e
+#139   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::closeKeepsAPinnedTabOnlyWhileItIsOpenAwayOrPeeked  cc64b9af490b
+#139   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::goingHomeRestoresThePinnedPage  3ac9bb99dd6e
+#139   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::theSubtitleIsTheHostInDeveloperModeOtherwiseAPullRequest  6d07825145ab
 #139   Packages/WeftCore/Tests/WeftCoreTests/SidebarCloseTests.swift::commandW  7dbc0ee8396c
 #139   Packages/WeftCore/Tests/WeftCoreTests/SidebarCloseTests.swift::splitRows  54f8abac7a61
 #139   Packages/WeftCore/Tests/WeftCoreTests/SidebarCloseTests.swift::tabRows  4a5bf2b97c09
@@ -364,6 +368,7 @@
 #226   Packages/WeftCore/Tests/WeftCoreTests/ToolbarCompositionTests.swift::theURLFieldHasTheSlidersWithoutExtensions  a7173c578717
 #226   Tests/Scenarios/site-controls-no-extensions.scenario  c61ddd387f63
 #227   Tests/Scenarios/quit-during-web-store-install.scenario  927fc209ec02
+#228   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::localHostsStartInDeveloperModeUntilTurnedOff  fee60ad8203b
 #228   Packages/WeftCore/Tests/WeftCoreTests/SidebarModelTests.swift::localServersStartInDeveloperMode  a5c974f73812
 #228   Tests/Scenarios/localhost-developer-mode.scenario  c39d7c23cd54
 #228   Tests/Scenarios/manifest-v2-extensions.scenario  6a854d211230
@@ -1389,6 +1394,7 @@
 #617   Tests/Scenarios/command-bar-dedupe.scenario  b92d13501b0c
 #617   Tests/Scenarios/command-bar-row-details.scenario  20b384870ef9
 #617   Tests/StoreTests.swift::profileTabsSpaceBySpace  ac6153dfad00
+#618   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::childIndexesAreTheStoredOnesInOnePass  52e268c056df
 #618   Packages/WeftCore/Tests/WeftCoreTests/SidebarChildOrderTests.swift::oneStoredIndexPerChildInOnePass  d4962ed3b593
 #618   Packages/WeftCore/Tests/WeftCoreTests/TidyTabsTests.swift::theLazyAnswerIsTheOldOne  55fd280fbe76
 #618   Tests/Scenarios/sidebar-long-list.scenario  90a400fda02d
@@ -1715,6 +1721,7 @@
 #741   Packages/WeftCore/Tests/WeftCoreTests/PictureInPictureFrontTests.swift::aPressWithWeftInFrontChangesNothing  1b9add292147
 #741   Packages/WeftCore/Tests/WeftCoreTests/PictureInPictureFrontTests.swift::theBrowserWindowCountsOnceWeftIsUsedOrLeft  51b1e72db141
 #741   Tests/Scenarios/pip-pinch-background.scenario  f95c143b3229
+#742   Packages/WeftCore/Tests/WeftCoreTests/ImportBugPropertyTests.swift::httpAndFilesStayKeptWhileBlankAndWeftAddressesDoNot  117fe3ac3e47
 #742   Packages/WeftCore/Tests/WeftCoreTests/ImportedAddressTests.swift::keeps  d12bf4d6cfe2
 #742   Packages/WeftCore/Tests/WeftCoreTests/ImportedAddressTests.swift::leavesOut  75e4e9442189
 #742   Tests/StoreTests.swift::arcKeepsAnyAddress  202443ef7702
@@ -1810,6 +1817,7 @@
 #792   iOS/WeftUITests/BrowserTests.swift::testSwitchingAppleIntelligenceOffTakesBrowseForMeAway  c9877799c0d9
 #793   Packages/WeftCore/Tests/WeftCoreTests/MobileTests.swift::anOpenPagesOwnFaviconComesBeforeItsTouchIcon  f5c792bdd31b
 #794   Tests/Scenarios/kana-key-weft-fields.scenario  bbcae9c6f6a1
+#796   Packages/WeftCore/Tests/WeftCoreTests/MCPBugPropertyTests.swift::everyQueryWordIsInTheTitleOrTheURL  c06ba0f66589
 #796   Packages/WeftCore/Tests/WeftCoreTests/MCPTabSearchTests.swift::everyQueryWordCanMatchTitleOrURL  c3d5a243d397
 #796   Packages/WeftCore/Tests/WeftCoreTests/MCPTabSearchTests.swift::queryAndSidebarFiltersIgnoreCase  0cdd99cfbc19
 #797   Packages/WeftCore/Tests/WeftCoreTests/BackForwardMenuTests.swift::commandClickOpensTheNearestPageInANewTab  0c5ade47f014
@@ -1838,6 +1846,10 @@
 #806   Tests/StoreTests.swift::removedFavoriteComesBackOnUndo  c33625f266f6
 #807   Packages/WeftCore/Tests/WeftCoreTests/CommandBarClosingTests.swift::aClickRightAfterOpeningClosesTheBar  d2c109866e10
 #807   Tests/Scenarios/command-bar-quick-click.scenario  52f70081d290
+#809   Packages/WeftCore/Tests/WeftCoreTests/ImportBugPropertyTests.swift::aBareHostAddsToItsSlash  d676ab0facd3
+#809   Packages/WeftCore/Tests/WeftCoreTests/ImportBugPropertyTests.swift::chromiumTimeStaysMicrosecondsSince1601  bb86807f7594
+#809   Packages/WeftCore/Tests/WeftCoreTests/ImportBugPropertyTests.swift::theCapDropsTheLeastTyped  b9ffc741a056
+#809   Packages/WeftCore/Tests/WeftCoreTests/ImportBugPropertyTests.swift::typedImportsAreIdempotentAndStayOnTheirProfile  389f5309eaab
 #809   Packages/WeftCore/Tests/WeftCoreTests/ImportedTypedHistoryTests.swift::aBareHostAndItsSlashAddUp  0d996a34b235
 #809   Packages/WeftCore/Tests/WeftCoreTests/ImportedTypedHistoryTests.swift::atMostTheLimitAndTheMostTypedFirst  99bebfba9225
 #809   Packages/WeftCore/Tests/WeftCoreTests/ImportedTypedHistoryTests.swift::chromiumTimeIsMicrosecondsSince1601  98918ec5404c
@@ -2045,6 +2057,7 @@
 #918   Packages/WeftCore/Tests/WeftCoreTests/KnownNativeHostsTests.swift::bitwardenInstalledGetsItsManifestWithoutAnImport  cbe1dd4ce306
 #920   Packages/WeftCore/Tests/WeftCoreTests/KnownNativeHostsTests.swift::bitwardenInstalledGetsItsManifestWithoutAnImport  cbe1dd4ce306
 #920   Packages/WeftCore/Tests/WeftCoreTests/KnownNativeHostsTests.swift::bitwardenLinkedStaysAndBothAppsGetTheirs  7ec816df90a9
+#921   Packages/WeftCore/Tests/WeftCoreTests/SidebarBugPropertyTests.swift::aMoveHereSurvivesALookThereAndThinSplitsCollapse  880c42b34b05
 #921   Packages/WeftCore/Tests/WeftCoreTests/SidebarMergeTests.swift::aPageOpenedHereIsKeptWhenTheOtherMacOnlyLookedAtTheTab  79f7bc51ef84
 #921   Packages/WeftCore/Tests/WeftCoreTests/SidebarMergeTests.swift::aSplitBothMacsLeftOnePaneGivesItsTabBack  1daf3cd95a71
 #921   Packages/WeftCore/Tests/WeftCoreTests/SidebarMergeTests.swift::aSplitMadeHereKeepsItsPanesWhenTheOtherMacLookedAtThem  f953f4d12842
