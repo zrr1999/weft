@@ -249,7 +249,7 @@ if [ -n "$case_values" ]; then
   [[ "$#" -eq 2 && "$2" =~ ^[a-zA-Z0-9_-]+$ && " $case_values " == *" $2 "* ]] || { echo "Unknown case for $NAME: $2" >&2; exit 2; }
   NAME="$NAME-$2"
 fi
-# The app's executable: Weft, or WeftEngine for a build on Chrome's own framework (WEFT_ENGINE=chromium).
+# The app's executable: Weft, or WeftEngine for an isolated test build.
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Weft)"
 [ -x "$EXE" ] || { echo "No Weft at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
 if grep -q '^requires screen' "$FILE" && [ "${WEFT_SCENARIO_SCREEN:-}" != "1" ]; then
@@ -824,7 +824,7 @@ PY
   fi
 fi
 
-# A clean quit, within the CefShutdown watchdog.
+# A clean quit within the shutdown timeout.
 if alive; then
   send "weft://debug?quit=1"
   for _ in $(seq 1 100); do alive || break; sleep 0.2; done

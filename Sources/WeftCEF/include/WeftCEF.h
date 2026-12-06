@@ -1,11 +1,11 @@
-// WeftCEF: the Objective-C surface Swift uses to drive Chromium. Two engines implement it: CEF
-// (WeftCEF.mm) and Chrome's own framework (engine/chromium/weft/bridge, docs/chromium-engine.md).
+// Swift's Objective-C interface to the Chromium bridge in engine/chromium/weft/bridge.mm.
+// The prebuilt framework exports the original Cra runtime names.
 // Everything here runs on the main thread.
 #import <Cocoa/Cocoa.h>
 
 // The classes are exported from Chrome's framework, which hides everything else.
 #define WEFT_EXPORT __attribute__((visibility("default")))
-// Chrome's framework needs NSApp to be its BrowserCrApplication; CEF only needs an NSApplication.
+// The framework sees BrowserCrApplication. The app only needs its NSApplication interface.
 #ifndef WEFT_APPLICATION_SUPERCLASS
 #define WEFT_APPLICATION_SUPERCLASS NSApplication
 #endif
@@ -124,15 +124,13 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 /// window.open / target=_blank: return a popup host (a WeftBrowser created with
 /// a nil URL) so the popup keeps its opener relationship, or nil to block it.
 - (nullable WeftBrowser *)browser:(WeftBrowser *)browser popupHostForURL:(NSString *)url inBackground:(BOOL)background;
-/// Return a view to host DevTools in (Weft docks it inside the content card);
-/// nil makes CEF open its own DevTools window.
+/// Return a view to dock DevTools inside the content card, or nil for a separate window.
 - (nullable NSView *)devToolsHostViewForBrowser:(WeftBrowser *)browser;
-/// DevTools was created for docking (a host view was returned): `view.window`
-/// is CEF's hidden Alloy window, to be attached as a child window.
+/// Attach the docked DevTools view to the content card.
 - (void)browser:(WeftBrowser *)browser didCreateDevToolsView:(NSView *)view;
 /// The DevTools browser closed (either mode).
 - (void)browserDidCloseDevTools:(WeftBrowser *)browser;
-/// Chrome-style hosting: the page's window exists (also for popups).
+/// The page's window exists (also for popups).
 - (void)browser:(WeftBrowser *)browser didCreateHostWindow:(NSWindow *)window;
 /// Chrome's docked DevTools frontend placed the page: `bounds` are points with a
 /// top-left origin inside the DevTools window's content view (setInspectedPageBounds).
@@ -147,7 +145,7 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 - (void)browser:(WeftBrowser *)browser didUpdateDownload:(WeftDownloadInfo *)download;
 /// Ask the user. `kinds` is a bitmask: 1 = camera, 2 = microphone,
 /// 4 = location, 8 = notifications, 16 = a type WeftCEF has no bit for, and from
-/// 1 << 5 Chrome's other types (kPermissionKinds in WeftCEF.mm, worded by WeftCore's
+/// 1 << 5 Chrome's other types (kPermissionKinds in bridge.mm, worded by WeftCore's
 /// PermissionPrompt).
 - (void)browser:(WeftBrowser *)browser requestsPermissionForOrigin:(NSString *)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL allowed))completion;
 - (void)browserDidReceiveFocus:(WeftBrowser *)browser;
@@ -219,7 +217,7 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 /// `browser:didChangeAudible:` hold a quiet page audible.
 - (void)browser:(WeftBrowser *)browser didChangeSoundPlaying:(BOOL)playing;
 /// Chrome's bars over the page changed (`infoBars`): "<extension> started debugging this browser" and the other
-/// yes/no bars Chrome shows in a tab. Only the Chromium engine reports them; on CEF Chrome draws its own.
+/// yes/no bars Chrome shows in a tab.
 - (void)browser:(WeftBrowser *)browser didChangeInfoBars:(NSArray<NSDictionary<NSString *, id> *> *)infoBars;
 /// `hasCommittedLoad` changed: the main frame committed, or a new navigation started.
 - (void)browser:(WeftBrowser *)browser didChangeCommittedLoad:(BOOL)committed;
@@ -227,17 +225,17 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 /// is left out): `url` is the address that failed.
 - (void)browser:(WeftBrowser *)browser didFailLoadingURL:(NSString *)url errorCode:(NSInteger)errorCode;
 /// An extension asked to bring this page's tab to the front (chrome.tabs.update with
-/// active: true; scripts/cef-patches/extension-tab-activate.patch; on the engine also
+/// active: true; engine/chromium/patches/extension-tab-activate.patch; on the engine also
 /// chrome.windows.update with focused: true for its window's active tab,
 /// engine/chromium/patches/extension-window-focus.patch, #503), or with byPage the page
 /// did (window.focus(), or clients.focus() from a notification click; page-activate.patch).
 - (void)browserRequestsActivation:(WeftBrowser *)browser byPage:(BOOL)byPage;
 /// The page's translate state changed, as JSON (WeftCore's PageTranslation; GitHub #310,
-/// scripts/cef-patches/translate-ui.patch). Chromium shows no translate bubble of its own for
+/// engine/chromium/patches/translate-ui.patch). Chromium shows no translate bubble of its own for
 /// Weft's pages: Weft draws Arc's button, popover and toasts from this.
 - (void)browser:(WeftBrowser *)browser didChangeTranslateState:(NSString *)state;
 /// The pop-ups Chromium's pop-up blocker holds back on the page changed: one was blocked, or the
-/// list was cleared by a navigation (scripts/cef-patches/blocked-popups.patch). `ids` and `urls`
+/// list was cleared by a navigation (engine/chromium/patches/blocked-popups.patch). `ids` and `urls`
 /// pair up, oldest first; both are empty when nothing is blocked (WeftCore's BlockedPopups).
 - (void)browser:(WeftBrowser *)browser didChangeBlockedPopups:(NSArray<NSNumber *> *)ids urls:(NSArray<NSString *> *)urls;
 /// Arc's Peek: a link the user clicked (`shiftClick` NO: before it navigates the page or
@@ -265,12 +263,9 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 
 WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 @property (nonatomic, weak, nullable) id<WeftBrowserDelegate> delegate;
-/// Embedded (Alloy) hosting: a plain NSView that owns the Chromium view. Put
-/// it in your hierarchy and size it; Chromium follows.
+/// The page's view in Weft's window. Chromium follows its size.
 @property (nonatomic, readonly) NSView *containerView;
-/// Chrome-style hosting (see +[WeftCEFRuntime setChromeHosting:]): the page
-/// lives in its own frameless Chrome window, delivered through
-/// -browser:didCreateHostWindow:. Attach it as a child window and size it.
+/// The Chromium host window, if present.
 @property (nonatomic, readonly, nullable) NSWindow *hostWindow;
 @property (nonatomic, readonly, copy) NSString *currentURL;
 @property (nonatomic, readonly, copy) NSString *currentTitle;
@@ -317,14 +312,14 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 @property (nonatomic, readonly, copy, nullable) NSString *profilePath;
 
 /// Pass a URL to create a browser now. Pass nil to create a popup host that
-/// adopts the next popup CEF gives it (see -browser:popupHostForURL:...).
+/// adopts the next popup Chromium gives it (see -browser:popupHostForURL:...).
 - (instancetype)initWithFrame:(NSRect)frame url:(nullable NSString *)url delegate:(nullable id<WeftBrowserDelegate>)delegate;
 - (instancetype)initWithFrame:(NSRect)frame url:(nullable NSString *)url delegate:(nullable id<WeftBrowserDelegate>)delegate
                     incognito:(BOOL)incognito;
 - (instancetype)initWithFrame:(NSRect)frame url:(nullable NSString *)url delegate:(nullable id<WeftBrowserDelegate>)delegate
                     incognito:(BOOL)incognito profilePath:(nullable NSString *)profilePath;
 /// An extension's side panel page (`url`). Chromium counts every page Weft hosts as a tab; this
-/// one is marked as a side panel (Weft.extensionSidePanel, scripts/cef-patches) before it loads,
+/// one is marked as a side panel (Weft.extensionSidePanel, engine/chromium/patches) before it loads,
 /// so that, as in Chrome, it has no tab: no `sender.tab` on its messages, `tabs.getCurrent()`
 /// gives undefined, and `runtime.getContexts()` lists it as SIDE_PANEL (GitHub #265).
 - (instancetype)initWithFrame:(NSRect)frame extensionSidePanelURL:(NSString *)url
@@ -360,12 +355,11 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 - (void)exitFullscreen;
 /// The page holds the keyboard with Esc in it (navigator.keyboard.lock() in full screen: a cloud desktop, a game).
 /// A press of Esc is then the page's, and only holding it leaves full screen, which Chrome does itself (its
-/// KeyboardLockController). NO on CEF and in WebKit.
+/// KeyboardLockController). NO in WebKit.
 @property (nonatomic, readonly) BOOL holdsEscapeKey;
 - (void)setFocused:(BOOL)focused;
 /// Chrome's bars over the page, top first: `id` (NSNumber), `message`, `ok` and `cancel` (button titles, when the
-/// bar has them), `link` (its link's title, when it has one) and `closeable` (an NSNumber: it has a ✕). Empty on
-/// CEF, which draws Chrome's own.
+/// bar has them), `link` (its link's title, when it has one) and `closeable` (an NSNumber: it has a ✕).
 @property (nonatomic, readonly) NSArray<NSDictionary<NSString *, id> *> *infoBars;
 /// A press on a bar of `infoBars`: "ok", "cancel", "link" or "close".
 - (void)infoBar:(NSInteger)identifier action:(NSString *)action;
@@ -389,7 +383,6 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 - (void)stopFinding:(BOOL)clearSelection;
 /// A Boost's colours (#602): the page draws every colour but its images through Arc's colorize, 6 comma-separated
 /// numbers (Boost.tint); nil or empty for none. Also for a page Chromium hasn't made yet.
-/// The engine only: CEF ignores it and its pages keep the Boost's CSS filter.
 - (void)setBoostTint:(nullable NSString *)tint;
 /// Mutes the page, also one Chromium hasn't made yet: it starts muted (#387).
 - (void)setAudioMuted:(BOOL)muted;
@@ -425,7 +418,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 /// ding, or Web Audio alone. The sidebar player makes no card for it, as Arc (#411).
 @property (nonatomic, readonly) BOOL hasUncontrollableSound;
 /// The engine sends `browser:didChangeMediaSessionState:controllable:` (Chrome's framework does,
-/// CEF and WebKit pages don't).
+/// WebKit pages don't).
 @property (nonatomic, readonly) BOOL reportsMediaSession;
 /// Play/pause the video in the Picture in Picture window.
 - (void)togglePictureInPicturePlayback;
@@ -463,7 +456,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 - (BOOL)uninstallExtension:(NSString *)extensionID NS_SWIFT_NAME(uninstallExtension(_:));
 /// "Always allow `origin` to open links of this type in the associated app" for `scheme`, kept in this page's profile as
 /// Chrome's external protocol dialog keeps it: that origin then opens the app without asking (GitHub #785). Only an
-/// origin Chrome may remember (appLinkOriginIsRememberable). Engine only; the CEF bridge does nothing.
+/// origin Chrome may remember (appLinkOriginIsRememberable).
 - (void)allowAppLinkScheme:(NSString *)scheme fromOrigin:(NSString *)origin NS_SWIFT_NAME(allowAppLink(scheme:fromOrigin:));
 - (void)executeJavaScript:(NSString *)script;
 /// Asks the page for its background colour again (-browser:didReportBackgroundColor:);
@@ -507,20 +500,11 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 #endif
 
 WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObject
-/// Call once, after NSApplication exists, before creating browsers.
-/// Experiment: a Chrome-style (extension-capable) Views window; the handler gets its NSWindow.
-+ (void)spikeChromeWindowWithURL:(NSString *)url handler:(void (^)(NSWindow *))handler;
-/// Host pages as Chrome-style windows (Chrome extensions, Chrome's docked
-/// DevTools) instead of embedded Alloy views. Set before any browser exists.
-+ (void)setChromeHosting:(BOOL)enabled;
-+ (BOOL)chromeHosting;
-/// Whether pages can be made ahead for the next tab (SparePages): CEF's Chrome-style hosting and the Chromium engine.
-+ (BOOL)supportsSparePages;
 /// The "Open Link in New Tab" item at the top of a page's context menu: its title and whether it
 /// opens its tab in the background. Read when a menu opens.
 + (void)setLinkMenuTitle:(NSString *)title opensInBackground:(BOOL)background;
 /// One of Chromium's strings in the language Chromium runs in, as its resource bundle has it
-/// (`$1` where a name goes, `&` before a mnemonic); nil before CEF is up. Chromium 159 has no
+/// (`$1` where a name goes, `&` before a mnemonic); nil before Chromium is up. Chromium 159 has no
 /// "Search $1 for Image": SearchWebForImage is that English template when Chromium runs in English, else nil.
 + (nullable NSString *)chromiumString:(WeftChromiumString)string;
 /// Gets the Google Lens item's title when an image's menu opens (main thread) and gives the title
@@ -529,8 +513,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// Run in every frame of every page browser before the page's own scripts (and once in the
 /// document already loaded): `script` in the page's world, `isolatedScript` in the isolated
 /// world named `world` (invisible to the page). Set before browsers are created; set again (the filter
-/// lists' scriptlets changed, #845), pages already open run the new scripts from their next document on
-/// (the Chromium engine; CEF pages keep theirs until they are made again).
+/// lists' scriptlets changed, #845), pages already open run the new scripts from their next document on.
 + (void)setDocumentStartScript:(NSString *)script isolatedScript:(NSString *)isolatedScript world:(NSString *)world;
 /// Third-party ad and tracker blocking: subresource and subframe requests whose host
 /// (or a parent domain) is on the blocked list are cancelled when they are third-party
@@ -557,7 +540,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 @property (class, nonatomic, readonly) NSInteger websiteAppearance;
 /// Chrome's own Mode (chrome://settings/appearance) is the same setting: a choice made there
 /// calls `handler` on the main thread with its mode (0, 1 or 2, as above), and every profile
-/// already shows it (#630). Weft's own setWebsiteAppearance: doesn't call it. Not on CEF.
+/// already shows it (#630). Weft's own setWebsiteAppearance: doesn't call it.
 + (void)setWebsiteAppearanceChangeHandler:(nullable void (^)(NSInteger mode))handler;
 /// Chromium's secure DNS setting (chrome://settings/security), app-wide in Local State:
 /// `dns_over_https.mode` and `dns_over_https.templates` as Chromium holds them now. nil
@@ -586,7 +569,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// for each in the same order the profile folders that load it ("Default|Profile <id>", "*"
 /// for every profile), comma-separated; nil when every one loads in every profile.
 + (void)setExtensionPaths:(NSArray<NSString *> *)paths profiles:(nullable NSString *)profiles;
-/// `locale` is Chromium's application locale ("zh-CN"); nil leaves CEF's en-US.
+/// `locale` is Chromium's application locale ("zh-CN"); nil uses the default.
 + (BOOL)initializeWithCachePath:(NSString *)cachePath
                  userAgentProduct:(NSString *)product
                           logPath:(NSString *)logPath
@@ -594,12 +577,11 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
                    useChromeStyle:(BOOL)useChromeStyle
                   useMockKeychain:(BOOL)useMockKeychain;
 /// Chromium features to turn on at start beside the engine's own (ChromiumStartFeatures), set before
-/// -runMessageLoop. The CEF bridge ignores them.
+/// -runMessageLoop.
 + (void)setEnabledFeatures:(NSArray<NSString *> *)features;
 /// Runs the Chromium-integrated AppKit run loop. Returns after -quitMessageLoop.
 + (void)runMessageLoop;
-/// Runs `block` once Chromium is up and before the app finishes launching: at once with CEF (initialize
-/// starts Chromium), from inside -runMessageLoop with Chrome's framework (ChromeMain starts it there).
+/// Runs the block once Chromium is ready inside runMessageLoop, before the app finishes launching.
 + (void)whenReady:(void (^)(void))block;
 + (void)quitMessageLoop;
 + (void)shutdown;
@@ -609,12 +591,11 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// The last incognito window closed: the next incognito page starts a fresh
 /// off-the-record profile (no cookies or storage carried over).
 + (void)endIncognitoSession;
-/// YES when another Weft is running and was told about this launch (exit quietly): after initialize
-/// fails with CEF, after -runMessageLoop returns with Chrome's framework.
+/// YES if Chrome handed this launch to an existing Weft instance and returned from runMessageLoop.
 + (BOOL)anotherInstanceWasNotified;
 /// Called in the running instance when another launch is handed over.
 + (void)setRelaunchHandler:(void (^)(NSArray<NSString *> *urls))handler;
-/// An extension's chrome.tabs.create (scripts/cef-patches/extension-tabs-create.patch): the
+/// An extension's chrome.tabs.create (engine/chromium/weft/bridge.mm): the
 /// handler gets the URL, the Chromium profile folder the extension runs in, whether the tab
 /// opens behind, and the page Chromium offers it through (the extension's current window).
 /// It returns the popup host (a WeftBrowser made with a nil url) of the tab it opened, whose
@@ -682,17 +663,16 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// onto the screen, the ones that came up off every Weft window, and the last of those (GitHub #774).
 @property (class, nonatomic, readonly) NSString *pageWindowsReadout;
 /// "element=<0|1> shown=<0|1>" per profile's hidden Browser on the engine: whether Chrome finds the browser element its
-/// Settings look for, for weft://debug?hostBrowserView=. "no engine" on CEF.
+/// Settings look for, for weft://debug?hostBrowserView=.
 @property (class, nonatomic, readonly) NSString *pageHostBrowserViewReadout;
 /// Scenarios only: hides (or shows again) each hidden Browser's view, so Chrome finds no browser element, as on the
-/// Mac where Clear browsing data's Cancel crashed. Does nothing on CEF.
+/// Mac where Clear browsing data's Cancel crashed.
 + (void)setPageHostBrowserViewsHidden:(BOOL)hidden;
 /// Scenarios only: a renderer process started inside the notice that the one before it ended, before Chrome's
 /// extensions system heard of the end; it CHECKed once that process launched (0.1.52 and 0.1.54 crash reports).
-/// Its steps go to Chrome's log ("renderer reuse: …"). Does nothing on CEF.
+/// Its steps go to Chrome's log ("renderer reuse: …").
 + (void)reuseRendererInsideExitNotice;
 + (NSString *)chromiumVersion;
-+ (NSString *)cefVersion;
 /// YES when the browser-level DevTools pipe is up (it needs fds 3/4 free at start-up).
 + (BOOL)hasBrowserDevTools;
 /// Browser-level DevTools protocol call (Target.*, Extensions.*) over the private pipe.
@@ -726,27 +706,27 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// Shared extensions (GitHub discussion #595): by profile folder name ("Default", "Profile <id>"), the extensions Weft
 /// keeps installed there. Chrome can't remove them then (chrome://extensions has no Remove, chrome.management.uninstall
 /// and the Web Store's "Remove from Chrome" are refused) and chrome://extensions says "Managed by Weft". Replaces the
-/// whole map; a profile that loads later takes its list as it loads. Does nothing on CEF.
+/// whole map; a profile that loads later takes its list as it loads.
 + (void)setManagedExtensionIDs:(NSDictionary<NSString *, NSArray<NSString *> *> *)idsByProfile;
 /// Installs a Chrome Web Store extension in a loaded profile (nil profilePath is Default), as Weft.installFromWebStore
 /// does in a page's: the store's signed CRX, no prompt, and the store's version may not ask for more than
 /// `manifestJSON` (the copy the person has). The completion gets nil once it is installed (or already was), else why
-/// not, on the main queue. This doesn't load the profile. Fails on CEF.
+/// not, on the main queue. This doesn't load the profile.
 + (void)installWebStoreExtension:(NSString *)extensionID manifest:(NSString *)manifestJSON
                      profilePath:(nullable NSString *)profilePath
                       completion:(void (^)(NSString * _Nullable error))completion;
 /// Uninstalls an extension from a loaded profile (nil profilePath is Default) with its data, as chrome://extensions'
 /// Remove does, without asking. NO when the profile hasn't loaded (this doesn't load it), the extension isn't there,
-/// or a policy keeps it: take it out of setManagedExtensionIDs first. NO on CEF.
+/// or a policy keeps it: take it out of setManagedExtensionIDs first.
 + (BOOL)uninstallExtension:(NSString *)extensionID profilePath:(nullable NSString *)profilePath
     NS_SWIFT_NAME(uninstallExtension(_:profilePath:));
 /// Shared extensions whose data comes from one profile (discussion #595's follow-up): by extension ID, a dictionary
 /// with "home" (the profile folder it was set up in) and "profiles" (the folders sharing it, home among them). In those
 /// profiles the extension's chrome.storage.local and .sync read and write the home's, and storage.onChanged reaches it
-/// in all of them; websites' cookies and logins stay each profile's own. Replaces the whole map. Does nothing on CEF.
+/// in all of them; websites' cookies and logins stay each profile's own. Replaces the whole map.
 + (void)setSharedExtensionStorage:(NSDictionary<NSString *, NSDictionary<NSString *, id> *> *)homes;
 /// Turns an extension on or off in a loaded profile (nil profilePath is Default), as chrome://extensions' switch does.
-/// NO when the profile hasn't loaded (this doesn't load it) or the extension isn't there. NO on CEF.
+/// NO when the profile hasn't loaded (this doesn't load it) or the extension isn't there.
 + (BOOL)setExtensionEnabled:(NSString *)extensionID enabled:(BOOL)enabled profilePath:(nullable NSString *)profilePath
     NS_SWIFT_NAME(setExtensionEnabled(_:enabled:profilePath:));
 /// A profile's pref as Chromium holds it now (nil profilePath is Default), as JSON: how Weft reads
@@ -780,7 +760,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 + (void)setExtensionSettingsChangeHandler:(nullable void (^)(void))handler;
 @end
 
-/// NSApplication subclass CEF requires (CefAppProtocol). Set as
+/// Chromium's NSApplication subclass. Set as
 /// NSPrincipalClass and created with +sharedApplication before anything else.
 WEFT_EXPORT WEFT_RUNTIME_NAME("CraApplication") @interface WeftApplication : WEFT_APPLICATION_SUPERCLASS
 /// How many requests to bring Weft to the front, made while it was in the background, went
@@ -791,7 +771,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraApplication") @interface WeftApplication : WEF
 /// `[parent addChildWindow:child ordered:place]` and `[child orderFront:nil]`, with an Objective-C exception AppKit
 /// raises while it orders the windows caught: on a macOS 27.0 beta a remote view threw there as Weft's Picture in
 /// Picture overlay went on, and Weft quit (crash-pip-attach-exception). Swift can't catch it. Returns the exception's
-/// name and reason, or nil when nothing threw. Implemented next to each engine's bridge (ChromiumEngine.m, WeftCEF.mm).
+/// name and reason, or nil when nothing threw. Implemented in ChromiumEngine.m.
 FOUNDATION_EXTERN NSString *_Nullable WeftAttachChildWindow(NSWindow *parent, NSWindow *child, NSWindowOrderingMode place)
     NS_SWIFT_NAME(weftAttachChildWindow(_:_:ordered:));
 

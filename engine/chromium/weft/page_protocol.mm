@@ -1,5 +1,4 @@
-// page_protocol.h says what this is. The Weft.* methods are the CEF patch's (scripts/cef-patches/
-// freezing-vote.patch), moved here; the ones that need Weft's other Chromium patches answer "not yet".
+// Page DevTools protocol and Weft.* methods served in the browser process.
 
 #include "weft/page_protocol.h"
 
@@ -707,7 +706,7 @@ void HandleWeftMethod(content::WebContents* contents,
     extensions::SetViewType(contents, extensions::mojom::ViewType::kExtensionSidePanel);
   } else if (!HandleDebugMethod(contents, method, params, result, error)) {
     // Weft.installFromWebStore and Weft.pauseMedia are asynchronous (PageSession::Send).
-    // need Weft's Chromium patches (scripts/cef-patches).
+    // need Weft's Chromium patches (engine/chromium/patches).
     *error = "not yet on Chrome's framework: " + method;
   }
 }

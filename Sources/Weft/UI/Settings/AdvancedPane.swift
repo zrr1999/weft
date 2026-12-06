@@ -78,10 +78,6 @@ struct AdvancedPane: View {
                     }
                 }
                 .onAppear { updater.lookUpStable() }
-                SettingsCardDivider()
-                SettingsToggleRow(String(localized: "Chrome engine for pages"),
-                                  detail: String(localized: "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when weft restarts."),
-                                  isOn: $store.settings.chromeEngine)
             }
 
             // The search engine and its suggestions are in Profiles, where Arc has them.
@@ -200,7 +196,7 @@ struct AdvancedPane: View {
                         .buttonStyle(.plain)
                         .help("Copy the weft version")
                         .editorPointer(.link)
-                        Text(EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion(), cef: WeftCEFRuntime.cefVersion()))
+                        Text(EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion()))
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                         Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.secondary)
                             .textSelection(.enabled)

@@ -607,7 +607,6 @@ final class ImportFlowModel {
             }.value
             if ok { importedExtensionCount += 1 } else { failed.append(ext.name) }
         }
-        if importedExtensionCount > 0 { store.settings.chromeEngine = true }
         categories[i].detail = count(importedExtensionCount, "extension")
         categories[i].state = failed.isEmpty ? .done : .failed
         if !failed.isEmpty { failures.append(String(localized: "Extensions import failed for \(failed.joined(separator: ", "))")) }

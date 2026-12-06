@@ -1,6 +1,6 @@
 #!/bin/bash
 # Every test that runs without Chromium, a window server session or a profile: what CI runs
-# on each pull request. Seconds, and no vendor/cef needed.
+# on each pull request. No prebuilt engine needed.
 #   scripts/test.sh           all of them
 #   scripts/test.sh core      only Packages/WeftCore (swift test)
 # A new harness is one more `suite` line below.
@@ -95,8 +95,7 @@ if [ "${1:-}" != core ]; then
   suite "Key bindings" scripts/test-key-bindings.sh
   suite "Perf recorder" scripts/test-perf.sh
   suite "MCP transport" scripts/test-mcp-transport.sh
-  suite "CEF download" python3 Tests/test_cef_download.py
-  suite "CEF update check" python3 Tests/test_cef_update_check.py
+  suite "Engine download" python3 Tests/test_engine_download.py
   suite "Lint" scripts/lint.py
 fi
 

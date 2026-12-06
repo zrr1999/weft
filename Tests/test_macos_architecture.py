@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Check the supported build target and installer before they touch a real installation."""
+import json
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -54,9 +56,27 @@ class MacArchitectureTests(unittest.TestCase):
     def test_build_requires_a_native_arm64_host_and_target(self):
         self.assertEqual(self.script("require-arm64.sh").returncode, 0)
         for overrides in ({"MACHINE": "x86_64"}, {"WEFT_ARCH": "x86_64"}, {"WEFT_ARCHS": "arm64 x86_64"},
-                          {"ENGINE_CPU": "x64"}, {"CEF_TARGET_ARCH": "x64"}, {"CEF_ARCH": "macosx64"}):
+                          {"ENGINE_CPU": "x64"}):
             with self.subTest(overrides=overrides):
                 self.assertNotEqual(self.script("require-arm64.sh", **overrides).returncode, 0)
+
+    def test_retired_backend_cannot_select_a_different_framework(self):
+        result = self.script("require-arm64.sh", WEFT_ENGINE="cef")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("WEFT_ENGINE", result.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires SwiftPM")
+    def test_package_links_the_chromium_bridge_for_both_framework_names(self):
+        for name in ("Cra Framework", "Weft Framework"):
+            with self.subTest(name=name):
+                folder = self.root / name.split()[0]
+                (folder / (name + ".framework")).mkdir(parents=True)
+                env = dict(os.environ, WEFT_ENGINE_FRAMEWORKS=str(folder), WEFT_ENGINE="cef")
+                manifest = subprocess.check_output(["swift", "package", "dump-package"], cwd=ROOT, env=env)
+                targets = {t["name"]: t for t in json.loads(manifest)["targets"]}
+                self.assertNotIn("WeftHelper", targets)
+                self.assertEqual(targets["WeftCEF"]["sources"], ["ChromiumEngine.m"])
+                self.assertIn(name, json.dumps(targets["WeftCEF"]["settings"]))
 
     def test_intel_install_stops_before_a_download_or_directory_change(self):
         result = self.script("install.sh", MACHINE="x86_64", ARM_HARDWARE="0")

@@ -379,7 +379,7 @@ void Later(base::OnceClosure task) {
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, std::move(task));
 }
 
-// The CEF bridge's Picture in Picture script (Sources/WeftCEF/WeftCEF.mm says what it picks). Its `send` reported
+// The original Picture in Picture script. Its `send` reported
 // to the CEF bridge; Chrome reports the same through the page observer, so it gets a no-op.
 NSString* PictureInPictureScript(BOOL automatic, int x, int y) {
     return [NSString stringWithFormat:
@@ -841,7 +841,7 @@ const char kDevToolsPanelScript[] =
     "r.getAction('elements.toggle-element-search').addEventListener('Toggled',function(e){"
     "if(!e.data)console.log('__weft_devtools_keys');});});}})();";
 
-// The frontend docked in Weft's card, as on CEF (Sources/WeftCEF/WeftCEF.mm, kWeftDevToolsHooks): Chrome's DevTools window
+// The frontend docked in Weft's card, as in earlier builds: Chrome's DevTools window
 // is never shown and stays undocked (patches/weft-devtools.patch), while the frontend loads with can_dock=true, so
 // it draws the page's place, its splitter, its close button and its dock menu. Its embedder calls for docking come
 // back here as console messages instead of going to Chrome: setIsDocked (acknowledged at once; Weft lays the window
@@ -4395,31 +4395,11 @@ class RendererReuseOnExit : public content::RenderProcessHostObserver {
   return NS(std::string(version_info::GetVersionNumber()));
 }
 
-+ (NSString*)cefVersion {
-  return @"";
-}
-
 + (void)setExtensionPaths:(NSArray<NSString*>*)paths profiles:(NSString*)profiles {
   g_extension_paths = [paths copy];
   g_extension_profiles = [profiles copy];
 }
 
-+ (void)setChromeHosting:(BOOL)enabled {
-  // Pages are always views Weft hosts (containerView); Chrome's windows never show.
-}
-
-+ (BOOL)chromeHosting {
-  return NO;
-}
-
-+ (BOOL)supportsSparePages {
-  return YES;
-}
-
-#pragma mark Not yet
-
-+ (void)spikeChromeWindowWithURL:(NSString*)url handler:(void (^)(NSWindow*))handler {
-}
 + (void)setLinkMenuTitle:(NSString*)title opensInBackground:(BOOL)background {
   g_link_menu_title = [title copy];
   g_link_menu_background = background;

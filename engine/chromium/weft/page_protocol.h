@@ -1,6 +1,4 @@
-// A page's own DevTools protocol session, as CEF's SendDevToolsMessage gave the CEF bridge: what
-// -[WeftBrowser sendDevToolsMethod:params:completion:] uses. Weft's own methods (Weft.*, which CEF answered in
-// scripts/cef-patches/freezing-vote.patch) are answered here, in the browser process, without the page.
+// A page's DevTools session. The browser process answers Weft.* methods without involving the page.
 #ifndef WEFT_PAGE_PROTOCOL_H_
 #define WEFT_PAGE_PROTOCOL_H_
 

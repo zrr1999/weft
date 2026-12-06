@@ -1,6 +1,6 @@
 #!/bin/bash
 # A Weft on CEF's data folder opens on the engine (docs/chromium-engine.md, step 4): a site's cookie and a tab's
-# back and forward list carry over. Both apps are release builds of this checkout's app:
+# back and forward list carry over. Use an archived CEF release and the current Chromium app:
 #   CEF_APP=<Weft on CEF>.app ENGINE_APP=<Weft on the engine>.app scripts/engine-migration.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."

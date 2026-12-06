@@ -23,7 +23,7 @@ stop() {
   rm -f "$DIR/server.pid"
 }
 
-# A renamed copy: executable and helpers become WeftTest*, so it is its own app.
+# A renamed copy: the executable becomes WeftTest, so it is its own app.
 make_copy() {  # make_copy <weft.app> <out dir> [idle seconds]
   local src="$1" out="$2" idle="${3:-}" app pb=/usr/libexec/PlistBuddy
   rm -rf "$out/WeftTest.app" && mkdir -p "$out"
@@ -34,15 +34,6 @@ make_copy() {  # make_copy <weft.app> <out dir> [idle seconds]
       -c "Add :LSEnvironment dict" -c "Add :LSEnvironment:WEFT_DATA_DIR string $DIR/data" \
       -c "Add :LSEnvironment:WEFT_UPDATE_FEED string http://127.0.0.1:$PORT/appcast.xml" "$app/Contents/Info.plist"
   [ -n "$idle" ] && $pb -c "Add :LSEnvironment:WEFT_UPDATE_IDLE_SECONDS string $idle" "$app/Contents/Info.plist"
-  for h in "$app"/Contents/Frameworks/Weft\ Helper*.app; do
-    local name new
-    name="$(basename "$h" .app)"
-    new="WeftTest${name#Weft}"
-    mv "$h/Contents/MacOS/$name" "$h/Contents/MacOS/$new"
-    $pb -c "Set :CFBundleExecutable $new" -c "Set :CFBundleName $new" "$h/Contents/Info.plist"
-    mv "$h" "$app/Contents/Frameworks/$new.app"
-    codesign --force --sign - --entitlements resources/WeftHelper.entitlements "$app/Contents/Frameworks/$new.app" 2>/dev/null
-  done
   codesign --force --sign - --entitlements resources/Weft.entitlements "$app" 2>/dev/null
 }
 

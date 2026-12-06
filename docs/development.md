@@ -30,9 +30,8 @@ Chrome's original copy, so it can also run on a previously patched tree.
 says when the engine lacks a security fix Chrome stable has shipped (each CVE in Chrome's release posts, traced
 through Chromium's commits) or stable is newer; a release needs every fix.
 
-`WEFT_ENGINE=cef scripts/build.sh` still builds on CEF: `scripts/fetch-cef.sh` downloads Weft's CEF build
-(`scripts/build-cef.sh`, `scripts/cef-patches`, published by `scripts/publish-cef.sh`) into `vendor/cef`, and
-`Sources/WeftCEF/WeftCEF.mm` is the bridge.
+The Swift module `WeftCEF` exposes the Chromium bridge. Keep the Objective-C runtime names for the
+prebuilt Cra framework. Existing profiles use the same Chromium folder and `Cra Safe Storage` key.
 
 ## Interface localization
 
@@ -68,10 +67,8 @@ describes the editor and plural variations.
 - `Sources/Weft` — the app: `App` (delegate, key bindings), `Services` (sidebar store,
   persistence, import, updates, extensions, live folders), `UI` (sidebar, command bar, split
   view, windows, settings, onboarding)
-- `Sources/WeftCEF` — the bridge's header (`include/WeftCEF.h`), which Swift sees; on the engine it is
-  implemented inside Chrome's framework (`engine/chromium/weft`), on CEF by `WeftCEF.mm`
+- `Sources/WeftCEF` — Swift's interface to the Chromium framework and its AppKit shim
 - `engine/chromium` — the engine's layer, Chrome hooks, patches and branding
-- `Sources/WeftHelper` — CEF's Chromium subprocess (the engine has Chrome's own helpers)
 - `Sources/Weft/Services/WebKit` — the WebKit page that DRM services open in
   ([protected-media.md](protected-media.md))
 - `iOS/` — the iPhone app (UIKit on WebKit, matching Arc Search), its widgets, share
@@ -82,10 +79,10 @@ describes the editor and plural variations.
   The layer rules are in [AGENTS.md](../AGENTS.md)
 - `Tests/` — the harnesses that compile production files against fakes, and the smoke test
 - `resources/` — app icon, brand PNGs, the ad and tracker blocklist with its licence notices
-- `scripts/` — build, release, CEF and test tooling; `scripts/clips` records release clips
+- `scripts/` — build, release, Chromium and test tooling; `scripts/clips` records release clips
 - `docs/arc-reverse-engineering.md` — what was learned from Arc and how
 - `docs/release.md` — signing, notarization and the release workflow
-- `vendor/engine` — the engine (fetched, not committed); `vendor/cef` for CEF builds
+- `vendor/engine` — the engine (fetched, not committed)
 
 Data lives in `~/Library/Application Support/Weft`: the sidebar and archive as JSON,
 `keybindings.json`, each tab's back and forward list in `PageHistory/`, cached favicons, the logs
@@ -165,7 +162,7 @@ flags or the compiler change. Compiling WeftCore's 370 files inside each harness
 time, on one core.
 
 - `Packages/WeftCore` (`swift test --package-path Packages/WeftCore`): a package of its own, so
-  its tests build without `vendor/cef`. Code that decides something without a window or a
+  its tests build without the engine. Code that decides something without a window or a
   page belongs here, with a test: a layout rule, a mapping from Arc's or Chromium's files,
   a policy. Expected values for anything copied from Arc come from Arc's measurements in
   `docs/arc-reverse-engineering.md`; fixtures hold Arc's own JSON, trimmed to what is read.
@@ -211,7 +208,7 @@ time, on one core.
   yet, as at launch: a deleted profile's WebKit data goes without crashing.
 - `scripts/test-folder-glyph.sh`: the standalone folder component's real AppKit layers and image
   pixels: emblems follow the front panel's perspective, keep their colors and proportions, and
-  update at 1x/Retina. No CEF or visible window; coverage uses the same harness as `scripts/test.sh`.
+  update at 1x/Retina. No Chromium download or visible window; coverage uses the same harness as `scripts/test.sh`.
 - `scripts/test-window-content-grabber.sh`: the page-top grabber on AppKit windows:
   clicks reach the page immediately, non-arrow cursors keep the gesture, native resize edges and rounded corners stay free,
   a child page's drag starts in its browser window's coordinates, and the page stays outside WindowServer's native drag region.
@@ -230,7 +227,7 @@ time, on one core.
   as turns, an echoed request asked again, overflow and failures); `scripts/test-ask-on-page-lifecycle.sh` the
   same service on the real `SidebarStore` (Max switches, profiles, availability); `scripts/test-ask-on-page-content.sh`
   the page-text and quote scripts in a real WKWebView on `Tests/Fixtures/AskOnPage`; `scripts/test-ask-on-page-quotes.sh`
-  the quote script on a scripted DOM in Node, and the CEF bridge's isolated-world evaluation.
+  the quote script on a scripted DOM in Node, and the Chromium bridge's isolated-world evaluation.
 - `scripts/test-link-summary-service.sh`: 5-Second Previews' fetch and model lifecycle (`LinkSummaryFetch`,
   `LinkSummaryService`) on a manual clock: every redirect hop checked before it's requested (no hosts on the Mac
   or the local network), the byte and time limits, cancellation dropping late answers, the context-overflow retry,
@@ -252,7 +249,7 @@ time, on one core.
 - `scripts/test-theme-noise.sh`: the theme's grain over the main window (`ThemeNoiseView`) is a pattern
   Core Animation tiles, with no window-sized backing store, and shows the grain the drawn view did at 1x and 2x.
 - `scripts/test-music-notes.sh`: the production note sprites over fixed white and black backgrounds
-  at 1x and 2x, checking light-theme contrast and the dark-theme tint without CEF or a visible window.
+  at 1x and 2x, checking light-theme contrast and the dark-theme tint without Chromium or a visible window.
 - `scripts/test-live-folder-plugins.sh`: the real `WeftPluginHost` (sandboxed JavaScriptCore) and
   the bundled GitHub, GitLab and Jira providers in `resources/live-folder-plugins`, through
   `LiveFolderPluginProcess` with made-up session responses: permissions, timeouts, and each
@@ -275,7 +272,7 @@ time, on one core.
 - `scripts/perf/rounds.sh` + `scripts/perf/report.py`: memory, idle CPU and wakeups, new tab and
   tab switch timings of builds side by side, interleaved, in background copies; not part of
   `scripts/test.sh` (about 7 minutes a build a round). How to read them: [speed.md](speed.md).
-- `python3 Tests/test_cef_download.py`: offline checks for direct downloads, API fallback,
+- `python3 Tests/test_engine_download.py`: offline checks for direct downloads, API fallback,
   checksum and metadata failures, and custom URLs; included in `scripts/test.sh`.
 - `scripts/lint.py`: Weft's own rules (testing.md), checked by `scripts/test.sh`.
 - `Tests/smoke-launch.sh [app]`: starts the app on a throwaway data folder with no pages,
@@ -312,9 +309,9 @@ Support/WeftDev`, never the installed Weft's profile. Ad-hoc development builds 
 encryption key for fresh profiles; use test data and do not copy a daily browser profile
 or real credentials into them.
 
-The dev bundle records the CEF download source and Sparkle version. Changing either
-pin refreshes the bundled frameworks, including an engine rebuild with the same CEF
-version but a new release suffix. The watcher notices changes to both fetch scripts.
+The dev bundle records the engine download URL and Sparkle version. Changing either pin refreshes
+the bundled frameworks, including a new build of the same Chromium version. A local framework
+selected with `WEFT_ENGINE_OUT` is copied on each rebuild.
 Compilation happens before the running dev instance stops; bundle replacement happens
 only after it has quit. Quit any separately launched WeftDev before starting another dev
 script, so it cannot overwrite a framework still in use.

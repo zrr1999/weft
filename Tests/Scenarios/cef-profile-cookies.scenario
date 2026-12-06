@@ -10,4 +10,4 @@ weft://open?url=${PAGE}?n=cef
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 weft://debug?cdp=Runtime.evaluate&params={"expression":"'cookies:'+document.cookie","userGesture":true}
-expect-log Weft cdp Runtime.evaluate .*"value":"cookies:[^"]*weft_migration=kept
+expect-log Weft cdp Runtime.evaluate .*"value":"cookies:[^"]*cra_migration=kept

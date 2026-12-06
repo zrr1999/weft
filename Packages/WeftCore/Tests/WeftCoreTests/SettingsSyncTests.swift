@@ -9,6 +9,13 @@ struct SettingsSyncTests {
         SyncManifest(version: version, device: device, deviceID: "id-\(device)", writtenAt: t0.addingTimeInterval(at), files: ["sidebar.json": "a"])
     }
 
+    @Test func preservesTheRetiredHostingPreferenceAcrossSaves() throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"chromeEngine":false}"#.utf8))
+        #expect(!settings.chromeEngine)
+        let saved = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: saved).chromeEngine == false)
+    }
+
     @Test func aSplitForgetsItsRetiredBoardPane() throws {
         var doc = SidebarDocument.fresh()
         var split = SidebarItem.split(parent: doc.spaces[0].pinnedContainerID)

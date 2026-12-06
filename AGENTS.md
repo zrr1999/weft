@@ -16,13 +16,11 @@ The macOS app targets arm64 on Apple silicon. The iPhone app uses its own Xcode 
 | Core | `Packages/WeftCore` | Foundation, CoreGraphics, Observation |
 | App | `Sources/Weft` | WeftCore, AppKit, SwiftUI, WeftCEF |
 | Bridge | `engine/chromium/weft` (built into Chrome's framework) | Chrome and content (Objective-C++), seen by Swift through `Sources/WeftCEF/include/WeftCEF.h` |
-| Bridge on CEF | `Sources/WeftCEF/WeftCEF.mm` | CEF, while `WEFT_ENGINE=cef` builds remain |
-| Helper on CEF | `Sources/WeftHelper` | CEF (the engine uses Chrome's own helpers) |
 | iPhone | `iOS/Weft` (+ `iOS/WeftWidgets`, `iOS/WeftShare`) | WeftCore, UIKit, SwiftUI, WebKit |
 
 WeftCore never imports AppKit, Cocoa, SwiftUI, UIKit or WeftCEF. `scripts/lint.py`
 (`core-platform-import`) fails the build when it does. WeftCore is a package of its own, so
-`swift test --package-path Packages/WeftCore` runs without `vendor/engine` or `vendor/cef`. Every app file sees it
+`swift test --package-path Packages/WeftCore` runs without `vendor/engine`. Every app file sees it
 through `Sources/Weft/App/WeftCoreExports.swift`.
 
 The iPhone app matches Arc Search the way the Mac app matches Arc, and its decisions live in

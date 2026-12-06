@@ -124,7 +124,7 @@ public struct Boost: Codable, Equatable, Identifiable, Sendable {
     /// (`stylesheet(engineTints:)`): only Weft's Chromium engine does (#602). A WebKit page (DRM sites) keeps the
     /// stylesheet's filter, images included: WebKit has no colour filter that spares pictures (#1016), and so does a
     /// CEF build.
-    public static func engineDrawsTint(chromiumEngine: Bool, webKitPage: Bool) -> Bool {
+    public static func engineDrawsTint(chromiumEngine: Bool = true, webKitPage: Bool) -> Bool {
         chromiumEngine && !webKitPage
     }
 

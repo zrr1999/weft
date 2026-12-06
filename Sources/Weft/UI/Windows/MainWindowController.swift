@@ -1615,7 +1615,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         for t in inProgress where !t.paused && !t.path.isEmpty && Date().timeIntervalSince(t.updated) > 5 {
             let size = (try? fm.attributesOfItem(atPath: t.path))?[.size] as? Int64
             guard let ending = DownloadList.quietEnding(total: t.total, partialBesideIt: fm.fileExists(atPath: t.path + ".crdownload"),
-                                                        size: size, chromiumEngine: EngineFramework.isChromiumEngine) else { continue }
+                                                        size: size) else { continue }
             let state: WeftDownloadState = ending == .complete ? .complete : .cancelled
             let info = WeftDownloadInfo()
             info.identifier = t.id

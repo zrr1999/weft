@@ -1,0 +1,6 @@
+# An old profile can still have the CEF hosting preference off. Chromium always offers its extension manager.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "chromeEngine": false}
+weft://open?url=${PAGE}?n=legacy
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?menuRows=Extensions&marks=1&label=legacy
+expect-log menu rows legacy: .*Manage Extensions…\|

@@ -344,8 +344,9 @@ arm64, the scenarios on the new build (`scripts/scenario.sh web-features` first)
 pin. `build-chromium.sh apply` and `publish-engine.sh` stop when the new Chrome has a page hook
 (`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
 
-`WEFT_ENGINE=cef` still builds and releases on CEF (Weft's own CEF build: `scripts/build-cef.sh`,
-`scripts/cef-patches`, `scripts/publish-cef.sh`, `scripts/fetch-cef.sh`, and CEF's own release checks).
+The macOS build uses Chromium for every release. Test older profiles with
+`scripts/scenario.sh cef-profile-cookies` and verify the older Sparkle update path with
+`scripts/test-update-channels.sh`.
 
 ## Homebrew
 

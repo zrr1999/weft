@@ -23,7 +23,7 @@ fi
 echo "Downloading the engine ${ENGINE_RELEASE} (arm64)..."
 rm -rf "$DIR-download"
 mkdir -p "$DIR-download"
-python3 scripts/download-cef.py "$URL" "$DIR-download/engine.tar.xz"
+python3 scripts/download-engine.py "$URL" "$DIR-download/engine.tar.xz"
 tar -xJf "$DIR-download/engine.tar.xz" -C "$DIR-download"
 name=$(engine_framework "$DIR-download") || { echo "No engine framework in $URL" >&2; exit 1; }
 rm -rf "$DIR"

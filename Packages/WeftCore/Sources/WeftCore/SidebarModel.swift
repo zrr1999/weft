@@ -653,8 +653,7 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's per-site Refresh (Ignore Cache) (#942): picked in Developer Mode's ⌄ menu, ↻ and ⌘R then reload the
     /// site's pages from the network, and ↻ shows a second arrowhead. Picking Reload there puts the site back.
     public var ignoreCacheHosts: Set<String> = []
-    /// Host pages in Chrome-style windows: Chrome extensions and Chrome's own
-    /// DevTools docking. Needs a restart to change.
+    /// Retain the old CEF hosting preference when saving a profile shared with earlier releases.
     public var chromeEngine: Bool = true
     /// Air Traffic Control's "Default": where links from other apps open when no route
     /// matches. Arc's "Links from other apps open in Little Arc" switch is this set to
