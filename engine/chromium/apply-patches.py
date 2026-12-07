@@ -11,11 +11,15 @@ extension-profiles.patch, whose lines weft-demand-content-filter.patch edits nex
 
 A file the checkout has changed some other way (an edit by hand) is set back to what the series makes, and said."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
 import pathlib
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -103,30 +107,67 @@ def pristine(src: pathlib.Path, path: str) -> bytes | None:
     return r.stdout if r.returncode == 0 else None
 
 
+def upstream_files(work: pathlib.Path, paths: set[str]) -> None:
+    """Fetch the same inputs as git show HEAD:path, including absence for files the series adds."""
+    security = runpy.run_path(str(HERE.parents[1] / "scripts/engine-security.py"))
+    version = os.environ.get("ENGINE_VERSION") or security["show"](security["pinned_engine"]())
+    if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", version):
+        sys.exit(f"Expected a four-part Chromium tag, got {version!r}")
+    print(f"Checking {len(paths)} paths at Chromium {version}", flush=True)
+
+    def fetch(path: str) -> None:
+        url = f"https://raw.githubusercontent.com/chromium/chromium/{version}/{quote(path)}"
+        dest = work / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(["curl", "-q", "--silent", "--show-error", "--retry", "2", "--max-time", "45",
+                                 "--output", str(dest), "--write-out", "%{http_code}", url],
+                                stdout=subprocess.PIPE, text=True)
+        if result.returncode == 0 and result.stdout == "404":
+            # git apply must see a missing path for a new file, and will reject a missing preimage.
+            dest.unlink(missing_ok=True)
+        elif result.returncode or result.stdout != "200":
+            sys.exit(f"Could not fetch {url} (curl {result.returncode}, HTTP {result.stdout})")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(fetch, sorted(paths)))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("src")
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("src", nargs="?")
+    source.add_argument("--check-upstream", action="store_true",
+                        help="test the series and hooks against the pinned Chromium tag without a checkout")
     ap.add_argument("--patches", default=str(HERE / "patches"))
     ap.add_argument("--no-hooks", action="store_true", help="the series only (Tests/test_apply_patches.py)")
     ap.add_argument("--dry-run", action="store_true", help="say which files would change, write nothing")
     args = ap.parse_args()
-    src = pathlib.Path(args.src).resolve()
+    src = pathlib.Path(args.src).resolve() if args.src else None
     patches = series(pathlib.Path(args.patches).resolve())
 
     paths = set().union(*(touched(p) for p in patches)) if patches else set()
     if not args.no_hooks:
         paths |= {h[0] for h in HOOKS} | {BUILD_GN}
 
+    for path in paths:
+        if pathlib.PurePath(path).is_absolute() or ".." in pathlib.PurePath(path).parts:
+            sys.exit(f"Invalid Chromium path: {path}")
+
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
-        for path in paths:
-            data = pristine(src, path)
-            if data is not None:
-                (work / path).parent.mkdir(parents=True, exist_ok=True)
-                (work / path).write_bytes(data)
+        if src is None:
+            upstream_files(work, paths)
+        else:
+            for path in paths:
+                data = pristine(src, path)
+                if data is not None:
+                    (work / path).parent.mkdir(parents=True, exist_ok=True)
+                    (work / path).write_bytes(data)
+        # A TMPDIR inside a checkout makes git apply silently skip paths outside its subdirectory.
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(work.resolve().parent))
         for patch in patches:
-            # Outside any git repository, git apply patches the folder it runs in.
-            r = subprocess.run(["git", "apply", str(patch)], cwd=work, capture_output=True, text=True)
+            r = subprocess.run(["git", "-c", "apply.ignoreWhitespace=false", "apply", str(patch)],
+                               cwd=work, env=env, capture_output=True, text=True)
             if r.returncode != 0:
                 sys.stderr.write(r.stderr)
                 name = patch.relative_to(pathlib.Path(args.patches).resolve())
@@ -135,6 +176,10 @@ def main() -> int:
                 return 1
         if not args.no_hooks:
             hook(work)
+
+        if src is None:
+            print(f"Applied {len(patches)} patches" + ("" if args.no_hooks else " and startup hooks"))
+            return 0
 
         for path in sorted(paths):
             made, target = work / path, src / path
