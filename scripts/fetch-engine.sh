@@ -8,7 +8,6 @@ cd "$(dirname "$0")/.."
 
 source scripts/engine-version.sh
 scripts/require-arm64.sh
-ENGINE_REPO="${ENGINE_REPO:-VictorKildahl/cra}"
 DIR="${ENGINE_DIR:-vendor/engine}"
 asset=weft_framework_arm64.tar.xz
 [ "$ENGINE_REPO" != VictorKildahl/cra ] || asset=cra_framework_arm64.tar.xz

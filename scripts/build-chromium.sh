@@ -13,7 +13,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO/scripts/engine-version.sh"
-CHROMIUM_TAG="${CHROMIUM_TAG:-$pinned_version}"
+CHROMIUM_TAG="${CHROMIUM_TAG:-${ENGINE_VERSION:?Set ENGINE_VERSION or CHROMIUM_TAG for a custom engine}}"
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 "$REPO/scripts/require-arm64.sh"
 DEPOT="${DEPOT_TOOLS:-$ROOT/depot_tools}"

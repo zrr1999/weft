@@ -15,7 +15,6 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 import pathlib
 import re
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -109,10 +108,11 @@ def pristine(src: pathlib.Path, path: str) -> bytes | None:
 
 def upstream_files(work: pathlib.Path, paths: set[str]) -> None:
     """Fetch the same inputs as git show HEAD:path, including absence for files the series adds."""
-    security = runpy.run_path(str(HERE.parents[1] / "scripts/engine-security.py"))
-    version = os.environ.get("ENGINE_VERSION") or security["show"](security["pinned_engine"]())
-    if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", version):
-        sys.exit(f"Expected a four-part Chromium tag, got {version!r}")
+    selection = subprocess.run(["bash", HERE.parents[1] / "scripts/engine-version.sh"],
+                               stdout=subprocess.PIPE, text=True)
+    if selection.returncode:
+        sys.exit(selection.returncode)
+    version = selection.stdout.splitlines()[0]
     print(f"Checking {len(paths)} paths at Chromium {version}", flush=True)
 
     def fetch(path: str) -> None:

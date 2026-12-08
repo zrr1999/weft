@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 scripts/require-arm64.sh
 export GH_REPO="${GH_REPO:-zrr1999/weft}"
 source scripts/engine-version.sh
+: "${ENGINE_VERSION:?Set ENGINE_VERSION to publish a custom engine}"
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 FW="$ROOT/src/out/Weft_arm64/Weft.app/Contents/Frameworks/Weft Framework.framework"
 [ -d "$FW" ] || { echo "No engine at $FW; run scripts/build-chromium.sh" >&2; exit 1; }
