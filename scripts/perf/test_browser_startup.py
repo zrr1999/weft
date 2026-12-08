@@ -10,34 +10,7 @@ import time
 
 import pytest
 
-
-PERF = Path(__file__).resolve().parent
-ROOT = PERF.parents[1]
-
-
-def seed_profile(folder, tab_count, port):
-    sidebar = json.loads((ROOT / "Tests/Fixtures/LongSidebarProfile/sidebar.json").read_text())
-    tabs = [item for item in sidebar["items"] if "tab" in item["data"]][:tab_count]
-    assert len(tabs) == tab_count
-    ids = {tab["id"] for tab in tabs}
-    sidebar["items"] = [item for item in sidebar["items"] if "tab" not in item["data"] or item["id"] in ids]
-    for item in sidebar["items"]:
-        item["children"] = [child for child in item["children"] if child in ids]
-    for tab in tabs:
-        url = f"http://127.0.0.1:{port}/bench.html?n={tab['id']}"
-        tab["data"]["tab"]["_0"].update(url=url, savedURL=url, faviconKey="127.0.0.1")
-    space = sidebar["spaceOrder"][0]
-    selected = tabs[0]["id"]
-    window = {"id": "F0000000-0000-0000-0000-000000000001", "focusedSpaceID": space,
-              "selectedTabPerSpace": [space, selected]}
-    folder.mkdir()
-    (folder / "sidebar.json").write_text(json.dumps(sidebar))
-    (folder / "windows.json").write_text(json.dumps({"windows": [window]}))
-    (folder / "settings.json").write_text(json.dumps({
-        "hasSeenImportPrompt": True, "autoArchiveEnabled": False, "warnBeforeQuitting": False,
-        "disabledDefaultDeveloperHosts": ["127.0.0.1"],
-    }))
-    return selected
+from startup import PERF, ROOT, request_quit, seed_profile
 
 
 @pytest.mark.parametrize("tab_count", [1, 300], ids=["one-tab", "300-tabs"])
@@ -71,17 +44,20 @@ def test_launch_to_restored_tab_first_paint(benchmark, tab_count):
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
                     deadline = time.monotonic() + 30
+                    marks_seen = 0
                     while time.monotonic() < deadline and browser.poll() is None:
                         for event in map(json.loads, events):
+                            marks_seen += 1
                             if event["kind"] == "fcp" and event["n"] == selected:
                                 return
                         time.sleep(0.005)
-                    pytest.fail(f"No first paint from the restored tab (browser exit {browser.poll()})")
+                    pytest.fail(f"No first paint for the restored tab ({marks_seen} marks, "
+                                f"browser {browser.pid} exit {browser.poll()}, server exit {server.poll()})")
 
                 def close():
-                    with commands.open("a") as stream:
-                        stream.write("weft://debug?quit=1\n")
-                    assert browser.wait(timeout=15) == 0
+                    deadline = time.monotonic() + 15
+                    request_quit(profile, browser.pid, deadline)
+                    assert browser.wait(timeout=max(0, deadline - time.monotonic())) == 0
                     shutil.rmtree(profile)
 
                 benchmark.pedantic(launch, setup=prepare, teardown=close, rounds=5, iterations=1, warmup_rounds=1)
