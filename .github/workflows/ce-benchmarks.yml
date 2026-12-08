@@ -1,0 +1,50 @@
+name: CE - Browser Benchmarks
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  startup:
+    name: Browser startup (arm64)
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache the engine
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/engine
+          key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
+      - name: Build the release app
+        run: scripts/build.sh release
+      - name: Install the benchmark harness
+        run: |
+          python3 -m venv "$RUNNER_TEMP/weft-benchmarks"
+          "$RUNNER_TEMP/weft-benchmarks/bin/pip" install pytest-codspeed==5.0.4
+          echo "$RUNNER_TEMP/weft-benchmarks/bin" >> "$GITHUB_PATH"
+      - name: Measure launch to first contentful paint
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        env:
+          COLUMNS: '160'
+        with:
+          mode: walltime
+          run: |
+            python -m pytest -q -p no:cacheprovider scripts/perf/test_browser_startup.py --codspeed &&
+              cp "$CODSPEED_PROFILE_FOLDER"/results/*.json "$RUNNER_TEMP/weft-startup.json"
+      - name: Keep the measured timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-startup-timings
+          path: ${{ runner.temp }}/weft-startup.json
+          if-no-files-found: ignore
