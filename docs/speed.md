@@ -11,10 +11,9 @@ The two cases restore a synthetic sidebar with one or 300 tabs and load the sele
 Each sample gets a fresh copy of the same profile. Profile setup, compilation and quitting run outside
 the measurement. Each run uses a Release build and records five samples per case after a warm-up.
 
-`CI - Browser Benchmarks` runs on pull requests and pushes to `main` that change the Mac app or its
-benchmark inputs. To repeat a measurement for the same commit, re-run the `Browser startup (arm64)` job
-in GitHub Actions.
-The GitHub Actions artifact `browser-startup-timings` contains the CodSpeed statistics for both cases.
+Run this measurement locally in walltime mode. Reading the profile, loading the page over localhost
+and waiting for the renderer to report its first paint all contribute to startup latency. CPU simulation
+excludes time spent in system calls. [CodSpeed measurement guide](https://codspeed.io/docs/instruments/cpu#system-calls)
 
 ```sh
 scripts/build.sh release
