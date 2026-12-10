@@ -1,0 +1,27 @@
+Chromium's own fix for CVE-2026-141727 (High, use after free in Paint), fixed in Chrome stable 158.0.8127.108
+(1 Dec 2026) but not yet merged to 159's branch: "[M158] Don't paint selection for replaced elements in resource
+subtrees", bae452ef1dd1 on branch-heads/8127 (cherry-picked from main's 8a44651c0bbc), applied unchanged to
+159.0.8154.74. Drop it when the engine moves to a tag that has it (scripts/check-engine-update.sh says when).
+Bug: 589981067,579287132
+
+diff --git a/third_party/blink/renderer/core/paint/replaced_painter.cc b/third_party/blink/renderer/core/paint/replaced_painter.cc
+index cd2e935a9..2cf38389f 100644
+--- a/third_party/blink/renderer/core/paint/replaced_painter.cc
++++ b/third_party/blink/renderer/core/paint/replaced_painter.cc
+@@ -226,10 +226,14 @@ void ReplacedPainter::Paint(const PaintInfo& paint_info) {
+
+   // The selection tint never gets clipped by border-radius rounding, since we
+   // want it to run right up to the edges of surrounding content.
++  // Don't paint selections when rendering a mask, clip-path (as a mask),
++  // pattern or feImage (element reference.)
+   const bool draw_selection_tint =
+-      layout_replaced_.IsSelected() && layout_replaced_.CanBeSelectionLeaf();
+-  if (!draw_selection_tint)
++      layout_replaced_.IsSelected() && layout_replaced_.CanBeSelectionLeaf() &&
++      !local_paint_info.IsRenderingResourceSubtree();
++  if (!draw_selection_tint) {
+     return;
++  }
+
+   std::optional<SelectionBoundsRecorder> selection_recorder;
+   const FrameSelection& frame_selection =

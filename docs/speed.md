@@ -6,6 +6,23 @@ that measures Weft on users' Macs; this is the lab side.
 
 ## Measuring
 
+CodSpeed times process launch to the first contentful paint reported by a restored tab on Apple silicon.
+The two cases restore a synthetic sidebar with one or 300 tabs and load the selected tab from localhost.
+Each sample gets a fresh copy of the same profile. Profile setup, compilation and quitting run outside
+the measurement. Each run uses a Release build and records five samples per case after a warm-up.
+
+Run this measurement locally in walltime mode. Reading the profile, loading the page over localhost
+and waiting for the renderer to report its first paint all contribute to startup latency. CPU simulation
+excludes time spent in system calls. [CodSpeed measurement guide](https://codspeed.io/docs/instruments/cpu#system-calls)
+
+```sh
+scripts/build.sh release
+uv run --no-project --with pytest-codspeed==5.0.4 python -m pytest scripts/perf/test_browser_startup.py --codspeed --codspeed-mode=walltime
+```
+
+Set `WEFT_APP` to a saved Release bundle to compare engine versions on the same Mac.
+Keep the display awake so the page paints.
+
 `scripts/perf/bench.sh` measures one build from outside the app, on a local bench page, in a
 background copy with its own data folder; `scripts/perf/rounds.sh` interleaves several builds;
 `scripts/perf/report.py` prints the table. The script headers say what each row is.
