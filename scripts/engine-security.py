@@ -371,10 +371,9 @@ def issue_body(report: Report) -> str:
         out += ["", f"Move to **`{show(report.target)}`**: {kind}. On the Mac that builds the engine "
                     "(docs/chromium-engine.md):", "", "```sh",
                 f"CHROMIUM_TAG={show(report.target)} scripts/build-chromium.sh all",
-                "scripts/publish-engine.sh", "```", "",
-                f"Then pin the published `ENGINE_REPO`, `ENGINE_RELEASE` and `ENGINE_VERSION={show(report.target)}` "
-                "in `scripts/fetch-engine.sh` (and `CHROMIUM_TAG` in "
-                "`scripts/build-chromium.sh`), run the scenarios on `build/weft.app`, commit and release."]
+                "```", "", "Set `engine/chromium/RELEASE` to the new engine tag and run `scripts/publish-engine.sh`. "
+                "Set `ENGINE_REPO` in the build environment if publishing from a fork. "
+                "Run the scenarios on `build/weft.app`, commit and release."]
     else:
         out += ["", f"No build of the engine's branch (`{show(branch(report.engine))}`) has every fix yet. Watch for a "
                     f"newer tag, or move to Chrome stable `{show(report.stable)}`."]
@@ -419,20 +418,20 @@ def file_issue(report: Report) -> None:
         print("Issue already up to date." if existing else "No issue needed.")
 
 
-def pinned_engine() -> Version:
-    pinned = os.environ.get("ENGINE_VERSION")
-    if not pinned:
-        m = re.search(r'^ENGINE_VERSION="\$\{ENGINE_VERSION:-([\d.]+)\}"', (ROOT / "scripts/fetch-engine.sh").read_text(),
-                      re.M)
-        pinned = m.group(1)
-    return version(pinned)
+def selected_engine() -> tuple[Version, str]:
+    result = subprocess.run(["bash", ROOT / "scripts/engine-version.sh"], capture_output=True, text=True)
+    if result.returncode:
+        raise Unreadable(result.stderr.strip())
+    chromium, source = result.stdout.rstrip("\n").split("\n", 1)
+    return version(chromium), source
 
 
 def main(argv: list) -> int:
     mode = argv[1] if len(argv) > 1 else ""
     data = os.environ.get("WEFT_ENGINE_SECURITY_DATA")
     try:
-        report = assess(Source(Path(data) if data else None), pinned_engine())
+        engine, _ = selected_engine()
+        report = assess(Source(Path(data) if data else None), engine)
     except Unreadable as error:
         print(error, file=sys.stderr)
         return 1

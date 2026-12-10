@@ -8,12 +8,13 @@ cd "$(dirname "$0")/.."
 
 scripts/require-arm64.sh
 export GH_REPO="${GH_REPO:-zrr1999/weft}"
-eval "$(grep -E '^(ENGINE_VERSION|ENGINE_RELEASE)=' scripts/fetch-engine.sh)"
+source scripts/engine-version.sh
+: "${ENGINE_VERSION:?Set ENGINE_VERSION to publish a custom engine}"
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 FW="$ROOT/src/out/Weft_arm64/Weft.app/Contents/Frameworks/Weft Framework.framework"
 [ -d "$FW" ] || { echo "No engine at $FW; run scripts/build-chromium.sh" >&2; exit 1; }
 built="$(cat "$ROOT/.weft-tag" 2>/dev/null || true)"
-[ -z "$built" ] || [ "$built" = "$ENGINE_VERSION" ] || { echo "The tree is Chrome $built, fetch-engine.sh pins $ENGINE_VERSION" >&2; exit 1; }
+[ -z "$built" ] || [ "$built" = "$ENGINE_VERSION" ] || { echo "The tree is Chrome $built, expected $ENGINE_VERSION" >&2; exit 1; }
 # No engine goes out with a page hook nothing tests (docs/web-features.md).
 python3 -I scripts/web-features.py --chromium "$ROOT/src" ||
   { echo "Not published: map the new page hooks in Tests/web-features.tsv first" >&2; exit 1; }

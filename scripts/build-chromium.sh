@@ -7,13 +7,14 @@
 #   gen    out/Weft_arm64/args.gn: official build, ThinLTO + PGO, H.264/AAC (proprietary_codecs)
 #   build  the app (Weft.app, Weft's branding: the framework and its helpers)
 #
-# CHROMIUM_TAG (default below), CHROMIUM_ROOT (default
+# CHROMIUM_TAG (default from engine/chromium/RELEASE), CHROMIUM_ROOT (default
 # ~/chromium.noindex: .noindex keeps Spotlight out). Needs ~45 GB. Never edit this file
 # while it runs (bash reads it as it goes).
 set -euo pipefail
-CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.45}"
-ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+source "$REPO/scripts/engine-version.sh"
+CHROMIUM_TAG="${CHROMIUM_TAG:-${ENGINE_VERSION:?Set ENGINE_VERSION or CHROMIUM_TAG for a custom engine}}"
+ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 "$REPO/scripts/require-arm64.sh"
 DEPOT="${DEPOT_TOOLS:-$ROOT/depot_tools}"
 # Reuse an existing depot_tools checkout from the old build layout.

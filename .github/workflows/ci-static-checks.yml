@@ -48,3 +48,7 @@ jobs:
           python3 Tests/test_harnesses.py
           python3 -I scripts/promises.py
           python3 Tests/test_promises.py
+      - name: Check the Chromium engine pin and security gate
+        run: |
+          python3 Tests/test_engine_release.py
+          python3 Tests/test_engine_security.py

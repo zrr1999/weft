@@ -327,9 +327,13 @@ ungoogled-chromium's and the branding in the tree. Publish the arm64 engine into
 
     scripts/publish-engine.sh                      # Apple silicon asset (engine-<version>-<n>)
 
-The initial engine pin comes from upstream Cra. When publishing an engine for weft, set
-`ENGINE_REPO` in `scripts/fetch-engine.sh` to the fork alongside `ENGINE_VERSION` and `ENGINE_RELEASE`. Bump the `-<n>` suffix to publish a changed
-build of the same Chrome version.
+`engine/chromium/RELEASE` pins both the Chromium version and Cra's build number. Renovate proposes upstream Cra
+`engine-*` releases in a dedicated PR for manual review. To publish a Weft build, set the release tag in that file
+and set `ENGINE_REPO` to the fork in the build environment. If future releases come from that fork too,
+update the Cra repository in `.github/renovate.json`. A rebuild of the same Chromium version gets a new `-<n>` suffix.
+
+An `ENGINE_RELEASE` override in the same format selects its own Chromium version. For an arbitrary tag,
+`ENGINE_URL` or a local `WEFT_ENGINE_OUT`, supply the actual four-part `ENGINE_VERSION` for the security check.
 
 The release build runs `scripts/check-engine-update.sh --check` and fetches the pinned
 arm64 engine before packaging. The hourly [engine check](../.github/workflows/ce-engine-updates.yml)
