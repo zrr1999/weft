@@ -1,9 +1,9 @@
 name: CD - Release
 
-# Publish by pushing a new v-prefixed version tag.
-# Public releases require Developer ID signing, notarization and a verified Sparkle signature.
+# A tag dispatches the signing workflow on main, the only ref allowed to use the release environment.
+# A manual dispatch with just a version rehearses the same build without publishing it.
 #
-# Secrets (Settings → Secrets and variables → Actions):
+# Secrets (Settings → Environments → release):
 #   MACOS_CERTIFICATE_P12        base64 of the Developer ID Application .p12
 #   MACOS_CERTIFICATE_PASSWORD   password of that .p12
 #   MACOS_SIGN_IDENTITY          e.g. "Developer ID Application: Example Name (TEAMID)"
@@ -15,8 +15,7 @@ name: CD - Release
 #   APPLE_API_ISSUER             place of the Apple ID, which breaks with a revoked app password.
 #   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account weft -x),
 #                                required: installed copies only accept updates it signed
-#   MACOS_PROVISIONING_PROFILE   optional, base64 of the Developer ID provisioning profile
-#                                for the fork’s App ID: turns on passkeys (docs/release.md)
+#   MACOS_PROVISIONING_PROFILE   base64 of the Developer ID profile for production iCloud Drive
 #   WEFT_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
 #                                turns on Safe Browsing (docs/release.md)
 
@@ -28,57 +27,98 @@ on:
       version:
         description: Version to build (without the v)
         required: true
+        type: string
+      tag_sha:
+        description: Set automatically by a tag push. Leave empty for a build-only rehearsal.
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build, sign and notarize for Apple silicon
-    runs-on: xcode-27
-    timeout-minutes: 180
-    env:
-      WEFT_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+  dispatch:
+    name: Start release from main
+    if: github.event_name == 'push' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the pushed tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_SHA: ${{ github.event.after }}
+        run: gh workflow run cd-release.yml --ref main -f version="$GITHUB_REF_NAME" -f tag_sha="$TAG_SHA"
+
+  source:
+    name: Resolve the release commit
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.source.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
+      tag_object: ${{ steps.source.outputs.tag_object }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Resolve source and check tag ancestry
+        id: source
+        env:
+          VERSION: ${{ inputs.version }}
+          TAG_SHA: ${{ inputs.tag_sha }}
+        run: bash scripts/release-ref.sh "$VERSION" "$TAG_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Normalise version
-        id: version
+  build:
+    name: Build, sign and notarize for Apple silicon
+    needs: source
+    runs-on: xcode-27
+    timeout-minutes: 180
+    environment: release
+    env:
+      WEFT_VERSION: ${{ needs.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the resolved release source
+        env:
+          RELEASE_COMMIT: ${{ needs.source.outputs.commit }}
         run: |
-          version="${WEFT_VERSION#v}"
-          [[ "$version" =~ ^[0-9]+(\.[0-9]+){2}([+-][0-9A-Za-z.+-]+)?$ ]] || { echo "Invalid release version" >&2; exit 1; }
-          echo "WEFT_VERSION=$version" >> "$GITHUB_ENV"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cp scripts/check-release-icloud.py "$RUNNER_TEMP/check-release-icloud.py"
+          git checkout --detach "$RELEASE_COMMIT"
 
       - name: Import signing certificate
         env:
-          WEFT_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
           WEFT_BUNDLE_ID: ${{ vars.WEFT_BUNDLE_ID }}
+          WEFT_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
           P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
         run: |
-          [[ "$WEFT_SIGN_IDENTITY" == "Developer ID Application: "* ]] && [[ -n "$P12_BASE64" && -n "$WEFT_BUNDLE_ID" ]] ||
-            { echo "Configure the fork's Developer ID Application certificate, signing identity and WEFT_BUNDLE_ID." >&2; exit 1; }
-          if [ -n "$PROFILE_BASE64" ]; then
-            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Weft.provisionprofile"
-            echo "WEFT_PROVISIONING_PROFILE=$RUNNER_TEMP/Weft.provisionprofile" >> "$GITHUB_ENV"
-          fi
+          umask 077
+          [[ "$WEFT_SIGN_IDENTITY" == "Developer ID Application: "* ]] || { echo "Missing Developer ID Application identity." >&2; exit 1; }
+          for name in P12_BASE64 P12_PASSWORD WEFT_BUNDLE_ID PROFILE_BASE64; do
+            [[ -n "${!name}" ]] || { echo "Missing release environment setting: $name" >&2; exit 1; }
+          done
+          base64 --decode <<< "$PROFILE_BASE64" > "$RUNNER_TEMP/Weft.provisionprofile"
+          echo "WEFT_BUNDLE_ID=$WEFT_BUNDLE_ID" >> "$GITHUB_ENV"
+          echo "WEFT_PROVISIONING_PROFILE=$RUNNER_TEMP/Weft.provisionprofile" >> "$GITHUB_ENV"
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           keychain_key="$(openssl rand -hex 32)"
           echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
           security create-keychain -p "$keychain_key" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
           security unlock-keychain -p "$keychain_key" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -T /usr/bin/codesign -f pkcs12 -k "$KEYCHAIN"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_key" "$KEYCHAIN"
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
           rm "$RUNNER_TEMP/cert.p12"
@@ -92,11 +132,13 @@ jobs:
           API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
-          if [ -n "$API_KEY_P8" ] && [ -n "$API_KEY_ID" ] && [ -n "$API_ISSUER" ]; then
+          umask 077
+          if [[ -n "$API_KEY_P8$API_KEY_ID$API_ISSUER" ]]; then
+            [[ -n "$API_KEY_P8" && -n "$API_KEY_ID" && -n "$API_ISSUER" ]] || { echo "Incomplete notary API key configuration." >&2; exit 1; }
             printf '%s\n' "$API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
             chmod 600 "$RUNNER_TEMP/AuthKey.p8"
             { echo "NOTARY_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"; echo "NOTARY_API_KEY_ID=$API_KEY_ID"; echo "NOTARY_API_ISSUER=$API_ISSUER"; } >> "$GITHUB_ENV"
-            echo "Notarizing with API key $API_KEY_ID"
+            echo "Notarizing with the App Store Connect API key"
           else
             echo "No API key secrets: notarizing with the Apple ID"
           fi
@@ -112,22 +154,57 @@ jobs:
           name: pending-${{ env.WEFT_VERSION }}-arm64
           path: build/pending
 
+      - name: Start the Retina display for release scenarios
+        run: scripts/virtual-display.sh
+
       - name: Build, sign, notarize, package
         env:
           GH_TOKEN: ${{ github.token }}
           WEFT_RESUME: ${{ steps.pending.outcome == 'success' && 'build/pending' || '' }}
           WEFT_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          WEFT_BUNDLE_ID: ${{ vars.WEFT_BUNDLE_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           WEFT_GOOGLE_API_KEY: ${{ secrets.WEFT_GOOGLE_API_KEY }}
+          WEFT_TEST_SCREEN: Weft Test Display
+          WEFT_SCENARIO_SCREEN: "1"
           # The repository variable WEFT_ALLOW_OLD_ENGINE=1 ships the pinned engine past release.sh's check
           # (docs/release.md). Delete the variable after the release.
           WEFT_ALLOW_OLD_ENGINE: ${{ vars.WEFT_ALLOW_OLD_ENGINE }}
-        run: scripts/release.sh
+        run: |
+          : "${SPARKLE_PRIVATE_KEY:?Missing Weft update signing key}" "${SPARKLE_PUBLIC_KEY:?Missing Weft update verification key}"
+          scripts/release.sh
+
+      - name: Verify iCloud in the installer and Sparkle update
+        run: |
+          installer="$RUNNER_TEMP/weft-installer"
+          update="$RUNNER_TEMP/weft-update"
+          mkdir -p "$installer" "$update"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$installer" build/dist/weft.dmg
+          trap 'hdiutil detach -quiet "$installer"' EXIT
+          ditto -x -k build/dist/weft.zip "$update"
+          for app in "$installer/weft.app" "$update/weft.app"; do
+            python3 -I "$RUNNER_TEMP/check-release-icloud.py" "$app" "$WEFT_BUNDLE_ID"
+          done
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/Weft.provisionprofile"
+          if [[ -f "$RUNNER_TEMP/signing.keychain-db" ]]; then security delete-keychain "$RUNNER_TEMP/signing.keychain-db"; fi
+
+      - name: Keep failed release checks
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-checks-${{ env.WEFT_VERSION }}-arm64
+          path: |
+            build/scenarios/web-features.txt
+            build/scenarios/snapshots.txt
+          if-no-files-found: ignore
+          overwrite: true
 
       - name: Keep a pending notarization
         if: ${{ failure() || cancelled() }}
@@ -146,6 +223,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: weft-${{ env.WEFT_VERSION }}-arm64
+          if-no-files-found: error
           path: |
             build/dist/weft.dmg
             build/dist/weft.zip
@@ -156,17 +234,21 @@ jobs:
             build/dist/snapshots-arm64.txt
 
   publish:
-    name: Publish
-    needs: build
+    name: Verify artifacts and publish tagged releases
+    needs: [source, build]
+    concurrency:
+      group: weft-publish-${{ needs.source.outputs.version }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     env:
-      WEFT_VERSION: ${{ needs.build.outputs.version }}
+      WEFT_VERSION: ${{ needs.source.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Collect artifacts
@@ -175,21 +257,10 @@ jobs:
           name: weft-${{ env.WEFT_VERSION }}-arm64
           path: dist
 
-      - name: Verify the distribution
-        working-directory: dist
-        run: |
-          for file in weft.dmg weft.zip appcast.xml appcast-stable.xml; do test -s "$file"; done
-          sha256sum --check --strict SHA256SUMS.txt
-
-      - name: Publish GitHub release
-        if: github.event_name == 'push'
+      - name: Verify the download and publish the pushed tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          NOTES="$RUNNER_TEMP/notes.md"
-          echo "weft ${WEFT_VERSION} for macOS 14 and later, on Apple silicon." > "$NOTES"
-          echo >> "$NOTES"
-          echo "Download weft.dmg below, open it and drag weft to Applications." >> "$NOTES"
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "weft ${WEFT_VERSION}" --notes-file "$NOTES" --verify-tag
+          TAG_OBJECT: ${{ needs.source.outputs.tag_object }}
+          RELEASE_COMMIT: ${{ needs.source.outputs.commit }}
+        run: python3 -I scripts/publish-release.py "v$WEFT_VERSION" dist

@@ -1,0 +1,167 @@
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("publish_release", ROOT / "scripts/publish-release.py")
+release = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(release)
+
+
+class ReleaseSourceTests(unittest.TestCase):
+    def test_only_the_pushed_tag_on_main_can_publish(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                                                "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", *args],
+                                               cwd=repo, text=True).strip()
+
+            def resolve(version, sha=""):
+                return subprocess.run(["bash", ROOT / "scripts/release-ref.sh", version, sha],
+                                      cwd=repo, text=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "release source")
+            initial = git("rev-parse", "HEAD")
+            git("tag", "v1.0.0")
+            git("tag", "-a", "v1.0.1", "-m", "annotated")
+            annotated = git("rev-parse", "refs/tags/v1.0.1")
+            git("switch", "-qc", "side")
+            git("commit", "-q", "--allow-empty", "-m", "outside main")
+            side = git("rev-parse", "HEAD")
+            git("tag", "v9.0.0")
+            git("switch", "-q", "main")
+            git("commit", "-q", "--allow-empty", "-m", "new main")
+            head = git("rev-parse", "HEAD")
+            for version, event_sha, expected_object in (
+                ("1.0.0", initial, initial), ("1.0.1", annotated, annotated), ("v1.0.1", initial, annotated)
+            ):
+                result = resolve(version, event_sha)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"commit={initial}\ntag_object={expected_object}\n", result.stdout)
+            self.assertEqual(resolve("1.0.0").stdout, f"version=1.0.0\ncommit={head}\ntag_object=\n")
+            self.assertEqual(resolve("1.0.1-rc.2+mac.01").returncode, 0)
+            for version, sha in (("9.0.0", side), ("1.0.0", side), ("2.0.0", head), ("vv1.0.0", initial),
+                                 ("01.0.0", ""), ("1.0.0-01", ""), ("1.0.0+..", ""), ("invalid", "")):
+                with self.subTest(version=version, sha=sha):
+                    self.assertNotEqual(resolve(version, sha).returncode, 0)
+
+
+class ReleasePublishTests(unittest.TestCase):
+    tag = "v0.1.0"
+    repo = "zrr1999/weft"
+    commit = "a" * 40
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dist = Path(temp.name)
+        for name in release.FILES:
+            (self.dist / name).write_text(name)
+        feed = (f'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item>'
+                f'<sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>'
+                f'<enclosure url="https://github.com/{self.repo}/releases/download/{self.tag}/weft.zip"/>'
+                '</item></channel></rss>')
+        (self.dist / "appcast.xml").write_text(feed)
+        for name in ("web-features-arm64.txt", "snapshots-arm64.txt"):
+            (self.dist / name).write_text("result: passed\n")
+        (self.dist / "SHA256SUMS.txt").write_text("".join(
+            f"{hashlib.sha256((self.dist / n).read_bytes()).hexdigest()}  {n}\n" for n in ("weft.dmg", "weft.zip")))
+        self.state = ""
+        self.uploads = {}
+        self.events = []
+        self.broken_upload = False
+        self.moved_after_upload = False
+        mock = patch.object(release, "output", side_effect=self.command)
+        self.addCleanup(mock.stop)
+        self.commands = mock.start()
+
+    def command(self, exe, *args):
+        if exe == "git" and args[0] == "ls-remote":
+            sha = "b" * 40 if self.moved_after_upload and self.uploads else self.commit
+            return f"{sha}\trefs/tags/{self.tag}"
+        if exe == "gh" and args[:2] == ("api", "--paginate"):
+            return self.state
+        if exe == "gh" and args[:2] == ("api", "--method"):
+            return "Generated release notes"
+        if exe == "gh" and args[0] == "release":
+            action = args[1]
+            self.events.append(action)
+            if action == "create":
+                self.assertIn("--draft", args)
+                self.state = "true"
+            elif action == "upload":
+                self.assertEqual(self.state, "true")
+                for file in args[4:]:
+                    path = Path(file)
+                    self.uploads[path.name] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+                if self.broken_upload:
+                    self.uploads.pop("weft.zip")
+            elif action == "view":
+                return json.dumps({"isDraft": self.state == "true",
+                                   "assets": [{"name": n, "digest": d} for n, d in self.uploads.items()]})
+            elif action == "edit":
+                self.assertIn("--draft=false", args)
+                self.assertIn("--verify-tag", args)
+                self.state = "false"
+            else:
+                self.fail(args)
+            return ""
+        self.fail((exe, args))
+
+    def publish(self, obj=None):
+        release.publish(self.tag, self.dist, self.repo, self.commit, self.commit if obj is None else obj)
+
+    def test_new_release_and_idempotent_public_retry(self):
+        self.publish()
+        self.assertEqual(self.events, ["create", "view", "upload", "view", "edit"])
+        self.events.clear()
+        self.publish()
+        self.assertEqual(self.events, ["view"])
+        self.uploads["weft.dmg"] = "sha256:other"
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.events, ["view", "view"])
+
+    def test_existing_draft_recovers_after_an_incomplete_upload(self):
+        self.state = "true"
+        self.broken_upload = True
+        with self.assertRaisesRegex(ValueError, "weft.zip"):
+            self.publish()
+        self.assertEqual(self.state, "true")
+        self.broken_upload = False
+        self.publish()
+        uploads = [c.args for c in self.commands.call_args_list if c.args[:3] == ("gh", "release", "upload")]
+        self.assertEqual(uploads[-1][5:], (str(self.dist / "weft.zip"),))
+        self.assertEqual(self.events, ["view", "upload", "view", "view", "upload", "view", "edit"])
+
+    def test_moved_tag_stays_draft(self):
+        self.moved_after_upload = True
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.publish()
+        self.assertEqual(self.state, "true")
+
+    def test_manual_rehearsal_and_failures_never_touch_github(self):
+        self.publish(obj="")
+        for name in ("web-features-arm64.txt", "snapshots-arm64.txt", "weft.dmg", "SHA256SUMS.txt", "appcast.xml"):
+            with self.subTest(asset=name):
+                p = self.dist / name
+                original = p.read_text()
+                if name == "appcast.xml":
+                    p.write_text(original.replace("0.1.0", "0.1.9"))
+                else:
+                    p.write_text("result: failed\n")
+                with self.assertRaises(ValueError):
+                    self.publish()
+                p.write_text(original)
+        self.commands.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
