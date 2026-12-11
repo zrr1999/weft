@@ -5,7 +5,9 @@ import importlib.util
 from pathlib import Path
 import re
 import shlex
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("coverage", ROOT / "scripts/coverage.py")
@@ -29,6 +31,20 @@ def suites():
 
 
 class HarnessTests(unittest.TestCase):
+    def test_update_harnesses_start_with_the_shared_sparkle_framework_installed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            (scripts / "harness-weftcore.sh").touch()
+            (scripts / "fetch-sparkle.sh").write_text("mkdir -p vendor/sparkle && touch vendor/sparkle/VERSION\n")
+            for harness in ("test-update-channels.sh", "test-update-signature.sh"):
+                (scripts / harness).write_text("test -f vendor/sparkle/VERSION\n")
+            failures = []
+            with patch.object(coverage, "ROOT", temp), patch.object(coverage, "JOBS", 2):
+                coverage.all_coverage(root / "work", failures)
+            self.assertEqual(failures, [])
+
     def test_every_looped_script_is_a_suite_in_test_sh(self):
         missing = [s for s in looped() if s not in suites()]
         self.assertEqual(missing, [], "\n".join(

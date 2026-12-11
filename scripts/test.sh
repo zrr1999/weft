@@ -29,6 +29,8 @@ suite "Web features map" python3 -I scripts/web-features.py
 suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
+suite "Release iCloud entitlements" python3 -I Tests/test_release_icloud.py
+suite "Tagged release publication" python3 -I Tests/test_release_cd.py
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Packaged Chromium helpers and software WebGL" scripts/test-engine-helpers.sh
 suite "Linked SDK (#876)" scripts/test-sdk-version.sh

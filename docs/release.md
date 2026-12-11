@@ -4,7 +4,8 @@ Download the weft disk image on Apple silicon, drag weft to
 Applications, open it. No right-click, no warnings. That needs three things on top of
 the plain build: a Developer ID signature with the hardened runtime, Apple's
 notarization ticket stapled to the app and the DMG, and a packaged download.
-Everything is scripted; the only manual part is obtaining the certificate once.
+Pushing a version tag starts CD. GitHub signs the app, notarizes the app and its disk image,
+tests the signed build and publishes the verified downloads.
 
 ## One-time setup
 
@@ -18,27 +19,27 @@ Everything is scripted; the only manual part is obtaining the certificate once.
    `.p12` with a password. Note the identity string, for example
    `Developer ID Application: Example Name (ABCDE12345)`:
    `security find-identity -v -p codesigning`.
-3. **Notarization credentials.** Create an app-specific password at appleid.apple.com.
-   Locally you can store it once: `xcrun notarytool store-credentials weft --apple-id
-   you@example.com --team-id ABCDE12345` and then set `NOTARY_KEYCHAIN_PROFILE=weft`.
-4. **GitHub secrets** on `zrr1999/weft` (Settings → Secrets and variables → Actions):
+3. **Notarization credentials.** Weft uses an App Store Connect team API key, its key ID
+   and issuer ID. The Apple ID and app-specific password flow is also supported.
+4. **GitHub environment.** In Settings → Environments, create `release`. Under Deployment
+   branches and tags, select the `main` **branch** as the only allowed ref. Store these
+   secrets in the environment.
 
    | Secret | Value |
    |---|---|
-   | `MACOS_CERTIFICATE_P12` | `base64 -i DeveloperID.p12 \| pbcopy` |
+   | `MACOS_CERTIFICATE_P12` | the Base64-encoded Developer ID `.p12` |
    | `MACOS_CERTIFICATE_PASSWORD` | the `.p12` password |
    | `MACOS_SIGN_IDENTITY` | the identity string from step 2 |
-   | `APPLE_ID` | the Apple ID email |
-   | `APPLE_TEAM_ID` | the 10-character team id |
-   | `APPLE_APP_PASSWORD` | the app-specific password |
-   | `MACOS_PROVISIONING_PROFILE` | optional, for passkeys (see [Passkeys](#passkeys)) |
+   | `APPLE_API_KEY_P8` | the contents of the App Store Connect key |
+   | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | that key's ID and issuer |
+   | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | alternative notarization credentials when using an Apple ID |
+   | `MACOS_PROVISIONING_PROFILE` | Base64 Developer ID profile for production [iCloud Drive](#icloud-sync) |
+   | `SPARKLE_PRIVATE_KEY` | Weft's Sparkle Ed25519 update signing key |
    | `WEFT_GOOGLE_API_KEY` | optional, for Safe Browsing (see [Safe Browsing](#safe-browsing)) |
 
-Before the fork's first release, set the repository variable `SPARKLE_PUBLIC_KEY` to the
-fork's Base64 Sparkle public key and configure the matching `SPARKLE_PRIVATE_KEY` secret.
-Set the repository variable `WEFT_BUNDLE_ID` to the fork’s registered Mac App ID. Public
-GitHub releases require a Developer ID Application certificate and stapled notarization
-tickets. Local development and packaging rehearsals can still use ad-hoc signing.
+Set the two environment variables `SPARKLE_PUBLIC_KEY` (the matching Base64 public key)
+and `WEFT_BUNDLE_ID` (`com.zrr1999.weft`). The signed app must grant production CloudDocuments
+access to `iCloud.com.zrr1999.weft`. The local development build can use ad-hoc signing.
 
 ## Installing
 
@@ -55,12 +56,28 @@ Pick an unused version tag for the fork. The first published weft app supplies
 both update channels. Until `scripts/promote.sh` pins a version in `scripts/stable-version`,
 release builds use the GitHub CLI to find that first published app and carry its signed Stable item forward.
 
+Put any hand-written highlights or clips in `docs/releases/<version>.md` before tagging.
+CD appends GitHub's generated change list. To ship the reviewed commit on `main`, for example:
+
 ```sh
-# 1. Tag and push first. The Release workflow builds, signs, notarizes, packages and publishes.
-git tag "v${WEFT_VERSION:?set WEFT_VERSION to the new version}"
-git push origin "v$WEFT_VERSION"
-# 2. While it runs, prepare release notes and any UI clips for weft.
-# 3. Verify the published assets and checksums on the fork's Releases page.
+git fetch origin main
+git tag -a v0.1.0 origin/main -m 'Weft 0.1.0'
+git push origin refs/tags/v0.1.0
+```
+
+The tag push starts **CD - Release** on `main`. It resolves the pushed tag, checks that its
+commit belongs to `main` and builds that exact commit on the Apple silicon runner. CD checks
+production iCloud entitlements in the app from both the DMG and the Sparkle ZIP. After
+Apple notarization, both scenario reports must pass. The publisher verifies the checksums,
+updates or creates the draft, checks all seven GitHub asset digests and rechecks the tag
+before making the release public. A failed check leaves the release unpublished. Failed
+scenario reports are available in the Actions run. Rerunning a publisher with the same
+artifacts is safe. An already published release rejects replacement binaries.
+
+To rehearse the full build from `main` and download the verified Actions artifact:
+
+```sh
+gh workflow run cd-release.yml --ref main -f version=0.1.0
 ```
 
 While Apple notarizes, `release.sh` runs the web features (`scripts/scenario.sh web-features`: file pickers,
@@ -68,8 +85,7 @@ print, dialogs, prompts, choosers) on the release's own build, and stops the rel
 ([web-features.md](web-features.md)). The result goes into the release as `web-features-arm64.txt`;
 `scripts/promote.sh` makes only a release whose file says `result: passed` Stable.
 
-Record release clips from the tagged build while notarization runs. Check the notes in
-the website checkout before publishing them (see “Clips in the release notes”).
+For release website media, see “Clips in the release notes”.
 
 ### Notarization
 
@@ -191,7 +207,7 @@ One-time setup, as the Account Holder:
    `com.zrr1999.weft` and download it. Once the entitlement is approved, regenerate it and
    check that it is included: `security cms -D -i Weft.provisionprofile | grep -A1 public-key`.
 3. Locally: `WEFT_PROVISIONING_PROFILE=Weft.provisionprofile` next to `WEFT_SIGN_IDENTITY`.
-   In CI: the `MACOS_PROVISIONING_PROFILE` secret, `base64 -i Weft.provisionprofile | pbcopy`.
+   CD reads `MACOS_PROVISIONING_PROFILE` from the `release` environment.
 
 `build.sh` embeds the profile as `Contents/embedded.provisionprofile` and adds to
 `Weft.entitlements` only what the profile grants (application and team identifier,
@@ -209,11 +225,11 @@ macOS). One-time setup, as the Account Holder:
 1. Identifiers → `com.zrr1999.weft` → Capabilities → tick **iCloud**, keep **Include CloudKit
    support** (the portal's default; Weft still claims only CloudDocuments), Configure → tick
    container `iCloud.com.zrr1999.weft` (register it under Identifiers → iCloud Containers first if
-   the list is empty). Save. Done 9 Nov 2026.
+   the list is empty). Save.
 2. Profiles → the Developer ID profile for `com.zrr1999.weft` → Edit → Save, so it carries the
    iCloud entitlements, then download it. Check:
    `security cms -D -i Weft.provisionprofile | grep -A3 ubiquity`.
-3. Replace the `MACOS_PROVISIONING_PROFILE` secret (`base64 -i Weft.provisionprofile | pbcopy`).
+3. Update the environment secret with `base64 -i Weft.provisionprofile | gh secret set MACOS_PROVISIONING_PROFILE --env release --repo zrr1999/weft`.
 
 `build.sh` copies the container identifiers the profile grants into `Weft.entitlements`
 (`ubiquity-container-identifiers`, `icloud-container-identifiers`, `icloud-services` =
@@ -273,7 +289,7 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
 - **Signing key.** Updates are accepted only when `weft.zip` carries an EdDSA signature
   matching the public key embedded in the signed app. The release stops before writing its feeds if the keys differ. Generate the pair in the signing
   Mac's login keychain with `vendor/sparkle/bin/generate_keys --account weft` and
-  set the public key in the `SPARKLE_PUBLIC_KEY` repository variable and the private key in the `SPARKLE_PRIVATE_KEY` secret. Back it up
+  set the `SPARKLE_PUBLIC_KEY` variable and the `SPARKLE_PRIVATE_KEY` secret in the `release` environment. Back it up
   (`generate_keys --account weft -x <file>`): without it, installed copies can never be
   updated again.
 - **Appcast.** `scripts/release.sh` ends with `scripts/appcast.sh`, which signs the final
