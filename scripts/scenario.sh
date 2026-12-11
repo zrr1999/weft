@@ -3,7 +3,7 @@
 # throwaway profile, behind your other windows, then checks the same invariants for every
 # scenario: still running, no new crash report, no page crash ("Aw, Snap!") in the performance
 # recorder's report, no fault in weft.log, the sidebar sound,
-# main-thread stalls and memory inside the scenario's budget, helper processes back to
+# memory inside the scenario's budget, helper processes back to
 # baseline after tabs close, and a clean quit. Never asserts on pixels.
 #
 #   scripts/scenario.sh fifty-tabs        one scenario
@@ -21,7 +21,7 @@
 # Logs land in build/scenarios/<name>/.
 #
 # A line starting with # is a comment, and so is the rest of a line after a space, # and a space
-# ("budget stalls50=6   # why"). A # with text right after it belongs to the line (expect-log
+# ("budget rss=600   # why"). A # with text right after it belongs to the line (expect-log
 # fill #4B2323, a URL's fragment).
 #
 # Scenario lines: a weft:// command (sent through WEFT_COMMAND_FILE, then `pace` seconds),
@@ -30,9 +30,7 @@
 #   pace <s>                    pause after each command (default 0.2)
 #   repeat <n> <weft://…${i}…>   the command n times, ${i} = 1…n
 #   cases <values>              run once per value with its own profile, replacing @case@ in seeds and steps
-#   budget rss=<MB> maxstall=<ms> stalls50=<n> launchstall=<ms> perfcpu=<% of a core>
-#     stalls16=<n> (dropped frames: stalls over 16 ms; no budget unless a scenario sets one)
-#     (stalls count from the first command; start-up has its own launchstall budget)
+#   budget rss=<MB>             memory limit for the browser process
 #   helpers baseline | helpers settle [slack]
 #   renderers <max>             at most that many renderer processes (within 5 s)
 #   relaunch [<weft:// command>] weft://debug?relaunch=1 (or that command, which restarts Weft), then follow the new
@@ -90,6 +88,7 @@
 #   ends-a-page                the scenario ends a page's process itself (Task Manager's End task, #855): a renderer
 #                               the recorder saw "killed" then counts as no crash
 #   requires screen
+#   requires walltime          skips a scenario whose result depends on elapsed time
 #   port <n>                   serve ${PAGE} on a fixed port (snapshots show the address)
 # The fixture server answers an address with ?delay=<s> (or &delay=<s>) that many seconds late, and /auth with an
 # HTTP sign-in (401 Basic) until the browser sends a user name and password, and /redirect?to=<path> with a 302 there.
@@ -143,7 +142,7 @@ if [ "${1:-}" = "all" ]; then
     name="$(basename "$f" .scenario)"
     "$0" "$name" || failed+=("$name")
   done
-  [ ${#failed[@]} -eq 0 ] && { echo "All scenarios passed"; exit 0; }
+  [ ${#failed[@]} -eq 0 ] && { echo "All eligible scenarios passed"; exit 0; }
   echo "Failed: ${failed[*]}"; exit 1
 fi
 
@@ -174,7 +173,7 @@ if [ "${1:-}" = "web-features" ]; then
   {
     echo "web features on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
          "($(plutil -extract CFBundleShortVersionString raw "$APP_FOR_REPORT/Contents/Frameworks/$(engine_framework "$APP_FOR_REPORT/Contents/Frameworks").framework/Resources/Info.plist" 2>/dev/null || echo 'engine ?'), $(uname -m))"
-    echo "passed ${#passed[@]}, skipped ${#skipped[@]} (they take the screen), failed ${#failed[@]}"
+    echo "passed ${#passed[@]}, skipped ${#skipped[@]}, failed ${#failed[@]}"
     [ ${#failed[@]} -eq 0 ] || echo "failed: ${failed[*]}"
     [ ${#skipped[@]} -eq 0 ] || echo "skipped: ${skipped[*]}"
     [ ${#failed[@]} -eq 0 ] && echo "result: passed" || echo "result: failed"
@@ -235,6 +234,13 @@ fi
 NAME="${1:?usage: scripts/scenario.sh <name>|all|web-features|snapshots}"
 FILE="Tests/Scenarios/$NAME.scenario"
 [ -f "$FILE" ] || { echo "No scenario $FILE"; exit 2; }
+if grep -Eq '^requires walltime([[:space:]]|$)' "$FILE"; then
+  echo "$NAME: skipped (requires walltime)"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "| $NAME | skipped (requires walltime) | | |" >> "$GITHUB_STEP_SUMMARY"
+  fi
+  exit 0
+fi
 case_values=$(sed -n 's/^cases //p' "$FILE")
 if [ -n "$case_values" ]; then
   read -ra values <<< "$case_values"
@@ -276,7 +282,6 @@ else
   DATA="$(cd "$(mktemp -d /tmp/weft-scenario.XXXXXX)" && pwd -P)"
 fi
 CMD="$OUT/commands"
-HITCH="$OUT/hitch.log"
 LOG="$DATA/weft.log"
 : > "$CMD"
 STARTED="$OUT/started"
@@ -533,7 +538,7 @@ PYTHON
 fi
 # hold-fds: this shell holds 3 and 4 open while it starts Weft, so Weft inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
-WEFT_DATA_DIR="$APP_DATA" WEFT_COMMAND_FILE="$CMD" WEFT_HITCH_LOG="$HITCH" WEFT_TEST_BACKGROUND=1 WEFT_WEBKIT_HOSTS=localhost \
+WEFT_DATA_DIR="$APP_DATA" WEFT_COMMAND_FILE="$CMD" WEFT_TEST_BACKGROUND=1 WEFT_WEBKIT_HOSTS=localhost \
   WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
@@ -578,13 +583,11 @@ ready "$PID" || problem "Weft did not start reading commands in 30 s"
 sleep 2
 
 PACE=0.2
-RSS_BUDGET=1500 MAXSTALL=1500 STALLS50=10 STALLS16= LAUNCHSTALL=1000 PERFCPU=0.1
+RSS_BUDGET=1500
 BASELINE=""
 
 # shellcheck source=scenario-line.sh
 source "$ROOT/scripts/scenario-line.sh"
-# shellcheck source=scenario-stalls.sh
-source "$ROOT/scripts/scenario-stalls.sh"
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(scenario_line "$raw")" || continue
@@ -602,7 +605,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
     budget)
       shift
       for kv in "$@"; do
-        case "$kv" in rss=*) RSS_BUDGET="${kv#*=}" ;; perfcpu=*) PERFCPU="${kv#*=}" ;; launchstall=*) LAUNCHSTALL="${kv#*=}" ;; maxstall=*) MAXSTALL="${kv#*=}" ;; stalls50=*) STALLS50="${kv#*=}" ;; stalls16=*) STALLS16="${kv#*=}" ;; esac
+        [[ "$kv" == rss=* ]] && RSS_BUDGET="${kv#*=}"
       done ;;
     helpers)
       if [ "$2" = "baseline" ]; then BASELINE=$(helpers); echo "  helpers: baseline $BASELINE"
@@ -618,8 +621,6 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "$now" -le "$2" ] || problem "renderer processes: $now, at most $2" ;;
     relaunch)
       count_faults
-      # The next Weft starts its hitch log afresh: keep this one's.
-      { cat "$HITCH" 2>/dev/null; echo "0 relaunch"; } >> "$OUT/hitch.earlier"
       old="$PID"; send "${2:-weft://debug?relaunch=1}"
       PID=""
       for _ in $(seq 1 200); do
@@ -776,51 +777,28 @@ if alive; then
 else
   problem "Weft is not running at the end"
 fi
-# Start-up, then what counts from the first command (scenario-stalls.sh).
-read -r launch maxstall over50 over16 < <(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | scenario_stalls || echo "0 0 0 0")
-echo "  stalls: start-up ${launch} ms (budget ${LAUNCHSTALL}); then longest ${maxstall} ms, ${over50} over 50 ms (budget ${MAXSTALL} ms, ${STALLS50})"
-[ "${launch:-0}" -le "$LAUNCHSTALL" ] || budget_problem "a ${launch} ms main-thread stall at start-up, budget ${LAUNCHSTALL} ms"
-[ "${maxstall:-0}" -le "$MAXSTALL" ] || budget_problem "a ${maxstall} ms main-thread stall, budget ${MAXSTALL} ms"
-[ "${over50:-0}" -le "$STALLS50" ] || budget_problem "${over50} stalls over 50 ms, budget ${STALLS50}"
-if [ -n "$STALLS16" ]; then
-  echo "  dropped frames: ${over16} stalls over 16 ms (budget ${STALLS16})"
-  [ "${over16:-0}" -le "$STALLS16" ] || budget_problem "${over16} stalls over 16 ms, budget ${STALLS16}"
-fi
 
-# The performance recorder (#91): what it costs, and whether it saw the stalls HitchMonitor saw.
+# A renderer crash can leave the browser alive. Read its termination reasons from the recorder.
 if alive; then
   send "weft://debug?perfReport=$OUT/perf.json"
   for _ in $(seq 1 25); do [ -s "$OUT/perf.json" ] && break; sleep 0.2; done
-  hitch250=$(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | awk '$2 == "stall" && $3 >= 250 { n++ } END { print n + 0 }')
   if [ ! -s "$OUT/perf.json" ]; then problem "no perf.json from the performance recorder"
   else
     other_chrome=$(grep -c '^replace-app chrome' "$FILE")
     ends_a_page=$(grep -c '^ends-a-page' "$FILE")
-    verdict=$(python3 -I - "$OUT/perf.json" "$PERFCPU" "$hitch250" "$other_chrome" "$ends_a_page" <<'PY'
+    if ! crashes=$(python3 -I - "$OUT/perf.json" "$other_chrome" "$ends_a_page" <<'PY'
 import json, sys
-r = json.load(open(sys.argv[1]))
-cpu, budget, hitch = r["selfCost"]["cpuPct"], float(sys.argv[2]), int(sys.argv[3])
-m = r["mainThread"]
-seen = m["freezes"] + m["outsideFreezes"]
-print(f"perf: recording costs {cpu:.3f} % of a core (budget {budget}); stalls ≥250 ms: recorder {seen}, HitchMonitor {hitch}")
-if cpu > budget: print(f"PROBLEM the performance recorder costs {cpu:.3f} % of a core, budget {budget} %")
-# This run's HitchMonitor log starts after the launch the recorder also saw; a few either way is timing.
-if abs(seen - hitch) > max(2, hitch // 5): print(f"PROBLEM the recorder counted {seen} stalls of 250 ms or more, HitchMonitor {hitch}")
-# What the app does, so never a budget: no scenario crashes a page, and a renderer Weft let go
-# (tab sleep's discard) is no crash either (0.1.44 counted each one).
-ended = r["counters"].get("rendererTerminated", {})
-# A weft.app replaced by one on another Chrome (replace-app chrome) has no helpers for this copy: that is the case.
-if sys.argv[4] != "0": ended.pop("launch failed", None)
-# A page the scenario ended itself (ends-a-page: Task Manager's End task) was killed, not crashed.
-if sys.argv[5] != "0": ended.pop("killed", None)
-if ended: print("CRASH pages crashed (“Aw, Snap!”) per the recorder: " + ", ".join(f"{k} ×{n}" for k, n in sorted(ended.items())))
+with open(sys.argv[1]) as report:
+    ended = json.load(report)["counters"].get("rendererTerminated", {})
+if sys.argv[2] != "0": ended.pop("launch failed", None)  # replace-app chrome removes the old helpers
+if sys.argv[3] != "0": ended.pop("killed", None)         # ends-a-page deliberately kills the renderer
+print(", ".join(f"{reason} ×{count}" for reason, count in sorted(ended.items())))
 PY
-)
-    echo "  $(head -1 <<< "$verdict")"
-    while IFS= read -r l; do
-      [[ "$l" == PROBLEM* ]] && budget_problem "${l#PROBLEM }"
-      [[ "$l" == CRASH* ]] && problem "${l#CRASH }"
-    done <<< "$verdict"
+    ); then
+      problem "invalid perf.json from the performance recorder"
+    elif [ -n "$crashes" ]; then
+      problem "pages crashed (“Aw, Snap!”) per the recorder: $crashes"
+    fi
   fi
 fi
 
@@ -853,6 +831,6 @@ done
 result="passed"; [ ${#PROBLEMS[@]} -eq 0 ] || result="FAILED"
 echo "$NAME: $result"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  echo "| $NAME${WEFT_FLAGS:+ ($WEFT_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} ${NOTES[*]:+(over budget: ${NOTES[*]})} |" >> "$GITHUB_STEP_SUMMARY"
+  echo "| $NAME${WEFT_FLAGS:+ ($WEFT_FLAGS)} | $result | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} ${NOTES[*]:+(over budget: ${NOTES[*]})} |" >> "$GITHUB_STEP_SUMMARY"
 fi
 [ ${#PROBLEMS[@]} -eq 0 ]

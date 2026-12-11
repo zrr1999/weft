@@ -127,8 +127,8 @@ What the scenarios can't reach, checked by hand on a release build (`scripts/rel
    Victor's call, 15 Nov: the release ships without a Touch ID passkey made and used on the engine. On his
    profile copy the passkeys in chrome://settings/passkeys are the same as on CEF Weft.
 5. **DRM sites**: Netflix and Disney+ open in their WebKit tabs; Spotify plays in Chromium (Widevine).
-6. **Speed**: `scripts/perf/rounds.sh` engine against CEF (memory at 20 tabs, tab switch, new tab, start-up),
-   results in docs/speed.md.
+6. **Speed.** The historical engine and CEF comparison covers memory at 20 tabs, tab switch, new tab and
+   startup. [Results and current measurement policy](speed.md#measuring)
 7. **Daily use on a real profile.** 15 Nov, Victor on -8 with a copy of his data (`WEFT_DATA_DIR`, Sync to a scratch
    folder): signed in everywhere, saved passwords fill, extensions and their popups, tab switching, downloads,
    video, audio and calls, and windows, spaces and tabs back after a quit and relaunch. -7 hung at that profile's

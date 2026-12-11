@@ -17,7 +17,7 @@ def seed_profile(folder, tab_count, port):
     for item in sidebar["items"]:
         item["children"] = [child for child in item["children"] if child in ids]
     for tab in tabs:
-        url = f"http://127.0.0.1:{port}/bench.html?n={tab['id']}"
+        url = f"http://127.0.0.1:{port}/bench.html?paint&n={tab['id']}"
         tab["data"]["tab"]["_0"].update(url=url, savedURL=url, faviconKey="127.0.0.1")
     space = sidebar["spaceOrder"][0]
     selected = tabs[0]["id"]

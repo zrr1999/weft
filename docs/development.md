@@ -269,9 +269,8 @@ time, on one core.
 - `scripts/test-perf.sh`: the performance recorder on a real main run loop: injected stalls,
   hang files with a `sample` stack, the session marker, ownership, the recording switch
   ([performance.md](performance.md)).
-- `scripts/perf/rounds.sh` + `scripts/perf/report.py`: memory, idle CPU and wakeups, new tab and
-  tab switch timings of builds side by side, interleaved, in background copies; not part of
-  `scripts/test.sh` (about 7 minutes a build a round). How to read them: [speed.md](speed.md).
+- `MODES=procs scripts/perf/bench.sh` takes process memory snapshots.
+  [speed.md](speed.md#measuring) describes the CPU Simulation policy and archived timing results.
 - `python3 Tests/test_engine_download.py`: offline checks for direct downloads, API fallback,
   checksum and metadata failures, and custom URLs; included in `scripts/test.sh`.
 - `scripts/lint.py`: Weft's own rules (testing.md), checked by `scripts/test.sh`.

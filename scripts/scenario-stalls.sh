@@ -1,4 +1,4 @@
-# A scenario's main-thread stalls as scripts/scenario.sh judges them. `scenario_stalls` reads HitchMonitor's lines
+# Summarize main-thread stalls in archived scenario logs. `scenario_stalls` reads HitchMonitor's lines
 # ("<time> stall <ms>", "<time> mark <label>", and scenario.sh's own "0 relaunch") and prints
 # "<start-up> <longest> <over 50 ms> <over 16 ms>": start-up is the longest stall before the first command, the rest
 # count from it. A command is a mark the command file wrote (every line of it is a weft:// URL); Weft's own marks

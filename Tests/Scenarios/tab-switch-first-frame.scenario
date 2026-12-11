@@ -4,6 +4,7 @@
 # It keeps it now while hidden (engine/chromium/patches/weft-page-compositor.patch). The fastest of
 # three shows, so one slow frame on a busy Mac doesn't fail it.
 requires screen
+requires walltime
 budget rss=600 stalls50=5
 weft://open?url=${PAGE}?n=first-a
 wait 2

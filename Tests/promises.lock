@@ -109,7 +109,7 @@
 #91    Tests/PerfTests.swift::aSecondWeftWritesNothing  b0820e861630
 #91    Tests/PerfTests.swift::aSessionThatNeverQuitIsAbnormalNextLaunch  09333be9e42e
 #91    Tests/PerfTests.swift::recordingOffStopsSamplingAndWriting  cfed737c8876
-#91    Tests/PerfTests.swift::stallsAreRecordedWithTheirBreadcrumbs  a9d6062e4342
+#91    Tests/PerfTests.swift::stallsAreRecordedWithTheirBreadcrumbs  0811028adf77
 #92    Packages/WeftCore/Tests/WeftCoreTests/SpaceWindowTests.swift::aWindowShowingTheSpaceTakesThePage  390d2d0bee66
 #92    Packages/WeftCore/Tests/WeftCoreTests/SpaceWindowTests.swift::otherwiseTheWindowInUseLastSwitches  2d5ce0f25d2c
 #92    Packages/WeftCore/Tests/WeftCoreTests/SpaceWindowTests.swift::severalWindowsOnTheSpace  05f1c8e148fa

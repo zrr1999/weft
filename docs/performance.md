@@ -121,9 +121,8 @@ A `session.open` found at launch means that session ended without quitting (cras
 and which part: `observerMs`, `watchdogMs`, `processSampleMs` (libproc over every helper),
 `systemSampleMs`, `filesMs` (black box and history: building, encoding, writing) and
 `mainSamplerMs` (the tab count and the visible page's read on the main thread).
-`scripts/scenario.sh` fails a scenario above 0.1 %, and a report above it says so in its
-findings (`profiler-overhead`); the numbers still hold, the finding is there so a report says
-what recording cost.
+A report above 0.1 % of a core includes a `profiler-overhead` finding. Scenarios read the
+report for renderer crashes. The recorder’s elapsed-time cost is excluded from benchmark runs.
 
 The first real exports (GitHub #135: 2 500 tabs, 9 loaded, 3 hours) measured 0.13–0.145 %,
 against 0.03 % on `fifty-tabs`. Most of it was the 5-second queue, not the observer (536 ms of
