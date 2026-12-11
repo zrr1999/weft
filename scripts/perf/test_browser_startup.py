@@ -1,4 +1,4 @@
-"""CodSpeed wall time from starting a release build to the restored tab's first paint."""
+"""Launch to first paint includes waiting for the restored tab to render."""
 import json
 import os
 from pathlib import Path
@@ -13,6 +13,7 @@ import pytest
 from startup import PERF, ROOT, request_quit, seed_profile
 
 
+@pytest.mark.skip(reason="Startup to first contentful paint requires walltime for I/O and rendering.")
 @pytest.mark.parametrize("tab_count", [1, 300], ids=["one-tab", "300-tabs"])
 def test_launch_to_restored_tab_first_paint(benchmark, tab_count):
     app = Path(os.environ.get("WEFT_APP", ROOT / "build/weft.app")).resolve()

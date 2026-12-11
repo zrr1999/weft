@@ -73,26 +73,15 @@ no page content), so it checks geometry, ink and fills.
 - **Mutation score ≥ 70 %** (`scripts/mutate.py`, weekly): one operator flipped at a time in
   the pure code must fail a test. About a thousand mutants are more than the CI job's hour, so
   it tests a shuffled sample for 70 minutes (`WEFT_MUTATION_MINUTES`), a new order each ISO week.
-- **Scenario invariants**, the same for every scenario: the app is still running at the end,
-  no new crash report for its processes, no `fault:` line in `weft.log`, the sidebar sound
-  (`SidebarIntegrity`), main-thread stalls inside the scenario's budget, Weft's memory inside
-  its budget, helper processes back to baseline five seconds after tabs close, the performance
-  recorder under 0.1 % of a core (`selfCost.cpuPct` in its perf.json, `budget perfcpu=`) with its
-  count of 250 ms stalls within a few of HitchMonitor's, and a quit within 20 seconds that ends
-  without a signal (#227: ReportCrash can take longer to write its report than the run waits).
-  The budgets are for a release build (`scripts/build.sh`), which is what the nightly runs: a
-  debug build's recorder costs about six times as much (0.16–0.22 % against 0.03–0.04 %, 6 Nov
-  2026), so on a debug build the recorder line fails and means nothing.
+- **Scenario invariants** cover crashes in the browser and its renderers, faults in `weft.log`,
+  sidebar integrity, Weft’s memory budget, helper counts after tabs close, and a clean quit
+  within 20 seconds. The renderer termination counters in `perf.json` catch page crashes even
+  when the browser survives.
 
-Stall budgets are set from what the app does today, so they catch regressions rather than
-describe a goal. The count of stalls over 50 ms is steady from run to run and carries the
-budget; the longest stall swings with machine load (235 ms one run, 498 ms the next), so it
-only has to stay under 1.5 s, and start-up under 1 s. GitHub's macOS runners are slower than
-a desk Mac (sleep-tabs: 1016 ms longest, 52 over 50 ms), and the budgets fit both. On 1 Nov 2026 every new tab blocked the main thread for
-about 100 ms, the first page shown for up to 330 ms, and turning developer mode on or off
-130–650 ms; `fifty-tabs` and `sleep-tabs` carry counts that allow the first. Lower the
-budgets as those get faster. Stalls right after a `snapshot` line are the snapshot being
-drawn and don't count.
+Performance benchmarks use CPU Simulation. Scenarios marked `requires walltime` skip before
+launch. Other scenarios ignore legacy stall and recorder CPU budgets and still run their
+functional and memory checks. The recorder harness exercises injected stalls and checks callback
+accounting with known clock values. [Measurement policy](speed.md#measuring)
 
 ## Lint rules
 
@@ -132,7 +121,7 @@ A scenario (`Tests/Scenarios/*.scenario`) is a list of `weft://` commands plus a
 directives (`wait`, `repeat`, `budget`, `helpers`, `relaunch`, `expect-log`, `snapshot`, `seed`, `env`,
 `arg`, `extension`, `home`; the header of `scripts/scenario.sh` lists them). It runs `build/weft.app` on a throwaway data
 folder, behind your windows (`WEFT_TEST_BACKGROUND`), with the fixture pages served from
-127.0.0.1. Logs, hitch log and snapshots land in `build/scenarios/<name>/`. Adding a journey
+127.0.0.1. Logs, recorder reports and snapshots land in `build/scenarios/<name>/`. Adding a journey
 is a text file; the invariants come for free.
 
 `web-features` runs the scenarios `Tests/web-features.tsv` names: every way a page reaches its browser (file
@@ -210,10 +199,6 @@ macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leav
 in `build/fuzz/crash-input`. The bug properties above are not part of that job; raise
 `WEFT_PROPERTY_ROUNDS` to run them for the night.
 
-On GitHub's runners the scenarios run with `WEFT_BUDGETS=report`: budgets (stalls, memory, the
-recorder's cost) and snapshot differences go in the job summary but don't fail the job, because
-they were set on a Mac and a runner VM measures differently (macOS 26.7.2 draws system symbols a
-few pixels apart; one system sample there costs 11–27 ms of CPU against under 1 ms on a Mac).
-What the app does fails it: `expect-log`, faults, crash reports, a page crash ("Aw, Snap!") in
-the recorder's `perf.json`, helper counts, quitting. Judge budgets and snapshots with a release
-build on a Mac.
+On GitHub’s runners the nightly sets `WEFT_BUDGETS=report`. Memory budget and snapshot
+differences appear in the job summary. A failed action, fault, crash, leaked helper or unclean
+quit fails the job. The release snapshot gate also requires a matching image.

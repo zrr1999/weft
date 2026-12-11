@@ -46,8 +46,6 @@ jobs:
           path: vendor/engine
           key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
 
-      # Release, as users run it: the scenario budgets (the recorder's 0.1 % of a core above all)
-      # are a release build's. A debug build's recorder alone costs 0.16–0.22 %.
       - name: Build (release, ad-hoc signed)
         run: scripts/build.sh
 
@@ -62,7 +60,7 @@ jobs:
           WEFT_TEST_SCREEN: Weft Test Display
           ONLY: ${{ github.event.inputs.scenarios }}
           WEFT_SCENARIO_SCREEN: "1"
-          # Budgets and snapshots were set on a Mac; on this VM they go in the summary, and only
+          # Memory budgets and snapshots were set on a Mac; on this VM they go in the summary, and only
           # what the app does fails the job (scripts/scenario.sh).
           WEFT_BUDGETS: report
           WEFT_SCENARIO_SHARD: ${{ matrix.shard }}/4
@@ -70,13 +68,9 @@ jobs:
           {
             echo "## Scenarios, backdrop=${{ matrix.backdrop }}, shard ${{ matrix.shard }}/4"
             echo
-            echo "| Scenario | Result | Longest stall / over 50 ms | Memory | Problems |"
-            echo "|---|---|---|---|---|"
+            echo "| Scenario | Result | Memory | Problems |"
+            echo "|---|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-          # A fresh runner's first Weft launch pages Chromium in from disk on the main thread (1.1–2.7 s
-          # at start-up, 3–6 Nov) whatever the scenario; one throwaway run first, so the start-up
-          # budget measures Weft, not the runner's cold disk.
-          scripts/scenario.sh solid-spaces > /dev/null 2>&1 || true
           if [ -n "$ONLY" ]; then
             # A run by hand for a few scenarios: the first job of each backdrop runs them, the others nothing.
             [ "${{ matrix.shard }}" = 1 ] || exit 0

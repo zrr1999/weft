@@ -6,45 +6,17 @@ that measures Weft on users' Macs; this is the lab side.
 
 ## Measuring
 
-CodSpeed times process launch to the first contentful paint reported by a restored tab on Apple silicon.
-The two cases restore a synthetic sidebar with one or 300 tabs and load the selected tab from localhost.
-Each sample gets a fresh copy of the same profile. Profile setup, compilation and quitting run outside
-the measurement. Each run uses a Release build and records five samples per case after a warm-up.
+We use CodSpeed CPU Simulation for performance benchmarks. It counts CPU work and excludes
+time in system calls. A measurement that needs elapsed time is skipped in CI, CE and local runs.
+[CodSpeed CPU Simulation](https://codspeed.io/docs/instruments/cpu#system-calls)
 
-Run this measurement locally in walltime mode. Reading the profile, loading the page over localhost
-and waiting for the renderer to report its first paint all contribute to startup latency. CPU simulation
-excludes time spent in system calls. [CodSpeed measurement guide](https://codspeed.io/docs/instruments/cpu#system-calls)
+The one-tab and 300-tab startup cases wait for profile I/O, a localhost page load and the
+renderer’s first contentful paint. The run-loop observer budget, tab-switch frame latency, idle
+CPU and wakeup rates, and Speedometer also depend on real time. These benchmarks are paused.
 
-```sh
-scripts/build.sh release
-uv run --no-project --with pytest-codspeed==5.0.4 python -m pytest scripts/perf/test_browser_startup.py --codspeed --codspeed-mode=walltime
-```
-
-Set `WEFT_APP` to a saved Release bundle to compare engine versions on the same Mac.
-Keep the display awake so the page paints.
-
-`scripts/perf/bench.sh` measures one build from outside the app, on a local bench page, in a
-background copy with its own data folder; `scripts/perf/rounds.sh` interleaves several builds;
-`scripts/perf/report.py` prints the table. The script headers say what each row is.
-
-```sh
-caffeinate -d scripts/perf/rounds.sh build/perf/gate 2 before=/tmp/before/Weft.app after=build/Weft.app
-python3 scripts/perf/report.py build/perf/gate/*-[0-9]*
-```
-
-- **Interleave, and compare ranges.** The same build moves 10–20 % between runs on a Mac in use
-  (Trend Micro, other builds, agents). Runs of the two builds alternate, and a row is different only
-  when the min–max ranges separate. One run that disagrees with another is noise, not a finding.
-- **The before build gets the same test-mode code.** Build it from the base commit plus any change to
-  `HitchMonitor` the after build has, so only the change under test differs.
-- **The windows need frames.** Test copies open on `WEFT_TEST_SCREEN`. A display asleep or showing
-  another Space gives them none: no switch is ever "shown" (report.py's "switches shown" row) and the
-  GPU process reads as a hidden browser's. `caffeinate -d`, a display that's on, and rerun when a
-  switch is missing.
-- **Idle rows need a quiet window.** The command-file poll (6.7 wakeups/s) is in every test copy and
-  not in users' Weft; HitchMonitor (~250/s) is only in the latency launch.
-- **A count that went down is not a speed-up** until a timed run shows it. Changes that saved nothing
-  measurable come out again (the sidebar press's frame-clock wake, purge on freeze: below).
+For process memory at 20 tabs, `MODES=procs scripts/perf/bench.sh <weft.app> <output>` takes
+two footprint snapshots. The comparisons below are historical. `scripts/perf/report.py`
+can still summarize saved runs.
 
 ## Where it stands (12 Nov 2026, M2 Max, 20 bench tabs)
 

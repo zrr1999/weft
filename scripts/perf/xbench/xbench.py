@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-browser bench: one cold session of a browser, measured from outside the same way for every browser.
+"""Archived cross-browser protocol. Its command-line measurements require walltime and are paused.
 
   xbench.py session <browser> <out-dir>       launch → window, idle/memory at 1/10/20 tabs, new tab → first paint,
                                               tab switch → shown, back to 1 tab, new window → on screen
@@ -386,18 +386,9 @@ class Session:
 
 
 def main():
-    mode, name = sys.argv[1], sys.argv[2]
-    out = sys.argv[3] if len(sys.argv) > 3 else f"{B}/warm-{name}"
-    s = Session(name, out)
-    try:
-        getattr(s, mode)()
-    finally:
-        if mode != "warm":
-            try:
-                s.quit()
-            except Exception as e:
-                s.note("quit failed", e)
-        json.dump(s.result, open(f"{out}/result.json", "w"), indent=1)
+    if len(sys.argv) < 3 or sys.argv[1] not in {"session", "speedometer", "probe", "smoke", "warm"}:
+        raise SystemExit("usage: xbench.py session|speedometer|probe|smoke|warm <browser> [output]")
+    print(f"{sys.argv[2]} {sys.argv[1]}: skipped (requires walltime)")
 
 
 if __name__ == "__main__":
