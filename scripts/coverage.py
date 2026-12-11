@@ -120,6 +120,8 @@ def all_coverage(work, failures):
     scripts = sorted(glob.glob(os.path.join(ROOT, "scripts/test-*.sh")) + glob.glob(os.path.join(ROOT, "Tests/test-*.sh")))
     harnesses = [os.path.relpath(s, ROOT) for s in scripts]
     harnesses = [h for h in harnesses if h not in NOT_HARNESSES]
+    # The channel and signature harnesses share the framework. Install it before either can start compiling.
+    subprocess.run(["bash", "scripts/fetch-sparkle.sh"], cwd=ROOT, check=True)
     # WeftCore's library once, before the harnesses that link it, so they don't all build it at once.
     tasks = [("WeftCore", lambda: core_coverage(failures), None),
              (LIBRARY, lambda: suite(LIBRARY, ["bash", "-c", "source scripts/harness-weftcore.sh"], failures, env=env), None)]
