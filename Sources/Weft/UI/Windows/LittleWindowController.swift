@@ -1711,10 +1711,13 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     func debugCommit(_ typed: String) {
         let shown = isPeek ? nil : state.targetSpaceID
-        let rows = commandBar.engine.suggestions(for: typed, mode: .newTab, currentTabID: nil, spaceShown: shown).items
-        let row = rows.first { if case .switchSpace = $0.kind { true } else { false } }
-        WeftLog.note("little commit \(typed): \(row?.title ?? "no Switch to row")")
-        if let row { handleCommit(row, typed: typed, mode: .newTab) }
+        commandBar.engine.withIndex(for: typed, spaceShown: shown) { [weak self] index in
+            guard let self else { return }
+            let rows = self.commandBar.engine.suggestions(for: typed, mode: .newTab, currentTabID: nil, spaceShown: shown, using: index).items
+            let row = rows.first { if case .switchSpace = $0.kind { true } else { false } }
+            WeftLog.note("little commit \(typed): \(row?.title ?? "no Switch to row")")
+            if let row { self.handleCommit(row, typed: typed, mode: .newTab) }
+        }
     }
 
     /// `weft://debug?littleRow=<text in its address>&typed=<text>`: opens this window's ⌘L bar, types `typed`
@@ -1723,6 +1726,14 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     func debugPickRow(containing address: String, typed: String) {
         openCommandBar()
         commandBar.setQuery(typed)
+        Task { [weak self, listing = commandBar.listing] in
+            await listing?.value
+            guard listing?.isCancelled != true, let self, self.commandBar.isOpen, self.commandBar.query == typed else { return }
+            self.pickListedRow(containing: address)
+        }
+    }
+
+    private func pickListedRow(containing address: String) {
         guard let row = commandBar.result.items.first(where: { $0.url?.contains(address) == true }) else {
             WeftLog.note("little row \(address): none in \(commandBar.result.items.count) rows")
             commandBar.close()
