@@ -208,7 +208,7 @@ try:
           and split_rows[split_tab]["splitPaneCount"] == 2)
     value(client.tool("page_wait", tabId=split_tab, selector="#name", state="visible"))
     value(client.tool("page_fill", tabId=split_tab, selector="#name", text="Split pane edit"))
-    check("page tools edit a tab in split view", js(split_tab, "document.querySelector('#name').value") == "Split pane edit")
+    check("page tools edit a tab in split view", js(split_tab, "document.querySelector('#name').value === 'Split pane edit'") is True)
     value(client.tool("tab_show", tabId=split_anchor))
     value(client.tool("page_click", tabId=split_anchor, selector="#bottom", humanize=True))
     check("a watched click works in a split pane", "bottom clicked" in events(split_anchor))
@@ -262,15 +262,15 @@ try:
     check("shadow DOM typing by ref", "shadow input=hej" in events(tab))
 
     value(client.tool("page_type", tabId=tab, selector="#rich", text=" and more"))
-    check("rich editor typing appends", js(tab, "document.getElementById('rich').innerText.replace(/\\s+/g,' ').trim()") == "Hello world and more")
+    check("rich editor typing appends", js(tab, "document.getElementById('rich').innerText.replace(/\\s+/g,' ').trim() === 'Hello world and more'") is True)
     value(client.tool("page_type", tabId=tab, text="!"))
-    check("typing without a target goes to focus", js(tab, "document.getElementById('rich').innerText").rstrip().endswith("more!"))
+    check("typing without a target goes to focus", js(tab, "document.getElementById('rich').innerText.trimEnd().endsWith('more!')") is True)
     value(client.tool("page_fill", tabId=tab, selector="#rich", text="Line one\nLine two"))
-    check("rich editor fill replaces content with lines", js(tab, "document.getElementById('rich').innerText.replace(/\\n+/g,'|').trim()") == "Line one|Line two")
+    check("rich editor fill replaces content with lines", js(tab, "document.getElementById('rich').innerText.replace(/\\n+/g,'|').trim() === 'Line one|Line two'") is True)
     letter = ("Dear team, this is a long message. " * 40)[:1200]
     filled = client.tool("page_fill", tabId=tab, selector="#rich", text=letter)
     value(filled)
-    check("1,200 characters go into a rich editor in under 3 s", filled["seconds"] < 3 and js(tab, "document.getElementById('rich').innerText.replace(/\\s+/g,' ').trim()") == letter.strip())
+    check("1,200 characters go into a rich editor in under 3 s", filled["seconds"] < 3 and js(tab, "document.getElementById('rich').innerText.replace(/\\s+/g,' ').trim() === " + json.dumps(letter.strip())) is True)
     long_text = ("Lorem ipsum dolor sit amet. " * 400)[:10000]
     filled = client.tool("page_fill", tabId=tab, selector="#long", text=long_text)
     value(filled)
@@ -309,7 +309,7 @@ try:
     value(client.tool("page_fill", tabId=tab, selector="#kb", text="select me"))
     value(client.tool("page_press", tabId=tab, key="a", modifiers="Meta"))
     value(client.tool("page_type", tabId=tab, text="replaced"))
-    check("⌘A selects, as on the Mac", js(tab, "document.getElementById('kb').value") == "replaced")
+    check("⌘A selects, as on the Mac", js(tab, "document.getElementById('kb').value === 'replaced'") is True)
     check("an unknown key is refused with a reason", "not a key name" in failure(client.tool("page_press", tabId=tab, key="Hyper")))
 
     value(client.tool("page_select", tabId=tab, selector="#country", label="Spain"))
@@ -379,7 +379,7 @@ try:
 
     # A field the page replaces when it's clicked (Wikipedia's search box) is followed.
     swapped = value(client.tool("page_type", tabId=tab, selector="#swap", text="weft"))
-    check("typing follows a field replaced on focus", "retargeted" in swapped and js(tab, "document.getElementById('swap-live').value") == "weft", swapped)
+    check("typing follows a field replaced on focus", "retargeted" in swapped and js(tab, "document.getElementById('swap-live').value === 'weft'") is True, swapped)
     elements = value(client.tool("page_snapshot", tabId=tab))["elements"]
     old_ref = next(e["ref"] for e in elements if e["name"] == "Redraw me")
     value(client.tool("page_click", tabId=tab, selector="#redraw"))
@@ -391,7 +391,7 @@ try:
     value(client.tool("page_fill", tabId=tab, selector="#time", text="2:30 PM"))
     value(client.tool("page_fill", tabId=tab, selector="#color", text="#3B82F6"))
     value(client.tool("page_fill", tabId=tab, selector="#range", text="40"))
-    check("typed inputs take their values", js(tab, "[date.value, time.value, color.value, range.value].join(' ')") == "2026-11-09 14:30 #3b82f6 40")
+    check("typed inputs take their values", js(tab, "date.value === '2026-11-09' && time.value === '14:30' && color.value === '#3b82f6' && range.value === '40'") is True)
     check("a value in the wrong format is refused", "takes 2026-11-09" in failure(client.tool("page_fill", tabId=tab, selector="#date", text="9 Nov")))
 
     # Custom dropdowns: a typeahead and a button that opens a listbox.
@@ -408,7 +408,7 @@ try:
         {"tool": "page_read", "arguments": {}}])
     texts = [c["text"] for c in batch["result"]["content"] if c["type"] == "text"]
     check("page_batch runs steps in order and stops at a failure", batch["result"]["isError"] and texts[0].startswith("1. page_fill: ")
-          and texts[1].startswith("2. page_click failed") and texts[2] == "3. page_read: not run" and js(tab, "document.getElementById('kb').value") == "batched", texts)
+          and texts[1].startswith("2. page_click failed") and texts[2] == "3. page_read: not run" and js(tab, "document.getElementById('kb').value === 'batched'") is True, texts)
 
     # The network log: writes only, token hidden, no headers.
     started = value(client.tool("page_network", tabId=tab))

@@ -126,7 +126,7 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `page_drag`, `page_upload` | Native HTML or pointer drags, or a stroke through screenshot points (`path`: a canvas, slider or map); choose files for a file input |
 | `page_pdf` | Print to a new private PDF in the profile's `mcp-exports` folder |
 | `page_download`, `download_status`, `download_cancel` | Signed-in downloads in a windowless tab |
-| `page_evaluate` | JavaScript, only with **Let agents run JavaScript in pages** on (off by default) |
+| `page_evaluate` | JavaScript, only with **Let agents run JavaScript in pages** on (off by default). A password or a control's current value is removed from the result |
 
 Arguments are checked before anything happens, and a refused call says why (`page_click needs
 a target: ref, selector or x/y.`).
@@ -146,9 +146,9 @@ than 1280; the screenshot's text part says the scale. A click by position report
 there (`target`) and the main document's trusted events; events inside a cross-site frame
 can't be seen, so the result says to check with a screenshot.
 
-Editable values and their accessibility children are left out of snapshots, and point
-descriptions never include a field's value. Labels and other page text can still hold
-personal data. Everything a page returns is marked untrusted.
+Editable values and their accessibility children are left out of snapshots: a snapshot row
+has no value field. Point descriptions never include a field's value. Labels and other page
+text can still hold personal data. Everything a page returns is marked untrusted.
 
 ### Input
 
@@ -275,11 +275,16 @@ per-site permission system, and Weft doesn't ask before a purchase or a message 
 confirmations in the agent, and treat page content as untrusted: a page can contain
 instructions meant for the agent. Settings shows the last tool called.
 
-What an agent can't read: field values are left out of snapshots, page text and point
-descriptions, password fields are masked in screenshots, and Chromium doesn't let a password be
-copied. A script can read them, though: a click in a login form makes Chromium fill a saved
-password, and JavaScript on the page can then read it. That is why `page_evaluate` is off until
-you turn on **Let agents run JavaScript in pages**.
+What an agent can't be shown: an agent tool result is an `MCPAgentResult`. An incognito page,
+a password, and the current value of an input, textarea or contenteditable are not cases of
+that type, so they cannot be built into a result. Snapshots omit editable values, password
+fields are masked in screenshots, and Chromium doesn't let a password be copied.
+`page_evaluate` stays off until you turn on **Let agents run JavaScript in pages**. With it
+on, Weft still reads those current values only to withhold them: the script's return, and any
+error text, is shown with those strings removed (a `withheld` marker instead of the
+characters). Base64 of a value of four or more characters is removed too. Page text, labels
+and console messages can still contain personal data. A script that encodes a value some
+other way can still describe it.
 
 The approval prompt keeps out programs you didn't mean to connect. It isn't a wall against
 software already running as you: a program like that can start an allowed agent itself, or edit
