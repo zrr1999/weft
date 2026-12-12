@@ -29,6 +29,7 @@ enum StoreTests {
         setenv("WEFT_CREST_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Crest").path, 1)
 
         try arcImport()
+        try arcSidebarSnapshotRestoresNewSpaces()
         try arcKeepsAnyAddress()
         try importedTabsKeepTheirOwnIcons()
         try arcIconsBeyondTheSidebarCache()
@@ -218,6 +219,86 @@ enum StoreTests {
         arcLinkRoutes(store: composition.store)
         arcProfiles(plan: plan, store: composition.store)
         arcSiteProfiles(plan: plan, store: composition.store)
+    }
+
+    /// Importing from Arc freezes that day's StorableSidebar.json in Weft's data folder. Restoring
+    /// the snapshot adds the day's spaces beside the ones already here, and leaves the file as it was.
+    @MainActor
+    private static func arcSidebarSnapshotRestoresNewSpaces() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
+        var root = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [String: Any]
+        var sidebar = root["sidebar"] as! [String: Any]
+        var containers = sidebar["containers"] as! [[String: Any]]
+        guard let spacesIndex = containers.firstIndex(where: { $0["spaces"] != nil }) else { throw ImportError.unreadable("spaces") }
+        var spaces = containers[spacesIndex]["spaces"] as! [Any]
+        for index in spaces.indices {
+            guard var space = spaces[index] as? [String: Any], space["title"] as? String == "Home" else { continue }
+            space["title"] = "Frozen Home"
+            spaces[index] = space
+        }
+        containers[spacesIndex]["spaces"] = spaces
+        sidebar["containers"] = containers
+        root["sidebar"] = sidebar
+        let data = try JSONSerialization.data(withJSONObject: root)
+
+        let clock = ManualScheduler()
+        let store = AppComposition(clock: clock).store
+        let plan = try ArcImporter.plan(sidebar: data, archive: nil)
+        expect(plan.arcSidebar == data, "the plan keeps Arc's sidebar bytes")
+        let picked = plan.selecting(spaces: [0], favorites: false)
+        expect(picked.arcSidebar == data, "importing one space still freezes the whole sidebar")
+        let imported = store.apply(picked, includeArchive: false, includeSettings: false)
+        expect(imported.spaces == 1 && store.space(imported.spaceIDs[0])?.title == "Frozen Home", "only the picked space is added")
+        expect(store.orderedSpaces.allSatisfy { $0.title != "Work" && $0.title != "Frozen Home 2" }, "the rest of that day's sidebar is not a space yet")
+
+        let folder = ArcSidebarSnapshots.directory(in: AppPaths.supportDir)
+        func copies() -> Int { ArcSidebarSnapshots.list(in: folder).filter { (try? ArcSidebarSnapshots.read($0, in: folder)) == data }.count }
+        guard let snapshot = ArcSidebarSnapshots.list(in: folder).first(where: { (try? ArcSidebarSnapshots.read($0, in: folder)) == data }) else {
+            throw ImportError.notFound("snapshot")
+        }
+        expect(snapshot.day == ArcSidebarSnapshots.day(of: clock.now, calendar: .current) && copies() == 1,
+               "the sidebar is frozen once, under the day it was imported, byte for byte")
+        expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(snapshot.fileName).path)
+               && !FileManager.default.fileExists(atPath: ArcImporter.supportDir.appendingPathComponent(ArcSidebarSnapshots.folderName).path),
+               "the freeze lives in Weft's data folder")
+
+        func todayURLs(_ items: [ImportedItem]) -> String? {
+            for item in items {
+                if let url = item.url { return url }
+                if let url = todayURLs(item.children) { return url }
+            }
+            return nil
+        }
+        guard let url = todayURLs(plan.spaces[0].today) else { throw ImportError.unreadable("today") }
+        let home = imported.spaceIDs[0]
+        guard let homeSpace = store.space(home),
+              let tab = store.tabs(under: homeSpace.todayContainerID).first(where: { $0.tab?.url == url }) else { throw ImportError.notFound(url) }
+        store.archiveTab(tab.id, reason: .manual)
+        expect(store.tabs(under: store.space(home)!.todayContainerID).allSatisfy { $0.tab?.url != url }, "the imported space no longer lists that tab")
+
+        clock.advance(by: 48 * 60 * 60)
+        let history = AppPaths.file("sync-history.json")
+        let historyBefore = try? Data(contentsOf: history)
+        let restored = store.restoreArcSidebar(snapshot)
+        expect(restored?.spaces == 2, "the frozen sidebar comes back as new spaces")
+        expect(store.orderedSpaces.contains { $0.title == "Frozen Home 2" } && store.orderedSpaces.contains { $0.title == "Work" },
+               "a taken title is numbered and a space that was not imported the first time arrives with its own")
+        let copy = store.orderedSpaces.first { $0.title == "Frozen Home 2" }!
+        expect(store.tabs(under: copy.todayContainerID).contains { $0.tab?.url == url }, "the new space has the tab the live space archived")
+        expect(store.tabs(under: store.space(home)!.todayContainerID).allSatisfy { $0.tab?.url != url }, "the space imported earlier keeps the tab archived")
+        expect(copies() == 1 && (try? ArcSidebarSnapshots.read(snapshot, in: folder)) == data, "restoring does not write or rewrite a snapshot")
+        expect((try? Data(contentsOf: history)) == historyBefore, "restoring does not write sync history")
+        expect(store.integrityProblems().isEmpty, "the sidebar is sound after the restore")
+
+        let count = ArcSidebarSnapshots.list(in: folder).count
+        _ = store.apply(try DiaImporter.plan(), includeArchive: false, includeSettings: false)
+        expect(ArcSidebarSnapshots.list(in: folder).count == count, "importing from Dia freezes no Arc sidebar")
+
+        let ids = store.orderedSpaces.map(\.id)
+        guard let junk = ArcSidebarSnapshots.freeze(Data("not a sidebar".utf8), on: clock.now, calendar: .current, in: folder) else {
+            throw ImportError.unreadable("junk")
+        }
+        expect(store.restoreArcSidebar(junk) == nil && store.orderedSpaces.map(\.id) == ids, "a snapshot that is not an Arc sidebar adds no space")
     }
 
     // promise: #742

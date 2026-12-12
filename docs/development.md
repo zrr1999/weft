@@ -433,7 +433,9 @@ Weft registers the `weft://` scheme so it can be driven from a shell:
     open "weft://open?url=https://example.com&background=1"   # a tab behind; Weft stays where it is
     open "weft://open?url=https://example.com&little=1"   # in a Little Window
     open "weft://open?url=https://example.com&space=<space id>"   # in that space (its id in sidebar.json)
-    open "weft://import?source=arc&archive=1&settings=1"  # headless import
+    open "weft://import?source=arc&archive=1&settings=1"  # headless import; also freezes that day's Arc sidebar
+    open "weft://action/restoreArcSidebar"              # newest frozen Arc sidebar, as new spaces
+    open "weft://action/restoreArcSidebar:2026-12-06"   # that day's freeze (…-2 for a later import the same day)
     open "weft://dismiss"                    # close sheets, command bar, find bar
 
 Links from other apps and browsers only reach `commandbar`, `dismiss` and `open` with an

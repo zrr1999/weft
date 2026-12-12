@@ -120,6 +120,9 @@ struct ImportedSettings {
 
 struct ImportPlan {
     var source: String
+    /// Arc's `StorableSidebar.json` as it was read. Applying the plan freezes these bytes for that
+    /// day. Nil for every other source, including an Arc Markdown export, which is not that file.
+    var arcSidebar: Data? = nil
     var spaces: [ImportedSpace] = []
     /// Favorites that belong to no imported space; they go to the focused space.
     var favorites: [ImportedItem] = []
@@ -163,6 +166,18 @@ struct ImportPlan {
         let skips = spaces.indices.flatMap { i in spaces[i].skipped.map { (list: $0.favoritesList.map { "list " + $0 } ?? lists[i], skip: $0) } }
             + (skipped + (includeArchive ? archiveSkipped : [])).map { (list: "", skip: $0) }
         return ImportReports(tabs: spaces.reduce(0) { $0 + $1.itemCount }, favorites: favorites, archive: includeArchive ? archive.count : 0, skipped: skips)
+    }
+}
+
+extension ImportPlan: CustomStringConvertible {
+    /// The parsed plan. `arcSidebar` is the file's own bytes, so two reads of one sidebar that
+    /// differ only by a duplicate id (the later entry wins) still describe the same plan.
+    var description: String {
+        let fields = Mirror(reflecting: self).children.compactMap { child -> String? in
+            guard let label = child.label, label != "arcSidebar" else { return nil }
+            return "\(label): \(child.value)"
+        }
+        return "ImportPlan(\(fields.joined(separator: ", ")))"
     }
 }
 
@@ -256,7 +271,7 @@ enum ArcImporter {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sidebar = root["sidebar"] as? [String: Any],
               let containers = sidebar["containers"] as? [[String: Any]] else { throw ImportError.unreadable(String(localized: "Arc's sidebar")) }
-        var plan = ImportPlan(source: "Arc")
+        var plan = ImportPlan(source: "Arc", arcSidebar: data)
         // A file can hold an older spaces container ahead of the real one, one untitled space with an
         // empty Today (#749): take the one holding the most items, the first of equals.
         guard let main = containers.filter({ $0["spaces"] != nil })
@@ -632,8 +647,14 @@ extension SidebarStore {
     /// twice gives two of each), so people pick what to keep; a taken title gets a number
     /// ("JYSK 2"). Favorites on the current space skip URLs it already has. `replacing`
     /// spaces (a fresh install's empty one) are deleted afterwards and don't take titles.
+    /// An Arc plan's sidebar bytes are frozen for today unless `recordArcSidebar` is false
+    /// (a restore of a snapshot already on disk).
     @discardableResult
-    func apply(_ plan: ImportPlan, includeArchive: Bool, includeSettings: Bool, replacing: [UUID] = []) -> ImportResult {
+    func apply(_ plan: ImportPlan, includeArchive: Bool, includeSettings: Bool, replacing: [UUID] = [], recordArcSidebar: Bool = true) -> ImportResult {
+        if recordArcSidebar, let bytes = plan.arcSidebar {
+            _ = ArcSidebarSnapshots.freeze(bytes, on: clock.now, calendar: .current,
+                                           in: ArcSidebarSnapshots.directory(in: AppPaths.supportDir))
+        }
         var result = ImportResult()
         // A tab or favorite Weft already has (an earlier import, the same address twice here) counts as copied.
         result.report = plan.report(includeArchive: includeArchive)
@@ -838,6 +859,18 @@ extension SidebarStore {
                                                 uniquingKeysWith: { a, _ in a }))
         }
         touchAfterImport()
+        return result
+    }
+
+    /// The spaces in a frozen Arc sidebar, added beside the ones already here. The snapshot's bytes
+    /// stay as they were: this does not freeze them again, and it does not read Arc.
+    func restoreArcSidebar(_ snapshot: ArcSidebarSnapshot) -> ImportResult? {
+        let folder = ArcSidebarSnapshots.directory(in: AppPaths.supportDir)
+        guard let data = try? ArcSidebarSnapshots.read(snapshot, in: folder),
+              let plan = try? ArcImporter.plan(sidebar: data, archive: nil) else { return nil }
+        let result = apply(plan, includeArchive: false, includeSettings: false, recordArcSidebar: false)
+        if let id = result.spaceIDs.first { focusSpace(id) }
+        WeftLog.note("import: restored Arc sidebar \(snapshot.name) as \(result.spaces) spaces")
         return result
     }
 

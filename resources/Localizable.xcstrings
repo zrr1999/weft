@@ -17564,6 +17564,30 @@
         }
       }
     },
+    "Restore Arc Sidebar" : {
+      "comment" : "App menu command. Hidden until an Arc sidebar has been frozen on import.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还原 Arc 侧边栏"
+          }
+        }
+      }
+    },
+    "Restore Arc Sidebar from %@" : {
+      "comment" : "Restores the Arc sidebar frozen on the named day as new spaces. The argument is the day, or the day and a number when that day was imported more than once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 %@ 还原 Arc 侧边栏"
+          }
+        }
+      }
+    },
     "Restore Last Closed Tab" : {
       "comment" : "File menu command and search result for reopening the most recently closed tab.",
       "extractionState" : "manual",
