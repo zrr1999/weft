@@ -56,7 +56,7 @@ installed web apps only, no UI).
   locked), on a copy of the release's own build (this Mac's CPU), in the background while Apple notarizes. One failure
   stops the release. The result goes into the release as `web-features-arm64.txt`.
   `WEFT_SKIP_WEB_FEATURES="<why>"` releases without it; the notes say why.
-- **Stable** (`scripts/promote.sh`): only a release whose `web-features-arm64.txt` says `result: passed`.
+- **Stable and Nightly** both require `result: passed` in `web-features-arm64.txt` before publication.
   `WEFT_PROMOTE_UNTESTED="<why>"` for a release from before the check.
 - **Nightly**: every scenario, these among them, the screen ones too.
 

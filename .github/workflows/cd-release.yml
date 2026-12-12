@@ -20,6 +20,8 @@ name: CD - Release
 #                                turns on Safe Browsing (docs/release.md)
 
 on:
+  schedule:
+    - cron: "17 18 * * *"  # 02:17 Asia/Shanghai
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -57,7 +59,7 @@ jobs:
 
   source:
     name: Resolve the release commit
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.repository == 'zrr1999/weft')) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -74,11 +76,17 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           TAG_SHA: ${{ inputs.tag_sha }}
-        run: bash scripts/release-ref.sh "$VERSION" "$TAG_SHA" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            python3 -I scripts/sparkle_feed.py nightly >> "$GITHUB_OUTPUT"
+          else
+            bash scripts/release-ref.sh "$VERSION" "$TAG_SHA" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: Build, sign and notarize for Apple silicon
     needs: source
+    if: needs.source.outputs.version != ''
     runs-on: xcode-27
     timeout-minutes: 180
     environment: release
@@ -237,7 +245,7 @@ jobs:
     name: Verify artifacts and publish tagged releases
     needs: [source, build]
     concurrency:
-      group: weft-publish-${{ needs.source.outputs.version }}
+      group: weft-publish
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -263,4 +271,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG_OBJECT: ${{ needs.source.outputs.tag_object }}
           RELEASE_COMMIT: ${{ needs.source.outputs.commit }}
-        run: python3 -I scripts/publish-release.py "v$WEFT_VERSION" dist
+        run: |
+          if [[ -n "$TAG_OBJECT" ]]; then
+            gh auth setup-git --hostname github.com
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            python3 -I scripts/sparkle_feed.py tag "v$WEFT_VERSION" "$RELEASE_COMMIT"
+          fi
+          python3 -I scripts/publish-release.py "v$WEFT_VERSION" dist
+          if [[ -n "$TAG_OBJECT" ]]; then
+            python3 -I scripts/sparkle_feed.py publish dist/appcast.xml
+          fi

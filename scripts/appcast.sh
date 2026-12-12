@@ -1,13 +1,6 @@
 #!/bin/bash
-# Writes build/dist/appcast.xml and appcast-stable.xml, the Sparkle feeds installed copies of Weft check every
-# 8 hours (SUFeedURL: releases/latest/download/appcast.xml). The Apple silicon update archive is
-# signed with the EdDSA key: SPARKLE_PRIVATE_KEY (CI secret), or the "weft" key in the
-# login keychain (made once with vendor/sparkle/bin/generate_keys --account weft).
+# Sign the final ZIP and write its release item. The publisher merges it into the live feed.
 #   scripts/appcast.sh [weft.zip] [weft.app] [release-notes.html]
-# WEFT_UPDATE_URL overrides the download URL (tests point it at a local server).
-# Channels (GitHub #476, docs/release.md): appcast.xml also holds the Stable release and
-# appcast-stable.xml holds it alone (scripts/appcast-feeds.py). WEFT_STABLE_FEED is an appcast holding
-# Weft $WEFT_STABLE_VERSION (scripts/release.sh fetches it); without one this release is Stable as well.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ZIP="${1:-build/dist/weft.zip}"
@@ -33,6 +26,10 @@ fi
 xcrun swift scripts/sparkle-key.swift "$APP/Contents/Info.plist" "$ZIP" "$SIGNATURE"
 LENGTH="$(stat -f %z "$ZIP")"
 
+CHANNEL=""
+if [[ "${VERSION%%+*}" == *-* ]]; then
+  CHANNEL="<sparkle:channel>nightly</sparkle:channel>"
+fi
 DESCRIPTION=""
 if [ -n "$NOTES" ] && [ -f "$NOTES" ]; then
   DESCRIPTION="
@@ -49,7 +46,7 @@ cat > "$OUT" <<XML
       <title>weft $VERSION</title>
       <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
-      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>$CHANNEL
       <sparkle:minimumSystemVersion>$MIN_OS</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>https://github.com/zrr1999/weft/releases</sparkle:fullReleaseNotesLink>$DESCRIPTION
       <enclosure url="$URL" type="application/octet-stream" sparkle:edSignature="$SIGNATURE" length="$LENGTH"/>
@@ -57,8 +54,6 @@ cat > "$OUT" <<XML
   </channel>
 </rss>
 XML
-STABLE_FEED="${WEFT_STABLE_FEED:-$OUT}"
-STABLE_VERSION="${WEFT_STABLE_VERSION:-$VERSION}"
-[ -n "${WEFT_STABLE_FEED:-}" ] && [ -z "${WEFT_STABLE_VERSION:-}" ] && { echo "WEFT_STABLE_FEED needs WEFT_STABLE_VERSION" >&2; exit 1; }
-python3 scripts/appcast-feeds.py "$OUT_DIR" "$OUT" "$VERSION" "$STABLE_FEED" "$STABLE_VERSION"
-echo "Feeds for Weft $VERSION (build $BUILD), Stable Weft $STABLE_VERSION"
+mv "$OUT" "$OUT_DIR/appcast.xml"
+# Weft 0.1.0 reads one of two filenames from the latest public release.
+if [[ -z "$CHANNEL" ]]; then cp "$OUT_DIR/appcast.xml" "$OUT_DIR/appcast-stable.xml"; fi

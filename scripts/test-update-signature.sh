@@ -37,4 +37,10 @@ SPARKLE_PRIVATE_KEY="$(cat "$work/release.key")" scripts/appcast.sh "$work/weft.
 [[ -s "$work/appcast.xml" && -s "$work/appcast-stable.xml" ]]
 signature=$(xmllint --xpath 'string(//*[local-name()="enclosure"]/@*[local-name()="edSignature"])' "$work/appcast.xml")
 xcrun swift scripts/sparkle-key.swift "$work/installed.plist" "$work/weft.zip" "$signature"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0.1-nightly.20261212.1' "$app/Contents/Info.plist"
+rm "$work/appcast-stable.xml"
+ditto -c -k --keepParent "$app" "$work/weft.zip"
+SPARKLE_PRIVATE_KEY="$(cat "$work/release.key")" scripts/appcast.sh "$work/weft.zip" "$app" >/dev/null
+[[ ! -e "$work/appcast-stable.xml" ]]
+[[ $(xmllint --xpath 'string(//*[local-name()="item"]/*[local-name()="channel"])' "$work/appcast.xml") == nightly ]]
 echo "Update signature matches the key embedded in the app."

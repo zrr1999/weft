@@ -20,14 +20,23 @@ def asset_digests(dist, tag, repo):
             raise ValueError(f"{name} did not pass")
     item = ET.parse(dist / "appcast.xml").find("./channel/item")
     ns = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+    prerelease = "-" in tag.split("+", 1)[0]
     if item is None or item.findtext(ns + "shortVersionString") != tag[1:]:
-        raise ValueError(f"New update feed does not contain {tag}")
+        raise ValueError(f"Update feed does not contain {tag}")
+    if item.findtext(ns + "channel") != ("nightly" if prerelease else None):
+        raise ValueError("Update channel does not match the release tag")
+    if not prerelease and (dist / "appcast-stable.xml").read_bytes() != (dist / "appcast.xml").read_bytes():
+        raise ValueError("Legacy Stable download differs from the release")
     url = f"https://github.com/{repo}/releases/download/{tag}/weft.zip"
     enclosure = item.find("enclosure")
     if enclosure is None or enclosure.get("url") != url:
-        raise ValueError("New update feed points to a different archive")
+        raise ValueError("Update feed points to a different archive")
+    if not enclosure.get(ns + "edSignature") or not (item.findtext(ns + "version") or "").isdigit():
+        raise ValueError("Missing update signature or build number")
     result = {}
     for name in FILES:
+        if prerelease and name == "appcast-stable.xml":
+            continue
         path = dist / name
         if not path.stat().st_size:
             raise ValueError(f"Empty release asset {name}")

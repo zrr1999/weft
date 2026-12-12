@@ -1,9 +1,11 @@
-// Which release Sparkle (vendor/sparkle, the 2.10 every Weft since 0.1.2 ships) offers a Weft at a given build, from a
-// feed. usage: feedcheck <stub.app>   prints FOUND <version> <build> | NONE | ERROR <message>
+// Ask Sparkle which item this build and stored channel would receive, without installing it.
 import AppKit
 import Sparkle
 
-final class Driver: NSObject, SPUUserDriver {
+final class Driver: NSObject, SPUUserDriver, SPUUpdaterDelegate {
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        UpdateChannel(stored: CommandLine.arguments[2]).allowedChannels
+    }
     func done(_ s: String) { print(s); fflush(stdout); exit(0) }
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
         reply(SUUpdatePermissionResponse(automaticUpdateChecks: false, sendSystemProfile: false))
@@ -30,7 +32,7 @@ final class Driver: NSObject, SPUUserDriver {
 
 let bundle = Bundle(path: CommandLine.arguments[1])!
 let driver = Driver()
-let updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: nil)
+let updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: driver, delegate: driver)
 do { try updater.start() } catch { print("ERROR start \(error)"); exit(1) }
 updater.checkForUpdates()
 DispatchQueue.main.asyncAfter(deadline: .now() + 20) { print("ERROR timeout"); exit(1) }

@@ -52,9 +52,8 @@ same release and checks the architecture before replacing an installation.
 Run the manual checks in [release-checklist.md](release-checklist.md) for every area the
 release touched first.
 
-Pick an unused version tag for the fork. The first published weft app supplies
-both update channels. Until `scripts/promote.sh` pins a version in `scripts/stable-version`,
-release builds use the GitHub CLI to find that first published app and carry its signed Stable item forward.
+Use a fresh `vMAJOR.MINOR.PATCH` tag for Stable. See [update channels](#stable-and-nightly)
+for the scheduled prerelease and compatibility with existing installations.
 
 Put any hand-written highlights or clips in `docs/releases/<version>.md` before tagging.
 CD appends GitHub's generated change list. To ship the reviewed commit on `main`, for example:
@@ -69,7 +68,7 @@ The tag push starts **CD - Release** on `main`. It resolves the pushed tag, chec
 commit belongs to `main` and builds that exact commit on the Apple silicon runner. CD checks
 production iCloud entitlements in the app from both the DMG and the Sparkle ZIP. After
 Apple notarization, both scenario reports must pass. The publisher verifies the checksums,
-updates or creates the draft, checks all seven GitHub asset digests and rechecks the tag
+updates or creates the draft, checks the GitHub asset digests and rechecks the tag
 before making the release public. A failed check leaves the release unpublished. Failed
 scenario reports are available in the Actions run. Rerunning a publisher with the same
 artifacts is safe. An already published release rejects replacement binaries.
@@ -82,8 +81,7 @@ gh workflow run cd-release.yml --ref main -f version=0.1.0
 
 While Apple notarizes, `release.sh` runs the web features (`scripts/scenario.sh web-features`: file pickers,
 print, dialogs, prompts, choosers) on the release's own build, and stops the release when one fails
-([web-features.md](web-features.md)). The result goes into the release as `web-features-arm64.txt`;
-`scripts/promote.sh` makes only a release whose file says `result: passed` Stable.
+([web-features.md](web-features.md)). The result goes into the release as `web-features-arm64.txt`. Both channels require a passing report.
 
 For release website media, see “Clips in the release notes”.
 
@@ -136,8 +134,8 @@ density 2). If you prepare a release website, run
 `src/content/releases.ts` against the browser tags. A visible change in `Sources/Weft/UI`
 needs a highlight with `media` or a `// no clip: <reason>` comment.
 
-The macOS release contains `weft.dmg`, `weft.zip`, `appcast.xml` and
-`appcast-stable.xml` for Apple silicon. `SHA256SUMS.txt` covers the disk image and zip.
+The macOS release contains `weft.dmg`, `weft.zip` and the signed update item in
+`appcast.xml`. Stable also carries a copy named `appcast-stable.xml` for older clients. `SHA256SUMS.txt` covers the disk image and zip.
 The job that publishes a tag verifies those checksums.
 
 ## Locally
@@ -280,9 +278,9 @@ a patch to its update and full-hash protocol.
 
 Weft updates itself the way Arc does, with [Sparkle 2](https://sparkle-project.org)
 (`scripts/fetch-sparkle.sh` puts a pinned, checksummed release in `vendor/sparkle`). Every
-8 hours it reads `releases/latest/download/appcast.xml`, downloads a newer `weft.zip` in
+8 hours it reads [the shared appcast](https://raw.githubusercontent.com/zrr1999/weft/updates/appcast.xml), downloads a newer `weft.zip` in
 the background, installs it when Weft quits, or restarts into it by itself once the user
-is away. Weft menu ▸ Check for Updates… and Settings ▸ Advanced ▸ "Automatically update Weft"
+is away. Weft menu ▸ Check for Updates… and Settings ▸ General ▸ "Automatically update weft"
 are the controls. Details and Arc's original are in `docs/arc-reverse-engineering.md`
 ("Software updates").
 
@@ -301,37 +299,33 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
   never replace themselves with a release. To test, run a copy with
   `WEFT_UPDATE_FEED=http://127.0.0.1:8889/appcast.xml` (and `WEFT_UPDATE_IDLE_SECONDS=0` for
   the automatic restart) against a local appcast made with `WEFT_UPDATE_URL=… scripts/appcast.sh`.
-- Copies from before the updater (0.1.0, 0.1.1) update once by hand: rerun the install line.
 
-### Channels: New and Stable
+### Stable and Nightly
 
-The New channel follows each published release. Stable holds the first weft release until
-a maintainer selects another with `scripts/promote.sh`. Settings ▸ Advanced ▸ "Update channel"
-stores the choice per Mac (`updateChannel`, WeftCore `UpdateChannel`), initially New.
+Settings ▸ Advanced ▸ Update channel stores the choice on this Mac. Stable is the default,
+including for a previous `new` selection. Only Nightly adds `nightly` to Sparkle's allowed
+channels. It receives the higher build across both channels. Returning to Stable waits
+for a higher stable build. A download already staged for installation can still install
+on quit. Settings links to the stable DMG if an earlier version is needed.
 
-- **Feeds.** Every release carries `appcast.xml` (what every Weft reads, and New: the newest release, then
-  the Stable one) and `appcast-stable.xml` (Stable alone). `scripts/appcast-feeds.py` writes
-  both; `scripts/release.sh` fetches the Stable release's own appcast so its signed item is copied unchanged.
-- **CEF and the engine.** The newest release in `appcast.xml` carries
-  `<sparkle:minimumUpdateVersion>202611161309</…>` (Weft 0.1.44, the first on Chrome's engine). Every Weft since 0.1.2
-  ships Sparkle 2.10, which skips such an item below that build, so a Weft on CEF updates only to Stable, and 0.1.44
-  and 0.1.45, which have no channel switch, still update to the newest.
-- **Promote** with `scripts/promote.sh <version>` (`--dry-run` first): it rewrites both feeds on the latest release
-  from the two releases' own appcasts, sets `scripts/stable-version` and commits it with `scripts/feed-counts.tsv`
-  (those two files only); push main before the next release, which reads it. The site's download links
-  and the Homebrew tap still follow the latest release.
-- **Feed counts.** Each download of a feed is one update check, which is how daily users are estimated. Uploading over
-  a feed starts its GitHub download count over, so `scripts/promote.sh` first appends the latest release's feed counts
-  to `scripts/feed-counts.tsv` (`scripts/feed-counts.sh <tag>`), committed with `stable-version`. The promotions of
-  17 Nov (onto 0.1.45) and 18 Nov (onto 0.1.49) ran before this and lost theirs.
-- **Going back.** Sparkle never installs an older version: a Mac switched to Stable stays where it is until Stable
-  passes it, and Settings offers Stable's disk image (`weft.dmg` beside its `weft.zip`) to install it now. An engine
-  profile opens on Weft 0.1.43 (CEF) with its cookies and tab history (Migration scenarios run in reverse, 17 Nov).
-  An update a Mac already downloaded from New still installs when it quits.
-- **Tests.** `scripts/test-update-channels.sh` (in `scripts/test.sh`) serves the fixture feeds and asks the vendored
-  Sparkle what each build is offered; scenario `update-channel-stable` covers Settings. `scripts/test-feed-counts.sh` runs
-  `promote.sh` with a stand-in `gh` in a git copy and checks the counts are kept before the upload and
-  committed with `stable-version`, and nothing else.
+**CD - Release** checks `main` daily at 18:17 UTC. It skips a commit already represented in
+the live feed. Otherwise it increments the patch of the highest merged stable tag and
+builds `vX.Y.Z-nightly.YYYYMMDD.RUN_ID`. Scheduled builds use the same signing, notarization,
+iCloud and browser checks as Stable. Only after those checks does CD push a lightweight
+tag at the scheduled commit and publish a GitHub prerelease. A manually pushed SemVer
+prerelease also goes to Nightly. A manual rehearsal without a tag SHA publishes nothing.
+**CE - Nightly** continues to run the longer tests separately.
+
+Each release carries its own update item. After publication, `scripts/sparkle_feed.py`
+keeps the latest item from each channel in a single `appcast.xml` on the orphan `updates`
+branch. The publisher needs permission to create and fast-forward this branch and create
+Nightly tags. A conflicting push or an older build fails without overwriting the feed.
+Rerun the failed publication job with its original artifacts to retry. Weft 0.1.0 keeps
+reading either legacy filename on GitHub's latest stable release until it upgrades.
+
+`scripts/test-update-channels.sh` exercises Sparkle against a loopback feed. The
+`update-channel-stable` scenario covers Settings, and `Tests/test_sparkle_feed.py` exercises
+scheduling and publication against a local Git remote.
 
 ## The Chromium engine
 

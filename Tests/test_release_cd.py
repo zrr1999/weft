@@ -65,10 +65,11 @@ class ReleasePublishTests(unittest.TestCase):
         for name in release.FILES:
             (self.dist / name).write_text(name)
         feed = (f'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item>'
-                f'<sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>'
-                f'<enclosure url="https://github.com/{self.repo}/releases/download/{self.tag}/weft.zip"/>'
+                f'<sparkle:version>123</sparkle:version><sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>'
+                f'<enclosure sparkle:edSignature="signature" url="https://github.com/{self.repo}/releases/download/{self.tag}/weft.zip"/>'
                 '</item></channel></rss>')
         (self.dist / "appcast.xml").write_text(feed)
+        (self.dist / "appcast-stable.xml").write_text(feed)
         for name in ("web-features-arm64.txt", "snapshots-arm64.txt"):
             (self.dist / name).write_text("result: passed\n")
         (self.dist / "SHA256SUMS.txt").write_text("".join(
@@ -146,6 +147,19 @@ class ReleasePublishTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed"):
             self.publish()
         self.assertEqual(self.state, "true")
+
+    def test_nightly_requires_its_channel_and_publishes_as_prerelease(self):
+        self.tag = "v0.1.1-nightly.20261212.123"
+        path = self.dist / "appcast.xml"
+        path.write_text(path.read_text().replace("0.1.0", self.tag[1:]))
+        (self.dist / "appcast-stable.xml").unlink()
+        with self.assertRaisesRegex(ValueError, "channel"):
+            self.publish()
+        self.commands.assert_not_called()
+        path.write_text(path.read_text().replace("<item>", "<item><sparkle:channel>nightly</sparkle:channel>"))
+        self.publish()
+        self.assertNotIn("appcast-stable.xml", self.uploads)
+        self.assertIn("--prerelease=true", self.commands.call_args.args)
 
     def test_manual_rehearsal_and_failures_never_touch_github(self):
         self.publish(obj="")

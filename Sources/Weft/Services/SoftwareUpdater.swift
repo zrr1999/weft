@@ -79,8 +79,7 @@ final class SoftwareUpdater: NSObject {
         didSet { updater?.automaticallyDownloadsUpdates = automaticallyUpdates }
     }
     private(set) var isAvailable = false
-    /// New or Stable (GitHub #476), each Mac's own, kept beside Sparkle's settings. A change takes effect at the next
-    /// check, which Sparkle moves up to a moment from now.
+    /// A channel change brings the next check forward on this Mac.
     var channel = UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
         didSet {
             guard channel != oldValue else { return }
@@ -127,12 +126,11 @@ final class SoftwareUpdater: NSObject {
 
     /// Arc's feed override: a feed URL for testing (e.g. a local appcast).
     private var feedOverride: String? { ProcessInfo.processInfo.environment["WEFT_UPDATE_FEED"] }
-    /// The feed this Mac's channel reads: the build's own (or the test's), or Stable's beside it.
     private var feedURL: String? {
-        (feedOverride ?? Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String).map(channel.feedURL(from:))
+        feedOverride ?? Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
     }
 
-    /// Reads the Stable feed for Settings while this Mac is on Stable.
+    /// Reads the stable item for Settings while this Mac is on Stable.
     func lookUpStable() {
         guard channel == .stable, let feed = feedURL, let url = URL(string: feed) else {
             olderStable = nil
@@ -142,7 +140,7 @@ final class SoftwareUpdater: NSObject {
         Task { [weak self] in
             guard let (data, response) = try? await URLSession.shared.data(from: url),
                   (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-            let stable = AppcastRelease.parse(data).first
+            let stable = AppcastRelease.stableReleases(data).first
             guard let self, self.channel == .stable else { return }
             self.olderStable = stable.flatMap { $0.isOlder(than: build) ? $0 : nil }
             WeftLog.note("stable release \(stable?.version ?? "none"), older than this build: \(self.olderStable == nil ? "no" : "yes")")
@@ -433,7 +431,8 @@ final class SoftwareUpdater: NSObject {
 // MARK: - SPUUpdaterDelegate
 
 extension SoftwareUpdater: SPUUpdaterDelegate {
-    func feedURLString(for updater: SPUUpdater) -> String? { feedURL }
+    func feedURLString(for updater: SPUUpdater) -> String? { feedOverride }
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> { channel.allowedChannels }
 
     /// The update is downloaded and extracted. Keeping the block lets the banner and the
     /// automatic restart install it now; otherwise it installs when Weft quits.

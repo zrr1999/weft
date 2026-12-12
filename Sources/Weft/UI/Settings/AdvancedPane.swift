@@ -58,9 +58,8 @@ struct AdvancedPane: View {
                     }
                 }
                 SettingsCardDivider()
-                // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
                 SettingsPlainRow(String(localized: "Update channel"),
-                                 detail: String(localized: "New gets each version of weft the day it comes out. Stable gets a version once it has held up on New."),
+                                 detail: String(localized: "Stable gets official releases. Nightly also gets daily builds when the code changes. Switching back won’t downgrade weft."),
                                  trailing: {
                                      Picker("Update channel", selection: $updater.channel) {
                                          ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
