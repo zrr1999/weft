@@ -10,9 +10,8 @@ extension NSPasteboard.PasteboardType {
 
 /// A space's pinned and Today list, drawn by AppKit like Arc's sidebar (an AppKit list of
 /// cells), not SwiftUI. Scrolling moves one clip view; nothing is laid out or diffed per frame.
-/// The list reads the store inside an observation scope, rebuilds its flat row models when
-/// anything it read changes (once per run loop turn), and hands each row view a new model only
-/// when it differs. Hover is one tracking area for the whole list, so scrolling under a resting
+/// The list observes its structure separately from the content of its materialized rows.
+/// Hover is one tracking area for the whole list, so scrolling under a resting
 /// pointer costs a lookup, not a tracking-area pass over every row.
 @MainActor
 final class SpaceListView: NSView, NSDraggingSource {
@@ -56,8 +55,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         /// Item rows: what their model needs that the build works out anyway.
         var pinned = false
         var peeked = false
-        /// The tab, or one of the split's tabs, is the one shown (selectedRow, activeRowKey).
-        var selected = false
         /// A folder: open, shows a peeked tab, and its tab count when closed.
         var expanded = false
         var folderPeeks = false
@@ -123,9 +120,12 @@ final class SpaceListView: NSView, NSDraggingSource {
     private var cardPlan = SidebarFolderCards.Plan()
     private var cardLayers: [RowKey: CALayer] = [:]
     private let jumpPill = SidebarJumpPill()
-    private var syncQueued = false
+    /// Each case includes the work of the preceding ones.
+    private enum Update: Int { case rows, icons, structure }
+    private var pendingUpdate: Update?
     private var synced = false
     private var laidOutWidth: CGFloat = -1
+    private var laidOutHeight: CGFloat = -1
     private weak var hovered: SidebarRowView?
     private weak var tipTarget: (any ArcTooltipTarget)?
     /// While the list scrolls, rows slide under the pointer: no tips until it has rested.
@@ -149,6 +149,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         for l in all.allObjects {
             l.views.values.forEach(l.retire)
             l.views = [:]
+            l.rendered.removeAll()
+            l.icons.removeAll()
             l.laidOutWidth = -1
             l.relayoutIfResized()
         }
@@ -230,6 +232,12 @@ final class SpaceListView: NSView, NSDraggingSource {
         edgePager.anchor = self
         edgePager.onPage = { [weak self] in self?.pageSpace($0) }
         Self.all.add(self)
+        observeChanges(of: { [weak self] in self?.listState }) { [weak self] _ in
+            if self?.synced == true { self?.scheduleSync(.rows) }
+        }
+        observeChanges(of: { [weak self] in self?.favicons.imageRevision }) { [weak self] _ in
+            if self?.synced == true { self?.scheduleSync(.icons) }
+        }
         sync()
     }
 
@@ -258,8 +266,10 @@ final class SpaceListView: NSView, NSDraggingSource {
     private var rowsWidth: CGFloat { legacyScrollerShown ? bounds.width - 8 : bounds.width }
 
     @objc private func relayoutIfResized() {
-        guard rowsWidth != laidOutWidth else { return }
+        let height = scrollView.contentView.bounds.height
+        guard rowsWidth != laidOutWidth || height != laidOutHeight else { return }
         laidOutWidth = rowsWidth
+        laidOutHeight = height
         layoutRows()
         placeViews(animated: false, fresh: [], gone: [])
         materialize()
@@ -267,23 +277,36 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     // MARK: Model
 
-    private func scheduleSync() {
-        guard !syncQueued else { return }
-        syncQueued = true
+    /// A structural change in the same turn subsumes all the pending row updates.
+    private func scheduleSync(_ update: Update = .structure) {
+        if let pendingUpdate {
+            if update.rawValue > pendingUpdate.rawValue { self.pendingUpdate = update }
+            return
+        }
+        pendingUpdate = update
         DispatchQueue.main.async { [weak self] in self?.sync() }
     }
 
     private func sync() {
-        syncQueued = false
+        let update = pendingUpdate ?? .structure
+        pendingUpdate = nil
+        let before = work.models
         let t0 = DispatchTime.now().uptimeNanoseconds
-        let built = withObservationTracking { build() } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleSync() }
+        var built: Built?
+        if update == .structure {
+            built = withObservationTracking {
+                store.items.withListStructure { build() }
+            } onChange: { [weak self] in
+                Task { @MainActor in self?.scheduleSync() }
+            }
         }
         let t1 = DispatchTime.now().uptimeNanoseconds
         if let built { apply(built) }
+        if update != .structure { refreshRows(checkIcons: update == .icons) }
         let t2 = DispatchTime.now().uptimeNanoseconds
-        Self.stats.add(rows: built?.rows.count ?? 0, build: Double(t1 - t0) / 1e6, apply: Double(t2 - t1) / 1e6, models: Self.modelsBuilt)
-        Self.modelsBuilt = 0
+        if update == .structure || work.models != before {
+            Self.stats.add(rows: rows.count, build: Double(t1 - t0) / 1e6, apply: Double(t2 - t1) / 1e6, models: work.models - before)
+        }
     }
 
     /// For weft://debug?sidebarBuild (#618): what the list rebuilds cost since the last readout.
@@ -301,8 +324,21 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
     }
     static var stats = BuildStats()
-    /// Tab, folder and split models built since the last rebuild was counted.
-    static var modelsBuilt = 0
+
+    /// Work since the last sidebarWork readout, counted on the actual list irrespective of machine speed.
+    private var work = (built: 0, laidOut: 0, models: 0)
+
+    static func debugWork(ui: SidebarUIState, space: UUID) -> String {
+        guard let l = all.allObjects.first(where: { $0.ui === ui && $0.spaceID == space && $0.window != nil && !$0.isHiddenOrHasHiddenAncestor }) else { return "no list" }
+        defer { l.work = (0, 0, 0) }
+        let models = l.views.values.compactMap { ($0 as? TabRowView)?.model }
+        let selected = models.filter(\.selected)
+        let id = l.store.openTabID(window: ui.windowID)
+        let active = selected.count == 1 && selected.first?.id == id
+        let icon = selected.first?.icon.map { $0 === l.favicons.images["sidebar-test"] } ?? false
+        return "built=\(l.work.built) layout=\(l.work.laidOut) models=\(l.work.models) active=\(active) icon=\(icon)"
+            + " lit=\(models.filter(\.highlighted).count) focus=\(models.filter(\.focusRing).count) agent=\(models.filter(\.agent).count)"
+    }
 
     private struct Built {
         var rows: [Row]
@@ -312,43 +348,204 @@ final class SpaceListView: NSView, NSDraggingSource {
         var highlightToday: Bool
         var line: SidebarListDrop.Line?
         var folderCards = false
-        /// Builds a tab's, folder's or split's model from what this build read (#618).
-        var model: @MainActor (Row) -> Content?
     }
 
-    /// The last build's model maker, for rows that get a view after it (scrolling, `materialize`).
-    private var model: @MainActor (Row) -> Content? = { _ in nil }
+    /// Only materialized rows keep an input snapshot. A tab entering the viewport always
+    /// reads current state, including changes made while it had no view.
+    private struct RowInputs: Equatable {
+        var revision = 0
+        var panes: [Int] = []
+        var selected = false, highlighted = false, editing = false, focusRing = false
+        var capturing = false, shared = false, shareInstead = false, agent = false, audible = false
+        var peek: String?
+        var tidy: TidyTitlesService.Effect?
+        var refreshing = false
+    }
 
-    /// A row's model: its own, or built now from the store (#618).
-    private func content(of row: Row) -> Content { row.eager ?? model(row) ?? .newTab(active: false) }
+    private var rendered: [RowKey: RowInputs] = [:]
+    // Remember even a miss. The next icon can be for the tab itself or any fallback in
+    // its chain. Check resolved images only on cache writes, including home, Peek and split icons.
+    private var icons: [RowKey: [String: NSImage?]] = [:]
+    /// Built once per change of outline. A switch to the last row must not search the list.
+    private var rowIndex: [RowKey: Int] = [:]
+
+    private func row(for key: RowKey) -> Row? { rowIndex[key].map { rows[$0] } }
+
+    private var placeholderActive: Bool {
+        ui.newTabPlaceholderActive && showsNewTab && store.focusedSpaceID(window: ui.windowID) == spaceID
+    }
+
+    /// The same window state applies to every materialized row in a pass. observeChanges
+    /// filters out repeated writes (audio, sharing and keyboard notifications in particular).
+    private struct ListState: Equatable {
+        let version: Int
+        let open: UUID?
+        let placeholder: Bool
+        let picks: Set<UUID>
+        let renaming, focus: UUID?
+        let capturing, shared, shareInstead, agents, audible, refreshing: Set<UUID>
+        let peeks: [UUID: SidebarUIState.PeekBadge]
+        let effects: [UUID: TidyTitlesService.Effect]
+    }
+
+    private var listState: ListState {
+        ListState(version: store.items.version, open: store.openTabID(window: ui.windowID),
+                 placeholder: placeholderActive, picks: ui.multiSelection, renaming: ui.renamingID,
+                 focus: ui.keyboardFocusID, capturing: ui.capturingTabIDs, shared: ui.sharedTabIDs,
+                 shareInstead: ui.shareInsteadTabIDs, agents: ui.agentTabIDs, audible: ui.audibleTabIDs,
+                 refreshing: LiveFolderManager.shared.refreshing, peeks: ui.peekBadges, effects: TidyTitlesService.shared.effects)
+    }
+
+    private func inputs(for row: Row, in context: ListState) -> RowInputs {
+        var state = RowInputs()
+        guard let id = row.itemID else {
+            if row.kind == .newTab { state.selected = context.placeholder }
+            return state
+        }
+        state.revision = store.items.revision(of: id)
+        state.editing = context.renaming == id
+        switch row.kind {
+        case .tab:
+            state.selected = id == context.open
+            state.highlighted = context.picks.isEmpty ? state.selected && !context.placeholder : context.picks.contains(id)
+            state.focusRing = context.focus == id
+            state.capturing = context.capturing.contains(id)
+            state.shared = context.shared.contains(id)
+            state.shareInstead = context.shareInstead.contains(id)
+            state.agent = context.agents.contains(id)
+            state.audible = context.audible.contains(id)
+            state.peek = context.peeks[id]?.iconKey
+            state.tidy = context.effects[id]
+        case .split:
+            let tabs = store.children(of: id).filter(\.isTab)
+            state.panes = tabs.map { store.items.revision(of: $0.id) }
+            state.selected = tabs.contains { $0.id == context.open }
+            state.highlighted = state.selected && !context.placeholder
+            state.focusRing = tabs.contains { $0.id == context.focus }
+        case .folder:
+            state.refreshing = context.refreshing.contains(id)
+        default: break
+        }
+        return state
+    }
+
+    private func refreshRows(checkIcons: Bool) {
+        let context = listState
+        var updated = false
+        for row in rows[nearRows] {
+            guard let view = views[row.key] else { continue }
+            let state = inputs(for: row, in: context)
+            guard rendered[row.key] != state || (checkIcons && iconChanged(for: row.key)) else { continue }
+            configure(view, content(of: row, state: state))
+            updated = true
+        }
+        if updated { refreshHover() }
+        scrollToRenaming()
+        let changed = activeRowKey() != lastActive
+        revealActiveRow()
+        updateJumpPill(animated: synced)
+        if changed { requestVisiblePullRequestStatuses() }
+    }
+
+    private func iconChanged(for key: RowKey) -> Bool {
+        guard let reads = icons[key] else { return false }
+        return reads.contains { favicons.image(forKey: $0.key) !== $0.value }
+    }
+
+    private func content(of row: Row, state: RowInputs) -> Content {
+        rendered[row.key] = state
+        icons[row.key] = nil
+        if row.kind == .newTab { return .newTab(active: state.selected) }
+        return row.eager ?? model(row, state) ?? .newTab(active: false)
+    }
+
+    private func model(_ row: Row, _ state: RowInputs) -> Content? {
+        guard let id = row.itemID, let item = store.item(id) else { return nil }
+        work.models += 1
+        @MainActor func icon(_ key: String?) -> (NSImage?, Bool) {
+            guard let key else { return (nil, false) }
+            let image = favicons.image(forKey: key)
+            icons[row.key, default: [:]].updateValue(image, forKey: key)
+            guard let img = image else { return (nil, false) }
+            return (img, favicons.glyphIsDark(forKey: key) == palette.isDark)
+        }
+        switch row.kind {
+        case .folder:
+            let glyph = palette.folderColors(item.folderIcon)
+            return .folder(FolderRowModel(
+                id: item.id, depth: row.depth, title: item.title ?? String(localized: "Folder"), renameText: item.title ?? "",
+                editing: state.editing, expanded: row.expanded, peeked: row.folderPeeks, live: item.isLiveFolder,
+                tint: NSColor(glyph.tint), fill: NSColor(glyph.fill), back: NSColor(glyph.back),
+                tabCount: row.folderTabCount,
+                liveBusy: state.refreshing, liveWarning: item.liveFolder.flatMap(LiveFolderText.warning),
+                liveHelp: LiveFolderText.refreshHelp(item.liveFolder), liveIcon: item.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon },
+                symbol: item.folderSymbol))
+        case .tab:
+            guard let tab = item.tab else { return nil }
+            let pinned = row.pinned
+            let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
+            let (img, flip) = icon(tab.iconKey)
+            if !favicons.hasOwnImage(forKey: tab.iconKey) {
+                // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
+                // and those of spaces paged out of view.
+                let visible = placed(row).intersects(scrollView.contentView.bounds)
+                    && store.showsSpace(spaceID, in: self, window: ui.windowID)
+                SiteIconLoader.shared.want(.init(url: tab.url, iconKey: tab.iconKey, visible: visible, incognito: store.isIncognito(space: spaceID)),
+                                           into: favicons)
+            }
+            let (homeImg, homeFlip) = navigatedAway ? icon(tab.customIconKey ?? FaviconKey.sectionKey(for: tab.savedURL)) : (img, flip)
+            let developerMode = store.settings.isDeveloperMode(url: tab.url)
+            // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
+            let tidyRename = state.tidy
+            let status = tidyRename == nil && tab.liveItemURL != nil ? store.pullRequestItem(for: id)?.rowStatus : nil
+            let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode, pullRequestStatus: status)
+            // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
+            let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
+            let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
+                ? row.parent.flatMap { store.liveFolder(containing: $0) }?.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon } : nil
+            return .tab(TabRowModel(
+                id: item.id, depth: row.depth, pinned: pinned, title: title, customTitle: item.title != nil,
+                renameText: item.title ?? title, subtitle: subtitle, pullRequestStatus: status,
+                icon: img, flipIcon: flip, liveIcon: liveIcon,
+                editing: state.editing, selected: state.selected,
+                highlighted: state.highlighted,
+                capturing: state.capturing, shared: state.shared,
+                canShareInstead: state.shareInstead, agent: state.agent, audible: state.audible, muted: tab.muted, unread: item.isUnread,
+                navigatedAway: navigatedAway,
+                focusRing: state.focusRing, developerMode: developerMode, peeked: row.peeked,
+                homeIcon: homeImg, homeFlipIcon: homeFlip,
+                peekIcon: state.peek.flatMap { icon($0).0 },
+                tidyRename: tidyRename))
+        case .split:
+            let children = store.children(of: item.id).filter(\.isTab)
+            let cells = children.map { c -> SplitRowModel.Cell in
+                let (img, flip) = icon(c.tab?.iconKey)
+                let title = c.title == nil ? c.tab.map { TidyTitleRules.arc.tidy(c.displayTitle, url: $0.url) } ?? c.displayTitle : c.displayTitle
+                return .init(id: c.id, title: title, icon: img, flipIcon: flip)
+            }
+            return .split(SplitRowModel(
+                id: item.id, depth: row.depth, today: !row.pinned,
+                // Arc offers "2 Tabs" to a split with no name yet.
+                title: item.title, renameText: item.title ?? String(localized: "\(cells.count) Tabs"), editing: state.editing,
+                selected: state.selected, highlighted: state.highlighted,
+                focusRing: state.focusRing,
+                cells: cells,
+                icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) }))
+        default:
+            return nil
+        }
+    }
 
     private func build() -> Built? {
         guard let space = store.space(spaceID) else { return nil }
         let palette = space.theme.palette
         let window = ui.windowID
         let drop = ui.listDrop
-        let picks = ui.multiSelection
-        let renaming = ui.renamingID
-        let focusID = ui.keyboardFocusID
-        let capturing = ui.capturingTabIDs
-        let shared = ui.sharedTabIDs
-        let shareInstead = ui.shareInsteadTabIDs
-        let agents = ui.agentTabIDs
-        let audible = ui.audibleTabIDs
-        let refreshing = LiveFolderManager.shared.refreshing
-        let tidyEffects = TidyTitlesService.shared.effects
-        let incognito = store.isIncognito(space: spaceID)
-        // What the models read, read here so a change still rebuilds the list: the models themselves are built
-        // only for rows that get a view, outside this observation (#618).
-        _ = favicons.images
+        let picks = drop == nil ? [] : ui.multiSelection
         _ = store.settings
-        let peekBadges = ui.peekBadges
         _ = LiveFolderPluginStore.shared.entries
-        // The ⌘T bar's New Tab row takes the selection's fill while it is open.
-        let placeholder = showsNewTab && ui.newTabPlaceholderActive && store.focusedSpaceID(window: window) == spaceID
+        _ = store.isIncognito(space: spaceID)
         var out: [Row] = []
-        // The window's open tab, once: `isSelected` per row looked the window up again for each of 5,000 (#618).
-        let openTab = store.openTabID(window: window)
 
         func decor(_ id: UUID) -> DropDecor {
             guard let drop else { return DropDecor() }
@@ -403,91 +600,11 @@ final class SpaceListView: NSView, NSDraggingSource {
                 row.kind = .tab
                 row.pinned = pinned
                 row.peeked = peeked
-                row.selected = item.id == openTab
                 out.append(row)
             } else if item.isSplit {
                 row.kind = .split
                 row.pinned = pinned
-                // Its tabs are read here, so a change to one rebuilds the list.
-                row.selected = store.children(of: item.id).contains { $0.isTab && $0.id == openTab }
                 out.append(row)
-            }
-        }
-
-        // The models, built only for the rows that get a view (#618): the same models the build made for every row.
-        let model: @MainActor (Row) -> Content? = { [weak self] row in
-            guard let self, let id = row.itemID, let item = self.store.item(id) else { return nil }
-            Self.modelsBuilt += 1
-            let store = self.store
-            @MainActor func icon(_ key: String?) -> (NSImage?, Bool) {
-                guard let img = self.favicons.image(forKey: key) else { return (nil, false) }
-                return (img, self.favicons.glyphIsDark(forKey: key) == palette.isDark)
-            }
-            switch row.kind {
-            case .folder:
-                let glyph = palette.folderColors(item.folderIcon)
-                return .folder(FolderRowModel(
-                    id: item.id, depth: row.depth, title: item.title ?? String(localized: "Folder"), renameText: item.title ?? "",
-                    editing: renaming == item.id, expanded: row.expanded, peeked: row.folderPeeks, live: item.isLiveFolder,
-                    tint: NSColor(glyph.tint), fill: NSColor(glyph.fill), back: NSColor(glyph.back),
-                    tabCount: row.folderTabCount,
-                    liveBusy: refreshing.contains(item.id), liveWarning: item.liveFolder.flatMap(LiveFolderText.warning),
-                    liveHelp: LiveFolderText.refreshHelp(item.liveFolder), liveIcon: item.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon },
-                    symbol: item.folderSymbol))
-            case .tab:
-                guard let tab = item.tab else { return nil }
-                let selected = row.selected, pinned = row.pinned
-                let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
-                let (img, flip) = icon(tab.iconKey)
-                if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
-                    // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
-                    // and those of spaces paged out of view.
-                    let visible = self.placed(row).intersects(self.scrollView.contentView.bounds)
-                        && store.showsSpace(self.spaceID, in: self, window: window)
-                    SiteIconLoader.shared.want(.init(url: tab.url, iconKey: tab.iconKey, visible: visible, incognito: incognito),
-                                               into: self.favicons)
-                }
-                let (homeImg, homeFlip) = navigatedAway ? icon(tab.customIconKey ?? FaviconKey.sectionKey(for: tab.savedURL)) : (img, flip)
-                let developerMode = store.settings.isDeveloperMode(url: tab.url)
-                // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
-                let tidyRename = tidyEffects[item.id]
-                let status = tidyRename == nil && tab.liveItemURL != nil ? store.pullRequestItem(for: id)?.rowStatus : nil
-                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode, pullRequestStatus: status)
-                // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
-                let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
-                let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
-                    ? row.parent.flatMap { store.liveFolder(containing: $0) }?.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon } : nil
-                return .tab(TabRowModel(
-                    id: item.id, depth: row.depth, pinned: pinned, title: title, customTitle: item.title != nil,
-                    renameText: item.title ?? title, subtitle: subtitle, pullRequestStatus: status,
-                    icon: img, flipIcon: flip, liveIcon: liveIcon,
-                    editing: renaming == item.id, selected: selected,
-                    highlighted: picks.isEmpty ? selected && !placeholder : picks.contains(item.id),
-                    capturing: capturing.contains(item.id), shared: shared.contains(item.id),
-                    canShareInstead: shareInstead.contains(item.id), agent: agents.contains(item.id), audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread,
-                    navigatedAway: navigatedAway,
-                    focusRing: focusID == item.id, developerMode: developerMode, peeked: row.peeked,
-                    homeIcon: homeImg, homeFlipIcon: homeFlip,
-                    peekIcon: peekBadges[item.id].flatMap { icon($0.iconKey).0 },
-                    tidyRename: tidyRename))
-            case .split:
-                let children = store.children(of: item.id).filter(\.isTab)
-                let cells = children.map { c -> SplitRowModel.Cell in
-                    let (img, flip) = icon(c.tab?.iconKey)
-                    let title = c.title == nil ? c.tab.map { TidyTitleRules.arc.tidy(c.displayTitle, url: $0.url) } ?? c.displayTitle : c.displayTitle
-                    return .init(id: c.id, title: title, icon: img, flipIcon: flip)
-                }
-                let selected = row.selected
-                return .split(SplitRowModel(
-                    id: item.id, depth: row.depth, today: !row.pinned,
-                    // Arc offers "2 Tabs" to a split with no name yet.
-                    title: item.title, renameText: item.title ?? String(localized: "\(cells.count) Tabs"), editing: renaming == item.id,
-                    selected: selected, highlighted: selected && !placeholder,
-                    focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
-                    cells: cells,
-                    icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) }))
-            default:
-                return nil
             }
         }
 
@@ -514,7 +631,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             : TidyTabsService.shared.offers(spaceID, store: store) ? .offered : .none
         out.append(Row(key: .divider, content: .divider(hasToday: !todayKids.isEmpty && !blank, tidy: tidy)))
         let atTop = store.settings.newTabButtonAtTop
-        if atTop && showsNewTab { out.append(Row(key: .newTab, content: .newTab(active: placeholder))) }
+        if atTop && showsNewTab { out.append(Row(key: .newTab, kind: .newTab)) }
         // Instant Links' "Searching the web for you…" (#407): transient, at the top of Today.
         for r in InstantLinksService.shared.pending(in: spaceID) {
             out.append(Row(key: .instantLinks(r.id), content: .instantLinks(InstantLinksRowModel(id: r.id, failed: r.failed, current: r.current))))
@@ -522,10 +639,11 @@ final class SpaceListView: NSView, NSDraggingSource {
         for (index, item) in SidebarChildOrder.listed(todayKids, lookup: store.item) {
             add(item, depth: 0, pinned: false, parent: space.todayContainerID, index: index)
         }
-        if !atTop && showsNewTab { out.append(Row(key: .newTab, content: .newTab(active: placeholder))) }
+        if !atTop && showsNewTab { out.append(Row(key: .newTab, kind: .newTab)) }
+        work.built += out.count
         return Built(rows: out, pinnedCount: pinnedCount, palette: palette,
                      highlightPinned: section == .pinned && !pinnedItems.isEmpty, highlightToday: section == .today,
-                     line: drop?.line, folderCards: store.settings.folderCards, model: model)
+                     line: drop?.line, folderCards: store.settings.folderCards)
     }
 
     /// A line inside the open live folder when there are no pull requests to show, or GitHub
@@ -568,7 +686,10 @@ final class SpaceListView: NSView, NSDraggingSource {
         // Only rows near the screen have views, so only theirs are compared, decorated and placed (#618).
         let oldFrames = Dictionary(rows[nearRows.clamped(to: rows.indices)].map { ($0.key, $0.frame) }, uniquingKeysWith: { a, _ in a })
         rows = b.rows
-        model = b.model
+        rowIndex.removeAll(keepingCapacity: true)
+        for i in rows.indices { rowIndex[rows[i].key] = i }
+        rendered.removeAll(keepingCapacity: true)
+        icons.removeAll(keepingCapacity: true)
         pinnedCount = b.pinnedCount
         highlightPinned = b.highlightPinned
         highlightToday = b.highlightToday
@@ -577,6 +698,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         layoutRows()
 
         var fresh: [SidebarRowView] = []
+        let context = listState
         var keep = Set<RowKey>()
         let range = wantedRange()
         let near = rowIndices(near: range)
@@ -597,7 +719,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
             guard let view else { continue }
             if recolor { view.setColors(colors) }
-            configure(view, content(of: row))
+            configure(view, content(of: row, state: inputs(for: row, in: context)))
         }
         var gone: [SidebarRowView] = []
         for (k, v) in views where !keep.contains(k) {
@@ -691,6 +813,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let range = wantedRange()
         let near = rowIndices(near: range)
         nearRows = near
+        let context = listState
         var inside = Set<RowKey>()
         for row in rows[near] where Self.inRange(placed(row), range) {
             inside.insert(row.key)
@@ -698,12 +821,14 @@ final class SpaceListView: NSView, NSDraggingSource {
             let v = makeView(row)
             views[row.key] = v
             document.addSubview(v)
-            configure(v, content(of: row))
+            configure(v, content(of: row, state: inputs(for: row, in: context)))
             v.applyDecor(row.decor, animated: false)
             v.frame = placed(row)
         }
         for (k, v) in views where !inside.contains(k) {
             views[k] = nil
+            rendered[k] = nil
+            icons[k] = nil
             retire(v)
         }
     }
@@ -733,7 +858,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         v.removeFromSuperview()
     }
 
-    func depth(of key: RowKey) -> Int { rows.first { $0.key == key }?.depth ?? 0 }
+    func depth(of key: RowKey) -> Int { row(for: key)?.depth ?? 0 }
 
     // MARK: Layout
 
@@ -744,6 +869,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// pinned row (41 pt) under the last pinned tab, and Weft's line left an 18 pt gap there
     /// (reported on X, 2 Nov 2026, with the pinned tabs collapsed).
     private func layoutRows() {
+        work.laidOut += rows.count
         let width = rowsWidth
         let inner = max(0, width - 2 * WeftMetrics.rowInset)
         var y: CGFloat = 3
@@ -965,15 +1091,14 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// The selected tab's row (a split row when the tab is in one) and the item IDs whose
     /// favicons stand for it. A tab in a closed folder has no row: the folder stands in for it.
     private func selectedRow() -> (row: Row, tabs: [UUID])? {
-        for row in rows where row.selected {
-            guard let id = row.itemID else { continue }
+        if let row = openRow(), let id = row.itemID {
             if row.kind == .tab { return (row, [id]) }
-            if row.kind == .split { return (row, store.children(of: id).filter(\.isTab).map(\.id)) }
+            return (row, store.children(of: id).filter(\.isTab).map(\.id))
         }
         guard let id = store.selectedTabID(in: spaceID, window: ui.windowID) else { return nil }
         var parent = store.item(id)?.parentID
         while let p = parent {
-            if let row = rows.first(where: { $0.key == .item(p) }) { return (row, [id]) }
+            if let row = row(for: .item(p)) { return (row, [id]) }
             parent = store.item(p)?.parentID
         }
         return nil
@@ -1004,7 +1129,7 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     static func jumpToFolder(_ id: UUID, for ui: SidebarUIState, space: UUID) {
         for list in all.allObjects where list.ui === ui && list.spaceID == space {
-            if let row = list.rows.first(where: { $0.key == .item(id) }) { list.scrollTo(row) }
+            if let row = list.row(for: .item(id)) { list.scrollTo(row) }
         }
     }
 
@@ -1208,7 +1333,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private func scrollToRenaming() {
         let id = ui.renamingID
         defer { lastRenaming = id }
-        guard let id, id != lastRenaming, let row = rows.first(where: { $0.key == .item(id) }) else { return }
+        guard let id, id != lastRenaming, let row = row(for: .item(id)) else { return }
         let clip = scrollView.contentView
         let visible = clip.bounds
         guard row.frame.minY < visible.minY || row.frame.maxY > visible.maxY else { return }
@@ -1223,11 +1348,17 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// The row standing for what is open: the ⌘T bar's New Tab row, else the selected tab's
     /// row or its split's. A tab in a closed folder has none (Arc leaves the list alone then).
     private func activeRowKey() -> RowKey? {
-        for row in rows {
-            if case .newTab(active: true)? = row.eager { return row.key }
-            if row.selected, row.kind == .tab || row.kind == .split { return row.key }
-        }
-        return nil
+        let open = openRow()?.key
+        // Preserve sidebar order when both the placeholder and the open tab are present.
+        if placeholderActive, let newTab = rowIndex[.newTab], newTab < (open.flatMap { rowIndex[$0] } ?? rows.count) { return .newTab }
+        return open
+    }
+
+    private func openRow() -> Row? {
+        guard let id = store.openTabID(window: ui.windowID) else { return nil }
+        if let tab = row(for: .item(id)), tab.kind == .tab { return tab }
+        guard let parent = store.item(id)?.parentID, let split = row(for: .item(parent)), split.kind == .split else { return nil }
+        return split
     }
 
     /// Arc 1.171 (1 Nov 2026) brings whatever becomes active into view, whatever made it so: ⌘T's
@@ -1238,7 +1369,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let key = activeRowKey()
         defer { lastActive = key }
         guard let key, key != lastActive, showsNewTab, ui.listDrop == nil,
-              let row = rows.first(where: { $0.key == key }) else { return }
+              let row = row(for: key) else { return }
         let clip = scrollView.contentView
         let visible = clip.bounds
         guard visible.height > 0 else { return }
@@ -1293,7 +1424,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         if let wp = windowPoint, ui.spaceSwipe == 0, ui.libraryPage == nil,
            let window, isUncovered(atScreenPoint: window.convertPoint(toScreen: wp)) {
             let p = document.convert(wp, from: nil)
-            if document.shownRect.contains(p), let row = rows.first(where: { placed($0).contains(p) }), let v = views[row.key] {
+            if document.shownRect.contains(p), let row = rows[rowIndices(near: (p.y, p.y))].first(where: { placed($0).contains(p) }), let v = views[row.key] {
                 target = v
                 local = v.convert(wp, from: nil)
             }

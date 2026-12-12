@@ -2949,6 +2949,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 if prepared { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { run() } } } else { run() }
                 return
             }
+            // Count the shown list's actual row work and inspect the models its views received.
+            if let label = dict["sidebarWork"] {
+                WeftLog.note("sidebar work \(label): \(SpaceListView.debugWork(ui: main.sidebarUI, space: main.focusedSpaceID))")
+                return
+            }
+            if let field = dict["sidebarMark"], let id = store.openTabID(window: main.windowID) {
+                let ui = main.sidebarUI
+                switch field {
+                case "fill":
+                    // No remote favicons arriving mid-count. Insert the whole fixture in one store change.
+                    let parent = store.focusedSpace.todayContainerID
+                    let ids = (1...5_000).map { n in
+                        let item = SidebarItem.tab("about:blank#row-\(n)", parent: parent)
+                        store.items[item.id] = item
+                        return item.id
+                    }
+                    store.items[parent]?.children.append(contentsOf: ids)
+                case "end":
+                    if let last = store.item(store.focusedSpace.todayContainerID)?.children.last {
+                        SpaceListView.jumpToFolder(last, for: ui, space: main.focusedSpaceID)
+                    }
+                case "key": store.setFaviconKey(id, FaviconKey.key(site: "sidebar-test", tabID: id))
+                case "icon": favicons.store(NSImage(size: NSSize(width: 16, height: 16)), forKey: "sidebar-test", persist: false)
+                case "other": favicons.store(NSImage(size: NSSize(width: 16, height: 16)), forKey: "sidebar-other", persist: false)
+                case "badge": ui.agentTabIDs = [id]; ui.keyboardFocusID = id
+                case "pick": ui.multiSelection = ui.agentTabIDs.union([id])
+                case "clear": ui.multiSelection = []; ui.agentTabIDs = []; ui.keyboardFocusID = nil
+                default: break
+                }
+                return
+            }
             // sidebarBuild=<label>: the sidebar lists' rebuilds since the last readout, then reset (#618).
             if let label = dict["sidebarBuild"] {
                 WeftLog.note("sidebar build \(label): \(SpaceListView.stats.line)")

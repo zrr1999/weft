@@ -332,7 +332,7 @@ final class SidebarStore {
         var peeks = pinnedPeeks[w.id] ?? [:]
         for (sid, tab) in w.selectedTabPerSpace where prefs.windows[i].selectedTabPerSpace[sid] != tab {
             peeks[sid] = PinnedPeek.showing(pinnedRow: pinnedRow(of: tab, in: sid), peek: peeks[sid])
-            droppedOpen[w.id]?[sid] = nil
+            if droppedOpen[w.id]?[sid] != nil { droppedOpen[w.id]?[sid] = nil }
         }
         if peeks != (pinnedPeeks[w.id] ?? [:]) { pinnedPeeks[w.id] = peeks }
         prefs.windows[i] = w
@@ -642,9 +642,12 @@ final class SidebarStore {
     /// tab stays, and the one last open after a favorite or a Today tab is picked (PinnedPeek).
     func listedPinnedItems(in space: Space, window: UUID? = nil) -> [SidebarItem] {
         guard isPinnedCollapsed(space.id) else { return children(of: space.pinnedContainerID) }
-        var open = selectedTabID(in: space.id, window: window).flatMap { pinnedRow(of: $0, in: space.id) }
-        if let o = open, droppedOpen[self.window(window).id]?[space.id] == o { open = nil }
-        let peek = pinnedPeeks[self.window(window).id]?[space.id]
+        // notifyItemReaders signals the space if the open pinned row changes. Observing
+        // all window preferences here would rebuild Today on every unrelated tab switch.
+        let w = untrackedWindow(window)
+        var open = w.selectedTabPerSpace[space.id].flatMap { pinnedRow(of: $0, in: space.id) }
+        if let o = open, droppedOpen[w.id]?[space.id] == o { open = nil }
+        let peek = pinnedPeeks[w.id]?[space.id]
         return PinnedPeek.listed(open: open, peek: peek, pinnedRows: pinnedRows(in: space)).compactMap { items[$0] }
     }
 
@@ -2126,7 +2129,7 @@ final class SidebarStore {
     }
 
     /// The open tab of the window's focused space: what `isSelected` compares with, worked out once for a
-    /// whole list (#618). It observes no item; the list reads every item it shows anyway.
+    /// whole list (#618). It observes no item. notifyItemReaders marks both sides of a switch.
     func openTabID(window: UUID?) -> UUID? { Self.openTab(in: untrackedWindow(window), firstSpace: spaceOrder.first) }
 
     /// Whether `id` is the open tab of the window's focused space, or of `space`.
@@ -2162,6 +2165,11 @@ final class SidebarStore {
             let oldPicks = was?.selectedTabPerSpace ?? [:]
             for space in Set(oldPicks.keys).union(w.selectedTabPerSpace.keys) where oldPicks[space] != w.selectedTabPerSpace[space] {
                 changed.formUnion([oldPicks[space], w.selectedTabPerSpace[space]])
+                if prefs.collapsedPinnedSpaces.contains(space) {
+                    let oldRow = oldPicks[space].flatMap { pinnedRow(of: $0, in: space) }
+                    let newRow = w.selectedTabPerSpace[space].flatMap { pinnedRow(of: $0, in: space) }
+                    if oldRow != newRow { items.notify(space) }
+                }
             }
             for case let id? in changed { items.notify(id) }
         }
