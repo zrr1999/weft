@@ -42,7 +42,9 @@ ask again) in `mcp.json` in the data folder. Settings ▸ Advanced lists the age
 
 While an agent acts in a page, a dark pill at the bottom of the window it works in shows the
 agent's face and what it does ("Claude Code is clicking “Sign in”"; each new step slides in), with
-**Take Over** (or ⌘.): that agent's session disconnects and its calls stop. MCP stays on, so other
+**Take Over** (or ⌘.): that agent's session disconnects and its calls stop. The page pointer stays
+where that agent stopped, and the next click or key you make in that tab is recorded there, so the
+cursor continues from that point instead of being dropped with the connection. MCP stays on, so other
 agents keep working and the stopped one can connect again; only Settings turns it off. The pill
 stays while the agent works and goes after its last action; reading, organizing tabs and notes
 never show it. While the agent acts in a tab you aren't looking at, the pill is only the agent's
@@ -194,6 +196,19 @@ An error may follow input that partly happened; the result says so ("Input may b
 Read the page before trying again; never replay blindly. If the page navigates during input,
 the result is `navigation_observed`. A stale ref whose element the page redrew (one element with
 the same role and name) is named in the error.
+
+Clicks, keys and committed text an agent sends are appended, in order, to a tape for that tab
+(`MCPOperationTape`). The tape stays in this process: it is not written to disk, to `weft.log`
+or into a diagnostic report. A hover, scroll or drag updates the pointer the next step starts
+from and does not add those moves to the tape. Take Over does not clear the tape or that pointer.
+The next click or key in that tab is attached at the pointer's page point, and `replay` returns
+the same steps in order.
+
+That replay is the page operations (CSS points, buttons, keys, inserted text). It does not move
+the Mac pointer, post a system mouse or key event, or turn the on-screen agent face into a cursor
+that receives clicks. The face stays a click-through panel. A click you make somewhere else still
+hits the page where the Mac pointer is; the tape records the continuation at the agent's page
+point. Weft does not send the tape again by itself.
 
 ### What an action changed
 

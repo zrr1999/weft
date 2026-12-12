@@ -73,6 +73,14 @@ final class MCPServer {
     @ObservationIgnored private var agentTabs: [UUID: (owner: UUID, browser: WeftBrowser)] = [:]
     @ObservationIgnored private var transfers: [UUID: MCPTransfers] = [:]
     @ObservationIgnored private var pointerPositions: [UUID: CGPoint] = [:]
+    /// Clicks and keys per tab (MCPOperationTape). In this process only: not saved, not logged.
+    @ObservationIgnored private var tapes: [UUID: MCPOperationTape] = [:]
+    /// Which session last acted in a tab, so Take Over hands off that session's pointers.
+    @ObservationIgnored private var tapeSession: [UUID: UUID] = [:]
+    /// Tabs whose next user input already landed. A call still unwinding must not arm Take Over again.
+    @ObservationIgnored private var handoffConsumed: Set<UUID> = []
+    /// Watches for the one user click or key that continues a Take Over. Nil when nothing is waiting.
+    @ObservationIgnored private var handoffMonitor: Any?
     private var path: String { AppPaths.file("mcp.sock").path }
 
     var configuration: String {
@@ -126,7 +134,8 @@ final class MCPServer {
         for tab in agentTabs.values { tab.browser.close() }
         agentTabs.removeAll()
         for page in pages.values { page.detach() }
-        pages.removeAll(); pointerPositions.removeAll(); ownedTabs.removeAll()
+        pages.removeAll(); pointerPositions.removeAll(); tapes.removeAll(); tapeSession.removeAll(); handoffConsumed.removeAll(); ownedTabs.removeAll()
+        disarmHandoff()
         working.removeAll(); showWorking()
     }
 
@@ -235,7 +244,7 @@ final class MCPServer {
                     for (id, tab) in self.agentTabs where tab.owner == owner {
                         self.transfers.removeValue(forKey: id)?.close()
                         tab.browser.close(); self.agentTabs.removeValue(forKey: id)
-                        self.pages.removeValue(forKey: id); self.pointerPositions.removeValue(forKey: id)
+                        self.pages.removeValue(forKey: id); self.dropTape(id)
                     }
                 }
                 close(client)
@@ -441,7 +450,7 @@ final class MCPServer {
         if let agent = agentTabs[id], agent.owner == owner, name == "tab_show" || name == "tab_close" {
             if name == "tab_show" { completion(MCPProtocol.content("This is a windowless agent tab. Use page_screenshot to inspect it or open its URL in a normal tab.", failed: true)); return }
             transfers.removeValue(forKey: id)?.close()
-            agent.browser.close(); agentTabs.removeValue(forKey: id); pages.removeValue(forKey: id); pointerPositions.removeValue(forKey: id)
+            agent.browser.close(); agentTabs.removeValue(forKey: id); pages.removeValue(forKey: id); dropTape(id)
             completion(try! MCPCDP.content(["status": "closed"])); return
         }
         if name == "tab_show" || name == "tab_close" {
@@ -460,7 +469,7 @@ final class MCPServer {
                 transfers.removeValue(forKey: id)?.close()
                 if let page = pages[id] { page.detach() }
                 if inSplit { window.closeSplitPane(id) } else { window.closeTab(id) }
-                ownedTabs[owner]?.remove(id); pages.removeValue(forKey: id); pointerPositions.removeValue(forKey: id)
+                ownedTabs[owner]?.remove(id); pages.removeValue(forKey: id); dropTape(id)
             } else {
                 app.store.selectTab(id, window: window.windowID)
                 if arguments["activate"] as? Bool == true {
@@ -544,7 +553,14 @@ final class MCPServer {
                 } else if MCPProtocol.inputTools.contains(name) {
                     let reference: (node: Int, document: String)?
                     if let ref = arguments["ref"] as? String { reference = try await page.resolve(ref, cdp: cdp) } else { reference = nil }
-                    let input = MCPInput(browser: browser, position: pointerPositions[id] ?? CGPoint(x: 8, y: 8), reference: reference, screenshotScale: page.screenshotScale, stageUploads: { [weak server = self] paths in
+                    // A living session starting a new action takes the pointer back. An action that
+                    // was already running when Take Over was pressed is not this branch again.
+                    if !stoppedSessions.contains(owner), var tape = tapes[id], tape.awaitingUser {
+                        tape.resumeAgent(); tapes[id] = tape
+                        handoffConsumed.remove(id)
+                        if !Self.waiting(tapes) { disarmHandoff() }
+                    }
+                    let input = MCPInput(browser: browser, position: tapes[id]?.point ?? pointerPositions[id] ?? MCPOperationTape.origin, reference: reference, screenshotScale: page.screenshotScale, stageUploads: { [weak server = self] paths in
                         guard let self = server else { throw MCPCDP.Failure(message: "Upload staging is unavailable.") }
                         if self.transfers[id] == nil {
                             guard self.transfers.count < 16 else { throw MCPCDP.Failure(message: "File-transfer tab limit reached.") }
@@ -560,7 +576,7 @@ final class MCPServer {
                     if agentTabs[id] == nil { input.pointer = app.mainWindows.first { !$0.isIncognito && $0.browsers.runtime(for: id) != nil }?.agentPointer(for: id) }
                     let before = MCPProtocol.changeTools.contains(name) && arguments["changes"] as? Bool != false ? await page.before(cdp) : nil
                     result = await input.run(name: name, arguments: arguments)
-                    pointerPositions[id] = input.position
+                    commitTape(id, session: owner, from: input)
                     if let before {
                         if result["isError"] as? Bool == true || Self.text(result).contains("\"dialog_opened\"") { page.stopNetwork("watch") }
                         else { result = Self.adding(await page.changes(since: before, cdp: cdp), to: result) }
@@ -753,14 +769,113 @@ final class MCPServer {
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0.1, next.timeIntervalSince(now)), execute: work)
     }
 
-    /// Stop on the pill: the agent it names disconnects and its calls stop. MCP stays on, so other
-    /// agents keep working and this one can connect again (only Settings turns MCP off).
+    /// Stop on the pill: the agent it names disconnects and its calls stop. The page pointer stays
+    /// where that agent stopped, and the next click or key in that tab is recorded there.
+    /// MCP stays on, so other agents keep working and this one can connect again (only Settings turns MCP off).
     func stopFromPill(session: UUID) {
         guard let client = connections[session] else { return }
         WeftLog.note("mcp: a session stopped from the pill")
         stoppedSessions.insert(session)
         stopWorking(session: session)
+        handOff(session)
         shutdown(client, SHUT_RDWR)
+    }
+
+    /// Take Over keeps every tab this session last drove. The socket close is not the whole handoff.
+    private func handOff(_ session: UUID) {
+        var armed = false
+        for (id, owner) in tapeSession where owner == session {
+            var tape = tapes[id] ?? MCPOperationTape(point: pointerPositions[id] ?? MCPOperationTape.origin)
+            pointerPositions[id] = tape.takeOver()
+            tapes[id] = tape
+            // A windowless page closes with the session, so only a sidebar tab can take the next input.
+            if app?.store.mcpTab(id) != nil { armed = true }
+        }
+        if armed { armHandoff() }
+    }
+
+    private func commitTape(_ id: UUID, session: UUID, from input: MCPInput) {
+        // MCP turned off, or a windowless page already closed with its session: don't recreate a tape.
+        guard enabled, agentTabs[id] != nil || app?.store.mcpTab(id) != nil, !handoffConsumed.contains(id) else { return }
+        var tape = tapes[id] ?? MCPOperationTape(point: pointerPositions[id] ?? MCPOperationTape.origin)
+        for step in input.operations { tape.record(step) }
+        tape.notePointer(input.position)
+        // Take Over can land before this call has recorded anything. A sidebar tab keeps that
+        // pointer for the next user input. A windowless page closes with the session, so it
+        // has nowhere to continue.
+        if stoppedSessions.contains(session), app?.store.mcpTab(id) != nil {
+            pointerPositions[id] = tape.takeOver()
+            armHandoff()
+        } else {
+            pointerPositions[id] = tape.point
+        }
+        tapes[id] = tape
+        tapeSession[id] = session
+    }
+
+    /// The tab is gone. A waiting handoff for it is gone too.
+    private func dropTape(_ id: UUID) {
+        pointerPositions.removeValue(forKey: id)
+        tapes.removeValue(forKey: id)
+        tapeSession.removeValue(forKey: id)
+        handoffConsumed.remove(id)
+        if !Self.waiting(tapes) { disarmHandoff() }
+    }
+
+    private static func waiting(_ tapes: [UUID: MCPOperationTape]) -> Bool {
+        tapes.values.contains { $0.awaitingUser }
+    }
+
+    private func armHandoff() {
+        guard handoffMonitor == nil else { return }
+        handoffMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.attachUserEvent(event) }
+            return event
+        }
+    }
+
+    private func disarmHandoff() {
+        if let handoffMonitor { NSEvent.removeMonitor(handoffMonitor) }
+        handoffMonitor = nil
+    }
+
+    /// The next click or key in a tab that is waiting lands on the agent's page point.
+    /// The event itself is not retargeted: the Mac pointer still hits where it is.
+    private func attachUserEvent(_ event: NSEvent) {
+        guard Self.waiting(tapes) else { disarmHandoff(); return }
+        if event.type == .keyDown, event.window?.firstResponder is NSText { return }
+        var window = event.window
+        var main: MainWindowController?
+        while let current = window {
+            if let match = app?.mainWindows.first(where: { $0.window === current }) { main = match; break }
+            window = current.parent
+        }
+        guard let main, let selected = app?.store.selectedTabID(window: main.windowID),
+              tapes[selected]?.awaitingUser == true else { return }
+        var tape = tapes[selected]!
+        let point = tape.attach(Self.userInput(from: event))
+        tapes[selected] = tape
+        pointerPositions[selected] = point
+        handoffConsumed.insert(selected)
+        if !Self.waiting(tapes) { disarmHandoff() }
+    }
+
+    private static func userInput(from event: NSEvent) -> MCPOperationTape.UserInput {
+        let modifiers = MCPOperationTape.modifierBits(
+            shift: event.modifierFlags.contains(.shift),
+            control: event.modifierFlags.contains(.control),
+            alt: event.modifierFlags.contains(.option),
+            meta: event.modifierFlags.contains(.command))
+        let count = max(1, event.clickCount)
+        if event.type == .rightMouseDown { return .click(button: "right", count: count, modifiers: modifiers) }
+        if event.type == .otherMouseDown { return .click(button: "middle", count: count, modifiers: modifiers) }
+        if event.type == .keyDown {
+            let text = event.characters ?? ""
+            let named = event.charactersIgnoringModifiers ?? ""
+            let key = named.count == 1 ? named : (text.count == 1 ? text : "key\(event.keyCode)")
+            return .key(key: key, text: text, modifiers: modifiers)
+        }
+        return .click(button: "left", count: count, modifiers: modifiers)
     }
 
     /// weft://debug?mcpStop=1: the latest pill's Stop.

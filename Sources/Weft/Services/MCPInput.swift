@@ -38,6 +38,8 @@ final class MCPInput {
     private var mouseDown = false
     private var heldKey: [String: Any]?
     private(set) var position: CGPoint
+    /// Clicks, keys and committed text this call actually sent, for the tab's operation tape.
+    private(set) var operations: [MCPOperationTape.Step] = []
     /// The cursor the user may be watching; `watching` is read once a call.
     var pointer: MCPPointerWatcher?
     private var watching = false
@@ -367,6 +369,7 @@ final class MCPInput {
             try await inspectFocusStays()
             dispatched = true
             _ = try await call("Input.insertText", ["text": line])
+            recordText(line)
         }
         return false
     }
@@ -713,6 +716,19 @@ final class MCPInput {
         }
     }
 
+    /// What this call sent, so the tab's tape can replay it. Recorded only after the event goes out.
+    private func recordClick(at point: CGPoint) {
+        operations.append(.click(at: point, button: button, count: clickCount, modifiers: mouseModifiers))
+    }
+
+    private func recordKey(key: String, text: String, modifiers: Int) {
+        operations.append(.key(key: key, text: text, modifiers: modifiers, at: position))
+    }
+
+    private func recordText(_ text: String) {
+        operations.append(.text(text, at: position))
+    }
+
     /// Press and release `button` clickCount times at a point; `between` runs while it is held.
     private func pressMouse(at point: CGPoint, between: (() async throws -> Void)? = nil) async throws {
         let buttons = ["left": 1, "right": 2, "middle": 4][button] ?? 1
@@ -720,11 +736,13 @@ final class MCPInput {
         // The user sees what is about to be pressed before the page answers it.
         if watching { try await pause(MCPAgentPresence.dwell) }
         pointer?.pressed()
+        var recorded = false
         for count in 1...clickCount {
             mouseDown = true
             dispatched = true
             _ = try await call("Input.dispatchMouseEvent", ["type": "mousePressed", "x": point.x, "y": point.y, "modifiers": mouseModifiers,
                                                            "button": button, "buttons": buttons, "clickCount": count])
+            if !recorded { recordClick(at: point); recorded = true }
             try await pace(count < clickCount ? 0.03 : MCPInputPlan.clickHold(Double.random(in: 0...1)))
             if count == clickCount { try await between?() }
             _ = try await call("Input.dispatchMouseEvent", ["type": "mouseReleased", "x": point.x, "y": point.y, "modifiers": mouseModifiers,
@@ -900,6 +918,7 @@ final class MCPInput {
         heldKey = up
         dispatched = true
         _ = try await call("Input.dispatchKeyEvent", down)
+        recordKey(key: key, text: text ?? "", modifiers: modifiers)
         try await pace(MCPInputPlan.keyHold(Double.random(in: 0...1)))
         _ = try await call("Input.dispatchKeyEvent", up)
         heldKey = nil
