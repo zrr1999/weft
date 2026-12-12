@@ -82,6 +82,26 @@ struct SidebarModelTests {
         #expect(TabData(url: "notes").sidebarSubtitle(developerMode: true) == nil, "no host, no line")
     }
 
+    @Test func awayFromSavedPage() {
+        let home = "https://github.com/example/app/pull/1"
+        var item = SidebarItem.tab(home, parent: nil)
+        #expect(!item.isAwayFromSavedPage)
+        var tab = TabData(url: home)
+        tab.liveItemURL = home
+        for url in [home + "/files", home + "#issuecomment-42", "https://example.org/"] {
+            tab.url = url
+            item.data = .tab(tab)
+            #expect(item.isAwayFromSavedPage)
+        }
+        tab.returnHome()
+        item.data = .tab(tab)
+        #expect(!item.isAwayFromSavedPage)
+        tab.savedURL = ""
+        item.data = .tab(tab)
+        #expect(!item.isAwayFromSavedPage)
+        #expect(!SidebarItem.folder("Pull Requests", parent: nil).isAwayFromSavedPage)
+    }
+
     /// GitHub #139: a pinned tab that goes back to its page shows that page's name and favicon,
     /// not the last page's, before it loads again.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/139"))

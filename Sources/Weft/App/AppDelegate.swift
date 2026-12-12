@@ -4003,13 +4003,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             // glyphs=<View[,n]>: the sidebar glyph buttons in that view (as `snapshot` finds it), each as
             // its symbol and tip: a live folder's key or warning (#521). press=1 then clicks the first.
+            // hoverRow=1 hovers and reads in the same event, before a sidebar update can clear the hover.
             if let spec = dict["glyphs"] {
                 var buttons: [SidebarGlyphButton] = []
                 func walk(_ v: NSView) {
                     if let b = v as? SidebarGlyphButton, !b.isHidden { buttons.append(b) }
                     v.subviews.forEach(walk)
                 }
-                if let view = ViewSnapshot.find(spec, in: main.window) { walk(view) }
+                if let view = ViewSnapshot.find(spec, in: main.window) {
+                    if dict["hoverRow"] == "1", let row = view as? SidebarRowView { row.list?.debugHover(row) }
+                    walk(view)
+                }
                 WeftLog.note("Weft glyphs \(spec): \(buttons.map(\.debugReadout).joined(separator: " | "))")
                 if dict["press"] == "1" { buttons.first?.action() }
                 return

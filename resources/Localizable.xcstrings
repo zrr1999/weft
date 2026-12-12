@@ -17478,6 +17478,16 @@
         }
       }
     },
+    "Reset all tabs in this folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置此文件夹中的所有标签页"
+          }
+        }
+      }
+    },
     "Reset to original colors" : {
       "extractionState" : "manual",
       "localizations" : {

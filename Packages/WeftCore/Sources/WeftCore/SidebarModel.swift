@@ -292,6 +292,8 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         return nil
     }
     public var isSplit: Bool { split != nil }
+    /// A pinned row shows its slash and offers a reset even on a subpage of the same pull request.
+    public var isAwayFromSavedPage: Bool { tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false }
     /// A tab with no page yet: Arc's empty split pane ("Search or Enter URL…").
     public var isEmptyTab: Bool { tab.map { $0.url.isEmpty || $0.url == "about:blank" } ?? false }
     public var container: ContainerKind? {
