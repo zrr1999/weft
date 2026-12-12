@@ -303,6 +303,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let t1 = DispatchTime.now().uptimeNanoseconds
         if let built { apply(built) }
         if update != .structure { refreshRows(checkIcons: update == .icons) }
+        // A page can navigate under a stationary pointer without changing its folder's own revision.
+        (hovered as? FolderRowView)?.updateResetButton()
         let t2 = DispatchTime.now().uptimeNanoseconds
         if update == .structure || work.models != before {
             Self.stats.add(rows: rows.count, build: Double(t1 - t0) / 1e6, apply: Double(t2 - t1) / 1e6, models: work.models - before)
@@ -483,7 +485,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .tab:
             guard let tab = item.tab else { return nil }
             let pinned = row.pinned
-            let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
+            let navigatedAway = pinned && item.isAwayFromSavedPage
             let (img, flip) = icon(tab.iconKey)
             if !favicons.hasOwnImage(forKey: tab.iconKey) {
                 // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it

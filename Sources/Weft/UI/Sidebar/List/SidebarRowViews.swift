@@ -1736,6 +1736,8 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     private let titleLabel = NSTextField.sidebarLabel(size: WeftMetrics.titleSize, weight: .medium)
     private var renameField: NSTextField?
     private var accessory: NSView?
+    private var resetButton: SidebarGlyphButton?
+    private static let resetTitle = String(localized: "Reset all tabs in this folder")
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
@@ -1819,9 +1821,44 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
             l.sizeToFit()
             accessory = l
         }
-        _ = list
         if let a = accessory { addSubview(a) }
+        resetButton?.colors = colors
+        updateResetButton()
         needsLayout = true
+    }
+
+    private var tabsToReset: [SidebarItem] {
+        guard let m = model, m.live, !m.editing, let list, list.store.item(m.id)?.isLiveFolder == true else { return [] }
+        return list.store.tabs(under: m.id).filter(\.isAwayFromSavedPage)
+    }
+
+    /// Read the folder again on click: a refresh can add or move tabs while the pointer rests here.
+    private func resetTabs() -> Bool {
+        guard let list else { return false }
+        let tabs = tabsToReset
+        for tab in tabs { list.actions.resetPinnedTab(tab.id) }
+        return !tabs.isEmpty
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard !tabsToReset.isEmpty else { return nil }
+        return [NSAccessibilityCustomAction(name: Self.resetTitle) { [weak self] in self?.resetTabs() ?? false }]
+    }
+
+    func updateResetButton() {
+        let show = isHovered && !tabsToReset.isEmpty
+        guard show != (resetButton != nil) else { return }
+        needsLayout = true
+        guard show else {
+            resetButton?.removeFromSuperview()
+            resetButton = nil
+            return
+        }
+        let button = SidebarGlyphButton(symbol: "arrow.uturn.backward", size: 26, iconSize: 13, help: Self.resetTitle, colors: colors) { [weak self] in
+            _ = self?.resetTabs()
+        }
+        addSubview(button, positioned: .below, relativeTo: accessory)
+        resetButton = button
     }
 
     override func layout() {
@@ -1837,6 +1874,10 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
             // A live folder's button is centred over its tabs' unread dots and close buttons (17 pt in).
             right -= (m.live ? 4 : 8) + s.width
             a.frame = NSRect(x: right, y: (h - s.height) / 2, width: s.width, height: s.height)
+            if let button = resetButton {
+                right -= button.size.width + 2
+                button.frame = NSRect(x: right, y: (h - button.size.height) / 2, width: button.size.width, height: button.size.height)
+            }
             right -= 11
         }
         let th = titleLabel.intrinsicContentSize.height
