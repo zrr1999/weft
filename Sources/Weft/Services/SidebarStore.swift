@@ -23,7 +23,7 @@ final class SidebarStore {
     private(set) var profileFavorites: [ProfileFavorites] = []
     /// Observed item by item (ItemTable): a view re-renders when an item it read changes.
     let items = ItemTable()
-    private(set) var archive: [ArchivedItem] = [] { didSet { archiveChanged = true } }
+    private(set) var archive: [ArchivedItem] = [] { didSet { archiveChanged = true; historyRevision &+= 1 } }
     /// archive.json is by far the largest file; it is written only when the archive changed.
     @ObservationIgnored private var archiveChanged = false
     var prefs = WindowPrefs() {
@@ -47,7 +47,9 @@ final class SidebarStore {
         }
     }
     @ObservationIgnored var fiveSecondPreviewsChanged: (Bool) -> Void = { _ in }
-    private(set) var history: [String: HistoryEntry] = [:]
+    private(set) var history: [String: HistoryEntry] = [:] { didSet { historyRevision &+= 1 } }
+    /// Visits, title changes and archive edits need not change the sidebar's structure.
+    @ObservationIgnored private(set) var historyRevision = 0
     private(set) var ranking = RankingData()
     /// Bumped on every structural change; cheap way for AppKit code to observe.
     private(set) var revision = 0

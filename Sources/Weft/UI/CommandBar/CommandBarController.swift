@@ -56,6 +56,10 @@ final class CommandBarController {
     /// The arrows moved the selection since the text last changed: a late answer leaves the rows as they are
     /// (WeftCore CommandBarRelist). Set by ↑ and ↓, cleared by the next edit, wherever the selection is.
     @ObservationIgnored private var arrowed = false
+    @ObservationIgnored private(set) var listing: Task<Void, Never>?
+    @ObservationIgnored private var listedScope: SuggestionEngine.IndexScope?
+    @ObservationIgnored private var pendingMove: Int?
+    @ObservationIgnored private var pendingReturn: ((CommandBarController) -> Void)?
     @ObservationIgnored private var searchEngineWatcher: DispatchSourceFileSystemObject?
 
     unowned let engine: SuggestionEngine
@@ -91,9 +95,8 @@ final class CommandBarController {
     }
 
     func open(mode: CommandBarMode, prefill: String?) {
-        engine.resetIndex()
-        // Its keys are built off the main thread while the bar comes up (#617).
-        engine.prepareIndex()
+        cancelListing()
+        engine.resetSession()
         searchEngineWatcher?.cancel()
         searchEngineWatcher = engine.watchSearchEngines { [weak self] in self?.relist() }
         self.mode = mode
@@ -108,8 +111,8 @@ final class CommandBarController {
         arrowed = false
         previewText = nil
         noticePressed = false
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         isOpen = true
+        list()
         if onInstantLinks != nil { InstantLinksService.shared.prewarm(store) }
     }
 
@@ -118,8 +121,13 @@ final class CommandBarController {
     func follow(space: UUID) {
         guard isOpen, focusedSpaceID != space else { return }
         focusedSpaceID = space
-        engine.spaceChanged()
-        if scope == .tabs { update(query: query, allowCompletion: allowCompletion) } else { relist() }
+        engine.resetSession()
+        cancelListing()
+        arrowed = false
+        selectedIndex = 0
+        previewText = nil
+        previewVersion += 1
+        if scope == nil { list() } else { update(query: query, allowCompletion: allowCompletion) }
     }
 
     /// Replace the typed text (scripting / tests).
@@ -131,10 +139,12 @@ final class CommandBarController {
     }
 
     func update(query newQuery: String, allowCompletion: Bool) {
+        cancelListing()
         query = newQuery
         self.allowCompletion = allowCompletion
         arrowed = false
         if let scope {
+            listedScope = engine.scope(spaceShown: spaceShown)
             switch scope {
             case .site(let site):
                 result = listed(engine.suggestions(for: newQuery, in: site))
@@ -157,30 +167,74 @@ final class CommandBarController {
             guard let self, self.isOpen, self.query == typed else { return }
             self.relist()
         }
-        result = listed(engine.suggestions(for: newQuery, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
-        if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = 0
         previewText = nil
+        list()
     }
 
-    /// Search suggestions, history or engines changed: list again, keeping the selection on its row while that is
-    /// listed. Once the arrows moved the selection for what is typed, nothing that comes in changes the rows: only
-    /// one that went away leaves (WeftCore CommandBarRelist).
+    private func cancelListing() {
+        listing?.cancel()
+        listing = nil
+        pendingMove = nil
+        pendingReturn = nil
+    }
+
+    /// An answer that arrives during preparation is already in the cache when the first list is
+    /// scored. After that, keep the selected row and never reorder a list held by the arrows.
     private func relist() {
-        guard scope == nil else { return }
+        guard isOpen, scope == nil, listing == nil else { return }
         if arrowed {
             dropGoneRows()
             return
         }
-        let shown = result.items.map(\.id)
-        let selectedID = shown.indices.contains(selectedIndex) ? shown[selectedIndex] : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
+        list(keepingSelection: true)
+    }
+
+    private func list(keepingSelection: Bool = false, deleting: Int? = nil) {
+        let shown = keepingSelection ? result.items.map(\.id) : []
+        let selected = selectedIndex
+        let requested = engine.scope(spaceShown: spaceShown)
+        listedScope = requested
+        listing = engine.withIndex(for: query, spaceShown: spaceShown) { [weak self] index in
+            guard let self, self.isOpen else { return }
+            self.listing = nil
+            if requested != self.engine.scope(spaceShown: self.spaceShown) {
+                self.cancelListing()
+                self.engine.resetSession()
+                self.list()
+                return
+            }
+            self.show(index, shown: shown, selected: selected, deleting: deleting)
+            if let move = self.pendingMove { self.moveSelection(by: move) }
+            let submit = self.pendingReturn
+            self.pendingMove = nil
+            self.pendingReturn = nil
+            submit?(self)
+        }
+        if listing != nil {
+            // The old rows and completion must stop accepting clicks or Return immediately.
+            result = SuggestionResult(query: query)
+            selectedIndex = 0
+        }
+    }
+
+    private func show(_ index: SuggestionEngine.SearchIndex, shown: [String], selected: Int, deleting: Int?) {
+        let selectedID = shown.indices.contains(selected) && selected != deleting ? shown[selected] : nil
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown,
+                                           folderSpace: window == .browser ? focusedSpaceID : nil, using: index))
         if !allowCompletion { result.inlineCompletion = nil }
-        selectedIndex = CommandBarRelist.rows(shown: shown, selected: selectedIndex, fresh: result.items.map(\.id), arrowed: false).selected
-        let stillSelected = result.items.indices.contains(selectedIndex) && result.items[selectedIndex].id == selectedID
-        if !stillSelected, previewText != nil {
-            previewText = nil
+        if let deleting {
+            selectedIndex = result.items.firstIndex { $0.id == selectedID }
+                ?? SuggestionDeletion.selection(afterDeleting: deleting, count: result.items.count)
+            previewText = selectedIndex == 0 ? nil : result.items.indices.contains(selectedIndex) ? fillText(for: result.items[selectedIndex]) : nil
             previewVersion += 1
+        } else if !shown.isEmpty {
+            selectedIndex = CommandBarRelist.rows(shown: shown, selected: selected, fresh: result.items.map(\.id), arrowed: false).selected
+            let stillSelected = result.items.indices.contains(selectedIndex) && result.items[selectedIndex].id == selectedID
+            if !stillSelected, previewText != nil {
+                previewText = nil
+                previewVersion += 1
+            }
         }
     }
 
@@ -196,6 +250,7 @@ final class CommandBarController {
         let wasSelected = shown.indices.contains(selectedIndex) ? shown[selectedIndex].id : nil
         hoverGate.listChanged(pointerAt: NSEvent.mouseLocation)
         result.items = shown.filter { rows.ids.contains($0.id) }
+        if result.items.first?.id != shown.first?.id { result.inlineCompletion = nil }
         selectedIndex = rows.selected
         if result.items.indices.contains(selectedIndex), result.items[selectedIndex].id == wasSelected { return true }
         previewText = selectedIndex == 0 ? nil : result.items.indices.contains(selectedIndex) ? fillText(for: result.items[selectedIndex]) : nil
@@ -203,10 +258,13 @@ final class CommandBarController {
         return true
     }
 
-    /// A tab's row whose tab is closed.
+    /// Return must not switch to a different page that took the listed tab's place.
     private func isGone(_ s: Suggestion) -> Bool {
-        if case .switchToTab(let id) = s.kind { return store.item(id) == nil }
-        return false
+        switch s.kind {
+        case .switchToTab(let id): return store.item(id)?.tab?.url != s.url
+        case .archived(let id): return !store.archive.contains { $0.id == id }
+        default: return false
+        }
     }
 
     /// weft://debug?commandBarAnswer: the search engine's answer for `text` (what is typed, by default) comes in, as
@@ -216,6 +274,10 @@ final class CommandBarController {
     }
 
     func moveSelection(by delta: Int) {
+        if listing != nil {
+            if pendingReturn == nil { pendingMove = (pendingMove ?? 0) + delta }
+            return
+        }
         guard !result.items.isEmpty else { return }
         let n = result.items.count
         selectedIndex = ((selectedIndex + delta) % n + n) % n
@@ -243,7 +305,9 @@ final class CommandBarController {
 
     /// Tab on text that starts a site search's host, on "%", or on the empty field: scope the bar to it.
     func enterScope() -> Bool {
-        guard scope == nil, previewText == nil, let offered = result.scope else { return false }
+        guard scope == nil, previewText == nil, pendingMove == nil else { return false }
+        let shortcut = listing == nil ? result.scope : engine.offeredScope(for: query.trimmingCharacters(in: .whitespaces))
+        guard let offered = shortcut else { return false }
         scopeTyped = query
         scope = offered
         pushFieldText("")
@@ -298,7 +362,7 @@ final class CommandBarController {
     }
 
     func commit() {
-        guard let (selected, typed) = committed() else { return }
+        guard let (selected, typed) = committed({ $0.commit() }) else { return }
         close()
         onCommit(selected, typed, mode)
     }
@@ -306,7 +370,7 @@ final class CommandBarController {
     /// Shift-Return (Instant Links): on a search row, with the feature on and Apple Intelligence able,
     /// the bar closes and the model plans what was typed. Anything else is Return.
     func commitInstantLinks() {
-        guard let (selected, typed) = committed() else { return }
+        guard let (selected, typed) = committed({ $0.commitInstantLinks() }) else { return }
         if let onInstantLinks, InstantLinksService.shared.isAvailable(store), let phrase = instantLinksPhrase(selected) {
             // Before close(): the row needs to know whether the New Tab row is the open one.
             onInstantLinks(phrase, engine.searchEngine)
@@ -337,7 +401,7 @@ final class CommandBarController {
     /// what was typed, so the next ⌘Return opens another. Rows that open no page, and hosts with
     /// no tabs to open (a Little Window), take it as Return.
     func commitInBackground() {
-        guard let (selected, typed) = committed() else { return }
+        guard let (selected, typed) = committed({ $0.commitInBackground() }) else { return }
         if onOpenInBackground(selected, typed) { return }
         close()
         onCommit(selected, typed, mode)
@@ -346,15 +410,20 @@ final class CommandBarController {
     /// ⌥Return: the row opens in Split View with the current tab. Rows that open no page, and
     /// hosts with no split to make (a Little Window, an empty tab), take it as Return.
     func commitInSplit() {
-        guard let (selected, typed) = committed() else { return }
+        guard let (selected, typed) = committed({ $0.commitInSplit() }) else { return }
         close()
         if !onOpenInSplit(selected, typed) { onCommit(selected, typed, mode) }
     }
 
-    private func committed() -> (Suggestion?, String)? {
-        guard !AppLinks.isRetiredEaselURL(query) else { return nil }
-        // The selected row's tab closed while the arrows held the list: the row leaves, and Return runs nothing.
-        if arrowed, result.items.indices.contains(selectedIndex), isGone(result.items[selectedIndex]) {
+    private func committed(_ retry: @escaping (CommandBarController) -> Void) -> (Suggestion?, String)? {
+        guard isOpen, !AppLinks.isRetiredEaselURL(query), listedScope == engine.scope(spaceShown: spaceShown) else { return nil }
+        if listing != nil {
+            // The ranked row (including any arrow movement) determines what Return means.
+            if pendingReturn == nil { pendingReturn = retry }
+            return nil
+        }
+        // A page that disappeared is removed without activating the row that replaces it.
+        if result.items.indices.contains(selectedIndex), isGone(result.items[selectedIndex]) {
             dropGoneRows()
             return nil
         }
@@ -368,6 +437,8 @@ final class CommandBarController {
     }
 
     func commit(_ suggestion: Suggestion) {
+        guard isOpen, listing == nil, listedScope == engine.scope(spaceShown: spaceShown),
+              result.items.contains(suggestion), !isGone(suggestion) else { return }
         close()
         onCommit(suggestion, query, mode)
     }
@@ -427,19 +498,14 @@ final class CommandBarController {
     @discardableResult
     func delete(row index: Int? = nil) -> Bool {
         let i = index ?? selectedIndex
-        guard canDelete(row: i), engine.delete(result.items[i]) else { return false }
+        guard canDelete(row: i), listedScope == engine.scope(spaceShown: spaceShown),
+              engine.delete(result.items[i], spaceShown: spaceShown) else { return false }
         if arrowed {
             // The arrows hold the list: only the deleted row leaves it.
             dropGoneRows(also: result.items[i].id)
             return true
         }
-        let selectedID = i == selectedIndex ? nil : result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown))
-        if !allowCompletion { result.inlineCompletion = nil }
-        selectedIndex = result.items.firstIndex { $0.id == selectedID }
-            ?? SuggestionDeletion.selection(afterDeleting: i, count: result.items.count)
-        previewText = selectedIndex == 0 ? nil : result.items.indices.contains(selectedIndex) ? fillText(for: result.items[selectedIndex]) : nil
-        previewVersion += 1
+        list(keepingSelection: true, deleting: i)
         return true
     }
 
@@ -486,7 +552,8 @@ final class CommandBarController {
         scope = nil
         searchEngineWatcher?.cancel()
         searchEngineWatcher = nil
-        engine.resetIndex()
+        cancelListing()
+        engine.resetSession()
         onClose()
     }
 }

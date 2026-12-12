@@ -12,6 +12,7 @@ final class ChromiumHistory {
     private var answers: [String: [Row]] = [:]
     private var last: (profile: String, rows: [Row])?
     private var pending: String?
+    private var request = 0
 
     /// The pages the engine found for `query` on `profile` that history.json doesn't suggest, or the last
     /// answer while this one loads.
@@ -25,20 +26,22 @@ final class ChromiumHistory {
 
     /// Asks the engine about `query`; `done` runs when its answer is in, to list again. `known`: the
     /// addresses the bar already suggests from history.json.
-    func fetch(_ query: String, profile: UUID?, profilePath: String?, known: @escaping @MainActor () -> Set<String>,
+    func fetch(_ query: String, profile: UUID?, profilePath: String?, known: @escaping @MainActor (String) -> Bool,
                done: @escaping @MainActor () -> Void) {
         guard let q = ChromiumHistorySearch.query(for: query) else { return }
         let p = CommandBarProfileScope.key(profile)
         let key = "\(p)|\(q)"
         guard answers[key] == nil, pending != key else { return }
         pending = key
+        request &+= 1
+        let requested = request
         WeftCEFRuntime.searchHistory(q, profilePath: profilePath, maxCount: ChromiumHistorySearch.maxResults) { [weak self] found in
             MainActor.assumeIsolated {
                 // A search the bar no longer waits for (a newer letter, or the bar closed) is dropped.
-                guard let self, self.pending == key else { return }
+                guard let self, self.request == requested, self.pending == key else { return }
                 self.pending = nil
                 let pages = found.compactMap { ChromiumHistorySearch.Page(row: $0) }
-                let entries = ChromiumHistorySearch.entries(pages, known: known(), profile: profile)
+                let entries = ChromiumHistorySearch.entries(pages, known: Set(pages.map(\.url).filter(known)), profile: profile)
                 let keys = SuggestionEngine.searchables(entries.map { ($0.title, $0.url) })
                 let rows = Array(zip(entries, keys)).map { Row(entry: $0.0, key: $0.1) }
                 self.answers[key] = rows
@@ -51,6 +54,7 @@ final class ChromiumHistory {
     /// A page deleted from the bar (#779): it leaves the answers already in, so the rows don't bring it back
     /// before the next search. That search runs after the delete on the history thread, so it doesn't find it.
     func forget(_ url: String) {
+        pending = nil
         answers = answers.mapValues { $0.filter { $0.entry.url != url } }
         if let last { self.last = (last.profile, last.rows.filter { $0.entry.url != url }) }
     }

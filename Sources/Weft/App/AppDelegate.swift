@@ -2926,27 +2926,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 for l in littleWindows where l.commandBar.isOpen { line("\(label) \(l.isPeek ? "peek" : "little")", l.commandBar) }
                 return
             }
-            // commandBarTime=<query>: how long ⌘T's engine takes for each prefix of <query>, as typing it does,
-            // the index built fresh first (#617): the per-keystroke cost at scale, in weft.log.
+            // commandBarTime=<query>: per-prefix ranking after the background build (#617).
             if let typed = dict["commandBarTime"] {
                 let engine = main.commandBar.engine
-                engine.resetIndex()
-                // prepared=1: the index built as the bar's opening builds it (off the main thread), a second before typing.
+                engine.resetSession()
                 let prepared = dict["prepared"] == "1"
-                if prepared { engine.prepareIndex() }
-                let run = { [weak self] in
+                engine.withIndex(for: typed) { [weak self] index in
                     guard let self else { return }
                     var lines: [String] = []
                     for end in 1...max(1, typed.count) {
                         let q = String(typed.prefix(end))
                         let start = DispatchTime.now().uptimeNanoseconds
-                        let r = engine.suggestions(for: q, mode: .newTab, currentTabID: nil)
+                        let r = engine.suggestions(for: q, mode: .newTab, currentTabID: nil, using: index)
                         let ms = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
                         lines.append("\(q)=\(String(format: "%.1f", ms))ms(\(r.items.count))")
                     }
                     WeftLog.note("command bar time\(prepared ? " prepared" : ""): tabs=\(self.store.allTabs().count) history=\(self.store.history.count) archive=\(self.store.archive.count) " + lines.joined(separator: " "))
                 }
-                if prepared { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { run() } } } else { run() }
                 return
             }
             // sidebarBuild=<label>: the sidebar lists' rebuilds since the last readout, then reset (#618).
@@ -3990,12 +3986,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // What the command bar would list for the text (rows, the Tab scope, the search), without opening it.
             if let text = dict["suggest"] {
                 let engine = main.commandBar.engine
-                engine.resetIndex()
-                let r = engine.suggestions(for: text, mode: .newTab, currentTabID: store.selectedTabID)
-                let rows = r.items.map { "\($0.kind) \($0.title) \($0.url ?? "")" }.joined(separator: " | ")
-                NSLog("Weft suggest %@ → scope=%@ search=%@ rows=%@", text, r.scope.map { "\($0.name) \($0)" } ?? "none",
-                      engine.searchURL(text), rows)
-                engine.resetIndex()
+                engine.resetSession()
+                engine.withIndex(for: text) { [weak self] index in
+                    guard let self else { return }
+                    let r = engine.suggestions(for: text, mode: .newTab, currentTabID: self.store.selectedTabID, using: index)
+                    let rows = r.items.map { "\($0.kind) \($0.title) \($0.url ?? "")" }.joined(separator: " | ")
+                    NSLog("Weft suggest %@ → scope=%@ search=%@ rows=%@", text, r.scope.map { "\($0.name) \($0)" } ?? "none",
+                          engine.searchURL(text), rows)
+                    engine.resetSession()
+                }
                 return
             }
             // folder=<id>,1 opens a folder, ,0 closes it (its glyph turns as a click's does).
