@@ -30,6 +30,7 @@ suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Release iCloud entitlements" python3 -I Tests/test_release_icloud.py
+suite "Nightly planning and Sparkle feed" python3 -I Tests/test_sparkle_feed.py
 suite "Tagged release publication" python3 -I Tests/test_release_cd.py
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Packaged Chromium helpers and software WebGL" scripts/test-engine-helpers.sh
@@ -81,7 +82,6 @@ if [ "${1:-}" != core ]; then
   suite "WebKit stores" scripts/test-webkit-stores.sh
   suite "Update channels" scripts/test-update-channels.sh
   suite "Release update signature" scripts/test-update-signature.sh
-  suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh
   suite "Command bar typing undo" scripts/test-field-typing-undo.sh

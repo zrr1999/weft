@@ -50,7 +50,7 @@
 	<!-- Software updates: Sparkle with Arc's settings (8-hour checks, background downloads).
 	     scripts/build.sh drops SUFeedURL outside release builds. -->
 	<key>SUFeedURL</key>
-	<string>https://github.com/zrr1999/weft/releases/latest/download/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/zrr1999/weft/updates/appcast.xml</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>

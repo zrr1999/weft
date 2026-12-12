@@ -12854,12 +12854,12 @@
         }
       }
     },
-    "New" : {
+    "Nightly" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尝鲜版"
+            "value" : "每日版"
           }
         }
       }
@@ -13162,13 +13162,13 @@
         }
       }
     },
-    "New gets each version of weft the day it comes out. Stable gets a version once it has held up on New." : {
+    "Stable gets official releases. Nightly also gets daily builds when the code changes. Switching back won’t downgrade weft." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“尝鲜”在版本发布当天提供更新。“稳定”在该版本经一段时间验证后提供更新。"
+            "value" : "稳定版只接收正式更新。每日版还会在代码有变化时接收预发布版本。切回稳定版不会自动降级。"
           }
         }
       }
