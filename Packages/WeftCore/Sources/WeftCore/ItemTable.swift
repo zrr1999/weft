@@ -6,6 +6,7 @@ import Observation
 @MainActor @Observable
 public final class ItemSignal {
     public var version = 0
+    fileprivate var structure = 0
 
     public init() {}
 }
@@ -18,8 +19,9 @@ public final class ItemSignal {
 public final class ItemTable {
     @ObservationIgnored private var storage: [UUID: SidebarItem] = [:]
     @ObservationIgnored private var signals: [UUID: ItemSignal] = [:]
+    @ObservationIgnored private var readingStructure = false
     /// Bumped on every change: what a walk over all items observes.
-    private var version = 0
+    public private(set) var version = 0
     /// Bumped on every change too, read without observing: the same count means the same items, so
     /// sync encodes the sidebar again only after a change (#615).
     @ObservationIgnored public private(set) var changeCount = 0
@@ -37,6 +39,11 @@ public final class ItemTable {
             guard old != newValue else { return }
             storage[id] = newValue
             tabs += (newValue?.isTab == true ? 1 : 0) - (old?.isTab == true ? 1 : 0)
+            if let old, old.isTab || old.isSplit,
+               old.isTab != newValue?.isTab || old.isSplit != newValue?.isSplit
+                || old.parentID != newValue?.parentID || old.children != newValue?.children {
+                signal(id).structure &+= 1
+            }
             notify(id)
         }
     }
@@ -57,7 +64,26 @@ public final class ItemTable {
 
     /// Depend on `id` without reading it (state kept elsewhere, keyed by the item: expansion,
     /// selection).
-    public func observe(_ id: UUID) { _ = signal(id).version }
+    public func observe(_ id: UUID) {
+        if readingStructure, let item = storage[id], item.isTab || item.isSplit {
+            _ = signal(id).structure
+        } else {
+            _ = signal(id).version
+        }
+    }
+
+    /// A synchronous walk that places rows needs a tab or split's place and kind, not its
+    /// title, selection or icon. Folders and containers still carry their full state (peeks,
+    /// expansion and live-folder messages included). Ordinary row readers are unaffected.
+    public func withListStructure<Result>(_ body: () -> Result) -> Result {
+        let saved = readingStructure
+        readingStructure = true
+        defer { readingStructure = saved }
+        return body()
+    }
+
+    /// Compare just the materialized items when the table's version changes.
+    public func revision(of id: UUID) -> Int { signal(id).version }
 
     /// What reads `id` is out of date.
     public func notify(_ id: UUID) {

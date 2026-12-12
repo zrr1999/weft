@@ -1,0 +1,76 @@
+# Two local pages above 5,000 unloaded tabs. Count the rows flattened,
+# laid out and modelled in the real list, independently of how fast the machine is.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "autoArchiveEnabled": false}
+weft://open?url=${PAGE}?n=local-one
+expect-log loaded 127\.0\.0\.1
+weft://open?url=${PAGE}?n=local-two
+wait 1
+weft://debug?windowSize=1100x800
+weft://debug?sidebarMark=fill
+wait 1
+weft://debug?sidebarWork=reset
+weft://debug?windowSize=1100x580
+weft://debug?sidebarWork=resize
+weft://debug?selectTab=local-one
+weft://debug?sidebarWork=switch
+# The row uses a tab key. The fallback icon is stored under its host.
+weft://debug?sidebarMark=key
+weft://debug?sidebarWork=key
+weft://debug?sidebarMark=icon
+weft://debug?sidebarWork=icon
+weft://debug?sidebarMark=other
+weft://debug?sidebarWork=other
+weft://debug?sidebarMark=badge
+weft://debug?sidebarWork=badge
+weft://debug?selectTab=local-two
+weft://debug?sidebarWork=back
+weft://debug?sidebarMark=pick
+weft://debug?sidebarWork=pick
+weft://debug?sidebarMark=end
+wait 0.5
+weft://debug?sidebarWork=away
+weft://debug?sidebarMark=clear
+weft://debug?sidebarWork=hidden
+weft://debug?jumpPill=1
+wait 0.5
+weft://debug?sidebarWork=return
+# Opening a row while it has no view scrolls it into view even without a structural change.
+weft://debug?sidebarMark=end
+wait 0.5
+weft://debug?sidebarWork=bottom
+weft://debug?selectTab=local-one
+wait 0.5
+weft://debug?sidebarWork=reveal
+weft://debug?selectTab=local-two
+weft://debug?sidebarWork=top
+weft://action/pinTab
+wait 0.5
+weft://debug?sidebarWork=pin
+weft://action/collapsePinned
+weft://debug?sidebarWork=collapse
+weft://action/pinTab
+weft://debug?sidebarWork=unpin
+weft://debug?selectTab=local-one
+weft://debug?sidebarWork=collapsed
+weft://debug?selectTab=local-two
+weft://debug?sidebarWork=again
+weft://action/closeTab
+wait 0.5
+weft://debug?sidebarWork=close
+expect-log sidebar work resize: built=0 layout=[1-9][0-9]{3,}
+expect-log sidebar work switch: built=0 layout=0 models=2 active=true
+expect-log sidebar work key: built=0 layout=0 models=1 active=true
+expect-log sidebar work icon: built=0 layout=0 models=1 active=true icon=true
+expect-log sidebar work other: built=0 layout=0 models=0 active=true icon=true
+expect-log sidebar work badge: built=0 layout=0 models=1 active=true icon=true lit=1 focus=1 agent=1
+expect-log sidebar work pick: built=0 layout=0 models=1 active=true icon=false lit=2
+expect-log sidebar work away: built=0 layout=0 models=[1-9][0-9]* active=false
+expect-log sidebar work hidden: built=0 layout=0 models=0 active=false
+expect-log sidebar work return: built=0 layout=0 models=[1-9][0-9]* active=true icon=false lit=1 focus=0 agent=0
+expect-log sidebar work bottom: built=0 layout=0 models=[1-9][0-9]* active=false
+expect-log sidebar work reveal: built=0 layout=0 models=[1-9][0-9]* active=true icon=true lit=1
+expect-log sidebar work pin: built=5004 layout=5004
+expect-log sidebar work collapse: built=5004 layout=5004
+expect-log sidebar work unpin: built=5004 layout=5004
+expect-log sidebar work collapsed: built=0 layout=0 models=2 active=true icon=true
+expect-log sidebar work close: built=5003 layout=5003 models=[1-9][0-9]* active=true icon=true

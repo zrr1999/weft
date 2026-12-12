@@ -9,7 +9,11 @@ import Observation
 @Observable
 final class FaviconCache {
     private static let persistenceQueue = DispatchQueue(label: "com.zrr1999.weft.favicons", qos: .utility)
-    private(set) var images: [String: NSImage] = [:]
+    /// Lists observe a number so a subscription never keeps the dictionary alive across a write.
+    private(set) var imageRevision = 0
+    private(set) var images: [String: NSImage] = [:] {
+        didSet { imageRevision &+= 1 }
+    }
     private var attemptedDiskLoad: Set<String> = []
 
     /// FaviconKey.key(for:), for code written before it moved to WeftCore (#51).

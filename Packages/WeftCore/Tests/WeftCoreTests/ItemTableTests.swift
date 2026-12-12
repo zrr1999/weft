@@ -56,6 +56,47 @@ struct ItemTableTests {
         #expect(!fired.value)
     }
 
+    @Test func outlineIgnoresTabContentButTracksMembership() {
+        let table = ItemTable()
+        let folder = SidebarItem.folder("Folder", parent: nil)
+        var tab = SidebarItem.tab("https://a.test", parent: folder.id)
+        let split = SidebarItem.split(parent: folder.id)
+        for item in [folder, tab, split] { table[item.id] = item }
+        func outline(_ id: UUID) -> Fired {
+            let flag = Fired()
+            withObservationTracking {
+                table.withListStructure { _ = table[id] }
+            } onChange: { flag.value = true }
+            return flag
+        }
+
+        let tree = outline(tab.id), panes = outline(split.id), expanded = outline(folder.id)
+        let content = Fired()
+        withObservationTracking { _ = table[tab.id] } onChange: { content.value = true }
+        let start = table.revision(of: tab.id)
+        table.notify(tab.id)
+        #expect(content.value && !tree.value && table.revision(of: tab.id) != start)
+        tab.title = "Changed"
+        table[tab.id] = tab
+        table[split.id]?.title = "Named"
+        #expect(!tree.value && !panes.value)
+        tab.parentID = split.id
+        table[tab.id] = tab
+        table[split.id]?.children = [tab.id]
+        table.notify(folder.id)
+        #expect(tree.value && panes.value && expanded.value)
+        let removed = outline(tab.id)
+        table[tab.id] = nil
+        #expect(removed.value)
+        let inserted = outline(tab.id)
+        table[tab.id] = tab
+        #expect(inserted.value)
+        let replaced = outline(tab.id)
+        tab.data = folder.data
+        table[tab.id] = tab
+        #expect(replaced.value)
+    }
+
     @Test func walksSeeEveryChange() {
         let table = ItemTable()
         let a = SidebarItem.folder("A", parent: nil)

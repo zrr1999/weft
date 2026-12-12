@@ -4184,8 +4184,16 @@ enum StoreTests {
         store.togglePinnedCollapsed(space.id)
         let listed = { store.listedPinnedItems(in: store.focusedSpace).map(\.id) }
         expect(listed().isEmpty, "a collapsed section on a Today tab lists nothing")
-
+        final class Flag: @unchecked Sendable { var on = false }
+        let changed = Flag()
+        withObservationTracking {
+            store.items.withListStructure { _ = store.listedPinnedItems(in: space) }
+        } onChange: { changed.on = true }
+        store.selectTab(favorite.id)
+        store.selectTab(today.id)
+        expect(!changed.on, "switching between unpinned tabs leaves the collapsed outline alone")
         store.selectTab(reddit.id)
+        expect(changed.on, "a new pinned peek changes the collapsed outline")
         expect(listed() == [reddit.id], "picking a pinned tab lists it")
         store.selectTab(favorite.id)
         expect(listed() == [reddit.id], "it stays in sight when a favorite is picked")
