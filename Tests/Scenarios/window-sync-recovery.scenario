@@ -1,0 +1,52 @@
+# Two normal windows can work in the same Space, with one live page and independent selections.
+budget rss=1100 stalls50=40
+pace 0.4
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://open?url=${PAGE}?n=original
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?cdp=Runtime.evaluate&params={"expression":"document.querySelector('input').value='unsaved text'","returnByValue":true}
+weft://debug?menuRows=Spaces&label=versions
+expect-log menu rows versions: .*Open Space in Synced Window\|Save Space Version\|Restore Space Version…
+weft://debug?menuPress=Spaces/Open%20Space%20in%20Synced%20Window
+wait 1
+weft://debug?browserWindows=mirrored
+expect-log browser windows mirrored: count=2
+expect-log browser windows mirrored: .*open=.*n=original page=1 .*commandBar=0 .*active=1
+expect-log browser windows mirrored: .*open=.*n=original page=0 .*commandBar=0 .*active=0
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'mirrored draft: '+document.querySelector('input').value","returnByValue":true}
+expect-log Weft cdp Runtime\.evaluate → .*mirrored draft: unsaved text
+weft://debug?menuPress=Spaces/Save%20Space%20Version
+weft://open?url=${PAGE}?n=later
+wait 1
+weft://debug?browserWindows=independent
+expect-log browser windows independent: .*tabs=\[[^]]*n=later[^]]*\] open=.*n=original .*active=0
+weft://debug?menuPress=Spaces/Restore%20Space%20Version%E2%80%A6
+wait 1
+weft://debug?spaceRecovery=preview
+expect-log space recovery preview: .*tabs=1
+weft://debug?spaceRecovery=cancel
+weft://debug?browserWindows=cancelled
+expect-log browser windows cancelled: .*space=Personal .*open=.*n=later .*active=1
+weft://action/restoreSpaceVersion
+wait 1
+weft://debug?spaceRecovery=restore
+wait 1
+weft://debug?browserWindows=recovered
+expect-log browser windows recovered: .*space=Recovered – Personal .*tabs=\[[^]]*n=original\] open=.*n=original .*active=1
+expect-log browser windows recovered: .*space=Personal .*tabs=\[[^]]*n=later[^]]*\] .*active=0
+relaunch
+weft://debug?browserWindows=restored
+expect-log browser windows restored: count=2
+expect-log browser windows restored: kind=normal listed=1 tabs=1 open=1 commandBar=0
+expect-log browser windows restored: kind=normal listed=1 tabs=2 open=1 commandBar=0
+
+# A synced window takes both panes of a split, in order, and starts in the focused pane.
+weft://debug?dropSplit=${PAGE}?n=second-pane&link=1&x=0.97&y=0.5
+wait 1
+weft://action/newSyncedWindow
+wait 1
+weft://debug?split=mirrored-panes
+expect-log split mirrored-panes: panes=\S*n=original \| \S*n=second-pane selected=\S*n=second-pane
+weft://debug?browserWindows=three
+expect-log browser windows three: count=3
+expect-log browser windows three: kind=normal listed=1 tabs=[23] open=1 commandBar=0 pages=2

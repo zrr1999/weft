@@ -54,29 +54,34 @@ public enum BrowsingDataClear {
         return historyRange(dataTypes: types, timePeriod: period, now: now)
     }
 
-    /// History and learned signals without `range`. Weft keeps a page's last visit only, so a
-    /// page last visited inside the range goes with all its visits. Learned picks of pages that
-    /// went go too, all of them for all time, and so do tab switches inside the range.
-    public static func clearing(_ range: Range, history: [String: HistoryEntry],
-                                ranking: RankingData) -> (history: [String: HistoryEntry], ranking: RankingData) {
-        let kept = history.filter { !range.contains($0.value.lastVisit) }
-        var r = ranking
-        if range == .allTime {
-            r.queriesToSelected = [:]
-        } else {
-            let gone = Set(history.keys).subtracting(kept.keys)
-            r.queriesToSelected = r.queriesToSelected.filter { !gone.contains($0.value) }
+    /// Weft keeps one last-visit date per URL. Clearing its profile removes that owner from shared
+    /// visits. Learned picks remain while another profile still has the page in history.
+    public static func clearing(_ range: Range, history: [String: HistoryEntry], ranking: RankingData,
+                                profile: UUID? = nil, tabInProfile: (UUID) -> Bool = { _ in true })
+        -> (history: [String: HistoryEntry], ranking: RankingData) {
+        var kept = history
+        let key = CommandBarProfileScope.key(profile)
+        for (url, var entry) in history where range.contains(entry.lastVisit) && CommandBarProfileScope.suggests(entry, on: profile) {
+            let owners = entry.profiles?.filter { $0 != key } ?? []
+            entry.profiles = owners
+            kept[url] = owners.isEmpty ? nil : entry
         }
-        r.recentlySwitchedToTabs = r.recentlySwitchedToTabs
-            .mapValues { $0.filter { !range.contains($0) } }
-            .filter { !$0.value.isEmpty }
+        var r = ranking
+        r.queriesToSelected = r.queriesToSelected.filter { _, url in
+            kept[url] != nil || (range != .allTime && history[url] == nil)
+        }
+        for (tab, dates) in r.recentlySwitchedToTabs where tabInProfile(tab) {
+            let remaining = dates.filter { !range.contains($0) }
+            r.recentlySwitchedToTabs[tab] = remaining.isEmpty ? nil : remaining
+        }
         return (kept, r)
     }
 
     /// The archive without the tabs closed inside `range`. The command bar lists archived tabs
     /// ("Archived 7 days ago"), so they go with the history, as Chrome's recently closed tabs do.
     /// Reported on X, 2 Nov 2026: results from 7 or 8 days ago stayed after the history was cleared.
-    public static func keptArchive(_ archive: [ArchivedItem], clearing range: Range) -> [ArchivedItem] {
-        archive.filter { !range.contains($0.archivedAt) }
+    public static func keptArchive(_ archive: [ArchivedItem], clearing range: Range, profile: UUID? = nil,
+                                   spaceProfile: (UUID) -> UUID? = { _ in nil }) -> [ArchivedItem] {
+        archive.filter { !range.contains($0.archivedAt) || !CommandBarProfileScope.suggests($0, spaceProfile: spaceProfile, on: profile) }
     }
 }

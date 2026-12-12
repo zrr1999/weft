@@ -1,0 +1,61 @@
+# The date list selects a real saved version by keyboard; restoring it copies the previewed tabs.
+budget rss=850 stalls50=30
+pace 0.4
+# A 12-hour timestamp and a persistent scrollbar both need room in the narrowest window.
+arg -AppleLocale
+arg en_US
+arg -AppleICUForce12HourTime
+arg YES
+arg -AppleShowScrollBars
+arg Always
+weft://debug?windowSize=640x420
+# Keep enough distinct versions to scroll the timeline before saving the two tab layouts below.
+weft://debug?spacesMenuChange=renameFirst&title=Research
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Reading
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Writing
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Design
+weft://action/saveSpaceVersion
+weft://debug?spacesMenuChange=renameFirst&title=Personal
+weft://action/saveSpaceVersion
+weft://open?url=${PAGE}?n=first
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://action/saveSpaceVersion
+weft://debug?dropSplit=${PAGE}?n=second&link=1&x=0.97&y=0.5
+wait 1
+weft://action/saveSpaceVersion
+weft://action/restoreSpaceVersion
+wait 1
+weft://debug?spaceRecovery=newest
+expect-log space recovery newest: tabs=2 splits=1 fullTime=true
+weft://debug?key=%EF%9C%81,125,0&target=sheet
+wait 0.5
+weft://debug?spaceRecovery=previous
+expect-log space recovery previous: tabs=1 splits=0
+weft://debug?key=%EF%9C%80,126,0&target=sheet
+wait 0.5
+weft://debug?spaceRecovery=again
+expect-log space recovery again: tabs=2 splits=1
+weft://debug?key=%EF%9C%81,125,0&target=sheet
+wait 0.5
+weft://debug?spaceRecovery=restore
+wait 1
+weft://debug?browserWindows=chosen
+expect-log browser windows chosen: .*space=Recovered – Personal .*tabs=\[[^]]*n=first\] open=.*n=first
+
+# A version can contain just the Space itself. It still has a usable Restore button.
+weft://debug?spacesMenuChange=add&title=Empty
+weft://action/space3
+weft://debug?browserWindows=empty-source
+expect-log browser windows empty-source: .*space=Empty .*tabs=\[\]
+weft://action/saveSpaceVersion
+weft://action/restoreSpaceVersion
+wait 1
+weft://debug?spaceRecovery=empty
+expect-log space recovery empty: tabs=0 splits=0
+weft://debug?key=%0D,36,0&target=sheet
+wait 1
+weft://debug?browserWindows=empty-copy
+expect-log browser windows empty-copy: .*space=Recovered – Empty .*tabs=\[\]
