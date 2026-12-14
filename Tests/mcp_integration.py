@@ -234,11 +234,25 @@ try:
     value(input_tool("page_fill", "#name", text="snapshot-private-marker"))
     masked = value(client.tool("page_snapshot", {"tabId": tab}))
     check("snapshot omits textbox value descendants", "snapshot-private-marker" not in json.dumps(masked))
-    check("page_evaluate cannot return the textbox value", "snapshot-private-marker" not in json.dumps(value(evaluate(client, tab, "document.querySelector('#name').value"))))
-    probe = "autofill-secret-9912"
-    hidden = json.dumps(value(evaluate(client, tab, "(() => { const el = document.createElement('input'); el.type = 'password'; el.id = 'weft-secret-probe'; el.value = '" + probe + "'; document.body.appendChild(el); return el.value; })()")))
-    check("page_evaluate cannot return a password", probe not in hidden)
-    value(evaluate(client, tab, "document.getElementById('weft-secret-probe').remove(); true"))
+    masked = value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]
+    check("page_evaluate withholds the textbox value", masked["value"] == {"withheld": "fieldValue"})
+    error = evaluate(client, tab, "throw new Error('snapshot-private-marker')")["result"]
+    check("script errors are filtered too", error["isError"] and "snapshot-private-marker" not in json.dumps(error))
+    created = value(evaluate(client, tab, """(() => {
+        const input = document.createElement('input');
+        input.type = 'password';
+        input.id = 'weft-test-field';
+        input.value = 'fixture-password';
+        document.body.appendChild(input);
+        return input.value;
+    })()"""))
+    check("a new field is covered by the second read", created["result"]["value"] == {"withheld": "password"})
+    removed = value(evaluate(client, tab, """(() => {
+        const input = document.getElementById('weft-test-field');
+        input.remove();
+        return input.value;
+    })()"""))
+    check("a removed field is covered by the first read", removed["result"]["value"] == {"withheld": "password"})
     value(client.tool("page_fill", {"tabId": tab, "ref": name_ref, "text": "a👨‍👩‍👧‍👦🇨🇭👍🏽b"}))
     check("ZWJ flags and skin tones roundtrip", value(evaluate(client, tab, "document.querySelector('#name').value === 'a👨‍👩‍👧‍👦🇨🇭👍🏽b'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#name", text="abcd"))
@@ -296,7 +310,16 @@ try:
     check("Retina screenshot respects pixel budget", len(dimensions) == 2 and max(dimensions) <= 1280)
     pdf = value(client.tool("page_pdf", {"tabId": tab}))
     pdf_path = Path(pdf["path"])
-    check("PDF export is private and valid", pdf_path.read_bytes().startswith(b"%PDF-") and pdf_path.stat().st_mode & 0o777 == 0o600 and pdf_path.parent == profile / "mcp-exports")
+    check("PDF export is private and valid", pdf_path.read_bytes().startswith(b"%PDF-") and pdf_path.stat().st_mode & 0o777 == 0o600 and pdf_path.parent.samefile(profile / "mcp-exports"))
+    # A form value must not change how clients decode a CDP reply.
+    background = value(client.tool("tab_open", {"url": url + "/regression", "windowless": True}))["tabId"]
+    value(client.tool("page_wait", {"tabId": background, "selector": "#name"}))
+    for label in ("value", "result", "number"):
+        value(client.tool("page_fill", {"tabId": background, "selector": "#name", "text": label, "changes": False}))
+        reply = value(evaluate(client, background, "6 * 7"))["result"]
+        check("windowless evaluation preserves metadata with field " + label,
+              reply["type"] == "number" and reply["value"] == 42 and reply["description"] == "42")
+    value(client.tool("tab_close", {"tabId": background}))
     # Set up a replacement deliberately; a previously retained ref must never follow it.
     value(evaluate(client, tab, "document.querySelector('#name').replaceWith(document.querySelector('#name').cloneNode(true)); true"))
     check("detached ref cannot retarget replacement", client.tool("page_click", {"tabId": tab, "ref": name_ref})["result"]["isError"])
@@ -417,11 +440,13 @@ try:
     other = Client()
     check("concurrent client works", other.call("ping")["result"] == {})
     other.close()
-    peers = [Client() for _ in range(7)]
+    peers = [Client() for _ in range(31)]  # Together with client, the 32 admitted sessions.
     excess = subprocess.run([str(executable), "--mcp", str(socket_path)],
                             input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
                             capture_output=True, timeout=5)
-    check("ninth client is refused", not excess.stdout)
+    check("the 33rd client is told why the server is full",
+          excess.returncode == 1 and json.loads(excess.stdout)["error"]["code"] == -32001
+          and b"32 agent connections" in excess.stderr)
     for peer in peers:
         peer.close()
     check("existing client survives capacity limit", client.call("ping")["result"] == {})

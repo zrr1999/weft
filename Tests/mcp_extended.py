@@ -59,13 +59,13 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         seen_paths.add(self.path)
         global delayed_requests
-        delayed_body = None
+        body = b'Weft authenticated sample\n'
         if self.path == '/download/no-headers':
             time.sleep(70)
             return
         if self.path.startswith('/download/delayed'):
             delayed_requests += 1
-            delayed_body = str(delayed_requests).encode()
+            body = str(delayed_requests).encode()
             time.sleep(.4)
         if self.path.startswith('/download/'):
             download_cookies.append(self.headers.get('Cookie', ''))
@@ -76,13 +76,13 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="../../escape.txt"')
-            self.send_header('Content-Length', '67108865' if self.path.endswith('/oversize') else '1048576' if self.path.endswith('/slow') else str(len(delayed_body)) if delayed_body else '25')
+            self.send_header('Content-Length', '67108865' if self.path.endswith('/oversize') else '1048576' if self.path.endswith('/slow') else str(len(body)))
             self.end_headers()
             try:
                 if self.path.endswith('/slow'):
                     for _ in range(1024): self.wfile.write(b'x'*1024); self.wfile.flush(); time.sleep(.03)
                 elif self.path.endswith('/oversize'): self.wfile.write(b'x')
-                else: self.wfile.write(delayed_body if delayed_body else b'Weft authenticated sample\n')
+                else: self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError): pass
             return
         page = {'/clearing-upload': 'clearing-upload.html', '/shadow-upload': 'shadow-upload.html', '/upload-frame': 'upload-frame.html', '/upload-components.js': 'upload-components.js'}.get(self.path, 'transfers.html')

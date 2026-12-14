@@ -75,7 +75,7 @@ other_site = servers[1].server_port  # served as localhost: another site, so ano
 
 environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
 log = (folder / "browser.log").open("ab")
-process = subprocess.Popen([str(executable), "-mcpEnabled", "YES", "-mcpAllowsScripts", "YES"], env=environment, stdout=log, stderr=log)
+process = subprocess.Popen([str(executable), "-AppleLanguages", "(en)", "-mcpEnabled", "YES", "-mcpAllowsScripts", "YES"], env=environment, stdout=log, stderr=log)
 
 def listening():
     try:
@@ -149,7 +149,7 @@ try:
     # A new agent gets nothing until the user allows it; Weft asks once and remembers.
     asked = client.tool("tabs_list")
     check("a new agent waits for the user's answer", "asking the user to allow weft-agent" in failure(asked))
-    check("Weft asks the user", eventually(lambda: "Let \u201cweft-agent\u201d use Weft?" in window_titles(), timeout=20))
+    check("Weft asks the user", eventually(lambda: "Let “weft-agent” use weft?" in window_titles(), timeout=20))
     command("weft://debug?mcpAnswer=allow")
     eventually(lambda: not client.tool("tabs_list")["result"]["isError"])
     client.close()
@@ -176,6 +176,9 @@ try:
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
     def events(tab):
         return js(tab, "window.events || []")
+    def recorded(tab, event):
+        # Compare form data inside the fixture. The returned event list masks current values.
+        return js(tab, "(window.events || []).includes(" + json.dumps(event) + ")") is True
 
     # The user's tab is on screen; the agent opens its own in the background.
     before = activations()
@@ -193,6 +196,10 @@ try:
     limited = value(client.tool("tabs_search", query="127.0.0.1", limit=1))
     check("tabs_search reports truncated matches", limited["count"] > 1 and limited["returned"] == 1 and limited["truncated"])
     check("a hidden tab works as a focused visible page", js(tab, "document.visibilityState + document.hasFocus()") == "visibletrue")
+    # Exercise the default target before filling the independently scrollable textarea.
+    small = js(tab, "scrollY")
+    wheel = value(client.tool("page_scroll", tabId=tab, dy=12))
+    check("a small scroll is one real wheel step", wheel["trustedEvents"]["wheel"] == 1 and js(tab, "scrollY") > small)
     refused_visible_split = failure(client.tool("tab_open", url=url + "/index.html?split-visible-refused", splitWith=user_tab))
     check("splitWith refuses to reshape a visible tab unless select=true", "select=true" in refused_visible_split)
     split_anchor = value(client.tool("tab_open", url=url + "/agent.html?split-anchor"))["tabId"]
@@ -258,8 +265,9 @@ try:
 
     value(client.tool("page_click", tabId=tab, ref=ref("Shadow button")))
     check("shadow DOM click by ref", "shadow click trusted=true" in events(tab))
-    value(client.tool("page_type", tabId=tab, ref=ref("Shadow input"), text="hej"))
-    check("shadow DOM typing by ref", "shadow input=hej" in events(tab))
+    value(client.tool("page_type", tabId=tab, ref=ref("Shadow input"), text="hello"))
+    check("shadow DOM typing by ref", recorded(tab, "shadow input=hello"))
+    check("shadow DOM field values are withheld", "shadow input=…" in events(tab))
 
     value(client.tool("page_type", tabId=tab, selector="#rich", text=" and more"))
     check("rich editor typing appends", js(tab, "document.getElementById('rich').innerText.replace(/\\s+/g,' ').trim() === 'Hello world and more'") is True)
@@ -278,10 +286,7 @@ try:
     check("over 20,000 characters is refused with a reason", "20000 characters" in failure(client.tool("page_type", tabId=tab, selector="#long", text="x" * 20001)))
 
     value(client.tool("page_type", tabId=tab, selector="#q", text="weft mcp\n"))
-    check("a newline in a search box submits it", "searched=weft mcp" in events(tab))
-    small = js(tab, "scrollY")
-    value(client.tool("page_scroll", tabId=tab, dy=12))
-    check("a small scroll is one real wheel step", js(tab, "scrollY") != small)
+    check("a newline in a search box submits it", recorded(tab, "searched=weft mcp"))
     compact = value(client.tool("page_snapshot", tabId=tab, interactive=True))["elements"]
     check("interactive snapshot keeps controls only", compact and all(e["role"] not in ("StaticText", "paragraph") for e in compact) and any(e["name"] == "Bottom button" for e in compact))
     found = value(client.tool("page_snapshot", tabId=tab, query="frame input"))["elements"]
@@ -325,7 +330,8 @@ try:
     value(client.tool("page_click", tabId=tab, ref=ref("Frame button")))
     check("same-site iframe click by ref", eventually(lambda: "frame click trusted=true" in events(tab)))
     value(client.tool("page_type", tabId=tab, ref=ref("Frame input"), text="in frame"))
-    check("same-site iframe typing by ref", eventually(lambda: "frame input=in frame" in events(tab)))
+    check("same-site iframe typing by ref", eventually(lambda: recorded(tab, "frame input=in frame")))
+    check("same-origin frame values are withheld", "frame input=…" in events(tab))
     js(tab, "window.events = []")
     frame = js(tab, "(() => { const f = document.getElementById('cross'); f.scrollIntoView({block:'center'}); const r = f.getBoundingClientRect(); return [r.left, r.top]; })()")
     at = value(client.tool("page_click", tabId=tab, x=frame[0] + 40, y=frame[1] + 15))
@@ -387,7 +393,9 @@ try:
     check("a stale ref names its redrawn element", "redrew it" in stale and "e-" in stale.split("redrew it")[1], stale)
 
     # Date, time, colour and range take their value directly.
-    value(client.tool("page_fill", tabId=tab, selector="#date", text="2026-11-09"))
+    date_result = value(client.tool("page_fill", tabId=tab, selector="#date", text="2026-11-09", changes=False))
+    check("typed input confirms success without echoing the date",
+          date_result["status"] == "completed" and "value" not in date_result and "2026-11-09" not in json.dumps(date_result))
     value(client.tool("page_fill", tabId=tab, selector="#time", text="2:30 PM"))
     value(client.tool("page_fill", tabId=tab, selector="#color", text="#3B82F6"))
     value(client.tool("page_fill", tabId=tab, selector="#range", text="40"))
@@ -396,7 +404,7 @@ try:
 
     # Custom dropdowns: a typeahead and a button that opens a listbox.
     picked = value(client.tool("page_select", tabId=tab, selector="#fruit", label="Banana"))
-    check("a typeahead combobox picks its option", "fruit=Banana trusted=true" in events(tab), picked)
+    check("a typeahead combobox picks its option", recorded(tab, "fruit=Banana trusted=true"), picked)
     value(client.tool("page_select", tabId=tab, selector="#size", label="Medium"))
     check("a button's listbox picks its option", "size=Medium" in events(tab))
     check("an option that isn't there is refused with what shows", "Showing: Small | Medium | Large" in failure(client.tool("page_select", tabId=tab, selector="#size", label="Huge")))
