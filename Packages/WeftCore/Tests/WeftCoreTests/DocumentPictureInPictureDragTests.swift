@@ -17,6 +17,21 @@ struct DocumentPictureInPictureDragTests {
         return drag.released(frame: CGRect(origin: origin, size: size), displays: [builtIn])
     }
 
+    @Test
+    func dropReadoutUsesTheVisibleOriginOfTheDisplay() throws {
+        let screen = PictureInPictureLayout.Display(id: "secondary",
+            frame: CGRect(x: -1728, y: -1117, width: 1728, height: 1117),
+            visible: CGRect(x: -1678, y: -1039, width: 1678, height: 1010))
+        let drop = CGRect(x: -1928, y: -1237, width: size.width, height: size.height)
+        var drag = DocumentPictureInPictureDrag()
+        drag.moved(buttonDown: true)
+        let target = drag.released(frame: drop, displays: [screen])
+        let landed = try #require(target)
+        #expect(screen.visibleOriginOffset(of: drop) == CGPoint(x: -250, y: -198))
+        #expect(screen.visibleOriginOffset(of: landed) == CGPoint(x: 10, y: 10))
+        #expect(landed.origin == CGPoint(x: -1668, y: -1029))
+    }
+
     /// Let go half past an edge it slides back the shortest way, 10 pt in from that edge, at its own size
     /// and keeping the other axis: Arc 1.173's Document PiP, a 400 × 240 window dragged by its top bar
     /// half past the left edge at 691 pt from the bottom, came back to x = 10 at the same height (live,

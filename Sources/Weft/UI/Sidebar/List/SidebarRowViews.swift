@@ -1380,10 +1380,18 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         return "dot=1 x=\(Int(captureDot.frame.minX)) w=\(Int(captureDot.frame.width)) icon=\(Int(favicon.frame.minX)) pulse=\(pulsing ? 1 : 0)"
     }
 
+    /// Scripted microphone tests exercise both accessibility settings without changing the Mac's preferences.
+    private static let testRecordingReduceMotion: Bool? = {
+        let env = ProcessInfo.processInfo.environment
+        guard env["WEFT_COMMAND_FILE"] != nil, let value = env["WEFT_TEST_RECORDING_REDUCE_MOTION"] else { return nil }
+        return value == "1"
+    }()
+
     /// Arc's pulse: the red toward white and back, forever; still under Reduce Motion.
     private func syncCapturePulse() {
         guard let layer = captureDot.layer else { return }
-        let pulse = showsCaptureDot && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let reduceMotion = Self.testRecordingReduceMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let pulse = showsCaptureDot && window != nil && !reduceMotion
         guard pulse != (layer.animation(forKey: "pulse") != nil) else { return }
         guard pulse else { layer.removeAnimation(forKey: "pulse"); return }
         let red = NSColor.systemRed
