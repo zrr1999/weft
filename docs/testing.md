@@ -166,8 +166,9 @@ macOS 27 changed how AppKit draws several SF Symbols in the toolbar, Little wind
 For those views, `Tests/Snapshots/macOS-27/` holds the 2x references from the unchanged UI on 27.0.1.
 The runner picks the reference for the host's major version before comparing. All other views use
 the common images. There is one comparison per snapshot, with the same size and pixel checks.
-Snapshot processes use scrolling-only scrollbars so the tab switcher thumbnails don't depend on
-whether a mouse is connected.
+Snapshot processes start in Dark and show scrollbars only while scrolling. This keeps the tab
+switcher panel and thumbnails independent of the Mac's appearance and mouse. A scenario can
+still switch appearances with `weft://debug?systemAppearance=light`, as `auto-theme` does.
 
 `scripts/scenario.sh snapshots` runs every scenario with a `snapshot` line, one at a time, with
 `WEFT_SNAPSHOTS=strict`: a snapshot that differs, or couldn't be compared, fails even though budgets are

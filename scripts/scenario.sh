@@ -594,7 +594,15 @@ alive() { kill -0 "$PID" 2>/dev/null; }
 
 # Ready once Weft reads the command file (it empties the file when it starts reading).
 ready() {
-  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/weft*.log 2>/dev/null && return 0; sleep 0.2; done
+  for _ in $(seq 1 150); do
+    if grep -q "pid $1 reads commands" "$DATA"/weft*.log 2>/dev/null; then
+      # Automatic views such as the tab switcher were captured in Dark. Set the app alone
+      # on each launch. A scenario can still switch to Light or System before a snapshot.
+      if [ -n "${snapshot_dir:-}" ]; then send "weft://debug?systemAppearance=dark"; fi
+      return 0
+    fi
+    sleep 0.2
+  done
   return 1
 }
 ready "$PID" || problem "Weft did not start reading commands in 30 s"
