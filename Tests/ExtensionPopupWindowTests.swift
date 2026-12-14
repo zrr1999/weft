@@ -70,6 +70,7 @@ enum ExtensionPopupWindowTests {
         closesOnAClickElsewhere()
         await staysOpenForItsDevTools()
         // Before the drag tests: they dequeue events themselves, after which an await never resumes in this harness.
+        keepsPageAlignedWhenTheFrameMovesOnPresentation()
         await takesItsBubbleBackFromChrome()
         hangsUnderItsButtonUntilDragged()
         keepsItsPageInTheFrameWhenChromeMovesItMidDrag()
@@ -83,6 +84,31 @@ enum ExtensionPopupWindowTests {
         NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 1,
                            windowNumber: view.window!.windowNumber, context: nil, eventNumber: 0,
                            clickCount: 1, pressure: 0)!
+    }
+
+    /// The window manager can move the frame between layout and attaching Chrome's bubble.
+    @MainActor
+    private static func keepsPageAlignedWhenTheFrameMovesOnPresentation() {
+        final class Host: NSWindow {
+            override func addChildWindow(_ child: NSWindow, ordered place: NSWindow.OrderingMode) {
+                super.addChildWindow(child, ordered: place)
+                if child is ExtensionPopupWindow {
+                    child.setFrameOrigin(NSPoint(x: child.frame.minX + 120, y: child.frame.minY + 20))
+                }
+            }
+        }
+        let host = Host(contentRect: NSRect(x: -11000, y: -11000, width: 640, height: 480),
+                        styleMask: .borderless, backing: .buffered, defer: false)
+        let page = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 314, height: 214),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        page.isReleasedWhenClosed = false
+        host.addChildWindow(page, ordered: .above)
+        ExtensionPopupWindow.present(page, anchor: NSPoint(x: -9800, y: -9700))
+        guard let frame = page.parent as? ExtensionPopupWindow else { fatalError("Popup frame missing") }
+        let inset = ExtensionPopupWindow.bubbleInset - ExtensionPopupFrame.border
+        expect(page.frame.origin == NSPoint(x: frame.frame.minX - inset, y: frame.frame.minY - inset),
+               "the popup's page must follow the final frame before the first click or drag")
+        frame.performClose(nil)
     }
 
     // promise: #531
