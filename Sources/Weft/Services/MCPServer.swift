@@ -567,11 +567,6 @@ final class MCPServer {
                        let fresh = await page.redrawn(ref, cdp: cdp) {
                         result = MCPProtocol.content(Self.text(result) + " The page redrew it: \(fresh) has the same role and name.", failed: true)
                     }
-                } else if name == "page_evaluate" {
-                    let expression = arguments["expression"] as! String
-                    // Non-input stdio EOF still drains the response, as the bridge contract promises.
-                    let value = try await cdp.call("Runtime.evaluate", ["expression": expression, "returnByValue": true, "awaitPromise": true, "timeout": 10000], timeout: 15, cleanup: true)
-                    result = try MCPCDP.content(value)
                 } else {
                     result = try await page.run(name, arguments: arguments, cdp: cdp)
                 }

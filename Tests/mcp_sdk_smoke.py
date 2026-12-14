@@ -54,8 +54,8 @@ async def main():
             await call("page_type", {"tabId": tab, "ref": ref, "text": " ✓"})
             await call("page_hover", {"tabId": tab, "selector": "#go"})
             await call("page_click", {"tabId": tab, "selector": "#go"})
-            result = await call("page_evaluate", {"tabId": tab, "expression": "({output:document.querySelector('#out').textContent,session:document.cookie.includes('mcp_fixture=session')})"})
-            assert result["result"]["value"] == {"output": "SDK 👨‍👩‍👧‍👦 ✓", "session": True}
+            result = await call("page_evaluate", {"tabId": tab, "expression": "({output:document.querySelector('#out').textContent==='SDK 👨‍👩‍👧‍👦 ✓',session:document.cookie.includes('mcp_fixture=session')})"})
+            assert result["result"]["value"] == {"output": True, "session": True}
             await call("page_select", {"tabId": tab, "selector": "#choice", "value": "three"})
             await call("page_scroll", {"tabId": tab, "selector": "#scroll-box", "dy": 400})
             await call("page_screenshot", {"tabId": tab})

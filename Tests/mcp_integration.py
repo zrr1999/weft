@@ -195,13 +195,13 @@ try:
     value(input_tool("page_press", "#name", key="End", humanize=True))
     value(input_tool("page_type", "#name", text="!", humanize=True))
     value(input_tool("page_click", "#go", humanize=True))
-    result = value(evaluate(client, tab, "document.querySelector('#out').textContent"))
-    check("native Unicode typing and click", result["result"]["value"] == "Mäx 🦊!")
+    result = value(evaluate(client, tab, "document.querySelector('#out').textContent === 'Mäx 🦊!'"))
+    check("native Unicode typing and click", result["result"]["value"] is True)
     value(input_tool("page_fill", "#name", text="abcd", humanize=True))
     value(input_tool("page_press", "#name", key="Home", humanize=True))
     value(input_tool("page_press", "#name", key="ArrowRight", humanize=True))
     value(input_tool("page_type", "#name", text="X", humanize=True))
-    check("typing preserves the established caret", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "aXbcd")
+    check("typing preserves the established caret", value(evaluate(client, tab, "document.querySelector('#name').value === 'aXbcd'"))["result"]["value"] is True)
     events = value(evaluate(client, tab, "window.inputEvents"))["result"]["value"]
     check("fixture sees trusted mouse and keyboard", all(e["trusted"] for e in events) and {"mousedown", "mouseup", "click", "keydown", "keyup", "input"}.issubset({e["type"] for e in events}))
     downs = [e["time"] for e in events if e["type"] == "keydown"]
@@ -209,7 +209,7 @@ try:
     check("typing has paced variable intervals", len(gaps) > 3 and min(gaps) >= 5 and max(gaps)-min(gaps) > 3)
     check("pointer follows multiple intermediate points", sum(e["type"] == "mousemove" for e in events) > 10)
     value(input_tool("page_fill", "#name", text="replacement"))
-    check("native fill replaces existing content", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "replacement")
+    check("native fill replaces existing content", value(evaluate(client, tab, "document.querySelector('#name').value === 'replacement'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#name", text=""))
     check("empty fill clears field", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "")
     for selector in ["#missing", "button", "#disabled", "#hidden", "#covered", "#readonly", "#inert-field", "#transparent-field"]:
@@ -217,14 +217,14 @@ try:
     check("rejects unsupported key", "error" in input_tool("page_press", "#name", key="F999"))
     check("rejects oversized text", "error" in input_tool("page_type", "#name", text="x" * 20001))
     value(input_tool("page_fill", "#multiline", text="first\nsecond"))
-    check("textarea preserves newline", value(evaluate(client, tab, "document.querySelector('#multiline').value"))["result"]["value"] == "first\nsecond")
+    check("textarea preserves newline", value(evaluate(client, tab, "document.querySelector('#multiline').value === 'first\\nsecond'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#name", text="Submitted by newline\n"))
-    check("a newline in a one-line field presses Enter", value(evaluate(client, tab, "document.querySelector('#out').textContent"))["result"]["value"] == "Submitted by newline")
+    check("a newline in a one-line field presses Enter", value(evaluate(client, tab, "document.querySelector('#out').textContent === 'Submitted by newline'"))["result"]["value"] is True)
     check("focus replacement aborts input", input_tool("page_fill", "#replace-on-focus", text="must not arrive")["result"]["isError"])
     check("replacement receives no text", value(evaluate(client, tab, "document.querySelector('#replace-on-focus').value"))["result"]["value"] == "")
     value(input_tool("page_fill", "#name", text="Enter submits"))
     value(input_tool("page_press", "#name", key="Enter"))
-    check("native Enter submits form", value(evaluate(client, tab, "document.querySelector('#out').textContent"))["result"]["value"] == "Enter submits")
+    check("native Enter submits form", value(evaluate(client, tab, "document.querySelector('#out').textContent === 'Enter submits'"))["result"]["value"] is True)
     snapshot = value(client.tool("page_snapshot", {"tabId": tab}))
     (folder / "snapshot.json").write_text(json.dumps(snapshot, indent=2))
     name_ref = next(e["ref"] for e in snapshot["elements"] if e["role"] == "textbox" and e["name"].casefold() == "your name")
@@ -234,15 +234,34 @@ try:
     value(input_tool("page_fill", "#name", text="snapshot-private-marker"))
     masked = value(client.tool("page_snapshot", {"tabId": tab}))
     check("snapshot omits textbox value descendants", "snapshot-private-marker" not in json.dumps(masked))
+    masked = value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]
+    check("page_evaluate withholds the textbox value", masked["value"] == {"withheld": "fieldValue"})
+    error = evaluate(client, tab, "throw new Error('snapshot-private-marker')")["result"]
+    check("script errors are filtered too", error["isError"] and "snapshot-private-marker" not in json.dumps(error))
+    created = value(evaluate(client, tab, """(() => {
+        const input = document.createElement('input');
+        input.type = 'password';
+        input.id = 'weft-test-field';
+        input.value = 'fixture-password';
+        document.body.appendChild(input);
+        return input.value;
+    })()"""))
+    check("a new field is covered by the second read", created["result"]["value"] == {"withheld": "password"})
+    removed = value(evaluate(client, tab, """(() => {
+        const input = document.getElementById('weft-test-field');
+        input.remove();
+        return input.value;
+    })()"""))
+    check("a removed field is covered by the first read", removed["result"]["value"] == {"withheld": "password"})
     value(client.tool("page_fill", {"tabId": tab, "ref": name_ref, "text": "a👨‍👩‍👧‍👦🇨🇭👍🏽b"}))
-    check("ZWJ flags and skin tones roundtrip", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "a👨‍👩‍👧‍👦🇨🇭👍🏽b")
+    check("ZWJ flags and skin tones roundtrip", value(evaluate(client, tab, "document.querySelector('#name').value === 'a👨‍👩‍👧‍👦🇨🇭👍🏽b'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#name", text="abcd"))
     value(input_tool("page_click", "#go"))
     value(input_tool("page_type", "#name", text=" X"))
-    check("unfocused typing appends predictably", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "abcd X")
+    check("unfocused typing appends predictably", value(evaluate(client, tab, "document.querySelector('#name').value === 'abcd X'"))["result"]["value"] is True)
     value(client.tool("page_press", {"tabId": tab, "key": "ArrowLeft", "modifiers": "Shift"}))
     value(input_tool("page_type", "#name", text="Y"))
-    check("modifier key selection replaces selected text", value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"] == "abcd Y")
+    check("modifier key selection replaces selected text", value(evaluate(client, tab, "document.querySelector('#name').value === 'abcd Y'"))["result"]["value"] is True)
     before = value(evaluate(client, tab, "window.inputEvents.length"))["result"]["value"]
     rejected = input_tool("page_press", "h1", key="Escape")
     check("nonfocusable target refuses before any input", rejected["result"]["isError"] and value(evaluate(client, tab, "window.inputEvents.length"))["result"]["value"] == before)
@@ -254,11 +273,11 @@ try:
     value(input_tool("page_click", "#check"))
     check("native checkbox toggles", value(evaluate(client, tab, "document.querySelector('#check').checked"))["result"]["value"] is True)
     value(input_tool("page_fill", "#rich", text="Plain notes 🦊"))
-    check("plain contenteditable input", value(evaluate(client, tab, "document.querySelector('#rich').textContent"))["result"]["value"] == "Plain notes 🦊")
+    check("plain contenteditable input", value(evaluate(client, tab, "document.querySelector('#rich').textContent === 'Plain notes 🦊'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#rich", text="Replaced"))
-    check("contenteditable replaces content", value(evaluate(client, tab, "document.querySelector('#rich').textContent"))["result"]["value"] == "Replaced")
+    check("contenteditable replaces content", value(evaluate(client, tab, "document.querySelector('#rich').textContent === 'Replaced'"))["result"]["value"] is True)
     value(input_tool("page_fill", "#rich", text="a  b "))
-    check("contenteditable preserves repeated and trailing spaces", value(evaluate(client, tab, "document.querySelector('#rich').textContent.replace(/\\u00a0/g,' ')"))["result"]["value"] == "a  b ")
+    check("contenteditable preserves repeated and trailing spaces", value(evaluate(client, tab, "document.querySelector('#rich').textContent.replace(/\\u00a0/g,' ') === 'a  b '"))["result"]["value"] is True)
     value(input_tool("page_select", "#choice", value="two"))
     check("native select chooses exact value", value(evaluate(client, tab, "document.querySelector('#choice').value"))["result"]["value"] == "two")
     for option in ("three", "one", "two", "two"):
@@ -291,7 +310,16 @@ try:
     check("Retina screenshot respects pixel budget", len(dimensions) == 2 and max(dimensions) <= 1280)
     pdf = value(client.tool("page_pdf", {"tabId": tab}))
     pdf_path = Path(pdf["path"])
-    check("PDF export is private and valid", pdf_path.read_bytes().startswith(b"%PDF-") and pdf_path.stat().st_mode & 0o777 == 0o600 and pdf_path.parent == profile / "mcp-exports")
+    check("PDF export is private and valid", pdf_path.read_bytes().startswith(b"%PDF-") and pdf_path.stat().st_mode & 0o777 == 0o600 and pdf_path.parent.samefile(profile / "mcp-exports"))
+    # A form value must not change how clients decode a CDP reply.
+    background = value(client.tool("tab_open", {"url": url + "/regression", "windowless": True}))["tabId"]
+    value(client.tool("page_wait", {"tabId": background, "selector": "#name"}))
+    for label in ("value", "result", "number"):
+        value(client.tool("page_fill", {"tabId": background, "selector": "#name", "text": label, "changes": False}))
+        reply = value(evaluate(client, background, "6 * 7"))["result"]
+        check("windowless evaluation preserves metadata with field " + label,
+              reply["type"] == "number" and reply["value"] == 42 and reply["description"] == "42")
+    value(client.tool("tab_close", {"tabId": background}))
     # Set up a replacement deliberately; a previously retained ref must never follow it.
     value(evaluate(client, tab, "document.querySelector('#name').replaceWith(document.querySelector('#name').cloneNode(true)); true"))
     check("detached ref cannot retarget replacement", client.tool("page_click", {"tabId": tab, "ref": name_ref})["result"]["isError"])
@@ -327,7 +355,7 @@ try:
     cancelled = json.loads(client.proc.stdout.readline())
     check("MCP cancellation returns partial-action error", cancelled["id"] == fill_id and cancelled["result"]["isError"])
     check("connection survives cancellation", client.call("ping")["result"] == {})
-    check("MCP cancellation stops remaining input", 0 < len(value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"]) < 90)
+    check("MCP cancellation stops remaining input", 0 < value(evaluate(client, tab, "document.querySelector('#name').value.length"))["result"]["value"] < 90)
     # A connection closing mid-gesture must stop typing and release the per-tab lease.
     owner = Client()
     seen_paths.clear()
@@ -340,7 +368,7 @@ try:
     owner.proc.terminate()
     owner.proc.wait(timeout=5)
     eventually(lambda: not client.tool("page_read", {"tabId":tab})["result"].get("isError"))
-    check("disconnect cancels remaining typing", 0 < len(value(evaluate(client, tab, "document.querySelector('#name').value"))["result"]["value"]) < 90)
+    check("disconnect cancels remaining typing", 0 < value(evaluate(client, tab, "document.querySelector('#name').value.length"))["result"]["value"] < 90)
     value(input_tool("page_fill", "#name", text="after disconnect"))
     check("input works after cancelled owner", True)
     value(input_tool("page_click", "#next"))
@@ -412,11 +440,13 @@ try:
     other = Client()
     check("concurrent client works", other.call("ping")["result"] == {})
     other.close()
-    peers = [Client() for _ in range(7)]
+    peers = [Client() for _ in range(31)]  # Together with client, the 32 admitted sessions.
     excess = subprocess.run([str(executable), "--mcp", str(socket_path)],
                             input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
                             capture_output=True, timeout=5)
-    check("ninth client is refused", not excess.stdout)
+    check("the 33rd client is told why the server is full",
+          excess.returncode == 1 and json.loads(excess.stdout)["error"]["code"] == -32001
+          and b"32 agent connections" in excess.stderr)
     for peer in peers:
         peer.close()
     check("existing client survives capacity limit", client.call("ping")["result"] == {})

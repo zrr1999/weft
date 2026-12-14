@@ -90,7 +90,9 @@ final class MCPCDP {
         return context
     }
     func inspect(_ expression: String) async throws -> Any {
-        let context = try await context()
+        try await inspect(expression, in: context())
+    }
+    func inspect(_ expression: String, in context: Int) async throws -> Any {
         let response = try await call("Runtime.evaluate", ["expression": expression, "contextId": context, "returnByValue": true, "timeout": 1000])
         guard let result = response["result"] as? [String: Any], let value = result["value"] else {
             throw Failure(message: "Inspection returned no value.")
@@ -242,6 +244,8 @@ final class MCPPage {
 
     func run(_ name: String, arguments: [String: Any], cdp: MCPCDP) async throws -> [String: Any] {
         switch name {
+        case "page_evaluate":
+            return try await evaluate(arguments["expression"] as! String, cdp: cdp)
         case "page_read":
             let before = try await cdp.frame()
             let offset = arguments["offset"] as? Int ?? 0
@@ -382,6 +386,63 @@ final class MCPPage {
         default: throw MCPCDP.Failure(message: "Unsupported page operation.")
         }
     }
+
+    /// Run the caller's expression in the page as before. Sample controls in the same
+    /// isolated world on both sides, so a navigation cannot substitute a different document.
+    private func evaluate(_ expression: String, cdp: MCPCDP) async throws -> [String: Any] {
+        let context = try await cdp.context()
+        func fields() async throws -> MCPEvaluationRedactor.Fields {
+            guard let data = try? await cdp.inspect(Self.controlValues, in: context),
+                  let fields = MCPEvaluationRedactor.Fields(data) else {
+                throw MCPCDP.Failure(message: "Could not check form values. No script output returned.")
+            }
+            return fields
+        }
+
+        let before = try await fields()
+        let outcome: Result<[String: Any], Error>
+        do {
+            outcome = .success(try await cdp.call("Runtime.evaluate", [
+                "expression": expression, "returnByValue": true, "awaitPromise": true, "timeout": 10000,
+            ], timeout: 15))
+        } catch {
+            outcome = .failure(error)
+        }
+
+        let filter = try await MCPEvaluationRedactor(before: before, after: fields())
+        switch outcome {
+        case .success(let reply):
+            guard let response = filter.response(reply) else { throw MCPCDP.Failure(message: "Invalid evaluation result.") }
+            return try MCPCDP.content(response)
+        case .failure(let error):
+            return MCPProtocol.content(filter.redacted(error.localizedDescription), failed: true)
+        }
+    }
+
+    /// One pass per accessible document or open shadow root. Frame elements belong
+    /// to their own JS realm, so match tag names rather than the top window's classes.
+    private static let controlValues = """
+    (() => {
+      const passwords = new Set(), fields = new Set();
+      const skip = new Set(["button", "submit", "reset", "image", "checkbox", "radio", "file", "hidden"]);
+      function visit(root) {
+        for (const el of root.querySelectorAll("*")) {
+          if (el.localName === "input" && el.value && !skip.has(el.type)) {
+            (el.type === "password" ? passwords : fields).add(el.value);
+          } else if (el.localName === "textarea" && el.value) {
+            fields.add(el.value);
+          } else if (el.hasAttribute("contenteditable") && el.isContentEditable) {
+            if (el.textContent) fields.add(el.textContent);
+            if (el.innerText) fields.add(el.innerText);
+          }
+          if (el.shadowRoot) visit(el.shadowRoot);
+          if (el.localName === "iframe" && el.contentDocument) visit(el.contentDocument);
+        }
+      }
+      visit(document);
+      return {passwords: [...passwords], fields: [...fields]};
+    })()
+    """
 
     /// Roles a page_snapshot with interactive=true keeps (with headings, to tell sections apart).
     private static let interactiveRoles: Set<String> = ["button", "link", "textbox", "searchbox", "combobox", "checkbox", "radio", "switch",

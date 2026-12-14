@@ -177,7 +177,8 @@ held 8–25 ms with 6–30 ms gaps.
 - **Date, time, month, week, colour and range inputs** can't be typed into, so `page_fill` checks
   the value's format (2026-11-09, 14:30 or 2:30 PM, 2026-11, 2026-W45, #3b82f6, a number), focuses
   the field natively, sets the value, reads it back and fires `input` and `change`, as
-  Playwright's fill does. A value in another format, or one the input refuses, changes nothing.
+  Playwright's fill does. The response reports any rounding without echoing the value.
+  A value in another format, or one the input refuses, changes nothing.
 - **Keys** with ⌘ on the Mac run Chromium's editing commands where the Mac has one (⌘A selects
   all, ⌘Z undoes, ⌥⌫ deletes a word), and are page shortcuts otherwise (⌘K).
 - **Selects**: a `<select>` uses focus and its own type-ahead, never its popup: Weft types the
@@ -275,11 +276,23 @@ per-site permission system, and Weft doesn't ask before a purchase or a message 
 confirmations in the agent, and treat page content as untrusted: a page can contain
 instructions meant for the agent. Settings shows the last tool called.
 
-What an agent can't read: field values are left out of snapshots, page text and point
-descriptions, password fields are masked in screenshots, and Chromium doesn't let a password be
-copied. A script can read them, though: a click in a login form makes Chromium fill a saved
-password, and JavaScript on the page can then read it. That is why `page_evaluate` is off until
-you turn on **Let agents run JavaScript in pages**.
+Snapshots and point descriptions omit editable values. Password fields are masked in
+screenshots. Labels, page text, console messages and other pixels can still contain personal
+information.
+
+`page_evaluate` is off by default. Enable **Let agents run JavaScript in pages** only for
+agents you trust with the data on the page, including autofilled passwords. Scripts can still
+read that data and transform it. The following filter reduces accidental disclosure.
+
+- Weft checks editable inputs, textareas and contenteditable regions before and after a script,
+  including open shadow roots and accessible same-origin frames. If either check fails,
+  the tool returns an error without the script output.
+- A matching value in `result.value` becomes `{"withheld":"password"}` or
+  `{"withheld":"fieldValue"}`. In script-defined objects, entries whose keys contain a match
+  are omitted. The CDP envelope and type tags stay intact.
+- Matches of four or more characters are also masked inside longer strings and in their
+  Base64 form. Descriptions and error messages use `…` for masked text. Shorter values
+  match only a whole value. Unrelated data with the same contents may be masked too.
 
 The approval prompt keeps out programs you didn't mean to connect. It isn't a wall against
 software already running as you: a program like that can start an allowed agent itself, or edit
