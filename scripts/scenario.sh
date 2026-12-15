@@ -113,6 +113,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 source "$ROOT/scripts/engine-framework.sh"
+# shellcheck source=scenario-line.sh
+source "$ROOT/scripts/scenario-line.sh"
 APP="${WEFT_APP:-$ROOT/build/weft.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
@@ -585,7 +587,7 @@ count_faults() {
   tail -n +$((LOG_OFFSET + 1)) "$LOG" | grep ' fault: ' >> "$OUT/faults.txt"
   LOG_OFFSET=$lines
 }
-send() { printf '%s\n' "$1" >> "$CMD"; }
+send() { scenario_command "$1" >> "$CMD" || problem "could not write the scenario command"; }
 helpers() { pgrep -P "$PID" 2>/dev/null | wc -l | tr -d ' '; }
 # Weft's renderer processes, as Chrome names them on their command lines.
 renderers() {
@@ -615,8 +617,6 @@ PACE=0.2
 RSS_BUDGET=1500
 BASELINE=""
 
-# shellcheck source=scenario-line.sh
-source "$ROOT/scripts/scenario-line.sh"
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(scenario_line "$raw")" || continue
