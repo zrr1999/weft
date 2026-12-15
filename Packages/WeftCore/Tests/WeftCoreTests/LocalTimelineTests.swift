@@ -25,6 +25,64 @@ struct LocalTimelineTests {
         #expect(LocalTimeline.recordLine(timeMilliseconds: 1, source: "weft", kind: "page opened") == nil)
     }
 
+    @Test func interleavedEventsSurviveInvalidUTF8AndRotation() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("events.jsonl")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let first = #"{"v":1,"t":10,"src":"weft","kind":"page.opened","id":"tab"}"#
+        let last = #"{"v":1,"t":10,"src":"rill","kind":"dictation.inserted","ok":false}"#
+        let next = #"{"v":1,"t":20,"src":"weft","kind":"agent.action","name":"page_click"}"#
+        try LocalTimeline.append(first, to: url)
+        // A lossy UTF-8 decode would turn this into valid JSON with an extra event.
+        var data = try Data(contentsOf: url)
+        data.append(contentsOf: #"{"v":1,"t":15,"src":"weft","kind":"agent.action","extra":""#.utf8)
+        data.append(contentsOf: [0xff, 0x22, 0x7d, 0x0a])
+        try data.write(to: url)
+        try LocalTimeline.append(last, to: url)
+
+        let before = try LocalTimeline.read(from: url)
+        #expect(before.map(\.kind) == ["page.opened", "dictation.inserted"])
+        #expect(before.last?.ok == false)
+        try LocalTimeline.append(next, to: url, limit: last.utf8.count + next.utf8.count + 2)
+        let after = try LocalTimeline.read(from: url)
+        #expect(after.map(\.source) == ["rill", "weft"])
+        #expect(after.last?.name == "page_click")
+    }
+
+    @Test func rejectsValuesThatBridgeBetweenJSONNumbersAndBooleans() {
+        for line in [
+            #"{"v":true,"t":1,"src":"rill","kind":"dictation.started"}"#,
+            #"{"v":1,"t":1.5,"src":"weft","kind":"page.opened"}"#,
+            #"{"v":1,"t":9223372036854775808,"src":"weft","kind":"page.opened"}"#,
+            #"{"v":1,"t":1,"src":"rill","kind":"dictation.inserted","ok":0}"#,
+        ] {
+            #expect(LocalTimeline.event(from: line) == nil)
+        }
+    }
+
+    @Test func readerSeesOnlyWholeSnapshotsDuringRotation() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("events.jsonl")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let first = #"{"v":1,"t":10,"src":"weft","kind":"page.opened","id":"tab"}"#
+        let last = #"{"v":1,"t":20,"src":"rill","kind":"dictation.inserted","ok":true}"#
+        let limit = max(first.utf8.count, last.utf8.count) + 1
+        try LocalTimeline.append(first, to: url, limit: limit)
+        let writer = Task.detached {
+            for _ in 0..<256 { try LocalTimeline.append(last, to: url, limit: limit) }
+        }
+        for _ in 0..<256 {
+            let events = try LocalTimeline.read(from: url)
+            guard events.count == 1 else {
+                Issue.record("Saw \(events.count) events while replacing the oldest line")
+                break
+            }
+        }
+        try await writer.value
+    }
+
     @Test func readerSortsBothAppsByTimeAndSkipsBrokenLines() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
