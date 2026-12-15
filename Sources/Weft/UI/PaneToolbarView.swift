@@ -977,7 +977,6 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     var onEditingChange: (Bool) -> Void = { _ in }
     var selection = NSColor.selectedTextBackgroundColor
     private var field: NSTextField?
-    private var savedSelectionAttributes: [NSAttributedString.Key: Any]?
     private var resignObserver: NSObjectProtocol?
     private var url = ""
     private var ink = NSColor.white
@@ -1180,29 +1179,16 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     /// The full URL becomes editable where it is drawn, all of it selected, in Arc's selection tint.
     func beginEditing() {
         guard field == nil, let window else { return }
-        let f = NSTextField(string: url)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = developer ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) : NSFont.systemFont(ofSize: 13)
-        f.textColor = ink
-        f.cell?.isScrollable = true
-        f.cell?.wraps = false
+        let font = developer ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) : NSFont.systemFont(ofSize: 13)
+        let f = InlineTextField(url, font: font, ink: ink, selection: selection)
         f.delegate = self
         f.frame = label.frame
         content.addSubview(f)
         field = f
         label.isHidden = true
         tip.isHidden = true
-        window.makeKey()
-        window.makeFirstResponder(f)
-        if let editor = f.currentEditor() as? NSTextView {
-            // The window's field editor is shared: put its selection colours back afterwards.
-            savedSelectionAttributes = editor.selectedTextAttributes
-            editor.selectedTextAttributes = [.backgroundColor: selection, .foregroundColor: ink]
-            editor.insertionPointColor = ink
-            editor.selectAll(nil)
-        }
+        f.focus()
+        f.currentEditor()?.selectAll(nil)
         // A click into the page (its own window) ends the edit, like a click elsewhere on the bar.
         resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endEditing(commit: false) }
@@ -1217,8 +1203,6 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         let text = f.stringValue
-        if let editor = f.currentEditor() as? NSTextView, let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
-        savedSelectionAttributes = nil
         if f.currentEditor() != nil { f.window?.makeFirstResponder(nil) }
         f.removeFromSuperview()
         label.isHidden = false

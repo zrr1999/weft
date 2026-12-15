@@ -5,7 +5,8 @@
 # fast they come: 0.1.18 dropped a whole-row double-click rename because fast open/close clicks
 # started renames. The clicks go through the event queue to the row, as the pointer's would.
 budget rss=800 stalls50=20
-seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+# This copy runs behind other apps. Let the row take a single click there too (#1015).
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "switchTabsFromBehind": true}
 weft://debug?windowSize=1280x800
 weft://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)

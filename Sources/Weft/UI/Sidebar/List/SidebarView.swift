@@ -1048,7 +1048,6 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     /// The address field while it is edited in place (#344), and the tab it edits.
     private var field: NSTextField?
     private(set) var editingTab: UUID?
-    private var savedSelectionAttributes: [NSAttributedString.Key: Any]?
     private var resignObserver: NSObjectProtocol?
     /// Return in the field, with what was typed.
     var onCommit: (String) -> Void = { _ in }
@@ -1267,14 +1266,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     /// developer bar's address does (ToolbarURLButton.beginEditing). The buttons step aside.
     func beginEditing() {
         guard field == nil, let window else { return }
-        let f = NSTextField(string: url)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = label.font
-        f.textColor = colors.textPrimary
-        f.cell?.isScrollable = true
-        f.cell?.wraps = false
+        let f = InlineTextField(url, font: label.font, ink: colors.textPrimary)
         f.delegate = self
         f.setAccessibilityLabel(String(localized: "Address"))
         field = f
@@ -1286,15 +1278,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         layoutSubtreeIfNeeded()
         f.frame = label.frame
         addSubview(f)
-        window.makeKey()
-        window.makeFirstResponder(f)
-        if let editor = f.currentEditor() as? NSTextView {
-            // The window's field editor is shared: put its selection colours back afterwards.
-            savedSelectionAttributes = editor.selectedTextAttributes
-            editor.selectedTextAttributes = [.backgroundColor: colors.textPrimary.withAlphaComponent(0.2), .foregroundColor: colors.textPrimary]
-            editor.insertionPointColor = colors.textPrimary
-            editor.selectAll(nil)
-        }
+        f.focus()
+        f.currentEditor()?.selectAll(nil)
         // A click into the page (its own window) ends the edit, like a click elsewhere in the sidebar.
         resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endEditing(commit: false) }
@@ -1308,8 +1293,6 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         let text = f.stringValue
-        if let editor = f.currentEditor() as? NSTextView, let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
-        savedSelectionAttributes = nil
         if f.currentEditor() != nil { f.window?.makeFirstResponder(nil) }
         f.removeFromSuperview()
         label.isHidden = false
