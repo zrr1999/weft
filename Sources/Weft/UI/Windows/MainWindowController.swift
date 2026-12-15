@@ -208,7 +208,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         browsers = BrowserManager(store: store, favicons: app.favicons, container: shell.parkingView, clock: app.composition.clock)
         // What extensions set for a tab (chrome.action.setIcon with tabId) went with its page.
-        browsers.pageClosed = { ExtensionStore.shared.forgetActionTab($0) }
+        browsers.pageLeftTab = { ExtensionActions.shared.pageLeftTab($0, movingTo: $1) }
         browsers.delegate = self
         // A split pane's thumbnail is taken in its place's shape on the split's switcher card (#554).
         browsers.snapshotAspect = { [weak self] id in

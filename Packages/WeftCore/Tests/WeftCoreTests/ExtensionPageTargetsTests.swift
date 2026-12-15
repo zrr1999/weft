@@ -3,6 +3,22 @@ import Foundation
 import Testing
 
 struct ExtensionPageTargetsTests {
+    @Test @MainActor
+    func cachedTargetsFollowTheirPageUntilItCloses() async {
+        let page = NSObject(), otherPage = NSObject()
+        let pin = UUID(), copy = UUID(), other = UUID()
+        var targets = await ExtensionPageTargets.resolve(liveTabs: { [(pin, page), (other, otherPage)] }) {
+            $0 === page ? "page" : "other"
+        }
+        targets.pageLeftTab(pin, movingTo: copy)
+        #expect(targets.live == ["page": copy, "other": other])
+        #expect(targets.tab(forQueuedTarget: "page") == copy)
+        targets.pageLeftTab(pin, movingTo: nil)
+        #expect(targets.live["page"] == copy)
+        targets.pageLeftTab(copy, movingTo: nil)
+        #expect(targets.live == ["other": other])
+    }
+
     @Test(arguments: [false, true]) @MainActor
     func sidePanelRequestFindsATabOpenedDuringLookup(firstHasTarget: Bool) async {
         let first = NSObject(), second = NSObject(), secondTab = UUID()

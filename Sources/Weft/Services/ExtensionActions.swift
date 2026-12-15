@@ -266,12 +266,18 @@ final class ExtensionActions {
     private var liveTabs: () -> [(tab: UUID, browser: WeftBrowser)] = { [] }
     private var watchingActions = false
     /// Page target → Weft tab: Chromium names the tab an action change is for by its page.
-    private var tabsByPageTarget: [String: UUID] = [:]
+    private var pageTargets: ExtensionPageTargets?
     /// Page targets that were no Weft page when last looked up (Chrome's own pages).
     private var foreignPageTargets: Set<String> = []
     private var updatesAwaitingTabs: [ExtensionActionUpdate] = []
     private var sidePanelRequestsAwaitingTabs: [ExtensionSidePanelRequest] = []
     private var resolvingPageTargets = false
+
+    /// Change the routing of later updates together with the badge already on the toolbar.
+    func pageLeftTab(_ tab: UUID, movingTo owner: UUID?) {
+        pageTargets?.pageLeftTab(tab, movingTo: owner)
+        ExtensionStore.shared.removeActionTab(tab, movingTo: owner)
+    }
 
     /// Turns on Chromium's Extensions.actionUpdated (Weft's CEF patch): extensions' own icons
     /// (chrome.action.setIcon), titles and badges, for every tab or for one, reach ExtensionStore.
@@ -286,7 +292,7 @@ final class ExtensionActions {
     private func actionUpdated(_ params: String) {
         guard let update = ExtensionActionUpdate(params: Data(params.utf8)) else { return }
         guard let target = update.targetID else { return ExtensionStore.shared.applyActionUpdate(update, tab: nil) }
-        if let tab = tabsByPageTarget[target] { return ExtensionStore.shared.applyActionUpdate(update, tab: tab) }
+        if let tab = pageTargets?.live[target] { return ExtensionStore.shared.applyActionUpdate(update, tab: tab) }
         guard !foreignPageTargets.contains(target) else { return }
         updatesAwaitingTabs.append(update)
         resolvePageTargets()
@@ -301,7 +307,7 @@ final class ExtensionActions {
 
     private func sidePanelRequested(_ params: String) {
         guard let request = ExtensionSidePanelRequest(params: Data(params.utf8)) else { return }
-        if let tab = tabsByPageTarget[request.targetID] { sidePanelHandler?(request, tab); return }
+        if let tab = pageTargets?.live[request.targetID] { sidePanelHandler?(request, tab); return }
         if foreignPageTargets.contains(request.targetID) { sidePanelHandler?(request, nil); return }
         sidePanelRequestsAwaitingTabs.append(request)
         resolvePageTargets()
@@ -316,7 +322,7 @@ final class ExtensionActions {
                 let info = try? await self.pageCall(browser, "Target.getTargetInfo")
                 return (info?["targetInfo"] as? [String: Any])?["targetId"] as? String
             }
-            tabsByPageTarget = targets.live
+            pageTargets = targets
             resolvingPageTargets = false
             let waiting = updatesAwaitingTabs
             updatesAwaitingTabs = []
@@ -326,7 +332,9 @@ final class ExtensionActions {
             for request in panelRequests { sidePanelHandler?(request, targets.tab(forQueuedTarget: request.targetID)) }
             for update in waiting {
                 guard let target = update.targetID else { continue }
-                if let tab = targets.tab(forQueuedTarget: target) {
+                // A queued panel still needs its original tab. An action must never put
+                // an old badge back after its page closed during the lookup.
+                if let tab = pageTargets?.live[target] {
                     ExtensionStore.shared.applyActionUpdate(update, tab: tab)
                 } else {
                     foreignPageTargets.insert(target)

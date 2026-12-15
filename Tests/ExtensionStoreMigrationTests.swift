@@ -1,5 +1,5 @@
 import WeftCEF
-import Foundation
+import AppKit
 
 @main
 @MainActor
@@ -393,7 +393,26 @@ enum ExtensionStoreMigrationTests {
         }
     }
 
+    static func badgeWithoutManifestIcon() throws {
+        try run("action-badge") { _ in
+            _ = NSApplication.shared
+            NSApp.setActivationPolicy(.prohibited)
+            let store = ExtensionStore()
+            func badge(_ text: String) -> ExtensionBadge? {
+                ExtensionBadge(state: ExtensionActionState(badgeText: text), defaultBackground: .init(hex: "#EEEEDD")!) { _ in 6 }
+            }
+            check(store.badged(nil, nil, tint: .black) == nil, "no badge leaves the toolbar's fallback alone")
+            let seven = store.badged(nil, badge("7"), tint: .black)
+            let eight = store.badged(nil, badge("8"), tint: .black)
+            check(seven?.size == NSSize(width: 16, height: 16), "a badge draws even without a manifest icon")
+            check(seven?.tiffRepresentation != nil && eight?.tiffRepresentation != nil &&
+                  seven?.tiffRepresentation != eight?.tiffRepresentation, "the fallback glyph shows the updated number")
+            check(store.badged(seven, nil, tint: .black) === seven, "an unbadged icon is unchanged")
+        }
+    }
+
     static func main() throws {
+        try badgeWithoutManifestIcon()
         try sharedExtensions()
         try removedCopiesStayRemoved()
         try removedCopyWithEmptyEntry()
