@@ -84,7 +84,7 @@ final class FaviconStore {
         var urls = candidates.compactMap { URL(string: $0, relativeTo: page)?.absoluteURL }
         if let fallback = URL(string: "/favicon.ico", relativeTo: page)?.absoluteURL, !urls.contains(fallback) { urls.append(fallback) }
         inFlight.insert(key)
-        tryNext(urls[...], key: key)
+        tryNext(urls[...], for: page, key: key)
     }
 
     /// For a site the phone hasn't opened (the Mac's pinned tabs): reads the site's home page,
@@ -92,32 +92,53 @@ final class FaviconStore {
     func fetchFromHomePage(for address: String) {
         guard let key = key(address), memory[key] == nil, !inFlight.contains(key), icon(for: address) == nil,
               let page = URL(string: address), page.scheme == "https" || page.scheme == "http",
-              let home = URL(string: "/", relativeTo: page)?.absoluteURL else { return }
+              let home = URL(string: "/", relativeTo: page)?.absoluteURL, MobileFavicons.mayFetch(home, for: page) else { return }
         inFlight.insert(key)
-        session.dataTask(with: home) { [weak self] data, response, _ in
-            let base = response?.url ?? home
+        load(home, for: page) { [weak self] data, base in
             let html = data.flatMap { String(data: $0.prefix(200_000), encoding: .utf8) ?? String(data: $0.prefix(200_000), encoding: .isoLatin1) } ?? ""
             let urls = MobileFavicons.iconLinks(inHTML: html, page: base).compactMap(URL.init(string:))
-            DispatchQueue.main.async { self?.tryNext(urls[...], key: key) }
-        }.resume()
+            DispatchQueue.main.async { self?.tryNext(urls[...], for: page, key: key) }
+        }
     }
 
-    private func tryNext(_ urls: ArraySlice<URL>, key: String) {
+    private func tryNext(_ candidates: ArraySlice<URL>, for page: URL, key: String) {
+        let urls = candidates.drop(while: { !MobileFavicons.mayFetch($0, for: page) })
         guard let url = urls.first else {
             inFlight.remove(key)
             return
         }
-        session.dataTask(with: url) { [weak self] data, response, _ in
-            let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
-            let image = ok ? data.flatMap { UIImage(data: $0) } : nil
+        load(url, for: page) { [weak self] data, _ in
+            let image = data.flatMap { UIImage(data: $0) }
             DispatchQueue.main.async {
                 guard let self else { return }
-                guard let image, image.size.width >= 8 else { return self.tryNext(urls.dropFirst(), key: key) }
+                guard let image, image.size.width >= 8 else { return self.tryNext(urls.dropFirst(), for: page, key: key) }
                 self.inFlight.remove(key)
                 self.memory[key] = image
                 try? image.pngData()?.write(to: self.file(key), options: .atomic)
                 NotificationCenter.default.post(name: FaviconStore.didChange, object: self)
             }
-        }.resume()
+        }
+    }
+
+    private func load(_ url: URL, for page: URL, completion: @escaping (Data?, URL) -> Void) {
+        let task = session.dataTask(with: url) { data, response, _ in
+            let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
+            completion(ok ? data : nil, response?.url ?? url)
+        }
+        task.delegate = Redirects(page: page)
+        task.resume()
+    }
+
+    /// A redirect is another candidate for the original page.
+    private final class Redirects: NSObject, URLSessionTaskDelegate {
+        let page: URL
+
+        init(page: URL) { self.page = page }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            guard let url = request.url, MobileFavicons.mayFetch(url, for: page) else { return completionHandler(nil) }
+            completionHandler(request)
+        }
     }
 }

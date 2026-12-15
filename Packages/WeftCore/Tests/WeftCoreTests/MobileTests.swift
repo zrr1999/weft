@@ -2689,6 +2689,21 @@ struct MobileSpacesSheetTests {
 
 /// Site icons for rows the phone never visited: the icons a site's home page names, best first.
 struct MobileFaviconLinkTests {
+    @Test func nativeIconLoadsRespectThePageOriginAndTransport() {
+        let page = URL(string: "http://news.example/")!
+        let local = URL(string: "http://127.0.0.1:8080/")!
+        #expect(MobileFavicons.mayFetch(URL(string: "https://cdn.example/logo.png")!, for: page))
+        #expect(!MobileFavicons.mayFetch(page, for: page))
+        #expect(!MobileFavicons.mayFetch(URL(string: "http://news.localhost/")!, for: local))
+        #expect(!MobileFavicons.mayFetch(URL(string: "file:///tmp/icon.png")!, for: local))
+        #expect(!MobileFavicons.mayFetch(URL(string: "https://router.local/icon.ico")!, for: page))
+        #expect(!MobileFavicons.mayFetch(local, for: page))
+        #expect(MobileFavicons.mayFetch(local, for: local))
+        #expect(MobileFavicons.mayFetch(URL(string: "http://[::1]/")!, for: local))
+        #expect(MobileFavicons.mayFetch(URL(string: "http://localhost/")!, for: local))
+        #expect(MobileFavicons.mayFetch(URL(string: "http://printer.local/")!, for: local))
+    }
+
     /// A dark, colourless icon with see-through parts (GitHub's mark) would vanish on a dark
     /// sheet; Arc Search draws it in the text's colour. Coloured or filled-in icons stay as they are.
     @Test func darkMarksAreDrawnInTheTextsColourOnDark() {

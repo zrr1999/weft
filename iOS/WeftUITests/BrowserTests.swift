@@ -3232,12 +3232,15 @@ final class CustomSearchEngineTests: BrowserTestCase {
     }
 }
 
-final class LandscapeTests: BrowserTestCase {
+/// XCTest can stop at a failed check in landscape before the test's own defer runs.
+class RotatingBrowserTestCase: BrowserTestCase {
     override func tearDown() {
         XCUIDevice.shared.orientation = .portrait
         super.tearDown()
     }
+}
 
+final class LandscapeTests: RotatingBrowserTestCase {
     /// In landscape the search field stays on screen above the keyboard (fewer rows), and the
     /// page menu's address capsule stays below the top edge (the rest scrolls).
     func testSearchAndTheMenuFitInLandscape() {
