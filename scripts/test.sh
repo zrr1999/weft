@@ -40,6 +40,7 @@ suite "String Catalog checks" python3 -I Tests/test_localization.py
 suite "Interface localization" scripts/test-interface-localization.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh
+suite "Scenario crash reports" python3 -I Tests/test_scenario_diagnostics.py
 if [ "${1:-}" != core ]; then
   suite "Browser manager" Tests/test-browser-manager.sh
   suite "Filter group disclosure" scripts/test-filter-group-card.sh

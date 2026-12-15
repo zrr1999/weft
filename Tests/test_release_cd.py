@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -15,6 +16,24 @@ spec.loader.exec_module(release)
 
 
 class ReleaseSourceTests(unittest.TestCase):
+    def test_release_runner_rejects_skipped_web_features(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            for name in ("scenario.sh", "engine-framework.sh"):
+                (scripts / name).symlink_to(ROOT / "scripts" / name)
+            (scripts / "web-features.py").write_text('print("unavailable")\n')
+            (root / "Tests/Scenarios").mkdir(parents=True)
+            (root / "Tests/Fixtures").symlink_to(ROOT / "Tests/Fixtures")
+            (root / "Tests/Scenarios/unavailable.scenario").write_text("requires walltime\n")
+            result = subprocess.run(["scripts/scenario.sh", "web-features"], cwd=root,
+                                    env={"PATH": os.environ["PATH"], "WEFT_RELEASE": "1"},
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("skipped: unavailable", result.stdout)
+            self.assertIn("result: failed", result.stdout)
+
     def test_only_the_pushed_tag_on_main_can_publish(self):
         with tempfile.TemporaryDirectory() as repo:
             def git(*args):
@@ -70,8 +89,8 @@ class ReleasePublishTests(unittest.TestCase):
                 '</item></channel></rss>')
         (self.dist / "appcast.xml").write_text(feed)
         (self.dist / "appcast-stable.xml").write_text(feed)
-        for name in ("web-features-arm64.txt", "snapshots-arm64.txt"):
-            (self.dist / name).write_text("result: passed\n")
+        (self.dist / "web-features-arm64.txt").write_text("passed 91, skipped 0, failed 0\nresult: passed\n")
+        (self.dist / "snapshots-arm64.txt").write_text("passed 19, failed 0\nresult: passed\n")
         (self.dist / "SHA256SUMS.txt").write_text("".join(
             f"{hashlib.sha256((self.dist / n).read_bytes()).hexdigest()}  {n}\n" for n in ("weft.dmg", "weft.zip")))
         self.state = ""
@@ -160,6 +179,23 @@ class ReleasePublishTests(unittest.TestCase):
         self.publish()
         self.assertNotIn("appcast-stable.xml", self.uploads)
         self.assertIn("--prerelease=true", self.commands.call_args.args)
+
+    def test_skipped_or_empty_gates_cannot_publish_even_with_a_passing_footer(self):
+        for name, summary in [
+            ("web-features", "passed 76, skipped 15, failed 0"),
+            ("web-features", "passed 0, skipped 0, failed 0"),
+            ("snapshots", "passed 0, failed 0"),
+            ("snapshots", "passed 18, failed 1"),
+            ("snapshots", ""),
+        ]:
+            with self.subTest(name=name, summary=summary):
+                path = self.dist / f"{name}-arm64.txt"
+                original = path.read_text()
+                path.write_text(f"{summary}\nresult: passed\n")
+                with self.assertRaises(ValueError):
+                    self.publish()
+                path.write_text(original)
+        self.commands.assert_not_called()
 
     def test_manual_rehearsal_and_failures_never_touch_github(self):
         self.publish(obj="")

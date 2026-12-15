@@ -117,6 +117,8 @@ final class ExtensionPopupWindow: NSWindow {
         host?.addChildWindow(w, ordered: .above)
         w.orderFront(nil)
         w.addChildWindow(bubble, ordered: .above)
+        // AppKit can move the frame as it appears. The bubble was still detached during that move.
+        w.pinBubbleInFrame()
         HitchMonitor.mark("extension framed window=\(w.windowNumber) bubble=\(bubble.windowNumber) anchor=\(NSStringFromPoint(anchor)) frame=\(NSStringFromRect(w.frame))")
 
         for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {

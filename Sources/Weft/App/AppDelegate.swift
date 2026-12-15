@@ -289,8 +289,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let target = custom ? (Bundle.main.executablePath ?? "") : Bundle.main.bundlePath
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; sleep 0.3; " + (custom ? "exec \"$2\"" : "exec /usr/bin/open \"$2\""),
-                       "weft-relaunch", String(ProcessInfo.processInfo.processIdentifier), target]
+        var arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; sleep 0.3; " + (custom ? "shift; exec \"$@\"" : "exec /usr/bin/open \"$2\""),
+                         "weft-relaunch", String(ProcessInfo.processInfo.processIdentifier), target]
+        // Keep a scenario's language across an extension install, without replaying URLs or Chromium switches.
+        if custom, ProcessInfo.processInfo.environment["WEFT_COMMAND_FILE"] != nil {
+            let launch = ProcessInfo.processInfo.arguments
+            for key in ["-AppleLanguages", "-AppleLocale"] {
+                if let i = launch.firstIndex(of: key), i + 1 < launch.count {
+                    arguments += [key, launch[i + 1]]
+                }
+            }
+        }
+        p.arguments = arguments
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { main.showWindow(nil); return }

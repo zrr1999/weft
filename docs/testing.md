@@ -162,6 +162,14 @@ Retina screen. On a 1x display (an external monitor that `WEFT_TEST_SCREEN` pick
 and images are drawn at 1x and scaled up, so the scenario writes `<name>.1x.png`, notes "not
 compared" and refuses `WEFT_SNAPSHOT_RECORD=1`.
 
+macOS 27 changed how AppKit draws several SF Symbols in the toolbar, Little window and space dock.
+For those views, `Tests/Snapshots/macOS-27/` holds the 2x references from the unchanged UI on 27.0.1.
+The runner picks the reference for the host's major version before comparing. All other views use
+the common images. There is one comparison per snapshot, with the same size and pixel checks.
+Snapshot processes start in Dark and show scrollbars only while scrolling. This keeps the tab
+switcher panel and thumbnails independent of the Mac's appearance and mouse. A scenario can
+still switch appearances with `weft://debug?systemAppearance=light`, as `auto-theme` does.
+
 `scripts/scenario.sh snapshots` runs every scenario with a `snapshot` line, one at a time, with
 `WEFT_SNAPSHOTS=strict`: a snapshot that differs, or couldn't be compared, fails even though budgets are
 only noted; a scenario that fails runs once more, and one that passes then is listed as "passed only the second

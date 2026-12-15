@@ -107,7 +107,10 @@ final class DocumentPictureInPictureSpring {
         let shown = Self.windows()
         let displays = NSScreen.screens.map(PictureInPictureChrome.display)
         return "windows=\(shown.count)" + shown.map { w in
-            " frame=\(Int(w.frame.minX)),\(Int(w.frame.minY)),\(Int(w.frame.width)),\(Int(w.frame.height)) onScreen=\(PictureInPictureLayout.landing(afterDropping: w.frame, displays: displays) == nil ? 1 : 0)"
+            guard let screen = w.screen else { return " frame=unknown onScreen=0" }
+            let offset = PictureInPictureChrome.display(screen).visibleOriginOffset(of: w.frame)
+            let onScreen = PictureInPictureLayout.landing(afterDropping: w.frame, displays: displays) == nil
+            return " frame=\(Int(offset.x)),\(Int(offset.y)),\(Int(w.frame.width)),\(Int(w.frame.height)) onScreen=\(onScreen ? 1 : 0) global=\(Int(w.frame.minX)),\(Int(w.frame.minY))"
         }.joined()
     }
 
@@ -123,7 +126,8 @@ final class DocumentPictureInPictureSpring {
         }
         window.setFrameOrigin(origin)
         moved(window, buttonDown: true)
-        WeftLog.note("pip: document window let go at \(Int(window.frame.minX)),\(Int(window.frame.minY))")
+        let offset = PictureInPictureChrome.display(screen).visibleOriginOffset(of: window.frame)
+        WeftLog.note("pip: document window let go at \(Int(offset.x)),\(Int(offset.y)) global=\(Int(window.frame.minX)),\(Int(window.frame.minY))")
         letGo()
     }
 }
