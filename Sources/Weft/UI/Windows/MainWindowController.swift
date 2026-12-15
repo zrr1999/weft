@@ -94,7 +94,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var slowResponseCheck: ScheduledWork?
     /// releaseHiddenFrames, HiddenFrameRelease.afterPageChange after the last page change.
     private var frameReleaseAfterChange: ScheduledWork?
-    private var commandObserving = false
     /// Closed for good (another window stayed open): it no longer follows the store.
     private var isTornDown = false
 
@@ -669,19 +668,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     private func observeStore() {
         guard !isTornDown else { return }
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = store.revision
             _ = store.prefs
             _ = store.settings
             _ = TidyTabsService.shared.modelAvailable
             _ = store.spaces
             _ = SystemAppearance.shared.isDark
-            _ = TidyTabsService.shared.modelAvailable
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.refresh()
-                self?.observeStore()
-            }
+        } onChange: { controller in
+            controller.refresh()
+            controller.observeStore()
         }
     }
 
@@ -5717,23 +5713,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
         // Key immediately (typing never waits); CommandBarView fades itself in.
         commandPanel.makeKeyAndOrderFront(nil)
-        observeCommandBar()
-    }
-
-    private func observeCommandBar() {
-        guard !commandObserving else { return }
-        commandObserving = true
-        withObservationTracking {
-            _ = commandBar.rowPlaces
-            _ = commandBar.isOpen
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.commandObserving = false
-                guard let self, self.commandBar.isOpen else { return }
-                self.positionCommandPanel()
-                self.observeCommandBar()
-            }
-        }
+        commandBar.observePanelLayout { [weak self] in self?.positionCommandPanel() }
     }
 
     private func positionCommandPanel() {

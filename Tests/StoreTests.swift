@@ -51,8 +51,8 @@ enum StoreTests {
         diaSidebarWeftAddressesAreListed()
         try diaLegacyLeftOutAreListed()
         chromiumImportReport()
-        firefoxImportReport()
-        zenImportReport()
+        try firefoxImportReport()
+        try zenImportReport()
         try safariImportReport()
         try yabImport()
         try yabOwnIcons()
@@ -72,7 +72,7 @@ enum StoreTests {
         try arcMarkdownImport()
         try bookmarksFileImport()
         bookmarksFileIsAlwaysOfferedAndTakesAFile()
-        deletedBrowserStillImports()
+        try deletedBrowserStillImports()
         protectedBrowserAsksForFullDiskAccess()
         importListReadsNothingInsideABrowsersFolder()
         signedInChromeProfileImports()
@@ -1056,40 +1056,37 @@ enum StoreTests {
         expect(result.report[.tabs].skipped == broken.skipped && result.report[.tabs].summary == "No tabs", "the row shows without a count")
     }
 
-    /// A Firefox or Zen profile in a temporary folder: profiles.ini and the given files.
-    private static func firefoxProfile(_ files: [String: Data]) -> (root: URL, profile: URL) {
+    private static var importFixtures: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
+    }
+
+    /// Firefox and Zen share a profile layout. Keep SQL and JSON reviewable in Fixtures
+    /// and build the actual places.sqlite and compressed sessions only in a temporary folder.
+    private static func firefoxProfile(places: String? = nil, files: [String: Data] = [:]) throws -> (root: URL, profile: URL) {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
         let profile = root.appendingPathComponent("abc.default-release", isDirectory: true)
-        try? fm.createDirectory(at: profile.appendingPathComponent("sessionstore-backups"), withIntermediateDirectories: true)
-        try? Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
-            .write(to: root.appendingPathComponent("profiles.ini"))
-        fm.createFile(atPath: profile.appendingPathComponent("places.sqlite").path, contents: Data())
-        for (name, data) in files { try? data.write(to: profile.appendingPathComponent(name)) }
-        return (root, profile)
+        do {
+            try fm.createDirectory(at: profile.appendingPathComponent("sessionstore-backups"), withIntermediateDirectories: true)
+            try fm.copyItem(at: importFixtures.appendingPathComponent("Firefox/profiles.ini"), to: root.appendingPathComponent("profiles.ini"))
+            let sql = try places.map { try String(contentsOf: importFixtures.appendingPathComponent("Firefox/" + $0), encoding: .utf8) }
+            writeSQLite(profile.appendingPathComponent("places.sqlite"), sql ?? "")
+            for (name, data) in files { try data.write(to: profile.appendingPathComponent(name)) }
+            return (root, profile)
+        } catch {
+            try? fm.removeItem(at: root)
+            throw error
+        }
     }
 
     /// Firefox's weft: and place: bookmarks and weft: and blob: tabs are listed; a session store that
     /// can't be read is one row.
-    private static func firefoxImportReport() {
-        let session = (try? mozLz4(["windows": [["tabs": [
-            ["entries": [["url": "https://example.com/open", "title": "Open"]], "index": 1],
-            ["entries": [["url": "weft://history", "title": "History"]], "index": 1],
-            ["entries": [["url": "blob:https://example.com/5f1c", "title": "Download"]], "index": 1],
-        ]]]])) ?? Data()
-        let (root, profile) = firefoxProfile(["sessionstore.jsonlz4": session])
+    private static func firefoxImportReport() throws {
+        let (root, _) = try firefoxProfile(places: "report-places.sql", files: [
+            "sessionstore.jsonlz4": mozLz4("Firefox/report-sessionstore.json"),
+        ])
         defer { try? FileManager.default.removeItem(at: root) }
-        var db: OpaquePointer?
-        sqlite3_open(profile.appendingPathComponent("places.sqlite").path, &db)
-        sqlite3_exec(db, """
-            CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT, title TEXT);
-            CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, dateAdded INTEGER, guid TEXT);
-            INSERT INTO moz_places VALUES (1, 'https://example.com/docs', 'Docs'), (2, 'weft://settings', NULL), (3, 'place:sort=8&maxResults=10', NULL);
-            INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 0, '', 0, 'root________'), (2, 2, NULL, 1, 0, 'toolbar', 0, 'toolbar_____'),
-                (3, 1, 1, 2, 0, 'Docs', 0, 'b1'), (4, 1, 2, 2, 1, 'Weft Settings', 0, 'b2'), (5, 1, 3, 2, 2, 'Most Visited', 0, 'b3');
-            """, nil, nil, nil)
-        sqlite3_close(db)
-        let plan = (try? FirefoxImporter.plan(browser: "Firefox", root: root)) ?? ImportPlan(source: "Firefox")
+        let plan = try FirefoxImporter.plan(browser: "Firefox", root: root)
         expect(plan.spaces.first?.pinned.map(\.url) == ["https://example.com/docs"] && plan.spaces.first?.today.map(\.url) == ["https://example.com/open"],
                "Firefox's web pages come over")
         expect(plan.spaces.first?.skipped == [weft("Weft Settings", "weft://settings"),
@@ -1098,7 +1095,7 @@ enum StoreTests {
                                               ImportSkip(title: "Download", url: "blob:https://example.com/5f1c", reason: .onlyInItsBrowser)],
                "its weft: bookmark, place: query, weft: tab and blob: tab are listed")
 
-        let (brokenRoot, brokenProfile) = firefoxProfile(["sessionstore.jsonlz4": Data("mozLz40\0garbage".utf8)])
+        let (brokenRoot, brokenProfile) = try firefoxProfile(files: ["sessionstore.jsonlz4": Data("mozLz40\0garbage".utf8)])
         defer { try? FileManager.default.removeItem(at: brokenRoot) }
         var rows: [ImportSkip] = []
         _ = FirefoxImporter.openTabs(profile: brokenProfile) { rows.append($0) }
@@ -1108,18 +1105,10 @@ enum StoreTests {
 
     /// Zen's weft: tab is listed, its weft: Essential on the favorites tile; its empty and glance tabs
     /// were never tabs.
-    private static func zenImportReport() {
-        let sidebar = (try? mozLz4(["spaces": [["uuid": "s1", "name": "Home", "position": 0], ["uuid": "s2", "name": "Work", "position": 1]], "folders": [], "tabs": [
-            ["zenWorkspace": "s2", "entries": [["url": "https://example.com/b", "title": "B"]], "index": 1],
-            ["zenWorkspace": "s1", "entries": [["url": "https://example.com/a", "title": "A"]], "index": 1],
-            ["zenWorkspace": "s1", "entries": [["url": "weft://downloads", "title": "Downloads"]], "index": 1],
-            ["zenWorkspace": "s1", "zenEssential": true, "entries": [["url": "weft://settings", "title": "Weft Settings"]], "index": 1],
-            ["zenWorkspace": "s1", "zenIsEmpty": true, "entries": [["url": "about:blank", "title": ""]], "index": 1],
-            ["zenWorkspace": "s1", "zenIsGlance": true, "entries": [["url": "weft://history", "title": "History"]], "index": 1],
-        ]])) ?? Data()
-        let (root, _) = firefoxProfile(["zen-sessions.jsonlz4": sidebar])
+    private static func zenImportReport() throws {
+        let (root, _) = try firefoxProfile(files: ["zen-sessions.jsonlz4": mozLz4("Zen/report-zen-sessions.json")])
         defer { try? FileManager.default.removeItem(at: root) }
-        let plan = (try? ZenImporter.plan(root: root)) ?? ImportPlan(source: "Zen")
+        let plan = try ZenImporter.plan(root: root)
         expect(plan.spaces.first?.today.map(\.url) == ["https://example.com/a"], "Zen's web page comes over")
         let settings = weft("Weft Settings", "weft://settings", .favorites)
         expect(plan.spaces.first?.skipped == [weft("Downloads", "weft://downloads"), settings],
@@ -1657,8 +1646,9 @@ enum StoreTests {
 
     private static func writeSQLite(_ file: URL, _ sql: String) {
         var db: OpaquePointer?
-        sqlite3_open(file.path, &db)
+        let result = sqlite3_open(file.path, &db)
         defer { sqlite3_close(db) }
+        expect(result == SQLITE_OK, "the test database opens")
         expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK, "the test's database \(file.lastPathComponent) is written")
     }
 
@@ -1889,54 +1879,23 @@ enum StoreTests {
         expect(source?.needsExportedFile == true && source?.needsFullDiskAccess == false, "it is read from the file picked, without Full Disk Access")
     }
 
-    /// A Firefox root as Firefox and Zen write it: profiles.ini, then one profile with
-    /// places.sqlite, Firefox's session store and Zen's sidebar file, each with tabs and
-    /// bookmarks at every kind of address.
     private static func firefoxRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
-        let profile = root.appendingPathComponent("abc.default-release", isDirectory: true)
-        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
-        try Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
-            .write(to: root.appendingPathComponent("profiles.ini"))
-        var db: OpaquePointer?
-        sqlite3_open(profile.appendingPathComponent("places.sqlite").path, &db)
-        sqlite3_exec(db, """
-            CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT, title TEXT);
-            CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER,
-                                        title TEXT, guid TEXT, dateAdded INTEGER);
-            INSERT INTO moz_places VALUES (1, 'https://example.com/news', 'News'), (2, 'file:///Users/me/notes.html', 'Notes'),
-                (3, 'javascript:void(document.title)', ''), (4, 'about:preferences', ''), (5, 'place:sort=8&maxResults=10', ''),
-                (6, 'about:blank', ''), (7, 'blob:https://example.com/5f1c', ''), (8, 'place:type=6', ''), (9, 'javascript:alert(1)', '');
-            INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 0, '', 'root________', 0), (3, 2, NULL, 1, 0, 'toolbar', 'toolbar_____', 0),
-                (10, 1, 1, 3, 0, 'News', 'b10', 0), (11, 1, 2, 3, 1, 'Notes', 'b11', 0), (12, 1, 3, 3, 2, 'Bookmarklet', 'b12', 0),
-                (13, 1, 4, 3, 3, 'Settings', 'b13', 0), (14, 1, 5, 3, 4, 'Most Visited', 'b14', 0), (15, 1, 6, 3, 5, 'Blank', 'b15', 0),
-                (16, 1, 7, 3, 6, 'Download', 'b16', 0), (17, 2, NULL, 3, 7, 'Smart', 'b17', 0), (18, 1, 8, 17, 0, 'Recent Tags', 'b18', 0),
-                (19, 2, NULL, 3, 8, 'Tools', 'b19', 0), (20, 1, 9, 19, 0, 'Alert', 'b20', 0);
-            """, nil, nil, nil)
-        sqlite3_close(db)
-        func entry(_ url: String) -> [String: Any] { ["entries": [["url": url, "title": url]], "index": 1, "zenWorkspace": "s1"] }
-        let addresses = ["https://example.com/news", "file:///Users/me/notes.html", "javascript:void(document.title)", "about:preferences",
-                         "about:blank", "about:newtab", "about:home", "blob:https://example.com/5f1c"]
-        try mozLz4(["windows": [["tabs": addresses.map(entry)]]]).write(to: profile.appendingPathComponent("sessionstore.jsonlz4"))
-        var pinned = entry("https://status.example.com/now")
-        pinned["entries"] = [["url": "https://status.example.com/now", "title": "Status now"]]
-        pinned["pinned"] = true
-        pinned["_zenPinnedInitialState"] = ["entry": ["url": "about:newtab", "title": "New Tab"]]
-        let zenTabs = [pinned] + ["file:///Users/me/notes.html", "javascript:void(document.title)", "about:preferences",
-                                  "about:blank", "about:newtab", "blob:https://example.com/5f1c"].map(entry)
-        try mozLz4(["spaces": [["uuid": "s1", "name": "Home", "position": 0]], "tabs": zenTabs, "folders": [Any]()])
-            .write(to: profile.appendingPathComponent("zen-sessions.jsonlz4"))
-        return root
+        try firefoxProfile(places: "places.sql", files: [
+            "sessionstore.jsonlz4": mozLz4("Firefox/sessionstore.json"),
+            "zen-sessions.jsonlz4": mozLz4("Zen/zen-sessions.json"),
+        ]).root
     }
 
     /// Firefox's mozLz4: "mozLz40\0", the size as a little-endian uint32, one raw LZ4 block.
-    private static func mozLz4(_ object: Any) throws -> Data {
-        let json = try JSONSerialization.data(withJSONObject: object)
+    private static func mozLz4(_ fixture: String) throws -> Data {
+        let json = try Data(contentsOf: importFixtures.appendingPathComponent(fixture))
+        guard !json.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         var block = Data(count: json.count + json.count / 255 + 64)
         let n = block.withUnsafeMutableBytes { out in json.withUnsafeBytes { src in
             compression_encode_buffer(out.bindMemory(to: UInt8.self).baseAddress!, out.count,
                                       src.bindMemory(to: UInt8.self).baseAddress!, json.count, nil, COMPRESSION_LZ4_RAW)
         } }
+        guard n > 0 else { throw CocoaError(.fileWriteUnknown) }
         var size = UInt32(json.count).littleEndian
         return Data("mozLz40\0".utf8) + Data(bytes: &size, count: 4) + block.prefix(n)
     }
@@ -1944,17 +1903,13 @@ enum StoreTests {
     /// A browser someone has already deleted still leaves its profile behind, and the import
     /// reads only that: Chrome and Firefox are offered from their data alone, as Arc, Dia and Zen
     /// are. Requiring the app too left a Chrome switcher with only Safari (X DM, 12 Nov).
-    private static func deletedBrowserStillImports() {
+    private static func deletedBrowserStillImports() throws {
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
         let chrome = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium,
                                   dataDir: fixtures.appendingPathComponent("Chromium"))
         expect(!chrome.isInstalled && chrome.isAvailable, "a Chrome profile without the app is offered")
-        let firefoxRoot = FileManager.default.temporaryDirectory.appendingPathComponent("weft-firefox-\(UUID().uuidString)", isDirectory: true)
+        let (firefoxRoot, _) = try firefoxProfile()
         defer { try? FileManager.default.removeItem(at: firefoxRoot) }
-        try? FileManager.default.createDirectory(at: firefoxRoot.appendingPathComponent("abc.default-release"), withIntermediateDirectories: true)
-        try? Data("[Profile0]\nName=default-release\nIsRelative=1\nPath=abc.default-release\nDefault=1\n".utf8)
-            .write(to: firefoxRoot.appendingPathComponent("profiles.ini"))
-        FileManager.default.createFile(atPath: firefoxRoot.appendingPathComponent("abc.default-release/places.sqlite").path, contents: Data())
         let firefox = ImportSource(id: "firefox", name: "Firefox", bundleID: "app.weft.tests.not-installed", kind: .firefox, dataDir: firefoxRoot)
         expect(!firefox.isInstalled && firefox.isAvailable, "a Firefox profile without the app is offered")
         let empty = ImportSource(id: "chrome", name: "Chrome", bundleID: "app.weft.tests.not-installed", kind: .chromium,

@@ -94,7 +94,9 @@ a finding fails, and when one loses a finding the baseline comes down
 - `timer-outside-scheduler`: `Timer.scheduledTimer` in `App/` or `Services/`.
 - `wall-clock-in-decision`: `Date()` in the store, tab sleep or live folders.
 - `raw-observation-tracking`: `withObservationTracking` outside WeftCore's
-  `observeChanges(of:apply:)`. A struct copied out before the closure is never tracked.
+  `ObserveChanges.swift`. Read live state inside the closure. Use `observeChanges(of:apply:)`
+  to apply distinct values throughout the app's life, or `observeNextChange(for:_:onChange:)`
+  when a view needs one refresh and decides whether to keep observing.
 - `importer-without-fixture`: an `…Importer` with no profile under `Tests/Fixtures`.
 - `core-platform-import`: `Packages/WeftCore` importing AppKit, Cocoa, SwiftUI, UIKit or WeftCEF
   ([AGENTS.md](../AGENTS.md) has the layers).

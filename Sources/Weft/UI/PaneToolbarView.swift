@@ -175,9 +175,7 @@ final class PaneToolbarView: NSView {
 
     private func sync() {
         syncQueued = false
-        let m = withObservationTracking { build() } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleSync() }
-        }
+        let m = observeNextChange(for: self) { build() } onChange: { $0.scheduleSync() }
         guard m != model else { return }
         let old = model
         model = m

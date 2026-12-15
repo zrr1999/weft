@@ -70,9 +70,7 @@ final class StatusBubbleView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     private func observe() {
-        let status = withObservationTracking { overlay.status } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        let status = observeNextChange(for: self) { overlay.status } onChange: { $0.observe() }
         // The keys held as the pointer comes onto a link, then each change while it is shown.
         if !status.isEmpty, flagsMonitor == nil {
             modifiers = NSEvent.modifierFlags
@@ -170,11 +168,9 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     private func observe() {
-        let (visible, query, matches, active, token) = withObservationTracking {
+        let (visible, query, matches, active, token) = observeNextChange(for: self) {
             (overlay.findVisible, overlay.findQuery, overlay.findMatchCount, overlay.findActiveMatch, overlay.findFocusToken)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         for v in subviews { v.isHidden = !visible }
         if field.stringValue != query { field.stringValue = query }
         if let matches, !query.isEmpty {
