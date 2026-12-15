@@ -21,24 +21,16 @@ enum TidyTitlesModel {
                 let schemaTokens = try await model.tokenCount(for: TidyTitleAnswer.generationSchema)
                 try Task.checkCancellation()
                 guard TidyTitles.fitsContext(inputTokens: instructionTokens + promptTokens + schemaTokens, contextSize: model.contextSize) else {
-                    throw LanguageModelSession.GenerationError.exceededContextWindowSize(.init(debugDescription: "Pinned title input exceeds local context budget"))
+                    throw ModelFailure.contextOverflow
                 }
             }
             let session = LanguageModelSession(instructions: instructions)
             let result = try await session.respond(to: prompt, generating: TidyTitleAnswer.self,
-                options: GenerationOptions(sampling: .greedy, maximumResponseTokens: responseLimit))
+                options: .greedy(maximumResponseTokens: responseLimit))
             return TidyTitles.Answer(filtered: result.content.filtered, rewritten: result.content.rewritten)
         }
         #endif
         throw CocoaError(.featureUnsupported)
-    }
-
-    static func isContextOverflow(_ error: Error) -> Bool {
-        #if canImport(FoundationModels)
-        if #available(macOS 26.0, *), let generationError = error as? LanguageModelSession.GenerationError,
-           case .exceededContextWindowSize = generationError { return true }
-        #endif
-        return false
     }
 }
 

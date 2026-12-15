@@ -830,7 +830,7 @@ final class BlockingTests: BrowserTestCase {
         app.buttons["bar-menu"].tap()
         let footer = app.buttons["menu-reload-without-blockers"]
         XCTAssertTrue(footer.waitForExistence(timeout: 10))
-        XCTAssertEqual(footer.value as? String, "Weft scrubbed 1 tracker")
+        XCTAssertEqual(footer.value as? String, "weft scrubbed 1 tracker")
         keep("blocked-count")
         // The page has no site of its own, so its Site Settings are the global ones.
         app.buttons["menu-row-siteSettings"].tap()
@@ -868,7 +868,7 @@ final class BlockingTests: BrowserTestCase {
         app.buttons["bar-menu"].tap()
         let footer = app.buttons["menu-reload-without-blockers"]
         XCTAssertTrue(footer.waitForExistence(timeout: 10))
-        XCTAssertEqual(footer.value as? String, "Weft scrubbed 2 trackers")
+        XCTAssertEqual(footer.value as? String, "weft scrubbed 2 trackers")
         keep("ad-loader-blocked")
     }
 
@@ -914,7 +914,7 @@ final class BlockingTests: BrowserTestCase {
         app.buttons["bar-menu"].tap()
         let footer = app.buttons["menu-reload-without-blockers"]
         XCTAssertTrue(footer.waitForExistence(timeout: 10))
-        XCTAssertEqual(footer.value as? String, "Weft scrubbed 1 tracker", "the added list's path rule is counted")
+        XCTAssertEqual(footer.value as? String, "weft scrubbed 1 tracker", "the added list's path rule is counted")
         keep("added-list-path-blocked")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         app.buttons["bar-tabs"].tap()
@@ -959,7 +959,7 @@ final class BlockingTests: BrowserTestCase {
         app.buttons["bar-menu"].tap()
         let footer = app.buttons["menu-reload-without-blockers"]
         XCTAssertTrue(footer.waitForExistence(timeout: 10))
-        XCTAssertEqual(footer.value as? String, "Weft scrubbed 1 tracker", "the added list's block is counted")
+        XCTAssertEqual(footer.value as? String, "weft scrubbed 1 tracker", "the added list's block is counted")
         keep("kept-list-blocked")
     }
 
@@ -1013,7 +1013,7 @@ final class BlockingTests: BrowserTestCase {
         // The tip itself says the page loaded (the page's own text reaches the test unreliably).
         let title = app.staticTexts["block-tip-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 20))
-        XCTAssertEqual(title.label, "Weft just blocked 1 tracker")
+        XCTAssertEqual(title.label, "weft just blocked 1 tracker")
         sleep(1)
         keep("block-tip")
         app.buttons["block-tip-close"].tap()
@@ -2421,7 +2421,7 @@ final class OnboardingTests: BrowserTestCase {
         next.tap()
         // The device can answer (the canned model), so Browse for Me gets its step: tried on a
         // phone first ("Try it!"), and Next comes once it has run.
-        XCTAssertTrue(app.staticTexts["Let Weft search and summarize for you"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Let weft search and summarize for you"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["things to do in paris"].exists)
         XCTAssertFalse(next.isHittable, "Next waits for the try")
         sleep(1)
@@ -2903,7 +2903,7 @@ final class ShareExtensionTests: BrowserTestCase {
         XCTAssertTrue(app.buttons["bar-menu"].waitForExistence(timeout: 10))
         sleep(6)
         app.buttons["bar-menu"].press(forDuration: 1.2)
-        let weft = app.collectionViews.cells.matching(NSPredicate(format: "label == 'Weft'")).firstMatch
+        let weft = app.collectionViews.cells.matching(NSPredicate(format: "label == 'weft'")).firstMatch
         if !weft.waitForExistence(timeout: 8) {
             keep("share-sheet")
             XCTFail(app.debugDescription)

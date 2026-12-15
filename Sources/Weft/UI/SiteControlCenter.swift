@@ -991,19 +991,20 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         showPicked()
         pickerMonitors = [
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                MainActor.assumeIsolated {
-                    guard let self, self.picker != nil else { return event }
-                    if event.keyCode == 53 { self.endPicking(); self.close(); return nil }
-                    guard isPickerKey(event) else { return event }
+                let handled = MainActor.assumeIsolated {
+                    guard let self, self.picker != nil else { return false }
+                    if event.keyCode == 53 { self.endPicking(); self.close(); return true }
+                    guard isPickerKey(event) else { return false }
                     self.step()
-                    return nil
+                    return true
                 }
+                return handled ? nil : event
             },
             NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                MainActor.assumeIsolated {
-                    if !event.modifierFlags.contains(.command) { self?.letGo() }
-                    return event
+                if !event.modifierFlags.contains(.command) {
+                    MainActor.assumeIsolated { self?.letGo() }
                 }
+                return event
             },
         ].compactMap { $0 }
     }
@@ -1126,10 +1127,9 @@ final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegat
     private var picker: NSSharingServicePicker?
     private var done: (_ chose: Bool) -> Void = { _ in }
 
-    nonisolated static func warmUp() {
-        DispatchQueue.global(qos: .utility).async {
-            // Deprecated, but the only call that finds them without showing a menu.
-            _ = NSSharingService.sharingServices(forItems: [URL(string: "https://example.com")!])
+    static func warmUp() {
+        DispatchQueue.global(qos: .utility).async { [kept] in
+            for name in kept { _ = NSSharingService(named: name) }
         }
     }
 

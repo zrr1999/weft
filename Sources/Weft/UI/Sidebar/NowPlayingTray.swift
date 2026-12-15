@@ -244,7 +244,7 @@ final class NowPlayingTrayView: NSView {
     func setTheme(_ hex: String?, dark: Bool, tint: NowPlayingTint = .arc, ground: NSColor? = nil,
                   glass: (r: Double, g: Double, b: Double, a: Double)? = nil) {
         colors = NowPlayingColors(themeColor: hex, dark: dark, tint: tint, ground: ground, glass: glass)
-        for var c in cards.values { c.colors = colors }
+        for card in cards.values { card.colors = colors }
     }
 
     /// weft://debug's readout: the cards' fill now ("#RRGGBB"), and " glass=#RRGGBB@alpha" over a capture of
@@ -348,7 +348,7 @@ final class NowPlayingTrayView: NSView {
         var frames: [(any NowPlayingCard, NSRect, CGFloat)] = []
         var y: CGFloat = 0
         for (k, id) in order.reversed().enumerated() {
-            guard var card = cards[id] else { continue }
+            guard let card = cards[id] else { continue }
             card.drawerOpen = expanded && drawerID == id
             card.setOpened(expanded, animated: animated && window != nil)
             if expanded {
@@ -366,8 +366,7 @@ final class NowPlayingTrayView: NSView {
         let front = frames.first?.0
         let second = frames.count > 1 ? frames[1].0 : nil
         let hideBehind = { [expanded] in
-            for (c, _, _) in frames {
-                var card = c
+            for (card, _, _) in frames {
                 card.ghostVisible = m.ghostRow && !expanded && card === second   // pictured before its controls hide
                 card.contentHidden = !expanded && card !== front
             }
@@ -388,7 +387,7 @@ final class NowPlayingTrayView: NSView {
                 card.animator().alphaValue = a
             }
         } completionHandler: { [weak self] in
-            if self?.expanded == false { hideBehind() }
+            MainActor.assumeIsolated { if self?.expanded == false { hideBehind() } }
         }
     }
 

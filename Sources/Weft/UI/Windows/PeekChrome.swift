@@ -642,7 +642,7 @@ final class PeekTransition {
     /// A new panel reaches the screen a frame or two after it is ordered in, and the main thread
     /// still has the page to focus: animations clocked from now lost their first 60 ms. They start
     /// this far ahead instead, held at their first frame until then.
-    static let lead: CFTimeInterval = 0.03
+    nonisolated static let lead: CFTimeInterval = 0.03
 
     /// The page behind a Peek drawn back to `scale` around `center` (the view's coordinates),
     /// animated from wherever it is now.

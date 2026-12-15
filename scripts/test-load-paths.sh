@@ -22,7 +22,13 @@ grep -q 'MacOS/Test points outside the app: /Applications/Xcode.app/' <<<"$out" 
 grep -q 'Helper (GPU) points outside the app: /Applications/Xcode 26.app/' <<<"$out" || fail "the helper's wasn't named in full: $out"
 grep -q 'MacOS/Test points outside the app: /Users/runner/.*/PackageFrameworks' <<<"$out" || fail "Xcode 27's PackageFrameworks rpath wasn't named: $out"
 
-scripts/check-load-paths.sh --strip "$APP/MacOS/Test" "$APP/Frameworks/Helper (GPU).app/Contents/MacOS/Helper (GPU)"
+# Strip only staged files that need edits. Leave an already clean, signed binary intact.
+cc "$T/main.c" -o "$APP/MacOS/Clean" -Wl,-rpath,@executable_path/../Frameworks
+codesign --force -s - "$APP/MacOS/Clean" "$APP/MacOS/Test"
+out="$(scripts/check-load-paths.sh --strip "$APP/MacOS/Clean" "$APP/MacOS/Test" \
+  "$APP/Frameworks/Helper (GPU).app/Contents/MacOS/Helper (GPU)" 2>&1)" || fail "$out"
+[[ "$out" != *warning:* ]] || fail "$out"
+codesign --verify "$APP/MacOS/Clean" || fail "the clean file lost its signature"
 scripts/check-load-paths.sh "$T/Test.app" || fail "stripped, the app still fails the check"
 otool -l "$APP/MacOS/Test" | grep -q '@executable_path/../Frameworks' || fail "the strip took the bundle's own rpath too"
 echo "Load paths: toolchain and PackageFrameworks rpaths caught (spaces and (GPU) names too), stripped, the bundle's own kept"

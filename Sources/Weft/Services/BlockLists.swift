@@ -109,7 +109,7 @@ final class BlockLists {
         return url
     }
 
-    private static func cacheURL(_ address: String) -> URL {
+    nonisolated private static func cacheURL(_ address: String) -> URL {
         folder.appendingPathComponent(CustomBlocklist.cacheFileName(for: address))
     }
 

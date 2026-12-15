@@ -623,7 +623,7 @@ final class ImportFlowModel {
     var offersPinnedTabs: Bool { store.tabs(under: store.focusedSpace.favoritesContainerID).count < 4 }
 
     /// Dia's pre-pinnable apps (PinnedTabs/Icons/* in its Onboarding bundle).
-    static let presetPins: [PinCandidate] = [
+    nonisolated static let presetPins: [PinCandidate] = [
         PinCandidate(host: "mail.google.com", name: "Gmail", url: "https://mail.google.com/"),
         PinCandidate(host: "calendar.google.com", name: "Calendar", url: "https://calendar.google.com/"),
         PinCandidate(host: "app.slack.com", name: "Slack", url: "https://app.slack.com/"),

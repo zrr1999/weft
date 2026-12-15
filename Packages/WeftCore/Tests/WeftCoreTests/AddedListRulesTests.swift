@@ -147,6 +147,7 @@ struct AddedListRulesTests {
     /// A big list in EasyList's shape (its sections, rule forms and proportions; made up, no list's
     /// text copied) is split into rule lists under WebKit's 150,000 rules a list, each with the
     /// list's exceptions after its rules, and every one compiles in WebKit's own compiler.
+    @MainActor
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/570")) func aBigListStaysUnderWebKitsLimits() async throws {
         let text = SyntheticEasyList.text()
         let parsed = ParsedBlocklist(text: text)

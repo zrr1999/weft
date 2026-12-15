@@ -129,8 +129,8 @@ import FoundationModels
 
     #if canImport(FoundationModels)
     @available(macOS 26.0, *)
-    private static func overflow() -> LanguageModelSession.GenerationError {
-        .exceededContextWindowSize(.init(debugDescription: "controlled context overflow"))
+    private static func overflow() -> Error {
+        modelOverflow("controlled context overflow")
     }
 
     @available(macOS 26.4, *)
@@ -263,13 +263,11 @@ import FoundationModels
 
     @available(macOS 26.0, *)
     private static func modelRetryErrorsAndDeadline() async {
+        let failures = nonOverflowModelErrors()
+        expect(failures.map(ModelFailure.classify) == [.guardrail, .decoding, .language, .unavailable, .busy, .rateLimited, .guide, .refusal],
+               "model diagnostics keep the failure kind on either SDK")
         let errors: [Error] = [CancellationError(), CocoaError(.coderReadCorrupt),
-                              NSError(domain: "exceededContextWindowSize", code: 1),
-                              LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "guardrail")),
-                              LanguageModelSession.GenerationError.decodingFailure(.init(debugDescription: "schema")),
-                              LanguageModelSession.GenerationError.unsupportedLanguageOrLocale(.init(debugDescription: "language")),
-                              LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "unavailable")),
-                              LanguageModelSession.GenerationError.refusal(.init(transcriptEntries: []), .init(debugDescription: "refusal"))]
+                               NSError(domain: "exceededContextWindowSize", code: 1)] + failures
         for error in errors {
             var calls = 0, resets = 0
             let clock = ManualScheduler()

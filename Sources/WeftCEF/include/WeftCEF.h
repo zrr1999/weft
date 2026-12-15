@@ -470,16 +470,16 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 /// Runtime.evaluate (`params` without a context) in the main frame's isolated world `world`,
 /// where the isolated document start script runs.
 - (void)evaluateInIsolatedWorld:(NSString *)world params:(NSString *)params
-                     completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;
+                     completion:(NS_SWIFT_UI_ACTOR void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;
 /// Ask's effect authorization is checked again after isolated-world setup, immediately before IPC.
 /// A dispatched renderer command cannot be atomically revoked; callers also fence the document in JS.
 - (void)evaluateInIsolatedWorld:(NSString *)world params:(NSString *)params
                       ifCurrent:(BOOL (^)(void))ifCurrent
-                     completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;
+                     completion:(NS_SWIFT_UI_ACTOR void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;
 /// Chrome DevTools Protocol call on this browser's own session (no DevTools window).
 /// `params` is a JSON object string; the completion gets the result JSON or an error.
 - (void)sendDevToolsMethod:(NSString *)method params:(NSString *)params
-                completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion
+                completion:(NS_SWIFT_UI_ACTOR void (^)(NSString * _Nullable result, NSString * _Nullable error))completion
 #ifdef WEFT_UPSTREAM_ENGINE
     NS_REFINED_FOR_SWIFT
 #endif
@@ -494,7 +494,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 #ifdef WEFT_UPSTREAM_ENGINE
 @interface WeftBrowser (UpstreamProtocol)
 - (void)sendWeftDevToolsMethod:(NSString *)method params:(NSString *)params
-                    completion:(void (^)(NSString * _Nullable, NSString * _Nullable))completion
+                    completion:(NS_SWIFT_UI_ACTOR void (^)(NSString * _Nullable, NSString * _Nullable))completion
     NS_SWIFT_NAME(sendDevToolsMethod(_:params:completion:));
 @end
 #endif
@@ -684,10 +684,10 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 /// failed), the URL after redirects, the MIME type and the body as UTF-8, on the main queue.
 + (void)fetchURL:(NSString *)url headers:(nullable NSDictionary<NSString *, NSString *> *)headers
      profilePath:(nullable NSString *)profilePath
-      completion:(void (^)(NSInteger status, NSString *finalURL, NSString *mimeType, NSString *body))completion;
+      completion:(NS_SWIFT_UI_ACTOR void (^)(NSInteger status, NSString *finalURL, NSString *mimeType, NSString *body))completion;
 + (void)fetchPluginURL:(NSString *)url headers:(nullable NSDictionary<NSString *, NSString *> *)headers
           profilePath:(nullable NSString *)profilePath
-           completion:(void (^)(NSInteger status, NSString *finalURL, NSString *mimeType, NSString *body))completion;
+           completion:(NS_SWIFT_UI_ACTOR void (^)(NSInteger status, NSString *finalURL, NSString *mimeType, NSString *body))completion;
 /// Same, inside an attached target's session (Target.attachToTarget with flatten).
 + (void)sendBrowserDevToolsMethod:(NSString *)method params:(NSString *)params sessionID:(nullable NSString *)sessionID
                        completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;

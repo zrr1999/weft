@@ -30,6 +30,8 @@ enum DockedWindowAccessibilityTests {
         movesFindsTheBrowserWindow(from: deep, browser: browser, page: page, sidebar: sidebar, bubble: bubble)
         dockedWindowsStayInTheTree(browser: browser, page: page, sidebar: sidebar, bubble: bubble)
         appListsOnlyTheBrowserWindow(browser: browser, page: page, sidebar: sidebar, bubble: bubble)
+        expect(WindowAccessibility.isSettable(browser, .size), "a resizable browser supports AXSize")
+        expect(!WindowAccessibility.isSettable(browser, .role), "an AX client cannot change the window role")
         movingADockedWindowMovesTheBrowser(browser: browser, page: page)
         detachedWindowIsAWindowAgain(browser: browser, page: page, deep: deep)
         attachingNoWindowIsHarmless(browser: browser)
@@ -89,7 +91,7 @@ enum DockedWindowAccessibilityTests {
         let before = browser.frame
         let browserPosition = (value(browser, .position) as! NSValue).pointValue
         let pagePosition = (value(page, .position) as! NSValue).pointValue
-        page.accessibilitySetValue(NSValue(point: NSPoint(x: pagePosition.x + 30, y: pagePosition.y + 20)), forAttribute: .position)
+        setValue(page, NSValue(point: NSPoint(x: pagePosition.x + 30, y: pagePosition.y + 20)), forAttribute: .position)
         let moved = (value(browser, .position) as! NSValue).pointValue
         expect(moved.x == browserPosition.x + 30 && moved.y == browserPosition.y + 20,
                "moving the page by accessibility moves the browser window by as much")
@@ -97,7 +99,7 @@ enum DockedWindowAccessibilityTests {
                "and the page stays docked where it was")
         let pageSize = (value(page, .size) as! NSValue).sizeValue
         let browserSize = browser.frame.size
-        page.accessibilitySetValue(NSValue(size: NSSize(width: pageSize.width + 40, height: pageSize.height + 10)), forAttribute: .size)
+        setValue(page, NSValue(size: NSSize(width: pageSize.width + 40, height: pageSize.height + 10)), forAttribute: .size)
         expect(browser.frame.width == browserSize.width + 40 && browser.frame.height == browserSize.height + 10,
                "resizing the page by accessibility resizes the browser window by as much")
         browser.setFrame(before, display: false)
@@ -184,19 +186,20 @@ enum DockedWindowAccessibilityTests {
     @MainActor
     private static func value(_ element: AnyObject, _ attribute: NSAccessibility.Attribute) -> Any? {
         guard let object = element as? NSObject else { return nil }
-        let value = object.accessibilityAttributeValue(attribute)
+        let value = WindowAccessibility.value(object, attribute)
         if let element = value as? NSObject, attribute == .parent || attribute == .window || attribute == .topLevelUIElement {
-            return unignored(element)
+            return NSAccessibility.unignoredAncestor(of: element) ?? element
         }
         return value
     }
 
-    /// AXParent skips ignored elements (a view that is only layout), as the server does.
+    /// Send the AX client's setter, including the attribute, through the installed override.
     @MainActor
-    private static func unignored(_ element: NSObject) -> NSObject {
-        var e = element
-        while e.accessibilityIsIgnored(), let parent = e.accessibilityAttributeValue(.parent) as? NSObject { e = parent }
-        return e
+    private static func setValue(_ window: NSWindow, _ value: NSValue, forAttribute attribute: NSAccessibility.Attribute) {
+        typealias Setter = @convention(c) (NSObject, Selector, AnyObject?, NSString) -> Void
+        let selector = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        let setter = unsafeBitCast(window.method(for: selector)!, to: Setter.self)
+        setter(window, selector, value, attribute.rawValue as NSString)
     }
 
     @MainActor

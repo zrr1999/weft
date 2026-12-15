@@ -683,8 +683,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             ctx.duration = LittleCard.fadeDuration
             window.animator().alphaValue = 0
         } completionHandler: { [weak self] in
-            guard let self else { return }
-            self.closeWindow()
+            MainActor.assumeIsolated { self?.closeWindow() }
         }
     }
 
@@ -1049,7 +1048,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if hasPage || isPopupHost { focusPage() } else { openCommandBar() }
         // The card waits, invisible at its place, for the link it grows out of (at most
         // PeekSource.wait); a close meanwhile ends it unseen (closePeekAnimated).
-        parent.peekSource(fromTab: tabID, reopenedAt: pointer) { [weak self] source in
+        parent.peekSource(fromTab: tabID, reopenedAt: pointer) { [weak self, parent] source in
             guard let self, let window = self.window, let controls = self.controls, self.openingPeek, !self.closingPeek else { return }
             self.peekSource = source
             let t = PeekTransition(over: pw, card: pw.convertFromScreen(window.frame), cardImage: PeekTransition.picture(of: self.shell),
@@ -1057,7 +1056,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                                    source: source?.rect ?? pw.convertFromScreen(parent.peekArea()), sourceImage: source?.image)
             self.transition = t
             // Next turn, with the panel on its way to the screen.
-            DispatchQueue.main.async { [weak self, weak t] in
+            DispatchQueue.main.async { [weak self, weak t, weak parent] in
                 guard let self, let t, self.transition === t, !self.closingPeek else { return }
                 // A Peek gone by then (Expand, Add To Split, a close) never veils the page, nor
                 // one waiting on its tab.
@@ -3420,6 +3419,7 @@ final class LittleWindow: NSPanel {
     override func accessibilitySubrole() -> NSAccessibility.Subrole? {
         styleMask.contains(.titled) ? .standardWindow : super.accessibilitySubrole()
     }
+    @available(macOS, deprecated: 10.10, message: "Use accessibilitySubrole() in app code")
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         if attribute == .subrole, styleMask.contains(.titled) { return NSAccessibility.Subrole.standardWindow.rawValue }
         return super.accessibilityAttributeValue(attribute)

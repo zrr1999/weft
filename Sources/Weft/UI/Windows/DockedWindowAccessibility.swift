@@ -24,7 +24,6 @@ import ObjectiveC
 enum DockedWindowAccessibility {
     private static var installed = false
     private static var patchedClasses = Set<ObjectIdentifier>()
-    private typealias ObjectIMP = @convention(c) (NSObject, Selector) -> AnyObject?
     /// The child is optional: other code in the process passes nil (Safari's AutoFill list does),
     /// and a non-optional parameter would crash on it before AppKit could ignore it.
     private typealias AttachIMP = @convention(c) (NSWindow, Selector, NSWindow?, Int) -> Void
@@ -96,13 +95,13 @@ enum DockedWindowAccessibility {
     /// its own without its getters, and code asks the getters; both are patched to one answer.
     private static func patchWindow(_ cls: AnyClass) {
         guard patchedClasses.insert(ObjectIdentifier(cls)).inserted else { return }
-        let appKit = byName(cls)
+        let appKit = WindowAccessibility.byName(cls)
         let roleOf = { (w: NSWindow) in appKit(w, .role) }
-        replaceByName(cls) { object, attribute, answer in
+        WindowAccessibility.replaceByName(cls) { object, attribute, answer in
             (object as? NSWindow).map { answerFor($0, attribute, appKit: answer, role: roleOf($0)) } ?? answer
         }
         for (attribute, getter) in getters {
-            override(cls, getter) { w, answer in answerFor(w, attribute, appKit: answer, role: roleOf(w)) }
+            WindowAccessibility.override(cls, getter) { w, answer in answerFor(w, attribute, appKit: answer, role: roleOf(w)) }
         }
         forwardMoves(cls, appKit: appKit, roleOf: roleOf)
     }
@@ -150,7 +149,7 @@ enum DockedWindowAccessibility {
                                   role: AnyObject?) -> AnyObject? {
         if attribute == .children {
             let inside = (w.childWindows ?? []).filter { child in
-                child.parent === w && child.accessibilityAttributeValue(.role) as? String == NSAccessibility.Role.group.rawValue
+                child.parent === w && child.accessibilityRole() == .group
             }
             guard !inside.isEmpty else { return answer }
             let children = (answer as? [AnyObject]) ?? []
@@ -185,23 +184,41 @@ enum DockedWindowAccessibility {
                     // once Weft has its frontend) stays on screen at alpha 0.
                     if let w = element as? NSWindow, w.alphaValue == 0 { return false }
                     guard let w = element as? NSWindow, w.parent != nil else { return true }
-                    return w.accessibilityAttributeValue(.role) as? String != NSAccessibility.Role.group.rawValue
+                    return w.accessibilityRole() != .group
                 } as NSArray
             }
             guard attributes.contains(where: { $0.0 == attribute }) else { return appKit }
             return (appKit as? NSWindow).map(topLevel) ?? appKit
         }
-        replaceByName(cls) { _, name, appKit in answer(name, appKit) }
+        WindowAccessibility.replaceByName(cls) { _, name, appKit in answer(name, appKit) }
         for (attribute, getter) in attributes {
-            replace(cls, getter) { _, appKit in answer(attribute, appKit) }
+            WindowAccessibility.replace(cls, getter) { _, appKit in answer(attribute, appKit) }
         }
     }
+}
 
+/// NSWindow can answer AX requests by name without calling its getters. Keep the two
+/// dispatch paths together for docked and Picture in Picture windows and their probes.
+@MainActor
+enum WindowAccessibility {
+    private typealias ObjectIMP = @convention(c) (NSObject, Selector) -> AnyObject?
     private typealias ByNameIMP = @convention(c) (NSObject, Selector, NSString) -> AnyObject?
     private static let byNameSelector = NSSelectorFromString("accessibilityAttributeValue:")
 
+    static func value(_ object: NSObject, _ attribute: NSAccessibility.Attribute) -> AnyObject? {
+        byName(type(of: object))(object, attribute)
+    }
+
+    /// A window manager asks about position and size independently, unlike the frame setter.
+    static func isSettable(_ window: NSWindow, _ attribute: NSAccessibility.Attribute) -> Bool {
+        typealias IsSettable = @convention(c) (NSObject, Selector, NSString) -> ObjCBool
+        let selector = NSSelectorFromString("accessibilityIsAttributeSettable:")
+        guard let imp = window.method(for: selector) else { return false }
+        return unsafeBitCast(imp, to: IsSettable.self)(window, selector, attribute.rawValue as NSString).boolValue
+    }
+
     /// `accessibilityAttributeValue:` as `cls` answers it now, before any patch of ours.
-    private static func byName(_ cls: AnyClass) -> (NSObject, NSAccessibility.Attribute) -> AnyObject? {
+    static func byName(_ cls: AnyClass) -> (NSObject, NSAccessibility.Attribute) -> AnyObject? {
         let sel = byNameSelector
         guard let method = class_getInstanceMethod(cls, sel) else { return { _, _ in nil } }
         let original = unsafeBitCast(method_getImplementation(method), to: ByNameIMP.self)
@@ -209,7 +226,7 @@ enum DockedWindowAccessibility {
     }
 
     /// Replaces `accessibilityAttributeValue:` on `cls` with `body(self, attribute, AppKit's answer)`.
-    private static func replaceByName(
+    static func replaceByName(
         _ cls: AnyClass, _ body: @escaping @MainActor (NSObject, NSAccessibility.Attribute, AnyObject?) -> AnyObject?
     ) {
         let sel = byNameSelector
@@ -217,30 +234,30 @@ enum DockedWindowAccessibility {
         let original = unsafeBitCast(method_getImplementation(method), to: ByNameIMP.self)
         let block: @convention(block) (NSObject, NSString) -> AnyObject? = { object, name in
             let answer = original(object, sel, name)
+            guard Thread.isMainThread else { return answer }
             return MainActor.assumeIsolated { body(object, NSAccessibility.Attribute(rawValue: name as String), answer) }
         }
-        let imp = imp_implementationWithBlock(block)
-        if !class_addMethod(cls, sel, imp, types) { method_setImplementation(method, imp) }
+        class_replaceMethod(cls, sel, imp_implementationWithBlock(block), types)
     }
 
     /// Replaces the object getter `name` on `cls` with `body(self, what it answered before)`.
     /// A class that only inherits the getter gets a method of its own, so its superclass and
     /// the other classes keep theirs.
-    private static func override(_ cls: AnyClass, _ name: String,
+    static func override(_ cls: AnyClass, _ name: String,
                                  _ body: @escaping @MainActor (NSWindow, AnyObject?) -> AnyObject?) {
         replace(cls, name) { object, answer in (object as? NSWindow).map { body($0, answer) } ?? answer }
     }
 
-    private static func replace(_ cls: AnyClass, _ name: String,
+    static func replace(_ cls: AnyClass, _ name: String,
                                 _ body: @escaping @MainActor (NSObject, AnyObject?) -> AnyObject?) {
         let sel = NSSelectorFromString(name)
         guard let method = class_getInstanceMethod(cls, sel), let types = method_getTypeEncoding(method) else { return }
         let original = unsafeBitCast(method_getImplementation(method), to: ObjectIMP.self)
         let block: @convention(block) (NSObject) -> AnyObject? = { object in
             let answer = original(object, sel)
+            guard Thread.isMainThread else { return answer }
             return MainActor.assumeIsolated { body(object, answer) }
         }
-        let imp = imp_implementationWithBlock(block)
-        if !class_addMethod(cls, sel, imp, types) { method_setImplementation(method, imp) }
+        class_replaceMethod(cls, sel, imp_implementationWithBlock(block), types)
     }
 }

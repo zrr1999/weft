@@ -16,10 +16,10 @@ final class ScreenshotWatcher {
     private var refresh: ScheduledWork?
     private var scheduler: Scheduler = LiveScheduler.shared
 
-    func start(store: SidebarStore, scheduler: Scheduler = LiveScheduler.shared) {
+    func start(store: SidebarStore, scheduler: Scheduler? = nil) {
         guard self.store == nil else { return }
         self.store = store
-        self.scheduler = scheduler
+        self.scheduler = scheduler ?? LiveScheduler.shared
         DownloadHistory.shared.hideScreenshot = { [weak store] path in
             guard let store, !store.settings.mediaHidden.contains(path) else { return }
             store.settings.mediaHidden.append(path)
@@ -30,7 +30,7 @@ final class ScreenshotWatcher {
             self?.settingsChanged(folders: pair.folders)
         }
         // The list's day moves on: what aged out leaves it.
-        refresh = scheduler.every(15 * 60) { [weak self] in self?.publish() }
+        refresh = self.scheduler.every(15 * 60) { [weak self] in self?.publish() }
     }
 
     private struct Pair: Equatable {

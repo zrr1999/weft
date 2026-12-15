@@ -2636,7 +2636,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
             self.reopenInItsEngine(id)
         }
         copyCookies(named: site(url, id, browser), from: browser, tab: id, then: move) { ProtectedVideoHandoff.cookies(fromProtocolAnswer: $0, forPageAt: url) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: move)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { move() }
     }
 
     /// The tab's page closes and opens again at `url`, in the engine the address gets, on screen
