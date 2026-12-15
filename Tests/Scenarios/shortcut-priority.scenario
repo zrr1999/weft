@@ -6,6 +6,8 @@
 # Close Tab prefers websites: the page keeps ⌘W and the tab stays (its default prefers Weft).
 # Find uses both: the page keeps the first ⌘F, Weft offers it and takes the second before the page.
 # Find Next uses both, but the page leaves ⌘G: it comes back to Weft and nothing is offered.
+# Toggle Developer Mode is ⌃D and prefers websites: a typed ⌃D (through sendEvent, as a real
+# key does) reaches a page that keeps it, instead of the menu running Developer Mode first.
 budget rss=700 stalls50=10
 seed keybindings.json {"reload":[{"key":"r","modifiers":1048576,"priority":"overrideWebView"}],"closeTab":[{"key":"w","modifiers":1048576,"priority":"low"}],"find":[{"key":"f","modifiers":1048576,"priority":"promptAfterConsumedByWebView"}],"findNext":[{"key":"g","modifiers":1048576,"priority":"promptAfterConsumedByWebView"}]}
 weft://debug?windowSize=1280x800
@@ -13,7 +15,7 @@ wait 2
 weft://open?url=${PAGE}?n=keys
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-weft://debug?cdp=Runtime.evaluate&params={"expression":"(()=>{window.kept={r:0,w:0,f:0,g:0};window.seen={g:0};addEventListener('keydown',e=>{if(!e.metaKey)return;if('rwf'.includes(e.key)){e.preventDefault();kept[e.key]++}if(e.key==='g')seen.g++},true);return 'listening-'+document.hasFocus()})()"}
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(()=>{window.kept={r:0,w:0,f:0,g:0,d:0};window.seen={g:0};addEventListener('keydown',e=>{if(e.ctrlKey&&!e.metaKey&&e.key==='d'){e.preventDefault();kept.d++;return}if(!e.metaKey)return;if('rwf'.includes(e.key)){e.preventDefault();kept[e.key]++}if(e.key==='g')seen.g++},true);return 'listening-'+document.hasFocus()})()"}
 expect-log Weft cdp Runtime\.evaluate .*"value":"listening-
 weft://debug?key=w,13,1048576&page=1
 wait 1
@@ -31,6 +33,10 @@ wait 1
 weft://debug?cdp=Runtime.evaluate&params={"expression":"'findNext-seen-'+seen.g"}
 expect-log Weft cdp Runtime\.evaluate .*"value":"findNext-seen-1"
 reject-log shortcut findNext: the page kept it
+weft://debug?key=d,2,262144&page=1&app=1
+wait 1
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'toggleDeveloperMode-kept-'+kept.d"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"toggleDeveloperMode-kept-1"
 weft://debug?key=r,15,1048576&page=1
 wait 2
 weft://debug?cdp=Runtime.evaluate&params={"expression":"'reloaded-'+(typeof window.kept==='undefined')"}

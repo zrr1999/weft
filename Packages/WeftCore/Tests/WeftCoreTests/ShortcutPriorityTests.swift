@@ -35,10 +35,25 @@ struct ShortcutPriorityTests {
         ("newTab", ShortcutPriority.preferWeft), ("closeTab", .preferWeft), ("editURL", .preferWeft), ("toggleSidebar", .preferWeft),
         ("item1", .preferWeft), ("item9", .preferWeft), ("space3", .preferWeft), ("moveTabToSpace9", .preferWeft), ("nextSpace", .preferWeft),
         ("find", .preferWebsites), ("reload", .preferWebsites), ("goBack", .preferWebsites), ("pinTab", .preferWebsites),
+        ("toggleDeveloperMode", .preferWebsites),
         ("item10", .preferWebsites), ("someFutureAction", .preferWebsites),
     ])
     func defaultsAreTodaysBehaviour(action: String, priority: ShortcutPriority) {
         #expect(ShortcutPriority.defaultPriority(for: action) == priority)
+    }
+
+    /// ⌘ and ⌃ go to the focused page before the menu; a macOS hot key does not. ⌃D is Toggle
+    /// Developer Mode and prefers websites: the key fallback must not run it while a page has the keys.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/374"))
+    func controlShortcutsReachThePageBeforeTheMenu() {
+        #expect(ShortcutPriority.sendToPageBeforeMenu(command: true, control: false, isSystemHotKey: false))
+        #expect(ShortcutPriority.sendToPageBeforeMenu(command: false, control: true, isSystemHotKey: false))
+        #expect(ShortcutPriority.sendToPageBeforeMenu(command: true, control: true, isSystemHotKey: false))
+        #expect(!ShortcutPriority.sendToPageBeforeMenu(command: false, control: false, isSystemHotKey: false))
+        #expect(!ShortcutPriority.sendToPageBeforeMenu(command: true, control: false, isSystemHotKey: true))
+        #expect(!ShortcutPriority.sendToPageBeforeMenu(command: false, control: true, isSystemHotKey: true))
+        #expect(ShortcutPriority.keyFallbackRuns(pageHasKeyboard: false))
+        #expect(!ShortcutPriority.keyFallbackRuns(pageHasKeyboard: true))
     }
 
     /// Copy URL is Weft's first, like Arc's: Google Docs takes ⇧⌘C for its word count.
