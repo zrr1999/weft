@@ -236,8 +236,8 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
     var nowPlaying: NowPlaying?
     /// The island player's next read of what its cards play (scheduleMediaPoll).
     private var mediaPoll: ScheduledWork?
-    /// A tab's page closed (the tab closed or went to sleep), with what Chromium kept for it.
-    var pageClosed: (UUID) -> Void = { _ in }
+    /// A tab lost its page. Only a live transfer to a different tab has a new owner.
+    var pageLeftTab: (UUID, UUID?) -> Void = { _, _ in }
     private var byBrowser: [ObjectIdentifier: UUID] = [:]
     /// Pages' permission requests that haven't asked yet: their tab is behind, or another
     /// request's card is up (PermissionAsk, #286).
@@ -743,7 +743,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
         log(tabID, "closes its page")
         Perf.cancel(.pageLoad, tabID.uuidString)
         Perf.cancel(.tabWake, tabID.uuidString)
-        pageClosed(tabID)
+        pageLeftTab(tabID, nil)
         return rt
     }
 
@@ -1247,6 +1247,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
         redirectStates[tabID] = nil
         sleptTabs.insert(tabID)
         Perf.count(.tabSlept, TabSleepPolicy.Reason.splitCopy.rawValue)
+        pageLeftTab(tabID, copyID)
         log(tabID, "hands its page to its split copy")
         adopt(rt.browser, for: copyID, from: "its pinned tab's")
         delegate?.browserManagerDidUpdate(tabID)

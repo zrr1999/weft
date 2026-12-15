@@ -1470,6 +1470,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // actionState=<extension id>: what the extension set on its toolbar action, as Weft's buttons show it
             // (chrome.action.setTitle, setBadgeText; GitHub #106).
             if let id = dict["actionState"] {
+                if let label = dict["tabBadge"], let tab = main.browsers.visibleTabID {
+                    let badge = ExtensionStore.shared.actions.state(extensionID: id, profile: "Default", tab: tab).badgeText
+                    WeftLog.note("tab badge \(label): \(badge.isEmpty ? "empty" : badge)")
+                    return
+                }
                 let state = ExtensionStore.shared.actions.state(extensionID: id, profile: "Default", tab: nil)
                 WeftLog.note("action state \(id): title=\(state.title) badge=\(state.badgeText) icon=\(state.icon == nil ? "manifest" : "set")")
                 return

@@ -133,7 +133,7 @@ enum BrowserManagerLifecycleTests {
         let update = ExtensionActionUpdate(extensionID: "ext", profile: "Default", targetID: "page",
                                            state: ExtensionActionState(badgeText: "1"))
         var action: ExtensionActionState { actions.state(extensionID: "ext", profile: "Default", tab: tab) }
-        manager.pageClosed = { actions.removeTab($0) }
+        manager.pageLeftTab = { actions.removeTab($0, movingTo: $1) }
 
         let page = manager.ensureRuntime(for: tab)!.browser
         actions.apply(update, tab: tab)
@@ -160,7 +160,7 @@ enum BrowserManagerLifecycleTests {
         let live = manager.ensureRuntime(for: tab)!
         actions.apply(update, tab: tab)
         let other = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
-        other.pageClosed = { actions.removeTab($0) }
+        other.pageLeftTab = { actions.removeTab($0, movingTo: $1) }
         other.takeRuntimeFromOtherWindow = { manager.release($0) }
         expect(other.ensureRuntime(for: tab) === live && manager.runtime(for: tab) == nil && action == update.state,
                "moving a live page to another window preserves its badge")

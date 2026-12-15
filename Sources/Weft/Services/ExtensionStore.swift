@@ -992,10 +992,10 @@ final class ExtensionStore {
         actions = next
     }
 
-    /// Drops the values extensions set for a tab whose page is gone (closed or asleep).
-    func forgetActionTab(_ tab: UUID) {
+    /// A page carries the values set by its extensions until it closes.
+    func removeActionTab(_ tab: UUID, movingTo owner: UUID?) {
         var next = actions
-        next.removeTab(tab)
+        next.removeTab(tab, movingTo: owner)
         guard next != actions else { return }
         actions = next
     }
@@ -1044,11 +1044,15 @@ final class ExtensionStore {
     /// Recent badged icons, so a redraw sees the same image until icon, badge or ink change.
     @ObservationIgnored private var badgedIcons: [(icon: NSImage, badge: ExtensionBadge, tint: NSColor, image: NSImage)] = []
 
+    // An extension without an icon still gets the toolbar's puzzle piece under its badge.
+    private static let fallbackIcon = NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: nil)?
+        .withSymbolConfiguration(.init(pointSize: 16, weight: .regular))
+
     /// `icon` with `badge` drawn into it the way Chromium does (IconWithBadgeImageSource): a ring
     /// cut out of the icon, then the badge. The buttons draw the result as is, so a template icon
     /// takes `tint` first and the badge keeps its own colours.
     func badged(_ icon: NSImage?, _ badge: ExtensionBadge?, tint: NSColor) -> NSImage? {
-        guard let icon, let badge else { return icon }
+        guard let badge, let icon = icon ?? Self.fallbackIcon else { return icon }
         if let hit = badgedIcons.first(where: { $0.icon === icon && $0.badge == badge && $0.tint == tint }) { return hit.image }
         let side = 16.0
         let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
