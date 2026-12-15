@@ -108,7 +108,10 @@ def command(value):
 
 def launch(enabled):
     global process
-    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
+    # live_count measures exactly the CEF pages this test opens. A delayed spare
+    # for the first tab could appear between the baseline and the windowless tab.
+    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands),
+                       WEFT_TEST_BACKGROUND="1", WEFT_SPARE_PAGES="0")
     process = subprocess.Popen([str(executable), "-mcpEnabled", "YES" if enabled else "NO", "-mcpApprovesAgents", "YES", "-mcpAllowsScripts", "YES"],
                                env=environment, stdout=log, stderr=log)
     marker = ("pid " + str(process.pid) + " reads commands from WEFT_COMMAND_FILE").encode()
@@ -199,7 +202,7 @@ def live_count():
     offset=(folder/'browser.log').stat().st_size
     command('weft://debug?windows=1')
     def count():
-        entries=re.findall(r'Weft windows: liveBrowsers=(\d+)',(folder/'browser.log').read_text(errors='replace')[offset:])
+        entries=re.findall(rb'Weft windows: liveBrowsers=(\d+)',(folder/'browser.log').read_bytes()[offset:])
         return int(entries[-1]) if entries else None
     return eventually(count)
 

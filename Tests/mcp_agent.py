@@ -196,7 +196,8 @@ try:
     limited = value(client.tool("tabs_search", query="127.0.0.1", limit=1))
     check("tabs_search reports truncated matches", limited["count"] > 1 and limited["returned"] == 1 and limited["truncated"])
     check("a hidden tab works as a focused visible page", js(tab, "document.visibilityState + document.hasFocus()") == "visibletrue")
-    # Exercise the default target before filling the independently scrollable textarea.
+    # The text can be ready before Chromium has painted the default wheel target.
+    eventually(lambda: js(tab, "performance.getEntriesByName('first-contentful-paint').length > 0") is True)
     small = js(tab, "scrollY")
     wheel = value(client.tool("page_scroll", tabId=tab, dy=12))
     check("a small scroll is one real wheel step", wheel["trustedEvents"]["wheel"] == 1 and js(tab, "scrollY") > small)
@@ -549,8 +550,8 @@ try:
     check("the cursor shows over the watched tab", "mcp cursor: shown over the watched tab" in log)
     check("a watched page scrolls to a target out of view, with the cursor on it",
           "mcp cursor: the page scrolls to the target" in log and "mcp cursor: scrolling" in log)
-    scrolls = js(tab, "window.scrolls")
-    check("the watched scroll is smooth, not one jump", len(set(scrolls)) >= 4, scrolls)
+    # Individual coordinates can match a form value and be redacted in transit.
+    check("the watched scroll is smooth, not one jump", js(tab, "new Set(window.scrolls).size >= 4") is True)
     js(tab, "window.scrolls = []; 1")
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
     check("a target already in view doesn't scroll the page", js(tab, "window.scrolls") == [])
