@@ -32,3 +32,23 @@ codesign --verify "$APP/MacOS/Clean" || fail "the clean file lost its signature"
 scripts/check-load-paths.sh "$T/Test.app" || fail "stripped, the app still fails the check"
 otool -l "$APP/MacOS/Test" | grep -q '@executable_path/../Frameworks' || fail "the strip took the bundle's own rpath too"
 echo "Load paths: toolchain and PackageFrameworks rpaths caught (spaces and (GPU) names too), stripped, the bundle's own kept"
+
+# A saved harness loads WeftCore next to itself after its build cache is gone.
+# The linker must also accept the search paths when a sanitizer adds its own.
+core="$T/Packages/WeftCore/Sources/WeftCore"
+mkdir -p "$core/Perf" "$T/scripts" "$T/Sources/Weft/App" "$T/kept"
+cp scripts/harness-weftcore.sh "$T/scripts/"
+cp Sources/Weft/App/WeftCoreExports.swift "$T/Sources/Weft/App/"
+echo 'public func answer() -> Int { 42 }' > "$core/Answer.swift"
+touch "$core/Perf/Perf.swift"
+echo 'precondition(answer() == 42)' > "$T/main.swift"
+for flags in "" "-sanitize=address"; do
+  (
+    export WEFT_TEST_SWIFTC_FLAGS="$flags" WEFT_TEST_KEEP="$T/kept"
+    source "$T/scripts/harness-weftcore.sh"
+    xcrun swiftc $flags -Xlinker -fatal_warnings "${WEFTCORE[@]}" "$T/main.swift" -o "$T/runner"
+    mv "$T/runner" "$T/kept/"
+    mv "$T/build" "$T/old-build$flags"
+    "$T/kept/runner"
+  )
+done
