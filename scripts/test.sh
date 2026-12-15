@@ -22,6 +22,7 @@ suite "Engine element checks" python3 Tests/test_element_checks.py
 suite "Engine patches apply again" python3 Tests/test_apply_patches.py
 suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
+suite "Extension tab creation fixture" node --test Tests/TabsCreateExtensionTests.js
 suite "Engine security check" python3 Tests/test_engine_security.py
 suite "Chromium engine release pin" python3 Tests/test_engine_release.py
 suite "Browser startup benchmark harness" python3 -I Tests/test_browser_benchmark.py
