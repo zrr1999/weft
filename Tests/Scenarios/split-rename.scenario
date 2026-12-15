@@ -1,0 +1,44 @@
+# A split uses the sidebar's name field. Return saves the name, Escape cancels an edit,
+# and saving an empty name gives the row its panes back. A named split offers a reset.
+budget rss=800 stalls50=35
+pace 0.4
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+weft://open?url=${PAGE}?n=left
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://action/addSplitView
+weft://navigate?url=${PAGE}?n=right
+wait 1
+weft://action/pinTab
+wait 1
+weft://debug?splitMenu=1&label=unnamed
+expect-log split menu unnamed: .*Change Icon…\|Rename…
+reject-log split menu unnamed: .*Reset Name and Icon
+
+weft://action/renameTab
+wait 0.5
+weft://debug?renameSelection=split
+expect-log rename selection split: ink at 20 %
+weft://debug?key=Q,12,0
+weft://debug?key=x,7,0
+weft://debug?key=%0D,36,0
+wait 0.5
+weft://debug?splitMenu=1&label=named
+expect-log split menu named: .*Reset Name and Icon\|Change Icon…
+
+weft://action/renameTab
+wait 0.5
+weft://debug?key=%7F,51,0
+weft://debug?key=%1B,53,0
+wait 0.5
+weft://debug?splitMenu=1&label=cancelled
+expect-log split menu cancelled: .*Reset Name and Icon\|Change Icon…
+
+weft://action/renameTab
+wait 0.5
+weft://debug?key=%7F,51,0
+weft://debug?key=%0D,36,0
+wait 0.5
+weft://debug?splitMenu=1&label=cleared
+expect-log split menu cleared: .*Change Icon…\|Rename…
+reject-log split menu cleared: .*Reset Name and Icon
+weft://debug?checkStore=1

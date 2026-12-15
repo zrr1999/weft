@@ -15,6 +15,7 @@ enum FieldEditorSelectionTests {
         longAddressShowsItsStart()
         startShownWhenFieldWasScrolledToTheEnd()
         shortAddressUnchanged()
+        sharedEditorColours()
         print("Field editor selection: \(checks) checks passed")
     }
 
@@ -68,6 +69,40 @@ enum FieldEditorSelectionTests {
     // MARK: - Helpers
 
     /// The command bar's field as `CommandTextField.makeField` sets it up, 400 pt wide.
+    /// A rename and an address use the same editor as the next, unthemed field.
+    @MainActor
+    private static func sharedEditorColours() {
+        let (window, plain) = make()
+        window.makeFirstResponder(plain)
+        let editor = editor(of: plain)
+        let caret = editor.insertionPointColor
+        let original = editor.selectedTextAttributes as NSDictionary
+        let ink = NSColor.systemPurple
+        let address = NSColor.systemOrange
+        for selection in [nil, address] {
+            let field = InlineTextField("Name", font: plain.font, ink: ink, selection: selection)
+            field.frame = plain.frame
+            window.contentView?.addSubview(field)
+            field.focus()
+            check(field.currentEditor() === editor, "inline edit shares the window's editor")
+            check(editor.insertionPointColor == ink, "caret takes the text colour")
+            let background = selection ?? ink.withAlphaComponent(0.2)
+            check(editor.selectedTextAttributes[.foregroundColor] as? NSColor == ink &&
+                  editor.selectedTextAttributes[.backgroundColor] as? NSColor == background, "row and toolbar selection colours")
+            if selection == nil { window.makeFirstResponder(nil) }
+            window.makeFirstResponder(plain)
+            check(plain.currentEditor() === editor, "the next field uses the same editor")
+            check(editor.insertionPointColor == caret, "the next field gets its original caret colour")
+            check(editor.selectedTextAttributes as NSDictionary == original, "the next field gets its original selection")
+            field.focus()
+            check(field.abortEditing(), "abort a second edit")
+            window.makeFirstResponder(plain)
+            check(editor.insertionPointColor == caret && editor.selectedTextAttributes as NSDictionary == original,
+                  "aborting an edit restores both colours too")
+            field.removeFromSuperview()
+        }
+    }
+
     @MainActor
     private static func make() -> (NSWindow, NSTextField) {
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 500, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
