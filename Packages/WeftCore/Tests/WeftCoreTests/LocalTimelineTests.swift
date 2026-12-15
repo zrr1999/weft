@@ -143,6 +143,13 @@ struct LocalTimelineTests {
         #expect(events.map(\.timeMilliseconds) == [30])
     }
 
+    @Test func readersEnforceTheSharedByteLimit() {
+        let line = #"{"v":1,"t":7,"src":"rill","kind":"dictation.started"}"#
+        let atLimit = line.padding(toLength: 511, withPad: " ", startingAt: 0)
+        #expect(LocalTimeline.event(from: atLimit)?.timeMilliseconds == 7)
+        #expect(LocalTimeline.event(from: atLimit + " ") == nil)
+    }
+
     @Test func appendRejectsAnOversizedLine() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

@@ -84,6 +84,8 @@ final class SidebarStore {
     /// A tab came into a space's pinned tabs from elsewhere (⌘D, a drag, a menu): Tidy Tab Titles
     /// may give it a shorter name (TidyTitlesService).
     @ObservationIgnored var tabPinned: (UUID) -> Void = { _ in }
+    /// Only pages in a persistent space may emit a timeline event.
+    @ObservationIgnored var pageOpened: (UUID) -> Void = { _ in }
     /// A page Chrome keeps out of incognito was opened from an incognito window and went to this
     /// normal window instead (#412): AppDelegate brings that window to the front.
     @ObservationIgnored var pageLeftIncognito: (UUID) -> Void = { _ in }
@@ -806,7 +808,7 @@ final class SidebarStore {
             activeWindowID = window
             pageLeftIncognito(window)
         }
-        LocalTimeline.note(kind: LocalTimeline.pageOpened, id: tab.id.uuidString)
+        if !isIncognito(item: tab.id) { pageOpened(tab.id) }
         return tab
     }
 
@@ -1591,7 +1593,7 @@ final class SidebarStore {
         sp.children.insert(tab.id, at: after ? idx + 1 : idx)
         items[split.id] = sp
         if select { selectTab(tab.id, window: window) } else { touch() }
-        LocalTimeline.note(kind: LocalTimeline.pageOpened, id: tab.id.uuidString)
+        if !isIncognito(item: tab.id) { pageOpened(tab.id) }
         return tab
     }
 
