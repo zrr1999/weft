@@ -239,12 +239,12 @@ listing, screenshots and age rating of the last one; only the release notes are 
 
 ## Share extension
 
-`iOS/WeftShare` is "Weft" in other apps' share sheets. Done writes the link into
+`iOS/WeftShare` is "weft" in other apps' share sheets. Done writes the link into
 `share-inbox.json` in the App Group configured in `WEFT_APP_GROUP` (`MobileShareInbox`, a coordinated
-read-change-write); the app takes it each time it becomes active (`SharedLinks.swift`). A test
-can put a link in the inbox as the extension would with `-WeftFakeShare <url>` (and
-`-WeftFakeShareTo favorites`). Signing registers the App Group through the API key, like the
-iCloud container.
+read-change-write). The app takes it each time it becomes active (`SharedLinks.swift`).
+The extension remembers the last place you picked. Tests can queue a link with
+`-WeftFakeShare <url>` and `-WeftFakeShareTo favorites` without changing that preference.
+Signing registers the App Group through the API key, like the iCloud container.
 
 ## Looking at the widgets
 
