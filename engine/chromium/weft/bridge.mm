@@ -5061,7 +5061,9 @@ void DropFirstResponderAfterResigningException() {
 // Chrome's rule: when a page has focus, ⌘-shortcuts go to the page first and reach the menu bar only if the page
 // leaves them alone (⌘F in Google Docs, ⌘← in a text field). Weft's window isn't Chrome's, whose command
 // dispatcher does this, so the key goes to the page's view here; the page's keys come back through Weft's key
-// hook (KeyEvent). Enabled macOS shortcuts (WeftIsSystemHotKey) take the normal path, as in Chrome and Arc.
+// hook (KeyEvent). Control too: Weft's menu binds ⌃ shortcuts (Toggle Developer Mode is ⌃D and prefers
+// websites), and AppKit plus the key fallback would otherwise run the menu first (ShortcutPriority.sendToPageBeforeMenu).
+// Enabled macOS shortcuts (WeftIsSystemHotKey) take the normal path, as in Chrome and Arc.
 - (void)sendEvent:(NSEvent*)event {
   weft::NoteLastPress(event);
   // Chrome sends the JIS Eisu and Kana key-downs straight to the key window so a page sees them as keys
@@ -5082,7 +5084,8 @@ void DropFirstResponderAfterResigningException() {
     [super sendEvent:event];
     return;
   }
-  if (event.type == NSEventTypeKeyDown && (event.modifierFlags & NSEventModifierFlagCommand) &&
+  if (event.type == NSEventTypeKeyDown &&
+      (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) &&
       !WeftIsSystemHotKey(event)) {
     NSWindow* key = self.keyWindow;
     NSResponder* responder = key.firstResponder;

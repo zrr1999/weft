@@ -4553,6 +4553,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// layouts where "=" lives on another key (Danish: ⇧0). When the key
     /// window is one of ours (sidebar focused, no page), fall back to the
     /// physical-key matching in `Shortcut` for ⌘/⌃ shortcuts the menus missed.
+    /// A page that has the keyboard is Chromium's: shortcut priority decides there
+    /// (`ShortcutPriority.keyFallbackRuns`). Taking ⌃D here stole it from sites
+    /// that bind it (Toggle Developer Mode prefers websites).
     private var keyFallbackMonitor: Any?
     /// ⌥← / ⌥→ from a mouse whose driver types them (Logi Options+, issue #233).
     private var sideButtonKeyMonitor: Any?
@@ -4573,6 +4576,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // button of its own, so ⌘W went nowhere (#644).
             let fromBar = window === self.main?.openCommandPanel
             guard window.windowController is MainWindowController || window === self.main.window || fromBar else { return event }
+            guard ShortcutPriority.keyFallbackRuns(pageHasKeyboard: Self.pageHasTheKeyboard(in: window)) else { return event }
             if !fromBar, self.undoClosedTab(event) { return nil }
             guard let action = self.bindings.action(for: event), !fromBar || action.id == "closeTab" else { return event }
             // Let the menu bar take it first (normal path); only act when it cannot. A row the menu hides
@@ -4700,6 +4704,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if let view = responder as? NSView, NSStringFromClass(type(of: view)) == "RenderWidgetHostViewCocoa",
            view.responds(to: NSSelectorFromString("textInputType")),
            (view.value(forKey: "textInputType") as? Int ?? 0) != 0 { return true }
+        return false
+    }
+
+    /// Chromium's page view is first responder (WeftIsInPageView in the bridge): keys go through
+    /// the engine hook, which honours shortcut priority (#374).
+    private static func pageHasTheKeyboard(in window: NSWindow?) -> Bool {
+        var view = window?.firstResponder as? NSView
+        while let current = view {
+            if NSStringFromClass(type(of: current)) == "WebContentsViewCocoa" { return true }
+            view = current.superview
+        }
         return false
     }
 
