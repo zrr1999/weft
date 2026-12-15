@@ -122,9 +122,76 @@ enum BrowserManagerLifecycleTests {
         handedOff?.browser.close()
     }
 
+    /// A page accepted by beforeunload or closed by its script is just as gone as an unloaded one.
+    /// The extensions' per-tab actions must be forgotten before another page can take the same tab.
+    @MainActor
+    private static func pageRetirementCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let tab = store.createTab(url: "https://example.test/close").id
+        var actions = ExtensionActionStates()
+        let update = ExtensionActionUpdate(extensionID: "ext", profile: "Default", targetID: "page",
+                                           state: ExtensionActionState(badgeText: "1"))
+        var action: ExtensionActionState { actions.state(extensionID: "ext", profile: "Default", tab: tab) }
+        manager.pageClosed = { actions.removeTab($0) }
+
+        let page = manager.ensureRuntime(for: tab)!.browser
+        actions.apply(update, tab: tab)
+        var answers: [PageCloseAsk.Outcome] = []
+        _ = manager.askBeforeClosing(tab) { answers.append($0) }
+        page.devToolsEventHandler?("Page.javascriptDialogOpening", #"{"type":"beforeunload"}"#)
+        page.devToolsEventHandler?("Page.javascriptDialogClosed", #"{"result":false}"#)
+        expect(answers == [.stayed] && action == update.state && manager.runtime(for: tab)?.browser === page,
+               "cancel keeps the page and its badge")
+
+        _ = manager.askBeforeClosing(tab) { answer in
+            expect(action.isEmpty, "the old page's badge is gone before its close callback")
+            answers.append(answer)
+        }
+        page.finishClose()
+        expect(answers == [.stayed, .closed] && !page.closeRequested, "a completed close is never requested again")
+
+        let popup = manager.ensureRuntime(for: tab)!.browser
+        actions.apply(update, tab: tab)
+        popup.closedByPage = true
+        popup.finishClose()
+        expect(action.isEmpty && !popup.closeRequested, "window.close removes the badge without a second close")
+
+        let live = manager.ensureRuntime(for: tab)!
+        actions.apply(update, tab: tab)
+        let other = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        other.pageClosed = { actions.removeTab($0) }
+        other.takeRuntimeFromOtherWindow = { manager.release($0) }
+        expect(other.ensureRuntime(for: tab) === live && manager.runtime(for: tab) == nil && action == update.state,
+               "moving a live page to another window preserves its badge")
+        other.unload(tab)
+        expect(action.isEmpty, "an explicit unload clears the badge immediately")
+
+        let outdated = manager.ensureRuntime(for: tab)!.browser
+        actions.apply(update, tab: tab)
+        live.browser.finishClose()
+        expect(action == update.state, "the old close callback cannot remove the replacement's badge")
+        store.profilePaths[tab] = "/next-profile"
+        manager.pruneMissingTabs()
+        expect(outdated.closeRequested && action.isEmpty, "a change of profile clears the old badge")
+        let previous = manager.ensureRuntime(for: tab)!.browser
+        actions.apply(update, tab: tab)
+        store.profilePaths[tab] = "/another-profile"
+        let fresh = other.ensureRuntime(for: tab)!.browser
+        expect(previous.closeRequested && fresh.profilePath == "/another-profile" && action.isEmpty,
+               "a cross-profile transfer forgets the rejected page's badge")
+        actions.apply(update, tab: tab)
+        outdated.finishClose()
+        previous.finishClose()
+        expect(action == update.state && other.runtime(for: tab)?.browser === fresh,
+               "late profile callbacks leave the replacement intact")
+        other.closeAll()
+    }
+
     @MainActor
     static func main() async {
         downloadSourceAdoptionCase()
+        pageRetirementCase()
         fullscreenTabClosedCase()
         await sparePagesCase()
         await tabFaviconsCase()
