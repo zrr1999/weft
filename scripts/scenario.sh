@@ -533,6 +533,9 @@ expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\
 app_args=(-ApplePersistenceIgnoreState YES)
 # Existing scenarios assert English menu titles and snapshots on any host.
 if ! grep -qx 'arg -AppleLanguages' "$FILE"; then app_args+=(-AppleLanguages '(en)'); fi
+# Simulated page swipes need AppKit's two-finger navigation even on a Mac set to three
+# fingers or no page swipes. Override it in the test process only, like AppleLanguages.
+if ! grep -qx 'arg -AppleEnableSwipeNavigateWithScrolls' "$FILE"; then app_args+=(-AppleEnableSwipeNavigateWithScrolls YES); fi
 if grep -q '^snapshot ' "$FILE"; then
   # Match the reference thumbnails even when a mouse makes macOS always show scrollbars.
   app_args+=(-AppleShowScrollBars WhenScrolling)

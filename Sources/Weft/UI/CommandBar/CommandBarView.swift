@@ -171,9 +171,7 @@ final class CommandBarView: NSView {
 
     private func sync() {
         syncQueued = false
-        withObservationTracking { apply() } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleSync() }
-        }
+        observeNextChange(for: self) { apply() } onChange: { $0.scheduleSync() }
     }
 
     /// Colours turned into CGColors resolve against the current drawing appearance, which is the

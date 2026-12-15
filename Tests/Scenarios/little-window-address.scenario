@@ -9,7 +9,7 @@ pace 0.5
 weft://debug?externalURL=${PAGE}?e=link1
 wait 2
 weft://debug?littleShown=loaded
-expect-log little shown loaded: windows=1 .* padlock=1 address=127\.0\.0\.1 behind=0$
+expect-log little shown loaded: windows=1 .* padlock=1 address=127\.0\.0\.1 behind=0 over=0$
 
 weft://debug?externalURL=${STALL}
 wait 2

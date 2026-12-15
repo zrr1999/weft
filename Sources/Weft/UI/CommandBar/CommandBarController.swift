@@ -456,7 +456,23 @@ final class CommandBarController {
         SearchSuggestionsNotice.showsBanner(suggestionsOn: suggestionsOn, dismissed: noticeDismissed, bannerShown: noticePressed)
     }
 
-    /// Row places the panel is sized for: the rows and the banner.
+    @ObservationIgnored private var observingPanel = false
+
+    /// Both kinds of window size the panel when opening it. Follow the rows until it closes.
+    func observePanelLayout(_ position: @escaping @MainActor () -> Void) {
+        guard isOpen, !observingPanel else { return }
+        observingPanel = true
+        observeNextChange(for: self) {
+            _ = rowPlaces
+            _ = isOpen
+        } onChange: { bar in
+            bar.observingPanel = false
+            guard bar.isOpen else { return }
+            position()
+            bar.observePanelLayout(position)
+        }
+    }
+
     /// The places the bar is sized for: the rows in view (Arc's five; more scroll behind them, #805) and the banner's.
     var rowPlaces: Int {
         SearchSuggestionsNotice.rowPlaces(rows: CommandBarRowWindow.shown(count: result.items.count, banner: showsNoticeBanner), banner: showsNoticeBanner)

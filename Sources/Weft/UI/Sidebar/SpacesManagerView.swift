@@ -75,9 +75,7 @@ final class SpacesManagerView: NSView {
     override var isFlipped: Bool { true }
 
     private func sync() {
-        let ids = withObservationTracking { store.orderedSpaces.filter { !store.isIncognito(space: $0.id) }.map(\.id) } onChange: { [weak self] in
-            Task { @MainActor in self?.sync() }
-        }
+        let ids = observeNextChange(for: self) { store.orderedSpaces.filter { !store.isIncognito(space: $0.id) }.map(\.id) } onChange: { $0.sync() }
         for id in cards.keys where !ids.contains(id) { cards.removeValue(forKey: id)?.removeFromSuperview() }
         for id in ids where cards[id] == nil {
             let c = SpaceManagerCard(spaceID: id, store: store, ui: ui, actions: actions, favicons: favicons)
@@ -186,16 +184,14 @@ private final class SpaceManagerCard: NSView {
     override var isFlipped: Bool { true }
 
     private func sync() {
-        withObservationTracking {
+        observeNextChange(for: self) {
             guard let s = store.space(spaceID) else { return }
             emoji.stringValue = s.emoji
             symbol.image = SpaceIconImage.glyph(for: s, points: 13)
             title.stringValue = s.title
             background.palette = s.theme.palette
             colors = SidebarColors(s.theme.palette)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.sync() }
-        }
+        } onChange: { $0.sync() }
         title.textColor = colors.textSecondary
         symbol.contentTintColor = colors.textSecondary
         for b in [brush, more] { b.colors = colors }
