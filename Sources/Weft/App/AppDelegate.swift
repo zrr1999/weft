@@ -2445,6 +2445,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             if let label = dict["toolbarZoom"], let w = main.window {
                 let before = toolbarDoubleClickFrame ?? w.frame
+                if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
+                    WeftLog.note("zoom probe result \(label): size=\(Int(w.frame.width))x\(Int(w.frame.height)) frame=\(w.frame)")
+                }
                 WeftLog.note("toolbar zoom \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 || w.frame.height > before.height + 1 ? 1 : 0)")
                 return
             }
