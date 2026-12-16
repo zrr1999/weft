@@ -681,10 +681,14 @@ enum StoreTests {
 
         let clock = ManualScheduler()
         let composition = AppComposition(clock: clock)
+        // Another import (e.g. Arc) can already own the name Home.
+        let existing = composition.store.createSpace(title: "Home", emoji: "", focus: false)
         let result = composition.store.apply(plan, includeArchive: false, includeSettings: false)
         expect(result.spaces == 2 && result.folders == 3, "applying adds both spaces and their folders")
-        let homeSpace = composition.store.orderedSpaces.first { $0.title == "Home" }
+        let homeSpace = result.spaceIDs.first.flatMap { composition.store.space($0) }
         let open = homeSpace.map { composition.store.tabs(under: $0.todayContainerID) } ?? []
+        expect(homeSpace?.id != existing.id && open.compactMap { $0.tab?.savedURL } == home.today.compactMap(\.url),
+               "Dia's open tabs belong to its own space even when Home already exists")
         expect(open.count == 6 && open.allSatisfy { $0.tab?.timeLastActiveAt == clock.now },
                "open tabs count as active at the import, so auto-archive doesn't take weeks-old Dia tabs at once")
         expect(composition.store.integrityProblems().isEmpty, "the imported sidebar is sound")
