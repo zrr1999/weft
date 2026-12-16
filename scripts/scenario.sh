@@ -158,10 +158,12 @@ if [ "${1:-}" = "web-features" ]; then
   RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
   quiet=() exclusive=()
   for n in $names; do
-    # These check a live compositor, pointer events, download progress or popup visibility.
-    # Other Chromium instances competing for the same display can stall them past the observation.
+    # Focus, menu keys, pointer events and first-frame sampling share a WindowServer.
+    # Finish the other browsers before observing them, even for background windows.
     case "$n" in
-      new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown) exclusive+=("$n"); continue ;;
+      new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
+      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing)
+        exclusive+=("$n"); continue ;;
     esac
     if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then exclusive+=("$n"); else quiet+=("$n"); fi
   done

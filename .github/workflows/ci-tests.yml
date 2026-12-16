@@ -148,6 +148,13 @@ jobs:
           scripts/scenario.sh simplified-chinese-expanded
           scripts/scenario.sh app-icon-arc-set
 
+      - name: Check website shortcut priority with the bundled engine
+        env:
+          WEFT_BUDGETS: report  # Debug build. All keyboard and page assertions must pass.
+        run: |
+          scripts/scenario.sh shortcut-priority
+          scripts/scenario.sh control-shortcut-routing
+
       - name: Open a legacy CEF cookie store and a profile with Chrome hosting disabled
         env:
           WEFT_BUDGETS: report  # This job builds Debug. Profile assertions and clean shutdown are required.
