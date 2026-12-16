@@ -113,6 +113,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 source "$ROOT/scripts/engine-framework.sh"
+# shellcheck source=scenario-line.sh
+source "$ROOT/scripts/scenario-line.sh"
 APP="${WEFT_APP:-$ROOT/build/weft.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
@@ -156,10 +158,12 @@ if [ "${1:-}" = "web-features" ]; then
   RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
   quiet=() exclusive=()
   for n in $names; do
-    # These check a live compositor, pointer events, download progress or popup visibility.
-    # Other Chromium instances competing for the same display can stall them past the observation.
+    # Focus, menu keys, pointer events and first-frame sampling share a WindowServer.
+    # Finish the other browsers before observing them, even for background windows.
     case "$n" in
-      new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown) exclusive+=("$n"); continue ;;
+      new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
+      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing)
+        exclusive+=("$n"); continue ;;
     esac
     if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then exclusive+=("$n"); else quiet+=("$n"); fi
   done
@@ -582,7 +586,7 @@ count_faults() {
   tail -n +$((LOG_OFFSET + 1)) "$LOG" | grep ' fault: ' >> "$OUT/faults.txt"
   LOG_OFFSET=$lines
 }
-send() { printf '%s\n' "$1" >> "$CMD"; }
+send() { scenario_command "$1" >> "$CMD" || problem "could not write the scenario command"; }
 helpers() { pgrep -P "$PID" 2>/dev/null | wc -l | tr -d ' '; }
 # Weft's renderer processes, as Chrome names them on their command lines.
 renderers() {
@@ -612,8 +616,6 @@ PACE=0.2
 RSS_BUDGET=1500
 BASELINE=""
 
-# shellcheck source=scenario-line.sh
-source "$ROOT/scripts/scenario-line.sh"
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(scenario_line "$raw")" || continue
