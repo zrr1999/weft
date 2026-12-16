@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/scenario-line.sh: what a scenario line keeps of its comments and #s.
+# Scenario comments and the query strings written to the command file.
 set -u
 cd "$(dirname "$0")/.."
 source scripts/scenario-line.sh
@@ -26,4 +26,15 @@ keeps "expect-log boost pick copied #second\$" "expect-log boost pick copied #se
 keeps "expect-log panel #1A1A1A at 0\\.85" "expect-log panel #1A1A1A at 0\\.85"
 keeps "weft://open?url=\${PAGE}#section" "weft://open?url=\${PAGE}#section"
 keeps "expect-log strip #FFFFFF   # white on a light Mac" "expect-log strip #FFFFFF"
+# URLComponents would split && into new fields and treat a # as a URL fragment.
+sent() {
+  checks=$((checks + 1))
+  local got
+  got="$(scenario_command "$1")" && [ "$got" = "$2" ] || { echo "✗ [$1] sent as [$got], expected [$2]"; fails=$((fails + 1)); }
+}
+cdp='weft://debug?cdp=Runtime.evaluate&params='
+sent "$cdp"'{"expression":"a&&b"}' "$cdp%7B%22expression%22%3A%22a%26%26b%22%7D"
+sent "$cdp"'{"expression":"a#b"}&target=little' "$cdp%7B%22expression%22%3A%22a%23b%22%7D&target=little"
+sent "$cdp%7B%22a%22%3A%22%26%22%7D" "$cdp%7B%22a%22%3A%22%26%22%7D"
+sent 'weft://open?url=https://site.example/#a&little=1' 'weft://open?url=https://site.example/#a&little=1'
 [ "$fails" -eq 0 ] && echo "Scenario lines: $checks checks passed" || { echo "Scenario lines: $fails of $checks failed"; exit 1; }

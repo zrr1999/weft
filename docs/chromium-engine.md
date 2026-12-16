@@ -12,6 +12,19 @@ its ABI when linking it. A framework built from this tree is `Weft Framework.fra
 exports the Weft names directly. Both use the same Keychain service so existing profiles can
 still decrypt saved passwords and cookies.
 
+## Checking bridge changes
+
+When a PR changes the layer in `engine/chromium/weft`, its shared app headers or the two
+Chromium hook headers, the macOS job checks the framework executable embedded in the app.
+`engine/chromium/apply.sh` writes a SHA-256 fingerprint of these inputs into the copy of
+`bridge.mm` compiled by Chromium. The engine publisher checks the linked binary before upload.
+The existing upstream Cra binary predates the fingerprint and can serve unchanged bridge inputs.
+
+After a bridge edit, reapply the layer and rebuild with `scripts/build-chromium.sh apply`
+and `scripts/build-chromium.sh build`. The PR needs to select the resulting framework for
+CI and release builds. A new release tag pointing at an old binary will fail the check.
+Add the source path to the scenario that proves the new behaviour ([testing.md](testing.md)).
+
 ## Why
 
 - **Memory.** CEF makes every tab a Chrome browser with its own hidden window: ~4 MB a tab in the browser process
