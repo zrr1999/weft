@@ -4607,7 +4607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // A dimmed row's key goes on to an extension that has it, as in Arc: Obsidian Web Clipper's ⌘⇧O in a
             // browser window, where Show Little Window "Open In" Menu can't run (#744).
             if ExtensionCommands.extensionTakes(weftMenuRanIt: false, weftRowHidden: rowHidden), self.runExtensionCommand(event) { return nil }
-            self.perform(action.id)
+            self.perform(action.id, keyEvent: event)
             return nil
         }
     }
@@ -4830,7 +4830,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             takes = priority.takesBeforePage()
         }
         guard takes else { return false }
-        perform(action.id)
+        perform(action.id, keyEvent: event)
         return true
     }
 
@@ -4930,7 +4930,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             return true
         }
         if let action = bindings.action(for: event) {
-            perform(action.id)
+            perform(action.id, keyEvent: event)
             return true
         }
         return false
@@ -4977,7 +4977,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         return false
     }
 
-    func perform(_ id: String) {
+    func perform(_ id: String, keyEvent: NSEvent? = nil) {
         // A Use Both press the page left alone comes back by OnKeyEvent or, redispatched by Chromium,
         // through the menu bar: either way it ends here, so the page didn't keep it (#374).
         useBoth.pageLeft(id)
@@ -5092,8 +5092,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         case "collapseAllFolders": store.setAllFoldersExpanded(false, inSpace: main.focusedSpaceID)
         case "expandAllFolders": store.setAllFoldersExpanded(true, inSpace: main.focusedSpaceID)
         case "openExtensions":
-            // From the keyboard with ⌘ held: Arc's picker (#709). The command bar's Return and a click carry no ⌘.
-            let held = NSApp.currentEvent.map { $0.type == .keyDown && $0.modifierFlags.contains(.command) } ?? false
+            // AppKit's current event can have changed when a page returns a shortcut (#709).
+            // Only the key that invoked this command can start the picker.
+            let held = keyEvent?.type == .keyDown && keyEvent?.modifierFlags.contains(.command) == true
             main.openExtensions(commandHeld: held) { [bindings] e in bindings.action(for: e)?.id == "openExtensions" }
         case "manageExtensions": main.openExtensionsPage()
         case "cast": if main.currentBrowser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { main.showToast(String(localized: "Nothing to Cast")) }
