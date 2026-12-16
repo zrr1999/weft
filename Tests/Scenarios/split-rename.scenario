@@ -6,8 +6,15 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 weft://open?url=${PAGE}?n=left
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 weft://action/addSplitView
-weft://navigate?url=${PAGE}?n=right
+weft://commandbar?query=${PAGE}?n=right
 wait 1
+weft://debug?commandBarReturn=address
+expect-log command bar return address: pressed
+wait 1
+weft://debug?split=filled
+expect-log split filled: panes=\S*n=left \| \S*n=right selected=\S*n=right
+weft://debug?commandBarRows=filled
+expect-log command bar rows filled: open=0
 weft://action/pinTab
 wait 1
 weft://debug?splitMenu=1&label=unnamed
