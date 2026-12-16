@@ -5,6 +5,8 @@
 # (SplitPaneOptionsTests); off, a middle click opens a tab behind the page (middle-click-page) and a split stops at
 # Arc's four.
 # promise: #498
+requires screen
+env WEFT_TEST_BACKGROUND=0
 budget rss=1200 stalls50=40
 pace 0.5
 home
@@ -13,6 +15,7 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 weft://debug?windowSize=1200x800
 weft://open?url=${PAGE}?n=source
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?activate=1
 wait 1
 # Not in a split yet: an Option-click makes one (#298).
 weft://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=p2',a.textContent='link',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed p2'))(document.createElement('a'))"}

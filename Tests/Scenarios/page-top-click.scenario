@@ -8,6 +8,8 @@
 # in the page's top 56 pt until the release, and moved the window once the pointer slipped 3 pt) is
 # pinned in Tests/WindowContentGrabberTests.swift (checkClicksAndDrag).
 # promise: #363
+requires screen
+env WEFT_TEST_BACKGROUND=0
 budget rss=700 stalls50=20
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
@@ -15,6 +17,7 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 weft://debug?windowSize=1200x800
 weft://open?url=${PAGE}?n=top
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?activate=1
 wait 1
 weft://debug?cdp=Runtime.evaluate&params={"expression":"(window.downs=[],addEventListener('mousedown',e=>downs.push(Math.round(e.clientY)),true),'listening')"}
 expect-log Weft cdp Runtime.evaluate .*"value":"listening"
