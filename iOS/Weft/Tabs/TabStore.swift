@@ -164,11 +164,10 @@ final class TabStore {
         removeArchived(Set(document.archived.map(\.id)))
     }
 
-    func update(_ id: UUID, url: String?, title: String?) {
+    func update(_ id: UUID, url: String?, title: String?, isBrowsing: Bool = false) {
         guard let index = document.tabs.firstIndex(where: { $0.id == id }) else { return }
         var tab = document.tabs[index]
-        if let url, !url.isEmpty { tab.url = url }
-        if let title { tab.title = title }
+        tab.update(url: url, title: title, isBrowsing: isBrowsing)
         guard tab != document.tabs[index] else { return }
         document.tabs[index] = tab
         scheduleSave()
