@@ -20,7 +20,18 @@ def fingerprint():
     return "weft-bridge-sha256:" + digest.hexdigest()
 
 
-def write_bridge(output):
+def engine_fingerprint(version):
+    patches = LAYER.parent / "patches"
+    digest = hashlib.sha256(version.encode() + b"\0")
+    for line in (patches / "series").read_text().splitlines():
+        name = line.strip()
+        if name and not name.startswith("#"):
+            digest.update(name.encode() + b"\0")
+            digest.update(hashlib.sha256((patches / name).read_bytes()).digest())
+    return "weft-engine-sha256:" + digest.hexdigest()
+
+
+def write_bridge(output, version):
     # Compile the identifier in the same translation unit as the event dispatcher.
     # Clang's used attribute keeps it through ThinLTO and dead stripping on Mach-O.
     source = LAYER / "bridge.mm"
@@ -29,12 +40,16 @@ def write_bridge(output):
     contents = source.read_bytes() + (
         f'\n__attribute__((used)) static const char kWeftBridgeSource[] = "{fingerprint()}";\n'
     ).encode()
+    if version:
+        contents += (
+            f'__attribute__((used)) static const char kWeftEngineSource[] = "{engine_fingerprint(version)}";\n'
+        ).encode()
     if not output.exists() or output.read_bytes() != contents:
         output.write_bytes(contents)
 
 
-def verify(binary, base):
-    if base and binary.name == "Cra Framework":
+def verify(binary, base, version):
+    if base and not version and binary.name == "Cra Framework":
         # Existing upstream Cra binaries predate the marker. Only unchanged inputs can use them.
         start = subprocess.check_output(["git", "merge-base", base, "HEAD"], text=True).strip()
         if not subprocess.check_output(["git", "diff", "--name-only", start, "--", LAYER, *HEADERS]):
@@ -45,6 +60,8 @@ def verify(binary, base):
         if image.find(expected.encode() + b"\0") < 0:
             sys.exit(f"{binary} does not contain {expected}. Reapply the bridge, rebuild Chromium and "
                      "pin the resulting framework. Changing the release tag alone cannot update the bridge.")
+        if version and image.find(engine_fingerprint(version).encode() + b"\0") < 0:
+            sys.exit(f"{binary} does not match Chromium {version} and the current patch series. Rebuild Chromium.")
     print(f"{binary}: {expected}")
 
 
@@ -54,8 +71,9 @@ if __name__ == "__main__":
     mode.add_argument("--write", type=Path, help="write the bridge.mm compiled by Chromium")
     mode.add_argument("--verify", type=Path, help="inspect the framework executable")
     parser.add_argument("--base", help="allow a prebuilt framework if bridge inputs are unchanged")
+    parser.add_argument("--engine-version", help="also bind the binary to this Chromium version and patch series")
     args = parser.parse_args()
     if args.write:
-        write_bridge(args.write)
+        write_bridge(args.write, args.engine_version)
     else:
-        verify(args.verify, args.base)
+        verify(args.verify, args.base, args.engine_version)

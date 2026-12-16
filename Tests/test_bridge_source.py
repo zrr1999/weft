@@ -60,6 +60,26 @@ class BridgeSourceTests(unittest.TestCase):
             link(source)
             self.assertEqual(check(), 0)
 
+            # A sync can leave an older framework in out/. The publisher must
+            # verify the version and patch set linked into that binary too.
+            patches = root / "engine/chromium/patches"
+            patches.mkdir()
+            (patches / "series").write_text("# patches\nbackport.patch\n")
+            backport = patches / "backport.patch"
+            backport.write_text("first\n")
+            version = ("--engine-version", "159.0.8154.108")
+            self.assertNotEqual(check(*version), 0)
+            run(sys.executable, "-I", CHECK, "--write", source, *version)
+            link(source)
+            self.assertEqual(check(*version), 0)
+            self.assertNotEqual(check("--engine-version", "159.0.8154.74"), 0)
+            backport.write_text("updated\n")
+            self.assertNotEqual(check(*version), 0)
+            self.assertEqual(check(), 0)  # The bridge itself has not changed.
+            backport.write_text("first\n")
+            (patches / "series").write_text("")
+            self.assertNotEqual(check(*version), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,7 +35,8 @@ jobs:
         run: |
           # A missing base (e.g. a multi-commit push in this shallow checkout) also runs the check.
           if ! git diff --quiet "$BASE_SHA" HEAD -- engine/chromium/patches engine/chromium/apply-patches.py \
-              engine/chromium/RELEASE scripts/engine-version.sh scripts/fetch-engine.sh scripts/build-chromium.sh \
+              engine/chromium/RELEASE engine/chromium/NEXT scripts/engine-version.sh scripts/fetch-engine.sh \
+              scripts/build-chromium.sh scripts/publish-engine.sh \
               scripts/engine-security.py Tests/test_apply_patches.py .github/workflows/ci-static-checks.yml; then
             python3 -I engine/chromium/apply-patches.py --check-upstream
           fi
@@ -56,3 +57,4 @@ jobs:
         run: |
           python3 Tests/test_engine_release.py
           python3 Tests/test_engine_security.py
+          python3 Tests/test_engine_download.py

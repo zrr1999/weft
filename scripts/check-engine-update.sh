@@ -8,7 +8,7 @@
 #                                             .github/workflows/ce-engine-updates.yml)
 # It compares fixes, not version numbers: on 159 Beta the old number check let 158's critical CVE-2026-134401
 # through (scripts/engine-security.py says how, Tests/test_engine_security.py pins it).
-# For a local build set engine/chromium/RELEASE, then build and publish on Apple silicon (docs/chromium-engine.md).
+# For a local build set engine/chromium/NEXT, then build and publish on Apple silicon (docs/release.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 exec python3 -I scripts/engine-security.py "$@"

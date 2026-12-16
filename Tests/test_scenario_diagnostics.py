@@ -28,12 +28,30 @@ class ScenarioDiagnostics(unittest.TestCase):
             ]}],
         }
 
-    def informational(self, **changes):
+    def informational(self, executable="Weft", **changes):
         self.path.write_text(json.dumps(self.metadata) + "\n" + json.dumps({**self.report, **changes}))
-        return subprocess.run([sys.executable, "-I", CLASSIFIER, self.path]).returncode == 0
+        return subprocess.run([sys.executable, "-I", CLASSIFIER, self.path, executable]).returncode == 0
 
     def test_simulated_extension_icon_fault(self):
         self.assertTrue(self.informational())
+        self.assertEqual(subprocess.run([sys.executable, "-I", CLASSIFIER, self.path]).returncode, 0)
+
+    def test_engine_diagnostic_matches_only_the_isolated_build_that_ran(self):
+        self.path = self.path.with_name("ExcUserFault_WeftEngine-example.ips")
+        bundle = "com.zrr1999.weft.engine"
+        self.metadata["bundleID"] = bundle
+        self.report.update(procName="WeftEngine", bundleInfo={"CFBundleIdentifier": bundle})
+        self.assertTrue(self.informational("WeftEngine"))
+        self.assertFalse(self.informational("Weft"))
+        self.assertFalse(self.informational("WeftEngine", isSimulated=0))
+        self.assertFalse(self.informational("WeftEngine", procName="Weft"))
+        self.assertFalse(self.informational("WeftEngine", bundleInfo={"CFBundleIdentifier": "other"}))
+        self.metadata["bundleID"] = "other"
+        self.assertFalse(self.informational("WeftEngine"))
+
+    def test_an_unrelated_executable_cannot_opt_in(self):
+        self.path = self.path.with_name("ExcUserFault_Other-example.ips")
+        self.assertFalse(self.informational("Other", procName="Other"))
 
     def test_crashes_and_unrelated_faults_still_fail(self):
         for change in [

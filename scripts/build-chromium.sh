@@ -7,12 +7,12 @@
 #   gen    out/Weft_arm64/args.gn: official build, ThinLTO + PGO, H.264/AAC (proprietary_codecs)
 #   build  the app (Weft.app, Weft's branding: the framework and its helpers)
 #
-# CHROMIUM_TAG (default from engine/chromium/RELEASE), CHROMIUM_ROOT (default
+# CHROMIUM_TAG (default from engine/chromium/NEXT or RELEASE), CHROMIUM_ROOT (default
 # ~/chromium.noindex: .noindex keeps Spotlight out). Needs ~45 GB. Never edit this file
 # while it runs (bash reads it as it goes).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-source "$REPO/scripts/engine-version.sh"
+source "$REPO/scripts/engine-version.sh" --source
 CHROMIUM_TAG="${CHROMIUM_TAG:-${ENGINE_VERSION:?Set ENGINE_VERSION or CHROMIUM_TAG for a custom engine}}"
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 "$REPO/scripts/require-arm64.sh"
@@ -26,6 +26,16 @@ OUT="out/Weft_arm64"
 
 sync() {
   mkdir -p "$ROOT"
+  if ! command -v gclient >/dev/null; then
+    git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT"
+  fi
+  # With automatic updates disabled, gclient skips the Python setup needed by gn and autoninja.
+  local tools
+  tools="$(dirname "$(command -v gclient)")"
+  if [ -x "$tools/ensure_bootstrap" ] && ! "$tools/python-bin/python3" -V >/dev/null 2>&1; then
+    "$tools/ensure_bootstrap"
+    "$tools/python-bin/python3" -V
+  fi
   cat > "$ROOT/.gclient" <<EOF
 solutions = [{
   "name": "src",
@@ -36,8 +46,7 @@ solutions = [{
 }]
 target_os = ["mac"]
 EOF
-  # A checkout from an earlier version fetches only the new tag, one commit deep: gclient's
-  # --with_tags fetches every Chromium tag into a shallow checkout, which never finished (13 Nov 2026).
+  # Fetch one tag, even on a cold start. --with_tags pulls every Chromium tag.
   if [ -d "$ROOT/src/.git" ]; then
     (cd "$ROOT/src" && git fetch --depth=1 --no-tags origin "+refs/tags/$CHROMIUM_TAG:refs/tags/$CHROMIUM_TAG" \
       && git -c advice.detachedHead=false checkout -q "$CHROMIUM_TAG")
@@ -45,7 +54,7 @@ EOF
     rev="$(cd "$ROOT/src" && git rev-parse HEAD)"
     (cd "$ROOT" && gclient sync --no-history --nohooks -D -r "src@$rev")
   else
-    (cd "$ROOT" && gclient sync --no-history --nohooks --with_tags -r "src@refs/tags/$CHROMIUM_TAG")
+    (cd "$ROOT" && gclient sync --no-history --nohooks -r "src@refs/tags/$CHROMIUM_TAG")
   fi
   (cd "$ROOT" && gclient runhooks)
   echo "$CHROMIUM_TAG" > "$ROOT/.weft-tag"
