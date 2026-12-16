@@ -1,4 +1,5 @@
 # promise: #577
+# covers: Sources/Weft/UI/Windows/LittleFindBar.swift
 # ⌘F in a Little Window opens a find bar of its own over its page, top trailing as in a browser window,
 # and what is typed there is found on the Little Window's page: ⌘G steps to the next match, and Escape
 # closes the bar and clears the page's matches. The browser window's bar stays shut throughout. Before
