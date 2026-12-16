@@ -28,10 +28,10 @@ delegate	HandleContextMenu	scenarios page-menu-shows,page-menu-no-reading-mode	a
 delegate	PreHandleDragUpdate	scenarios drop-link,split-drop	a drag over a page
 delegate	PreHandleDragExit	scenarios drop-link,split-drop	a drag leaving a page
 delegate	HandleDragEnded	scenarios drop-link	a drag ending on a page
-delegate	PreHandleKeyboardEvent	scenarios shortcut-priority,native-window-shortcuts	a key before the page: Weft's shortcuts
+delegate	PreHandleKeyboardEvent	scenarios shortcut-priority,control-shortcut-routing,native-window-shortcuts	a key before the page: Weft's shortcuts
 delegate	PreHandleMouseEvent	n/a: Chrome's own window gestures, none on a Mac	a click before the page
 delegate	PreHandleGestureEvent	n/a: touch screens only	a touch gesture
-delegate	HandleKeyboardEvent	scenarios shortcut-priority	a key the page left: Weft's shortcuts
+delegate	HandleKeyboardEvent	scenarios shortcut-priority,control-shortcut-routing	a key the page left: Weft's shortcuts
 delegate	CanDragEnter	scenarios drop-link	whether a drag may enter a page
 delegate	ShowRepostFormWarningDialog	scenarios page-repost	"Confirm Form Resubmission" on reloading a page a form posted to
 delegate	OnGoToEntryOffset	scenarios swipe-back,back-forward-menu	history.back() and the back and forward lists

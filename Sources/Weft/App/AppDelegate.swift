@@ -4567,6 +4567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// (`ShortcutPriority.keyFallbackRuns`). Taking ⌃D here stole it from sites
     /// that bind it (Toggle Developer Mode prefers websites).
     private var keyFallbackMonitor: Any?
+    private let forwardedControlKeys = NSHashTable<NSEvent>.weakObjects()
     /// ⌥← / ⌥→ from a mouse whose driver types them (Logi Options+, issue #233).
     private var sideButtonKeyMonitor: Any?
     /// The swipe Logi Options+ posts for its own Back and Forward, and a three-finger swipe.
@@ -4581,12 +4582,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             guard let self, event.modifierFlags.intersection([.command, .control]).isEmpty == false,
                   let window = event.window else { return event }
+            // The prebuilt framework sends Command to Chromium before AppKit tries the
+            // menu, but lets Control through. Forward bound Control keys to the page's
+            // own window so the same before/after-page hooks decide who gets the press.
+            // A key that Chromium sends back must continue to AppKit just once.
+            let pageHasKeyboard = Self.pageHasTheKeyboard(in: window)
+            if pageHasKeyboard, event.modifierFlags.contains(.control),
+               !self.forwardedControlKeys.contains(event),
+               let action = self.bindings.action(for: event),
+               self.bindings.priority(of: action.id).forwardsControlToPage(.init(rawValue: event.modifierFlags.rawValue)),
+               !GlobalHotkey.isSystemShortcut(event) {
+                self.forwardedControlKeys.add(event)
+                window.sendEvent(event)
+                return nil
+            }
             // The command bar's own panel keeps its keys (its field's ⌘A, ⌘Z…) but ⌘W, which goes to the
             // bar's window: in a window with no tab the File menu hides Close Tab and the panel has no close
             // button of its own, so ⌘W went nowhere (#644).
             let fromBar = window === self.main?.openCommandPanel
             guard window.windowController is MainWindowController || window === self.main.window || fromBar else { return event }
-            guard ShortcutPriority.keyFallbackRuns(pageHasKeyboard: Self.pageHasTheKeyboard(in: window)) else { return event }
+            guard ShortcutPriority.keyFallbackRuns(pageHasKeyboard: pageHasKeyboard) else { return event }
             if !fromBar, self.undoClosedTab(event) { return nil }
             guard let action = self.bindings.action(for: event), !fromBar || action.id == "closeTab" else { return event }
             // Let the menu bar take it first (normal path); only act when it cannot. A row the menu hides

@@ -50,6 +50,12 @@ public enum ShortcutPriority: String, CaseIterable, Codable, Hashable, Sendable 
         !isSystemHotKey && (command || control)
     }
 
+    /// The prebuilt engine already routes Command. For Control menu equivalents, give
+    /// Chromium the first press whenever the page has a say, including Use Both.
+    public func forwardsControlToPage(_ modifiers: KeyChord.Modifiers) -> Bool {
+        modifiers.intersection([.command, .control]) == .control && !takesBeforePage()
+    }
+
     /// The AppKit physical-key fallback (`AppDelegate` keyFallbackMonitor) is for Weft chrome
     /// (sidebar focused, no page). A page that has the keyboard is Chromium's: `takesBeforePage`
     /// decides there. Taking ⌃D here would steal it from a site that wants it.

@@ -11,8 +11,7 @@ Runs every harness (scripts/test-*.sh, Tests/test-*.sh) compiled with coverage, 
   - changed lines: of the lines this branch added or changed in files a harness compiles,
     how many ran. Below 70 % fails: new code pays its own way, nothing old has to be backfilled;
   - WeftCore below 85 % fails (pure code, every line a decision);
-  - changed files no harness compiles (views, CEF glue) are listed, not counted: they are
-    covered by scenarios (scripts/scenario.sh), not by percentages.
+  - changed app files no harness compiles need a scenario. The macOS build runs it.
 
 It is also CI's one run of those tests: a failing test fails it, with that suite's output, after
 every suite has run. Lint is separate (scripts/lint.py).
@@ -171,19 +170,18 @@ def lcov_lines(text):
 
 def changed_lines(base):
     merge_base = run(["git", "merge-base", base, "HEAD"]).strip()
-    diff = run(["git", "diff", "-U0", merge_base, "--", "Sources", "Packages"])
+    # Diff the checkout against the common ancestor, including local staged and unstaged changes.
+    diff = run(["git", "-c", "core.quotePath=false", "diff", "--no-color", "-U0", merge_base, "--", "Sources", "Packages",
+                "engine/chromium/weft", "engine/chromium/hooks"])
     out, current = {}, None
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            path = line[4:]
+            path = line[4:].rstrip("\t")
             current = None if path == "/dev/null" else out.setdefault(os.path.join(ROOT, path[2:]), set())
         elif line.startswith("@@") and current is not None:
             m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
             start, count = int(m.group(1)), int(m.group(2) or "1")
             current.update(range(start, start + count))
-    # Uncommitted work counts too (a local run before committing).
-    for path in run(["git", "diff", "--name-only", "HEAD", "--", "Sources", "Packages"]).split():
-        out.setdefault(os.path.join(ROOT, path), set())
     return out
 
 
@@ -226,9 +224,11 @@ def main():
     changed = changed_lines(base)
     measured, hit, uncovered, unmeasured = 0, 0, [], []
     for f, lines in sorted(changed.items()):
-        if f not in cov:
-            if f.endswith(".swift") and "/Tests/" not in f:
-                unmeasured.append(os.path.relpath(f, ROOT))
+        if not cov.get(f):
+            path = os.path.relpath(f, ROOT)
+            if (path.endswith((".swift", ".m", ".mm", ".h", ".cc", ".cpp"))
+                    and "/Tests/" not in path and not path.endswith("/Package.swift")):
+                unmeasured.append(path)
             continue
         executable = [n for n in lines if n in cov[f]]
         measured += len(executable)
@@ -237,11 +237,19 @@ def main():
         if missed:
             uncovered.append(f"{os.path.relpath(f, ROOT)}: {', '.join(map(str, missed[:30]))}{' …' if len(missed) > 30 else ''}")
     changed_pct = pct(hit, measured)
-    report.insert(0, f"Changed lines under test: {hit} of {measured} ran ({changed_pct:.1f} %, minimum {CHANGED_MIN:.0f} %)\n")
+    if measured:
+        report.insert(0, f"Changed lines under test: {hit} of {measured} ran ({changed_pct:.1f} %, minimum {CHANGED_MIN:.0f} %)\n")
+    else:
+        report.insert(0, "No changed executable lines measured by the harnesses.\n")
     if uncovered:
         report.append("Changed lines no test ran:\n" + "\n".join(f"- {u}" for u in uncovered))
     if unmeasured:
-        report.append("Changed files no harness compiles (scenarios cover these):\n" + "\n".join(f"- {u}" for u in unmeasured))
+        check = subprocess.run([sys.executable, "-I", "scripts/pr-scenarios.py", "--require", *unmeasured],
+                               cwd=ROOT, text=True, stdout=subprocess.PIPE)
+        report.append("Outside harness coverage (macOS scenarios):\n" +
+                      "\n".join(f"- {line}" for line in check.stdout.splitlines()))
+        if check.returncode:
+            failed.append("missing scenario coverage for unmeasured files")
     if measured and changed_pct < CHANGED_MIN:
         failed.append(f"changed-lines coverage {changed_pct:.1f} % < {CHANGED_MIN:.0f} %")
 

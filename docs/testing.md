@@ -56,7 +56,7 @@ Commands for each piece are in [development.md](development.md#tests).
 | L1 unit | `Packages/WeftCore`: pure types, `swift test` | `scripts/test.sh` | every PR |
 | L2 contract | production files compiled against fakes: browser manager, store and importers on a manual clock, policies | `scripts/test-*.sh` | every PR |
 | L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `scripts/scenario.sh snapshots` | release, nightly |
-| L4 scenario | the real app driven through a journey, invariants only | `scripts/scenario.sh` | one per PR, all nightly |
+| L4 scenario | the real app driven through a journey | `scripts/scenario.sh` | changed and associated journeys on PRs, all nightly |
 | L5 human | the sidebar blur, fullscreen Spaces, GPU, real sites | the PR description | each PR, release |
 
 L0–L2 need no CEF and finish in about 20 seconds. L3 lives in the running app because Weft's
@@ -66,8 +66,15 @@ no page content), so it checks geometry, ink and fills.
 ## Gates and budgets
 
 - **Changed lines under test ≥ 70 %** (`scripts/coverage.py`, shown in the Tests job summary). Of the lines a
-  PR adds or changes in files a harness compiles, at least 70 % must run. Changed files no
-  harness compiles (views, CEF glue) are listed, not counted.
+  PR adds or changes in files a harness compiles, at least 70 % must run. A changed source file
+  outside that measurement, such as an AppKit view or the Chromium bridge, needs a scenario
+  that exercises the change. Put a line like this next to the assertions in the scenario.
+
+      # covers: Sources/Weft/UI/Windows/LittleFindBar.swift
+
+  Use one repository-relative path per line. A later edit to the source runs the scenario
+  again. This links a file to a test. Check that its assertions catch the specific defect
+  when reviewing the PR. The association adds no lines to the coverage percentage.
 - **WeftCore ≥ 85 % of lines.** There is no target for the whole repo: one would be met by
   testing the easy files.
 - **Mutation score ≥ 70 %** (`scripts/mutate.py`, weekly): one operator flipped at a time in
@@ -113,6 +120,7 @@ one. Every launch checks the sidebar and logs a fault for each broken link.
 ## Scenarios
 
     scripts/scenario.sh fifty-tabs      # one
+    python3 -I scripts/pr-scenarios.py --base origin/main    # changed and associated scenarios
     scripts/scenario.sh all             # every one, about 6 minutes
     WEFT_SCENARIO_SHARD=2/4 scripts/scenario.sh all   # every 4th from the 2nd (Nightly runs 4 per backdrop)
     scripts/scenario.sh web-features    # what pages ask the browser for: a release's gate
@@ -123,6 +131,13 @@ directives (`wait`, `repeat`, `budget`, `helpers`, `relaunch`, `expect-log`, `sn
 folder, behind your windows (`WEFT_TEST_BACKGROUND`), with the fixture pages served from
 127.0.0.1. Logs, recorder reports and snapshots land in `build/scenarios/<name>/`. Adding a journey
 is a text file; the invariants come for free.
+
+The PR build runs new, edited and renamed standalone scenarios on a virtual Retina display,
+including all their cases. Each must pass. A skip, a missing result or a snapshot difference
+fails the build. The Debug build reports performance budgets. To run the same check locally,
+build the app first and stage any new files so Git includes them in the diff. A migration
+that needs an archived CEF app must use `scripts/engine-migration.sh` and cannot count as a
+standalone test.
 
 `web-features` runs the scenarios `Tests/web-features.tsv` names: every way a page reaches its browser (file
 pickers, print, dialogs, permission prompts, device choosers, full screen, sharing, payments, passkeys), each

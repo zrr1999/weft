@@ -56,6 +56,16 @@ struct ShortcutPriorityTests {
         #expect(!ShortcutPriority.keyFallbackRuns(pageHasKeyboard: true))
     }
 
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/374"))
+    func controlMenuBindingsOnThePrebuiltEngine() {
+        #expect(ShortcutPriority.preferWebsites.forwardsControlToPage(.control))
+        #expect(ShortcutPriority.useBoth.forwardsControlToPage([.control, .shift]))
+        #expect(!ShortcutPriority.preferWeft.forwardsControlToPage(.control))
+        #expect(!ShortcutPriority.preferWebsites.forwardsControlToPage([.control, .command]))
+        #expect(!ShortcutPriority.preferWebsites.forwardsControlToPage(.command))
+        #expect(!ShortcutPriority.preferWebsites.forwardsControlToPage(.option))
+    }
+
     /// Copy URL is Weft's first, like Arc's: Google Docs takes ⇧⌘C for its word count.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/194"))
     func copyURLPrefersWeft() {
