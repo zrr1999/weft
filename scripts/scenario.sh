@@ -855,7 +855,7 @@ for f in $(find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$ST
   for p in "${PIDS[@]}"; do
     if grep -Eq "\"(pid|parentPid)\" *: *$p[^0-9]" "$f"; then
       cp "$f" "$OUT/"
-      if python3 -I scripts/iconservices-diagnostic.py "$f"; then
+      if python3 -I scripts/iconservices-diagnostic.py "$f" "${EXE##*/}"; then
         echo "  simulated IconServices diagnostic: $(basename "$f")"
       else
         problem "crash report $(basename "$f")"
