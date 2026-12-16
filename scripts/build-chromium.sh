@@ -29,6 +29,13 @@ sync() {
   if ! command -v gclient >/dev/null; then
     git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT"
   fi
+  # With automatic updates disabled, gclient skips the Python setup needed by gn and autoninja.
+  local tools
+  tools="$(dirname "$(command -v gclient)")"
+  if [ -x "$tools/ensure_bootstrap" ] && ! "$tools/python-bin/python3" -V >/dev/null 2>&1; then
+    "$tools/ensure_bootstrap"
+    "$tools/python-bin/python3" -V
+  fi
   cat > "$ROOT/.gclient" <<EOF
 solutions = [{
   "name": "src",

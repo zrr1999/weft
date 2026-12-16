@@ -335,6 +335,20 @@ Weft runs on Chrome's own framework with Weft's layer, patches and branding buil
 ThinLTO and PGO, H.264/AAC), after `engine/chromium/apply.sh` puts the layer, the hooks, Weft's patches,
 ungoogled-chromium's and the branding in the tree.
 
+### Build and release responsibilities
+
+1. **Build on Apple silicon.** Keep the Chromium checkout, toolchain and incremental output on a
+   dedicated Mac. The [hosted macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+   has less disk space than the source tree alone needs. If Actions schedules this work on a
+   self-hosted Mac, run only trusted revisions there and keep the app signing credentials in CD.
+2. **Verify and publish the engine.** Test the framework selected by `NEXT` in an isolated app.
+   Publish the verified framework and its helpers as a versioned engine pre-release. Keep the
+   Chromium build directory on the Mac. Only the framework archive needs to reach GitHub.
+3. **Promote in a PR.** Review the published pin and backport record together. The existing
+   [app release workflow](../.github/workflows/cd-release.yml) downloads that framework, runs
+   the release checks, signs and notarizes the app. A source upgrade alone leaves CD on the
+   previous engine, which must still pass the security check.
+
 `engine/chromium/RELEASE` selects the published framework that the app, CI and release security check use.
 An unqualified `engine-<version>-<n>` selects Cra. `zrr1999/weft@engine-<version>-<n>` selects our arm64 build.
 During an upgrade, put the intended Weft pin in `engine/chromium/NEXT`. The Chromium builder, patch checks
@@ -351,23 +365,33 @@ repository enables Issues, it opens or updates a tracking issue here. Set
 `WEFT_ALLOW_OLD_ENGINE=1` for an urgent release with an older engine and record the reason
 in the release notes.
 
+### Build and test a candidate
+
 On an Apple silicon Mac with Xcode, choose a dedicated checkout on a volume with room for the
 sources, tools and build output. Set `CHROMIUM_ROOT` to an absolute path without spaces to place it
 outside the default `~/chromium.noindex`. Sync installs depot_tools there if `gclient` is unavailable.
-With `NEXT` set, run these commands from the Weft checkout.
+With `NEXT` set, run these commands from the Weft checkout. The web feature tests need an unlocked
+desktop and take over the screen. Release mode fails if any scenario is skipped.
 
     python3 -I engine/chromium/apply-patches.py --check-upstream
     scripts/build-chromium.sh all
     scripts/publish-engine.sh --check
-    WEFT_ENGINE_OUT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}/src/out/Weft_arm64" scripts/build.sh
-    scripts/scenario.sh web-features
-    scripts/scenario.sh cef-profile-cookies
+    WEFT_ENGINE_OUT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 scripts/build.sh
+    app="$PWD/build/engine/weft.app"
+    WEFT_APP="$app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report scripts/scenario.sh web-features
+    WEFT_APP="$app" scripts/scenario.sh cef-profile-cookies
     scripts/test-update-channels.sh
+
+If compilation was interrupted after generation, keep the same checkout and run
+`scripts/build-chromium.sh build` to reuse the completed work. After a bridge or patch change,
+run `apply` and `gen` again before `build`.
 
 Resolve patch conflicts against the selected Chrome sources before continuing. `build-chromium.sh apply`
 and `publish-engine.sh` stop when the new Chrome has a page hook
 (`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
 The local publication check verifies both compiled fingerprints and checks this build's security fixes.
+
+### Publish and promote
 
 Once the tested commit is pushed, `scripts/publish-engine.sh` creates an engine pre-release at that commit.
 Review the published framework and promote its pin and backport record together in the PR.

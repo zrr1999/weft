@@ -94,6 +94,24 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertNotIn("--with_tags", sync)
         self.assertEqual(hooks, "runhooks")
 
+    def test_clean_sync_initializes_the_python_used_by_gn_once(self):
+        self.pin.write_text("engine-159.0.8154.45-1\n")
+        tools = self.root / "scripts"
+        (tools / "python-bin").mkdir()
+        for name, command in (
+            ("python-bin/python3", 'test -s "$HOME/bootstrap.log"'),
+            ("ensure_bootstrap", 'echo "$DEPOT_TOOLS_UPDATE" >> "$HOME/bootstrap.log"'),
+            ("gn", '"$DEPOT_TOOLS/python-bin/python3" -V'),
+        ):
+            tool = tools / name
+            tool.write_text(f"#!/bin/sh\n{command}\n")
+            tool.chmod(0o755)
+        self.check_sync("159.0.8154.45")
+        result = self.run_script("build-chromium.sh", "gen")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.check_sync("159.0.8154.45")
+        self.assertEqual((self.root / "bootstrap.log").read_text(), "0\n")
+
     def test_invalid_source_pin_fails_before_sync(self):
         self.pin.write_text("engine-159.0.8154.13-9\n")
         self.pin.with_name("NEXT").write_text("zrr1999/weft@main\n")
