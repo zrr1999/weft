@@ -8,11 +8,13 @@
 #   - a stand-in Widevine signer (Weft plays DRM through WebKit, not Widevine)
 # docs/chromium-engine.md says what the layer is for.
 set -euo pipefail
-SRC="$1"
+SRC="$(cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$SRC/chrome/app/chrome_main.cc" ] || { echo "not a Chromium src: $SRC" >&2; exit 1; }
 
-rsync -a --delete "$HERE/weft/" "$SRC/weft/"
+rsync -a --delete --exclude=/bridge.mm "$HERE/weft/" "$SRC/weft/"
+# Compile the source fingerprint into Chromium itself, before it can enter the engine cache.
+(cd "$HERE/../.." && python3 -I engine/chromium/bridge-source.py --write "$SRC/weft/bridge.mm")
 # The bridge implements the app's header (Sources/WeftCEF/include/WeftCEF.h).
 cp "$HERE/../../Sources/WeftCEF/include/WeftCEF.h" "$SRC/weft/WeftCEF.h"
 cp "$HERE/../../Sources/WeftCEF/WeftContentBlocker.h" "$SRC/weft/WeftContentBlocker.h"

@@ -141,6 +141,7 @@ the save panel.
     Tests/smoke-launch.sh            # launches build/weft.app three times, about 30 s
     scripts/scenario.sh all          # user journeys in build/weft.app, about 6 minutes
     scripts/scenario.sh sleep-tabs   # one of them (Tests/Scenarios/<name>.scenario)
+    python3 -I scripts/pr-scenarios.py --base origin/main   # changed scenarios and source associations
     scripts/coverage.py              # line coverage, and the changed-lines gate against origin/main
     scripts/coverage.py --base <ref> # the same against another base (CI passes the PR's)
     scripts/fuzz.sh                  # mutated importer fixtures under AddressSanitizer
@@ -152,7 +153,7 @@ the save panel.
 Repository checks run on Linux for pull requests, merge groups and pushes to main.
 They lint the workflows and source, check the harness list, and verify the shipped-test lock.
 The Apple jobs run the coverage gates, build the macOS arm64 app and iPhone simulator app,
-and run a launch smoke test and a browser scenario. Documentation-only changes skip the
+and run the smoke test and required scenarios against the bundled framework. Documentation-only changes skip the
 Apple jobs on pull requests and pushes. The merge queue tests the combined tree.
 
 A harness that needs WeftCore sources `scripts/harness-weftcore.sh` and puts `"${WEFTCORE[@]}"` on
