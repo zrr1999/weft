@@ -37,4 +37,16 @@ sent "$cdp"'{"expression":"a&&b"}' "$cdp%7B%22expression%22%3A%22a%26%26b%22%7D"
 sent "$cdp"'{"expression":"a#b"}&target=little' "$cdp%7B%22expression%22%3A%22a%23b%22%7D&target=little"
 sent "$cdp%7B%22a%22%3A%22%26%22%7D" "$cdp%7B%22a%22%3A%22%26%22%7D"
 sent 'weft://open?url=https://site.example/#a&little=1' 'weft://open?url=https://site.example/#a&little=1'
+# Points are requested more than once. A stale point must never receive a click.
+point_reply() {
+  local status="$1" expected="$2" reply
+  shift 2
+  checks=$((checks + 1))
+  reply=$(printf '%s\n' "old: sidebar empty point: 1 2" "$@" | scenario_click_point "sidebar empty point:" 1)
+  [ "$?" -eq "$status" ] && [ "$reply" = "$expected" ] ||
+    { echo "✗ click reply [$reply], expected [$expected] with status $status"; fails=$((fails + 1)); }
+}
+point_reply 1 "" "other: page top point: 3 4"
+point_reply 0 "5 6" "now: sidebar empty point: 5 6"
+point_reply 0 "none" "now: sidebar empty point: 5 6" "now: sidebar empty point: none"
 [ "$fails" -eq 0 ] && echo "Scenario lines: $checks checks passed" || { echo "Scenario lines: $fails of $checks failed"; exit 1; }
