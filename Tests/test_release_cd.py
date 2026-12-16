@@ -16,12 +16,35 @@ spec.loader.exec_module(release)
 
 
 class ReleaseSourceTests(unittest.TestCase):
+    def test_display_checks_wait_for_the_parallel_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            for name in ("scenario.sh", "engine-framework.sh", "scenario-line.sh"):
+                (scripts / name).symlink_to(ROOT / "scripts" / name)
+            (root / "Tests").symlink_to(ROOT / "Tests")
+            display = ["find-bar-focus", "middle-click-page", "page-pre-frame-canvas",
+                       "shortcut-priority", "control-shortcut-routing"]
+            # One worker makes the order observable without sleeps. Run the real scheduler
+            # and record each child launch in place of starting Chromium.
+            names = display + ["upload-picker"]
+            (scripts / "web-features.py").write_text(f"print(*{names!r})\n")
+            worker = scripts / "worker"
+            worker.write_text('#!/bin/bash\nif [ "$1" = web-features ]; then source scripts/scenario.sh; '
+                              'else echo "$1" >> build/started; fi\n')
+            worker.chmod(0o755)
+            subprocess.run(["scripts/worker", "web-features"], cwd=root, check=True,
+                           env={"PATH": os.environ["PATH"], "WEFT_LANES": "1", "WEFT_RELEASE": "1"},
+                           capture_output=True, text=True)
+            self.assertEqual((root / "build/started").read_text().splitlines(), ["upload-picker"] + display)
+
     def test_release_runner_rejects_skipped_web_features(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "scripts"
             scripts.mkdir()
-            for name in ("scenario.sh", "engine-framework.sh"):
+            for name in ("scenario.sh", "engine-framework.sh", "scenario-line.sh"):
                 (scripts / name).symlink_to(ROOT / "scripts" / name)
             (scripts / "web-features.py").write_text('print("unavailable")\n')
             (root / "Tests/Scenarios").mkdir(parents=True)
