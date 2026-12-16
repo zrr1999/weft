@@ -4,6 +4,7 @@
 # folder back and opens the name field. On the folder's glyph every click opens or closes, however
 # fast they come: 0.1.18 dropped a whole-row double-click rename because fast open/close clicks
 # started renames. The clicks go through the event queue to the row, as the pointer's would.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarRowViews.swift
 budget rss=800 stalls50=20
 # This copy runs behind other apps. Let the row take a single click there too (#1015).
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "switchTabsFromBehind": true}

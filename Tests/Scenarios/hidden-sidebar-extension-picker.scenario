@@ -1,5 +1,6 @@
 # promise: #995
 # Opening the extensions picker from a hidden sidebar must work from either screen edge.
+# covers: Sources/Weft/UI/SiteControlCenter.swift
 cases left right
 budget rss=900 stalls50=30
 seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"sidebarSide":"@case@"}

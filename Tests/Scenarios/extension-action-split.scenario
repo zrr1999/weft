@@ -1,5 +1,8 @@
 # The toolbar badge belongs to a page. A pinned page keeps it when a split takes
 # over the page, and later updates still reach that pane alone.
+# covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/ExtensionActions.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
 budget rss=900 stalls50=30
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}

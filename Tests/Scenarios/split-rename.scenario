@@ -1,5 +1,7 @@
 # A split uses the sidebar's name field. Return saves the name, Escape cancels an edit,
 # and saving an empty name gives the row its panes back. A named split offers a reset.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarRowViews.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceListView.swift
 budget rss=800 stalls50=35
 pace 0.4
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
