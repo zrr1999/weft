@@ -6555,13 +6555,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.windowVisibilityChanged(covered: true)
     }
 
-    private static func onScreenWindows() -> [[String: Any]] {
-        CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
-    }
-
-    /// Mission Control or App Exposé is up, by the Dock's windows over the displays (WindowCoverage).
+    /// The Dock or WindowManager covers the displays during Mission Control and App Exposé.
     private static func missionControlShowing() -> Bool {
-        WindowCoverage.missionControlShowing(onScreenWindows())
+        WindowCoverage.missionControlShowing(CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? [])
     }
 
     /// Asks the window server a few times a second while this window is off screen and not key
@@ -6600,7 +6596,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var offScreenWait = WindowCoverage.OffScreenWait()
 
     /// `weft://debug?missionControl=open|close|state`: opens or closes Mission Control (Mission Control.app
-    /// toggles it), and says once the Dock's windows show it or are gone, for the #698 scenario.
+    /// toggles it) and reports when the system overlays appear or disappear (#698).
     func debugMissionControl(_ mode: String) {
         let want: Bool
         switch mode {
@@ -6610,47 +6606,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             WeftLog.note("mission control: \(Self.missionControlShowing() ? "showing" : "not showing")")
             return
         }
-        if let window, let debugCover {
-            WeftLog.note("Mission Control \(mode) active Space: video=\(window.isOnActiveSpace) cover=\(debugCover.isOnActiveSpace)")
-        }
         if Self.missionControlShowing() != want {
-            WeftLog.note("Mission Control \(mode) displays=\(NSScreen.screens.count) separate=\(NSScreen.screensHaveSeparateSpaces) active=\(NSApp.isActive)")
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Mission Control.app"),
-                                               configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                if let error = error as NSError? {
-                    WeftLog.note("Mission Control launch failed: \(error.domain) \(error.code)")
-                } else {
-                    WeftLog.note("Mission Control launch accepted")
-                }
-            }
+                                               configuration: NSWorkspace.OpenConfiguration())
         }
         Self.sayMissionControl(when: want, after: mode, triesLeft: 50)
     }
 
-    // Only for the screen scenario. A failed launch and an unrecognised Dock overlay both used to
-    // read "not showing after open". Log only layers owned by the Dock and WindowManager, without titles or process IDs.
-    private static func sayMissionControl(when want: Bool, after mode: String, triesLeft: Int, previous: String? = nil) {
-        let windows = onScreenWindows()
-        let showing = WindowCoverage.missionControlShowing(windows)
-        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
-        let manager = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first?.processIdentifier
-        let layers = windows.compactMap(WindowCoverage.Listed.init).compactMap { entry -> String? in
-            let name: String
-            if entry.owner == "Dock" || entry.ownerPID == dock {
-                name = "Dock"
-            } else if entry.owner == "WindowManager" || entry.ownerPID == manager {
-                name = entry.owner == "WindowManager" ? "WindowManager" : "ManagerPID"
-            } else {
-                return nil
-            }
-            let f = entry.frame
-            return "\(name)@\(entry.layer) \(Int(f.width))x\(Int(f.height)) at \(Int(f.minX)),\(Int(f.minY)) a=\(entry.alpha)"
-        }.joined(separator: ", ")
-        if layers != previous { WeftLog.note("Mission Control \(mode) Dock layers and WindowManager: [\(layers)]") }
+    private static func sayMissionControl(when want: Bool, after mode: String, triesLeft: Int) {
+        let showing = missionControlShowing()
         guard showing == want || triesLeft <= 0 else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                sayMissionControl(when: want, after: mode, triesLeft: triesLeft - 1, previous: layers)
-            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { sayMissionControl(when: want, after: mode, triesLeft: triesLeft - 1) }
             return
         }
         WeftLog.note("mission control: \(showing ? "showing" : "not showing") after \(mode)")

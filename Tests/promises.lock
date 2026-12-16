@@ -1639,6 +1639,7 @@
 #698   Packages/WeftCore/Tests/WeftCoreTests/MissionControlCoverageTests.swift::anotherDesktopIsOutOfSightAfterTheSettleTime  b450b69a2064
 #698   Packages/WeftCore/Tests/WeftCoreTests/MissionControlCoverageTests.swift::missionControlComingUpLateStillHoldsTheVideo  4331e58b0c8a
 #698   Packages/WeftCore/Tests/WeftCoreTests/MissionControlCoverageTests.swift::missionControlIsUp  f989393bf830
+#698   Packages/WeftCore/Tests/WeftCoreTests/MissionControlCoverageTests.swift::windowManagerCanPresentMissionControl  889ed9d5fe5c
 #698   Tests/Scenarios/pip-mission-control.scenario  ff05b6f57c47
 #699   Tests/Scenarios/extension-action-popup-context.scenario  49237dd82860
 #700   Packages/WeftCore/Tests/WeftCoreTests/ForcedAppearanceTests.swift::aForcedAppearancePicksEverySpacesMaterial  a930e3f71ff5

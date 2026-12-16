@@ -5,8 +5,8 @@ import Testing
 
 /// A full-screen video went to Picture in Picture each time Mission Control opened, and back to full screen when
 /// it closed (#698): macOS calls the window not visible and not on screen while it sits in the Mission Control grid.
-/// The Dock's own windows tell Mission Control (and App Exposé) apart from the window really going out of sight.
-/// The window lists are the ones the window server gave on macOS 27 (23 Nov 2026), on a 1728 × 1117 display.
+/// The system overlays distinguish Mission Control and App Exposé from a window that is truly out of sight.
+/// The Dock examples below were recorded on macOS 27 on a 1728 × 1117 display.
 @Suite struct MissionControlCoverageTests {
     static let dock: Int32 = 640, weft: Int32 = 54281
     static let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
@@ -55,6 +55,26 @@ import Testing
         // A small Dock window at layer 18 doesn't cover a display.
         #expect(!WindowCoverage.missionControlShowing([Self.window(906, pid: Self.dock, owner: "Dock", layer: 18, CGRect(x: 10, y: 10, width: 120, height: 80))]))
         #expect(!WindowCoverage.missionControlShowing([]))
+    }
+
+    /// On macOS 27.0.1 the Dock stayed at layer 20. WindowManager covered both displays
+    /// at layer 19 instead, first the main display and then the one playing the video.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/698"))
+    func windowManagerCanPresentMissionControl() {
+        let screen = CGRect(x: 0, y: 1080, width: 1728, height: 1117)
+        let shield = Self.window(907, pid: 702, owner: "WindowManager", layer: 19, screen)
+        #expect(WindowCoverage.missionControlShowing([Self.dockBar, shield, Self.wallpaper]))
+
+        // Small WindowManager windows occur on an ordinary desktop. Match the owner and layer
+        // together: mixing the two systems' layers would also catch unrelated windows.
+        let small = CGRect(x: 2823, y: 771, width: 66, height: 82)
+        #expect(!WindowCoverage.missionControlShowing([
+            Self.dockBar, Self.wallpaper,
+            Self.window(908, pid: 702, owner: "WindowManager", layer: 19, small),
+            Self.window(909, pid: 702, owner: "WindowManager", layer: 18, screen),
+            Self.window(910, pid: Self.dock, owner: "Dock", layer: 19, screen),
+            Self.window(911, pid: 77, owner: "Overlay", layer: 19, screen),
+        ]))
     }
 
     /// macOS calls the window not visible before Mission Control's windows are listed: the first asks see no
