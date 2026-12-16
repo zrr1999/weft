@@ -1,0 +1,19 @@
+# promise: #374
+# A user binding on Control must follow the same priority as the built-in one. Send the
+# key through NSApplication, where menu equivalents can take it before Chromium sees it.
+# The page keeps the first press. The second reaches the page and comes back to Find.
+seed keybindings.json {"find":[{"key":"u","modifiers":262144,"priority":"low"}]}
+weft://open?url=${PAGE}?n=control
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?cdp=Runtime.evaluate&params={"expression":"(()=>{window.presses=0;addEventListener('keydown',e=>{if(e.ctrlKey&&!e.metaKey&&e.key==='u'){if(++presses===1)e.preventDefault()}},true);return 'control-ready'})()"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"control-ready"
+weft://debug?key=u,32,262144&page=1&app=1
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'first-control-'+presses"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"first-control-1"
+weft://debug?findBar=kept
+expect-log findBar kept: visible=0
+weft://debug?key=u,32,262144&page=1&app=1
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'second-control-'+presses"}
+expect-log Weft cdp Runtime\.evaluate .*"value":"second-control-2"
+weft://debug?findBar=returned
+expect-log findBar returned: visible=1

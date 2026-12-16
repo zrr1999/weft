@@ -61,8 +61,9 @@ installed web apps only, no UI).
 - **Nightly**: every scenario, these among them, the screen ones too.
 
 `scripts/scenario.sh web-features` runs independent scenarios three at a time (`WEFT_LANES`). It runs the
-new-tab drawing, DevTools hover, download controls and extension popup checks individually alongside
-the screen scenarios, so other browser instances don't compete for the display during the checks.
+first-frame and new-tab drawing, find focus, shortcut priority, middle click, DevTools hover, download
+controls and extension popup checks individually after those workers finish. This gives each check
+the display to itself, with the same timing limits and assertions as a standalone run.
 Screen scenarios need `WEFT_SCENARIO_SCREEN=1`. A report with skipped scenarios cannot be published.
 `build/scenarios/web-features.txt` says how it went.
 

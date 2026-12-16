@@ -29,6 +29,20 @@ final class GlobalHotkey {
         }, 1, &spec, me, &handler)
     }
 
+    /// Keep enabled macOS shortcuts on AppKit's normal path, even if a site or a
+    /// Weft menu uses the same chord. Read the current list after a settings change.
+    static func isSystemShortcut(_ event: NSEvent) -> Bool {
+        var result: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&result) == noErr,
+              let keys = result?.takeRetainedValue() as? [[String: NSNumber]] else { return true }
+        let flags = GlobalShortcut.carbonModifiers(.init(rawValue: event.modifierFlags.rawValue))
+        return keys.contains { key in
+            key[kHISymbolicHotKeyEnabled as String]?.boolValue == true
+                && key[kHISymbolicHotKeyCode as String]?.uint16Value == event.keyCode
+                && key[kHISymbolicHotKeyModifiers as String]?.uint32Value == flags
+        }
+    }
+
     /// Registers `chord` (nil: none), replacing what was registered.
     func set(_ chord: KeyChord?) {
         let code = chord.flatMap(Self.keyCode(for:))
