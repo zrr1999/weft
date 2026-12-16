@@ -257,16 +257,13 @@ if grep -Eq '^requires walltime([[:space:]]|$)' "$FILE"; then
   fi
   exit 0
 fi
-toolbar_roundtrip=0
 case_values=$(sed -n 's/^cases //p' "$FILE")
-if [ "$NAME" = toolbar-double-click-zoom-edge-to-edge ] && [ "${GITHUB_ACTIONS:-}" = true ] &&
-   [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] &&
-   [ "${GITHUB_REPOSITORY:-}" = zrr1999/weft ] && [ "${GITHUB_REF_NAME:-}" = codex/toolbar-click-trace ] &&
-   [ "${WEFT_TEST_SCREEN:-}" = "Weft Test Display" ]; then
-  # Repeat the original scenario unchanged with different empty targets.
-  case_values='original center low centerlow high centerhigh'
-  toolbar_roundtrip=1
-  export WEFT_TOOLBAR_SAMPLE="${2:-original}"
+if [ "$NAME" = command-bar-quick-click ] || [ "$NAME" = page-top-click ] || [ "$NAME" = command-bar-row-details ]; then
+  [ "$GITHUB_ACTIONS" = true ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] &&
+    [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ "$GITHUB_REPOSITORY" = zrr1999/weft ] &&
+    [ "$GITHUB_REF_NAME" = codex/toolbar-click-trace ] && [ "$WEFT_TEST_SCREEN" = "Weft Test Display" ] || exit 2
+  case_values="a b c d e f"
+  export WEFT_SAMPLE_INPUT=1
 fi
 if [ -n "$case_values" ]; then
   read -ra values <<< "$case_values"
@@ -293,16 +290,6 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 if [ -n "$case_values" ]; then
   sed -e '/^cases /d' -e "s/@case@/$2/g" "$FILE" > "$OUT/input.scenario" || exit 2
   FILE="$OUT/input.scenario"
-  if [ "${toolbar_roundtrip:-}" = 1 ]; then
-    cat >>"$FILE" <<'RESTORE'
-
-click toolbar-empty double
-wait 2
-weft://debug?toolbarZoom=restored
-expect-log toolbar zoom restored: zoomed=0 grew=0
-expect-log zoom probe result restored: size=1000x700
-RESTORE
-  fi
 fi
 # replace-app replaces the app it runs, so that is a copy of the build.
 if grep -q '^replace-app' "$FILE"; then
@@ -619,17 +606,6 @@ renderers() {
 }
 alive() { kill -0 "$PID" 2>/dev/null; }
 
-# Only the isolated display on a GitHub-hosted validation runner.
-capture_test_toolbar() {
-  [ "$NAME" = toolbar-double-click-zoom-edge-to-edge-original ] && [ "$toolbar_roundtrip" = 1 ] &&
-    [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] &&
-    [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ "${GITHUB_REPOSITORY:-}" = zrr1999/weft ] &&
-    [ "${GITHUB_REF_NAME:-}" = codex/toolbar-click-trace ] && [ "${WEFT_TEST_SCREEN:-}" = "Weft Test Display" ] &&
-    [ -s "$ROOT/build/vdisplay.pid" ] && grep -Eq '^ready 2 0,[0-9]+ 1728x1117' "$ROOT/build/vdisplay.log" || return 0
-  kill -0 "$(cat "$ROOT/build/vdisplay.pid")" 2>/dev/null || return 0
-  /usr/sbin/screencapture -x -D 2 -t png "$OUT/toolbar-$1.png" 2>"$OUT/virtual-$1.log" || :
-}
-
 # Ready once Weft reads the command file (it empties the file when it starts reading).
 ready() {
   for _ in $(seq 1 150); do
@@ -658,12 +634,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
   alive || { problem "Weft exited during: $line"; break; }
   set -f; set -- $line; set +f
   case "$1" in
-    weft://*)
-      case "$line" in
-        weft://debug\?toolbarZoom=real) capture_test_toolbar enlarged ;;
-        weft://debug\?toolbarZoom=restored) capture_test_toolbar restored ;;
-      esac
-      send "$line"; sleep "$PACE" ;;
+    weft://*) send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
     repeat)
@@ -769,7 +740,6 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         grep -q '^covering' "$OUT/bystander.log" && echo "  bystander $(head -1 "$OUT/bystander.log")" || problem "no bystander window: $(cat "$OUT/bystander.log")"
       fi ;;
     click)
-      if [ ! -f "$OUT/toolbar-before.png" ]; then capture_test_toolbar before; fi
       case "${2:-}" in
         little-close) ask="littleClose=point"; mark="little close point:" ;;
         toolbar-empty) ask="toolbarDoubleClick=point"; mark="toolbar empty point:" ;;

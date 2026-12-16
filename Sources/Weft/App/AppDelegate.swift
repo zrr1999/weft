@@ -1335,6 +1335,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
         switch u.host {
         case "commandbar":
+            if ProcessInfo.processInfo.environment["WEFT_SAMPLE_INPUT"] != nil {
+                WeftLog.note("input probe commandbar at \(ProcessInfo.processInfo.systemUptime)")
+            }
             // With the bar already open a new query is the next keystroke, not a new session.
             if !(main.commandBar.isOpen && q("query") != nil) { main.openCommandBar(q("mode") == "edit" ? .editURL : .newTab) }
             if let text = q("query") { main.commandBar.setQuery(text) }
@@ -1634,6 +1637,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     // probe=1: only what is under the point, no click.
                     if dict["probe"] != "1" { TestGesture.middleClick(at: point, in: w) }
                     return
+                }
+                if ProcessInfo.processInfo.environment["WEFT_SAMPLE_INPUT"] != nil {
+                    WeftLog.note("input probe clickAt \(point) frame=\(w.frame) active=\(NSApp.isActive) key=\(w.isKeyWindow) at \(ProcessInfo.processInfo.systemUptime)")
                 }
                 // clicks=2: a double-click there (a favorite's Back to Pinned Page, #264); mods=<modifier
                 // bits>: keys held through it (524288, Option: a link opens in Split View, #298);
@@ -2445,9 +2451,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             if let label = dict["toolbarZoom"], let w = main.window {
                 let before = toolbarDoubleClickFrame ?? w.frame
-                if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
-                    WeftLog.note("zoom probe result \(label): size=\(Int(w.frame.width))x\(Int(w.frame.height)) frame=\(w.frame)")
-                }
                 WeftLog.note("toolbar zoom \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 || w.frame.height > before.height + 1 ? 1 : 0)")
                 return
             }
@@ -2456,8 +2459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                       let frameView = w.contentView?.superview else {
                     WeftLog.note("toolbar double click \(label): no toolbar"); return
                 }
-                let trial = ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] ?? ""
-                let y = bar.bounds.midY + (trial.hasSuffix("low") ? 9 : trial.hasSuffix("high") ? -9 : 0)
+                let y = bar.bounds.midY
                 // The window's own hit test, not only the bar's: edge to edge the bar reaches the window's edge, where
                 // AppKit's resize edge takes a double click (it grows the window to the screen's edge).
                 // Leave room for the resize border and for rounding to integer screen points.
@@ -2467,32 +2469,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                         return frameView.hitTest(frameView.convert(p, from: nil)) === bar
                     }
                 }
-                guard var x = empty else { WeftLog.note("toolbar double click \(label): no empty spot"); return }
-                if !trial.isEmpty {
-                    var groups = [[CGFloat]]()
-                    for sample in stride(from: bar.bounds.minX + 16, through: bar.bounds.maxX - 16, by: 2) {
-                        let p = bar.convert(NSPoint(x: sample, y: y), to: nil)
-                        if frameView.hitTest(frameView.convert(p, from: nil)) !== bar { continue }
-                        if let last = groups.last?.last, sample == last + 2 {
-                            groups[groups.count - 1].append(sample)
-                        } else {
-                            groups.append([sample])
-                        }
-                    }
-                    let spans = groups.map { "\(Int($0.first!))-\(Int($0.last!))" }.joined(separator: ",")
-                    if trial.hasPrefix("center"), let gap = groups.max(by: { $0.count < $1.count }) {
-                        x = gap[gap.count / 2]
-                    }
-                    WeftLog.note("zoom probe \(trial) spans=\(spans) pick=\(x),\(y) flipped=\(bar.isFlipped) frame=\(w.frame) bar=\(bar.convert(bar.bounds, to: nil)) active=\(NSApp.isActive) key=\(w.isKeyWindow)")
-                    _ = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak w] event in
-                        MainActor.assumeIsolated {
-                            let target = event.window?.contentView?.superview?.hitTest(event.locationInWindow)
-                            let role = target.map { NSStringFromClass(type(of: $0)) } ?? "none"
-                            WeftLog.note("zoom probe app \(event.type.rawValue) count=\(event.clickCount) location=\(event.locationInWindow) same=\(event.window === w) target=\(role)")
-                        }
-                        return event
-                    }
-                }
+                guard let x = empty else { WeftLog.note("toolbar double click \(label): no empty spot"); return }
                 let at = bar.convert(NSPoint(x: x, y: y), to: nil)
                 let before = w.frame
                 toolbarDoubleClickFrame = before

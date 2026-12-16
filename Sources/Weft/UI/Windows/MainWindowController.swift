@@ -5727,6 +5727,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         positionCommandPanel()
         if commandPanel.parent == nil { window.addChildWindow(commandPanel, ordered: .above) }
         commandBarOpenedAt = Date()
+        if ProcessInfo.processInfo.environment["WEFT_SAMPLE_INPUT"] != nil {
+            WeftLog.note("input probe bar open at \(ProcessInfo.processInfo.systemUptime)")
+        }
         if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
         // Key immediately (typing never waits); CommandBarView fades itself in.
         commandPanel.makeKeyAndOrderFront(nil)
@@ -6867,9 +6870,6 @@ final class WeftWindow: NSWindow {
     /// call this on a double-click of their empty parts; it performs the system
     /// "double-click a window's title bar" action from System Settings.
     func performTitleDoubleClickAction() {
-        if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
-            WeftLog.note("zoom probe action setting=\(UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "unset") fullscreen=\(styleMask.contains(.fullScreen)) zoomed=\(isZoomed) frame=\(frame)")
-        }
         guard !styleMask.contains(.fullScreen) else { return }
         switch TitleBarDoubleClick(setting: UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")) {
         case .nothing: break
@@ -6977,10 +6977,16 @@ final class WeftWindow: NSWindow {
 
     override func sendEvent(_ event: NSEvent) {
         if [.leftMouseDown, .leftMouseUp].contains(event.type),
-           ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
-            let hit = contentView?.superview?.hitTest(event.locationInWindow)
-            let role = hit.map { NSStringFromClass(type(of: $0)) } ?? "none"
-            WeftLog.note("zoom probe window \(event.type.rawValue) count=\(event.clickCount) location=\(event.locationInWindow) key=\(isKeyWindow) target=\(role) frame=\(frame)")
+           ProcessInfo.processInfo.environment["WEFT_SAMPLE_INPUT"] != nil, let content = contentView {
+            let point = event.locationInWindow
+            let hit = content.hitTest(content.convert(point, from: nil))
+            var roles: [String] = []
+            var next = hit
+            while let current = next, roles.count < 9 {
+                roles.append(String(describing: type(of: current)))
+                next = current.superview
+            }
+            WeftLog.note("input probe window \(event.type.rawValue) \(point) key=\(isKeyWindow) active=\(NSApp.isActive) title=\(isTitleStrip(hit)) allowed=\(WindowDragRegion.allows(event, in: self)) strip=\(titleStripHeight) target=\(roles) sent=\(event.timestamp) at \(ProcessInfo.processInfo.systemUptime)")
         }
         // ⌘. while an agent's pill is up here: Take Over (AgentPill). Here, because a key for the
         // page goes from Chrome's application straight to this window: no local key monitor
