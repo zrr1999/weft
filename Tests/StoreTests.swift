@@ -183,6 +183,7 @@ enum StoreTests {
         try BrowserStorePropertyTests.run(arcFixture: arc) { expect($0, $1) }
         spaceVersionRecovery()
         spaceVersionRetention()
+        spaceHistoryOrdersSavesAcrossStores()
         recoveryHistoryStaysInItsProfile()
         recoveryKeepsSourceWhenSaveFails()
         recoveryRevealsSelectedFolderTab()
@@ -6987,6 +6988,23 @@ enum StoreTests {
         restarted.deleteSpace(copy.id)
         restarted.deleteProfile(profile.id)
         expect(restarted.spaceHistory.snapshot(saved.id, at: clock.now) == nil, "deleting a profile removes its saved versions")
+    }
+
+    @MainActor
+    private static func spaceHistoryOrdersSavesAcrossStores() {
+        let clock = ManualScheduler()
+        let writer = SidebarStore(clock: clock)
+        let reader = SidebarStore(clock: clock)
+        let space = writer.createSpace(title: "Shared recovery history", emoji: "")
+        let tab = writer.createTab(url: "https://example.org/recovery", in: space.id)
+        for index in 1...8 {
+            writer.rename(tab.id, to: "Edit \(index)")
+            writer.saveSpaceVersion(space.id)
+        }
+        let versions = reader.spaceHistory.versions(at: clock.now)?.filter { $0.spaceID == space.id }
+        expect(versions?.count == 8, "a second store reads every earlier save on the same recovery file")
+        let latest = versions?.first.flatMap { reader.spaceHistory.snapshot($0.id, at: clock.now) }
+        expect(latest?.items.contains { $0.title == "Edit 8" } == true, "the latest edit is already recoverable")
     }
 
     @MainActor

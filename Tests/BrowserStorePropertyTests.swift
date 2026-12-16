@@ -106,16 +106,15 @@ enum BrowserStorePropertyTests {
             for reverse in [false, true] {
                 let rotated = Array(folders.indices.dropFirst(start)) + Array(folders.indices.prefix(start))
                 let order = reverse ? Array(rotated.reversed()) : rotated
-                // A busy recovery database can keep an earlier space alive. Give each
-                // permutation its own names so collision suffixes cannot mask its order.
-                let titles = order.map { "Imported-\(start)-\(reverse)-\($0)" }
                 var pairs: [Any] = []
-                for (id, name) in zip(order, titles) {
+                for id in order {
                     let profile: [String: Any] = folders[id].map { ["custom": ["_0": ["directoryBasename": $0]]] } ?? ["default": true]
+                    let name = "Imported-\(id)"
                     pairs += [name, ["id": name, "title": name, "profile": profile] as [String: Any]]
                 }
                 let data = try JSONSerialization.data(withJSONObject: ["sidebar": ["containers": [["spaces": pairs]]]])
                 let plan = try ArcImporter.plan(sidebar: data, archive: nil)
+                let titles = order.map { "Imported-\($0)" }
                 check(plan.spaces.map(\.title) == titles, "Arc space order \(order) survives parsing")
                 check(plan.spaces.map { $0.profile?.folder } == order.map { folders[$0] }, "Arc profile ownership follows its space \(order)")
                 let result = store.apply(plan, includeArchive: false, includeSettings: false)
