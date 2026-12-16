@@ -60,8 +60,11 @@ installed web apps only, no UI).
   `WEFT_PROMOTE_UNTESTED="<why>"` for a release from before the check.
 - **Nightly**: every scenario, these among them, the screen ones too.
 
-`scripts/scenario.sh web-features` runs the scenarios that need no screen three at a time (`WEFT_LANES`), then the
-screen ones one by one (`WEFT_SCENARIO_SCREEN=1`); without it they're listed as skipped.
+`scripts/scenario.sh web-features` runs independent scenarios three at a time (`WEFT_LANES`). It runs the
+first-frame and new-tab drawing, find focus, shortcut priority, middle click, DevTools hover, download
+controls and extension popup checks individually after those workers finish. This gives each check
+the display to itself, with the same timing limits and assertions as a standalone run.
+Screen scenarios need `WEFT_SCENARIO_SCREEN=1`. A report with skipped scenarios cannot be published.
 `build/scenarios/web-features.txt` says how it went.
 
 ## Adding a feature or changing the seam

@@ -2,6 +2,7 @@
 """The test-*.sh loops (scripts/coverage.py and ce-nightly.yml's sanitizer job) run only harnesses: every script they pick up
 is a suite in scripts/test.sh, and the two copies of the skip list agree."""
 import importlib.util
+import io
 from pathlib import Path
 import re
 import shlex
@@ -31,6 +32,28 @@ def suites():
 
 
 class HarnessTests(unittest.TestCase):
+    def test_scenario_only_change_names_the_journey_without_claiming_line_coverage(self):
+        view = str(ROOT / "Sources/Weft/UI/Windows/LittleFindBar.swift")
+        with patch.object(coverage, "all_coverage", return_value=({}, {})), \
+                patch.object(coverage, "changed_lines", return_value={view: {1}}), \
+                patch.dict(coverage.os.environ, GITHUB_STEP_SUMMARY=""), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.assertEqual(coverage.main(), 0, output.getvalue())
+            self.assertIn("LittleFindBar.swift: little-window-find", output.getvalue())
+            self.assertNotIn("100.0 %", output.getvalue())
+
+    def test_full_measured_coverage_does_not_hide_an_untested_app_file(self):
+        policy = str(ROOT / "Packages/WeftCore/Sources/WeftCore/ShortcutPriority.swift")
+        view = str(ROOT / "Sources/Weft/App/UncoveredView.swift")
+        lines = {policy: {1: 1}}
+        with patch.object(coverage, "all_coverage", return_value=({view: {}}, lines)), \
+                patch.object(coverage, "changed_lines", return_value={policy: {1}, view: {1}}), \
+                patch.dict(coverage.os.environ, GITHUB_STEP_SUMMARY=""), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.assertEqual(coverage.main(), 1, output.getvalue())
+            self.assertIn("UncoveredView.swift", output.getvalue())
+            self.assertIn("1 of 1 ran", output.getvalue())
+
     def test_update_harnesses_start_with_the_shared_sparkle_framework_installed(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

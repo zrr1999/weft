@@ -115,10 +115,17 @@ jobs:
     timeout-minutes: 45
     env:
       APP: build/weft.app
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Test scenario selection and bridge verification
+        run: |
+          python3 -I Tests/test_pr_scenarios.py
+          python3 -I Tests/test_bridge_source.py
 
       - name: Test installer artwork and embedded binary architectures
         run: |
@@ -132,6 +139,7 @@ jobs:
           key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
 
       - name: Build and verify the app bundle
+        id: bundle
         run: |
           WEFT_LOCALIZATION_DIR="$RUNNER_TEMP/weft-strings" scripts/build.sh debug
           python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings" --bundle "$APP"
@@ -147,6 +155,13 @@ jobs:
           scripts/scenario.sh simplified-chinese
           scripts/scenario.sh simplified-chinese-expanded
           scripts/scenario.sh app-icon-arc-set
+
+      - name: Check website shortcut priority with the bundled engine
+        env:
+          WEFT_BUDGETS: report  # Debug build. All keyboard and page assertions must pass.
+        run: |
+          scripts/scenario.sh shortcut-priority
+          scripts/scenario.sh control-shortcut-routing
 
       - name: Open a legacy CEF cookie store and a profile with Chrome hosting disabled
         env:
@@ -170,6 +185,17 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: scripts/scenario.sh sleep-tabs
+
+      - name: Run changed scenarios and those covering changed files
+        run: python3 -I scripts/pr-scenarios.py --base "$BASE_SHA"
+
+      - name: Verify changed bridge code in the bundled framework
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        run: |
+          source scripts/engine-framework.sh
+          frameworks="$APP/Contents/Frameworks"
+          name=$(engine_framework "$frameworks")
+          python3 -I engine/chromium/bridge-source.py --base "$BASE_SHA" --verify "$frameworks/$name.framework/$name"
 
       - name: Keep scenario logs
         if: always()

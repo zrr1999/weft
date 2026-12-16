@@ -710,7 +710,9 @@
 #373   Tests/Scenarios/settings-translate-reset.scenario  6fbb8b54b0f3
 #374   Packages/WeftCore/Tests/WeftCoreTests/ModelFixtureTests.swift::keybindingsPrioritiesLoadAsRecorded  fdf2a97a8f1f
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::arcsValuesNamesAndWording  71338e10460c
-#374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::defaultsAreTodaysBehaviour  b58ddecd50f2
+#374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::controlMenuBindingsOnThePrebuiltEngine  c36f3b219d39
+#374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::controlShortcutsReachThePageBeforeTheMenu  430d01de1acd
+#374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::defaultsAreTodaysBehaviour  438835569290
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::pickingAndUnpickingAPriority  eda9ab8678ff
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::priorityRidesOnTheChords  b06d1069481d
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::useBothLateAnswerDropsTheOffer  aac663f3848f
@@ -718,7 +720,8 @@
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::useBothPressThePageLeftIsNotOffered  04d582b8163a
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::useBothTakesTheSecondPressThePageKept  34d64b82a45e
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::whoTakesTheKeyBeforeThePage  17dc5a1e62eb
-#374   Tests/Scenarios/shortcut-priority.scenario  417bdd5b40bc
+#374   Tests/Scenarios/control-shortcut-routing.scenario  8075479390de
+#374   Tests/Scenarios/shortcut-priority.scenario  b97c6948e08b
 #375   Packages/WeftCore/Tests/WeftCoreTests/NewDocumentAppTests.swift::arcsOptionsInArcsOrder  adbbae53e235
 #375   Packages/WeftCore/Tests/WeftCoreTests/NewDocumentAppTests.swift::eachProfileOffersOnlyItsOwnApp  f06a3d630641
 #375   Packages/WeftCore/Tests/WeftCoreTests/NewDocumentAppTests.swift::noChoiceIsArcsDashAndNoCommand  cc437f475846

@@ -44,8 +44,8 @@
 #   seed <file> <json>          that data-folder file before launch (a seeded settings.json
 #                               replaces the default one)
 #   env <NAME=value>            passed to Weft
-#   arg <--switch=value>        on Weft's command line, for Chromium (the first launch only: a
-#                               relaunch drops it)
+#   arg <--switch=value>        on Weft's command line, for Chromium (only -AppleLanguages and
+#                               -AppleLocale are kept on relaunch)
 #   extension <folder>          copied into the data folder's Extensions/ before launch, as an
 #                               import leaves an extension
 #   profile <folder>            its contents copied into the data folder before launch: files an
@@ -114,6 +114,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 source "$ROOT/scripts/engine-framework.sh"
+# shellcheck source=scenario-line.sh
+source "$ROOT/scripts/scenario-line.sh"
 APP="${WEFT_APP:-$ROOT/build/weft.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
@@ -148,21 +150,30 @@ if [ "${1:-}" = "all" ]; then
 fi
 
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
-# a release's build. Those that run without the screen go WEFT_LANES at a time (default 3), the screen ones one by
-# one after them (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
+# a release's build. Run independent scenarios WEFT_LANES at a time (default 3), then the interactive and screen
+# ones individually (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
 if [ "${1:-}" = "web-features" ]; then
   names=$(python3 -I scripts/web-features.py --scenarios) || exit 2
   mkdir -p build/scenarios
   REPORT=build/scenarios/web-features.txt
   RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
-  quiet=() screen=()
+  quiet=() exclusive=()
   for n in $names; do
-    if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then screen+=("$n"); else quiet+=("$n"); fi
+    # Focus, menu keys, pointer events and first-frame sampling share a WindowServer.
+    # Finish the other browsers before observing them, even for background windows.
+    case "$n" in
+      new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
+      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing)
+        exclusive+=("$n"); continue ;;
+    esac
+    if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then exclusive+=("$n"); else quiet+=("$n"); fi
   done
   run_one() { "$1" "$2" > "build/scenarios/$2.out" 2>&1; echo "$2 $?" >> "$3"; }
   export -f run_one
-  printf '%s\n' ${quiet[@]+"${quiet[@]}"} | xargs -P "${WEFT_LANES:-3}" -I{} bash -c 'run_one "$0" "$1" "$2"' "$0" {} "$RESULTS"
-  for n in ${screen[@]+"${screen[@]}"}; do run_one "$0" "$n" "$RESULTS"; done
+  if [ ${#quiet[@]} -gt 0 ]; then
+    printf '%s\n' "${quiet[@]}" | xargs -P "${WEFT_LANES:-3}" -I{} bash -c 'run_one "$0" "$1" "$2"' "$0" {} "$RESULTS"
+  fi
+  for n in ${exclusive[@]+"${exclusive[@]}"}; do run_one "$0" "$n" "$RESULTS"; done
   failed=() skipped=() passed=()
   while read -r n code; do
     if [ "$code" != 0 ]; then failed+=("$n")
@@ -170,6 +181,11 @@ if [ "${1:-}" = "web-features" ]; then
     else passed+=("$n"); fi
   done < "$RESULTS"
   rm -f "$RESULTS"
+  # A crashed worker may leave no result at all. Local runs can skip screen tests, a release cannot.
+  expected=$((${#quiet[@]} + ${#exclusive[@]}))
+  result=passed
+  if [ "$expected" -eq 0 ] || [ ${#failed[@]} -gt 0 ] || [ $((${#passed[@]} + ${#skipped[@]})) -ne "$expected" ]; then result=failed; fi
+  if [ "${WEFT_RELEASE:-}" = 1 ] && [ ${#skipped[@]} -gt 0 ]; then result=failed; fi
   APP_FOR_REPORT="${WEFT_APP:-$ROOT/build/weft.app}"
   {
     echo "web features on $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_FOR_REPORT/Contents/Info.plist" 2>/dev/null || echo '?')" \
@@ -177,11 +193,11 @@ if [ "${1:-}" = "web-features" ]; then
     echo "passed ${#passed[@]}, skipped ${#skipped[@]}, failed ${#failed[@]}"
     [ ${#failed[@]} -eq 0 ] || echo "failed: ${failed[*]}"
     [ ${#skipped[@]} -eq 0 ] || echo "skipped: ${skipped[*]}"
-    [ ${#failed[@]} -eq 0 ] && echo "result: passed" || echo "result: failed"
+    echo "result: $result"
   } > "$REPORT"
   cat "$REPORT"
   for n in ${failed[@]+"${failed[@]}"}; do echo "--- $n"; grep -E '✗' "build/scenarios/$n.out"; done
-  [ ${#failed[@]} -eq 0 ]
+  [ "$result" = passed ]
   exit
 fi
 
@@ -288,7 +304,8 @@ LOG="$DATA/weft.log"
 STARTED="$OUT/started"
 touch "$STARTED"
 # The scenario's own data files, environment and home folder.
-app_env=(env)
+# The microphone indicator normally pulses. Exercise Reduce Motion separately, independent of the host.
+app_env=(env WEFT_TEST_RECORDING_REDUCE_MOTION=0)
 while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
 while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
 if grep -q '^home$' "$FILE"; then
@@ -517,6 +534,11 @@ expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\
 app_args=(-ApplePersistenceIgnoreState YES)
 # Existing scenarios assert English menu titles and snapshots on any host.
 if ! grep -qx 'arg -AppleLanguages' "$FILE"; then app_args+=(-AppleLanguages '(en)'); fi
+if grep -q '^snapshot ' "$FILE"; then
+  # Match the reference thumbnails even when a mouse makes macOS always show scrollbars.
+  app_args+=(-AppleShowScrollBars WhenScrolling)
+  snapshot_dir="$ROOT/Tests/Snapshots/macOS-$(sw_vers -productVersion | cut -d. -f1)"
+fi
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")
@@ -565,7 +587,7 @@ count_faults() {
   tail -n +$((LOG_OFFSET + 1)) "$LOG" | grep ' fault: ' >> "$OUT/faults.txt"
   LOG_OFFSET=$lines
 }
-send() { printf '%s\n' "$1" >> "$CMD"; }
+send() { scenario_command "$1" >> "$CMD" || problem "could not write the scenario command"; }
 helpers() { pgrep -P "$PID" 2>/dev/null | wc -l | tr -d ' '; }
 # Weft's renderer processes, as Chrome names them on their command lines.
 renderers() {
@@ -577,7 +599,15 @@ alive() { kill -0 "$PID" 2>/dev/null; }
 
 # Ready once Weft reads the command file (it empties the file when it starts reading).
 ready() {
-  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/weft*.log 2>/dev/null && return 0; sleep 0.2; done
+  for _ in $(seq 1 150); do
+    if grep -q "pid $1 reads commands" "$DATA"/weft*.log 2>/dev/null; then
+      # Automatic views such as the tab switcher were captured in Dark. Set the app alone
+      # on each launch. A scenario can still switch to Light or System before a snapshot.
+      if [ -n "${snapshot_dir:-}" ]; then send "weft://debug?systemAppearance=dark"; fi
+      return 0
+    fi
+    sleep 0.2
+  done
   return 1
 }
 ready "$PID" || problem "Weft did not start reading commands in 30 s"
@@ -587,8 +617,6 @@ PACE=0.2
 RSS_BUDGET=1500
 BASELINE=""
 
-# shellcheck source=scenario-line.sh
-source "$ROOT/scripts/scenario-line.sh"
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(scenario_line "$raw")" || continue
@@ -685,6 +713,9 @@ PYTHON
       ! grep -Eq "$re" "$DATA"/weft*.log "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null || problem "a log line matching: $re" ;;
     snapshot)
       shot="$OUT/snapshots/$3.png"; ref="$ROOT/Tests/Snapshots/$3.png"
+      # AppKit changed the rasterization of some SF Symbols in macOS 27. Choose one reference
+      # before comparing, with the same threshold for every pixel and no fallback on a mismatch.
+      if [ -f "$snapshot_dir/$3.png" ]; then ref="$snapshot_dir/$3.png"; fi
       # A name shot twice (before and after a relaunch) must not find the first file and stop waiting.
       shot1x="$OUT/snapshots/$3.1x.png"
       mkdir -p "$OUT/snapshots"; rm -f "$shot" "$shot1x"; send "weft://debug?snapshot=$2&out=$shot"
@@ -855,7 +886,13 @@ sleep 3
 for f in $(find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$STARTED" 2>/dev/null); do
   for p in "${PIDS[@]}"; do
     if grep -Eq "\"(pid|parentPid)\" *: *$p[^0-9]" "$f"; then
-      problem "crash report $(basename "$f")"; cp "$f" "$OUT/"; break
+      cp "$f" "$OUT/"
+      if python3 -I scripts/iconservices-diagnostic.py "$f"; then
+        echo "  simulated IconServices diagnostic: $(basename "$f")"
+      else
+        problem "crash report $(basename "$f")"
+      fi
+      break
     fi
   done
 done

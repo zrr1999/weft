@@ -42,6 +42,27 @@ public enum ShortcutPriority: String, CaseIterable, Codable, Hashable, Sendable 
         }
     }
 
+    /// Whether a key-down with these modifiers is sent to the focused page before AppKit's menu
+    /// equivalents and local monitors (`WeftApplication.sendEvent`). Command always was, matching
+    /// Chrome. Control is too: Weft's menu binds ⌃ shortcuts (Toggle Developer Mode is ⌃D and
+    /// prefers websites), and the key fallback would otherwise run the menu first.
+    public static func sendToPageBeforeMenu(command: Bool, control: Bool, isSystemHotKey: Bool) -> Bool {
+        !isSystemHotKey && (command || control)
+    }
+
+    /// The prebuilt engine already routes Command. For Control menu equivalents, give
+    /// Chromium the first press whenever the page has a say, including Use Both.
+    public func forwardsControlToPage(_ modifiers: KeyChord.Modifiers) -> Bool {
+        modifiers.intersection([.command, .control]) == .control && !takesBeforePage()
+    }
+
+    /// The AppKit physical-key fallback (`AppDelegate` keyFallbackMonitor) is for Weft chrome
+    /// (sidebar focused, no page). A page that has the keyboard is Chromium's: `takesBeforePage`
+    /// decides there. Taking ⌃D here would steal it from a site that wants it.
+    public static func keyFallbackRuns(pageHasKeyboard: Bool) -> Bool {
+        !pageHasKeyboard
+    }
+
     /// Each action's priority until the user picks one: what Weft did before the choice existed.
     /// The actions Weft took before the page (Chrome calls them reserved) prefer Weft, the rest prefer
     /// websites, as in Chrome.

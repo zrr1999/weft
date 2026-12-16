@@ -1,0 +1,9 @@
+# Chromium dialogs must still use the scenario language after installing an extension restarts Weft.
+arg -AppleLanguages
+arg (ja-JP)
+weft://debug?installExtension=${FIXTURES}/Extension
+relaunch
+weft://open?url=chrome://extensions
+wait 3
+weft://debug?cdp=Runtime.evaluate&params={"expression":"'relaunch language '.concat(document.documentElement.lang)"}
+expect-log Weft cdp Runtime.evaluate .*relaunch language ja

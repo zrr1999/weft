@@ -10,3 +10,22 @@ scenario_line() {
   line="${line%[[:space:]]#}"
   printf '%s\n' "${line%"${line##*[![:space:]]}"}"
 }
+
+# After fixture expansion, protect raw JSON containing URL delimiters. Other commands,
+# including already encoded params, go straight to the command file without a subprocess.
+scenario_command() {
+  case "$1" in
+    weft://debug\?*'&params={'*['&#']*'}'*)
+      python3 -I - "$1" <<'PY'
+import json
+import sys
+from urllib.parse import quote
+
+prefix, params = sys.argv[1].split("&params=", 1)
+_, end = json.JSONDecoder().raw_decode(params)
+print(prefix + "&params=" + quote(params[:end], safe="") + params[end:])
+PY
+      ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}

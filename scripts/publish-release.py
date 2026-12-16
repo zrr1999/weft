@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,8 +16,12 @@ FILES = ("weft.dmg", "weft.zip", "appcast.xml", "appcast-stable.xml", "SHA256SUM
 
 
 def asset_digests(dist, tag, repo):
-    for name in FILES[-2:]:
-        if (dist / name).read_text().rstrip().splitlines()[-1:] != ["result: passed"]:
+    for name, counts in (
+        ("web-features-arm64.txt", r"passed [1-9]\d*, skipped 0, failed 0"),
+        ("snapshots-arm64.txt", r"passed [1-9]\d*, failed 0"),
+    ):
+        report = (dist / name).read_text().rstrip().splitlines()
+        if report[-1:] != ["result: passed"] or not any(re.fullmatch(counts, line) for line in report):
             raise ValueError(f"{name} did not pass")
     item = ET.parse(dist / "appcast.xml").find("./channel/item")
     ns = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"

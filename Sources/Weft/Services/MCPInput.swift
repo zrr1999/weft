@@ -212,7 +212,7 @@ final class MCPInput {
         guard let value = MCPFieldValue.normalized(type: type, value: text) else {
             let formats = ["date": "2026-11-09", "time": "14:30 or 2:30 PM", "datetime-local": "2026-11-09T14:30",
                            "month": "2026-11", "week": "2026-W45", "color": "#3b82f6", "range": "a number"]
-            throw Failure(message: "A \(type) input takes \(formats[type] ?? "its own format"), not \"\(text.prefix(60))\". Nothing was changed.")
+            throw Failure(message: "A \(type) input takes \(formats[type] ?? "its own format"). Nothing was changed.")
         }
         guard let node else { throw Failure(message: "No target node.") }
         dispatched = true
@@ -221,16 +221,16 @@ final class MCPInput {
         function(value) {
           const n = this.node, old = n.value;
           n.value = value;
-          if (value !== '' && n.value !== value && n.type !== 'range' && n.type !== 'color') { n.value = old; return {ok: false, value: n.value}; }
+          if (value !== '' && n.value !== value && n.type !== 'range' && n.type !== 'color') { n.value = old; return {ok: false}; }
           n.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
           n.dispatchEvent(new Event('change', {bubbles: true}));
-          return {ok: true, value: n.value};
+          return {ok: true, adjusted: n.value !== value};
         }
         """, arguments: [value])
         let state = (response["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
-        guard state["ok"] as? Bool == true else { throw Failure(message: "The \(type) input refused \"\(value)\" (min, max or step?). It was put back.") }
-        var result: [String: Any] = ["status": "completed", "input": "value", "value": state["value"] ?? value]
-        if let held = state["value"] as? String, held != value { result["note"] = "The input holds \(held) (it rounds or snaps values)." }
+        guard state["ok"] as? Bool == true else { throw Failure(message: "The \(type) input refused the value (min, max or step?). It was put back.") }
+        var result: [String: Any] = ["status": "completed", "input": "value"]
+        if state["adjusted"] as? Bool == true { result["note"] = "The input rounded or snapped the value." }
         return content(result)
     }
 

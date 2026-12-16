@@ -156,6 +156,11 @@ extension PictureInPictureLayout {
             self.frame = frame
             self.visible = visible
         }
+
+        /// Distances from the edges the window springs back to, even below the main display or beside a Dock.
+        public func visibleOriginOffset(of window: CGRect) -> CGPoint {
+            CGPoint(x: window.minX - visible.minX, y: window.minY - visible.minY)
+        }
     }
 
     /// Where the user last left the window: its frame, the display it was on and that display's

@@ -1,0 +1,16 @@
+# Reduce Motion keeps the microphone indicator and its spacing, but stops the pulse.
+env WEFT_TEST_RECORDING_REDUCE_MOTION=1
+arg --use-fake-device-for-media-stream
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+weft://open?url=${ORIGIN}/features.html?n=call
+expect-log GET /features.html\?n=call
+wait 2
+weft://debug?cdp=Runtime.evaluate&params={"expression":"navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{window.__mic=s});'asked'","returnByValue":true,"userGesture":true}
+expect-log "value":"asked"
+wait 2
+weft://debug?permissionCard=Allow
+expect-log permission card: .*; pressed Allow
+expect-log tab \S+ uses the camera or microphone
+wait 1
+weft://debug?recordingDot=call
+expect-log recording dot call: \S+n=call dot=1 x=10 w=7 icon=24 pulse=0

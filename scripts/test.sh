@@ -5,7 +5,7 @@
 #   scripts/test.sh core      only Packages/WeftCore (swift test)
 # A new harness is one more `suite` line below.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 failed=()
 suite() {
@@ -24,6 +24,7 @@ suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
 suite "Engine security check" python3 Tests/test_engine_security.py
 suite "Chromium engine release pin" python3 Tests/test_engine_release.py
+suite "Linked Chromium bridge" python3 -I Tests/test_bridge_source.py
 suite "Browser startup benchmark harness" python3 -I Tests/test_browser_benchmark.py
 suite "Web features map" python3 -I scripts/web-features.py
 suite "Web features check" python3 Tests/test_web_features.py
@@ -40,6 +41,8 @@ suite "String Catalog checks" python3 -I Tests/test_localization.py
 suite "Interface localization" scripts/test-interface-localization.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh
+suite "Scenario crash reports" python3 -I Tests/test_scenario_diagnostics.py
+suite "PR scenario selection" python3 -I Tests/test_pr_scenarios.py
 if [ "${1:-}" != core ]; then
   suite "Browser manager" Tests/test-browser-manager.sh
   suite "Filter group disclosure" scripts/test-filter-group-card.sh

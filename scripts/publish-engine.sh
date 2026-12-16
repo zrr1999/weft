@@ -13,6 +13,7 @@ source scripts/engine-version.sh
 ROOT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
 FW="$ROOT/src/out/Weft_arm64/Weft.app/Contents/Frameworks/Weft Framework.framework"
 [ -d "$FW" ] || { echo "No engine at $FW; run scripts/build-chromium.sh" >&2; exit 1; }
+python3 -I engine/chromium/bridge-source.py --verify "$FW/Weft Framework"
 built="$(cat "$ROOT/.weft-tag" 2>/dev/null || true)"
 [ -z "$built" ] || [ "$built" = "$ENGINE_VERSION" ] || { echo "The tree is Chrome $built, expected $ENGINE_VERSION" >&2; exit 1; }
 # No engine goes out with a page hook nothing tests (docs/web-features.md).

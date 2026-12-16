@@ -61,7 +61,7 @@ if [[ -z "${WEFT_SKIP_WEB_FEATURES:-}" ]] || [[ -z "${WEFT_SKIP_SNAPSHOTS:-}" ]]
         > build/web-features/run.log 2>&1; then echo 0; else echo 1; fi > build/web-features/web-features.status
     fi
     if [[ -z "${WEFT_SKIP_SNAPSHOTS:-}" ]]; then
-      if WEFT_APP="$PWD/build/web-features/weft.app" scripts/scenario.sh snapshots \
+      if WEFT_APP="$PWD/build/web-features/weft.app" WEFT_SNAPSHOT_RECORD=0 scripts/scenario.sh snapshots \
         > build/web-features/snapshots.log 2>&1; then echo 0; else echo 1; fi > build/web-features/snapshots.status
     fi
   ) &
@@ -97,6 +97,7 @@ if [[ -n "$WEB_FEATURES_PID" ]]; then
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
     -u build/web-features/weft.app 2>/dev/null || true
   rm -rf build/web-features/weft.app
+  checks_failed=0
   if [[ -z "${WEFT_SKIP_WEB_FEATURES:-}" ]]; then
     cp build/scenarios/web-features.txt "build/dist/web-features-arm64.txt"
     cat "build/dist/web-features-arm64.txt"
@@ -104,7 +105,7 @@ if [[ -n "$WEB_FEATURES_PID" ]]; then
       tail -40 build/web-features/run.log >&2
       echo "Release stopped: a web feature is broken on this build (docs/web-features.md)." >&2
       echo "Fix it, or WEFT_SKIP_WEB_FEATURES=\"<why>\" to release anyway and say so in the notes." >&2
-      exit 1
+      checks_failed=1
     fi
   fi
   if [[ -z "${WEFT_SKIP_SNAPSHOTS:-}" ]]; then
@@ -114,9 +115,10 @@ if [[ -n "$WEB_FEATURES_PID" ]]; then
       echo "Release stopped: a snapshot differs from Tests/Snapshots on this build (build/scenarios/<name>/snapshots/*.diff.png)." >&2
       echo "Fix it, re-record an intended change (WEFT_SNAPSHOT_RECORD=1 scripts/scenario.sh <name>, on a Retina screen)," >&2
       echo "or WEFT_SKIP_SNAPSHOTS=\"<why>\" to release anyway and say so in the notes." >&2
-      exit 1
+      checks_failed=1
     fi
   fi
+  [[ "$checks_failed" == 0 ]] || exit 1
 fi
 # Installed copies update from the zip; the appcast must sign the final one.
 scripts/appcast.sh "build/dist/weft.zip" "$APP" "${WEFT_RELEASE_NOTES:-}"
