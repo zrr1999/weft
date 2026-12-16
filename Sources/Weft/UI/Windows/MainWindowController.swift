@@ -6555,11 +6555,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.windowVisibilityChanged(covered: true)
     }
 
-    /// Mission Control or App Exposé is up, by the Dock's windows over the displays (WindowCoverage).
     private static func onScreenWindows() -> [[String: Any]] {
         CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
     }
 
+    /// Mission Control or App Exposé is up, by the Dock's windows over the displays (WindowCoverage).
     private static func missionControlShowing() -> Bool {
         WindowCoverage.missionControlShowing(onScreenWindows())
     }
@@ -6609,6 +6609,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         default:
             WeftLog.note("mission control: \(Self.missionControlShowing() ? "showing" : "not showing")")
             return
+        }
+        if let window, let debugCover {
+            WeftLog.note("Mission Control \(mode) active Space: video=\(window.isOnActiveSpace) cover=\(debugCover.isOnActiveSpace)")
         }
         if Self.missionControlShowing() != want {
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Mission Control.app"),
@@ -6684,6 +6687,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                     ?? CGRect(origin: corners[0], size: size)
             }
             let cover = DebugCoverWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            // A key window in another Space would move us off the video before Mission Control
+            // can show it (#698). Keep both the small and the opaque cover on the video's Space.
+            if mode != "child", window.styleMask.contains(.fullScreen) {
+                cover.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+            }
             cover.isReleasedWhenClosed = false
             cover.isOpaque = true
             cover.backgroundColor = .systemTeal
