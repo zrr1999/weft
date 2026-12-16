@@ -50,3 +50,11 @@ point_reply 1 "" "other: page top point: 3 4"
 point_reply 0 "5 6" "now: sidebar empty point: 5 6"
 point_reply 0 "none" "now: sidebar empty point: 5 6" "now: sidebar empty point: none"
 [ "$fails" -eq 0 ] && echo "Scenario lines: $checks checks passed" || { echo "Scenario lines: $fails of $checks failed"; exit 1; }
+
+# Read an actual command file without launching the browser.
+work=$(mktemp -d /tmp/weft-scenario-lines.XXXXXX) || exit 1
+trap 'rm -rf "$work"' EXIT
+xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
+  Sources/Weft/Services/ScenarioCommands.swift Tests/ScenarioCommandTests.swift -o "$work/scenario-commands" || exit 1
+"$work/scenario-commands" "$work/commands" || exit 1
+[ -z "${WEFT_TEST_KEEP:-}" ] || cp "$work/scenario-commands" "$WEFT_TEST_KEEP/"

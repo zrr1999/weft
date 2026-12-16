@@ -13,13 +13,14 @@ static NSString* OwnerAt(CGPoint p, pid_t* pid) {
   for (NSDictionary* w in list) {
     NSString* owner = w[(id)kCGWindowOwnerName];
     if ([w[(id)kCGWindowLayer] intValue] >= 1000 || [w[(id)kCGWindowAlpha] doubleValue] <= 0) continue;
-    // By bundle id: the owner's name is localised ("Notification Centre" on a British Mac).
-    NSString* bundle = [NSRunningApplication runningApplicationWithProcessIdentifier:[w[(id)kCGWindowOwnerPID] intValue]].bundleIdentifier;
-    if ([@[ @"com.apple.dock", @"com.apple.notificationcenterui" ] containsObject:bundle ?: @""] ||
-        [owner isEqualToString:@"Window Server"]) continue;
     CGRect r;
     if (!CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) || !CGRectContainsPoint(r, p)) continue;
-    *pid = [w[(id)kCGWindowOwnerPID] intValue];
+    if ([owner isEqualToString:@"Window Server"]) continue;
+    pid_t candidate = [w[(id)kCGWindowOwnerPID] intValue];
+    // Only resolve apps at the point. Names are localised ("Notification Centre" on a British Mac).
+    NSString* bundle = [NSRunningApplication runningApplicationWithProcessIdentifier:candidate].bundleIdentifier;
+    if ([@[ @"com.apple.dock", @"com.apple.notificationcenterui" ] containsObject:bundle ?: @""]) continue;
+    *pid = candidate;
     return owner ?: @"?";
   }
   *pid = 0;
@@ -30,6 +31,7 @@ int main(int argc, const char* argv[]) {
   @autoreleasepool {
     if (argc < 4) { fprintf(stderr, "usage: click <pid> <x> <y> [clicks]\n"); return 2; }
     pid_t want = atoi(argv[1]);
+    if (want <= 0) { fprintf(stderr, "expected a positive process id\n"); return 2; }
     CGPoint p = CGPointMake(atof(argv[2]), atof(argv[3]));
     pid_t pid;
     NSString* owner = OwnerAt(p, &pid);
@@ -39,7 +41,8 @@ int main(int argc, const char* argv[]) {
     CGEventRef move = CGEventCreateMouseEvent(src, kCGEventMouseMoved, p, kCGMouseButtonLeft);
     CGEventPost(kCGHIDEventTap, move);
     CFRelease(move);
-    [NSThread sleepForTimeInterval:0.15];
+    // A single click follows the move directly (#807). A move alone still gives hover time to settle.
+    if (clicks != 1) [NSThread sleepForTimeInterval:0.15];
     for (int n = 1; n <= clicks; n++) {
       CGEventType types[] = {kCGEventLeftMouseDown, kCGEventLeftMouseUp};
       for (int i = 0; i < 2; i++) {
