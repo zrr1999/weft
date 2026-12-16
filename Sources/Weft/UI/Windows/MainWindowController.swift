@@ -4904,6 +4904,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// weft://debug?commandBarIcon (#755): the open bar's n-th row's favicon.
     func debugCommandBarIcon(_ i: Int) -> String { commandHost?.debugRowIcon(i) ?? "none" }
     func debugCommandBarRow(_ i: Int) -> String { commandHost?.debugRowLayout(i) ?? "none" }
+
+    /// The search index can still be building, or a reused view can still show the old row.
+    /// Report the first actual layout of the requested row, even when its text doesn't fit.
+    func logCommandBarRow(_ id: String) {
+        Task { [weak self, query = commandBar.query] in
+            for _ in 0..<50 {
+                guard let self, self.commandBar.isOpen, self.commandBar.query == query else { break }
+                if let layout = self.commandHost?.debugRowLayout(for: id) {
+                    WeftLog.note("command bar row \(id): \(layout)")
+                    return
+                }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+            WeftLog.note("command bar row \(id): none")
+        }
+    }
+
     /// weft://debug?commandBarShown (#805): which of the open bar's rows are in view.
     var debugCommandBarShown: String { commandHost?.debugShown ?? "none" }
     /// weft://debug?commandBarDelete (#779): the open bar's n-th row's ✕, in screen points; nil when it shows none.
