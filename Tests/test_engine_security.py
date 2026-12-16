@@ -192,6 +192,20 @@ class OtherBranch(unittest.TestCase):
 
 
 class EngineBackports(unittest.TestCase):
+    def test_weft_backports_are_frozen_for_the_published_repo_and_tag(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(es, "ROOT", Path(folder)), \
+                patch.dict(os.environ, {}, clear=True):
+            source = "zrr1999/weft@engine-159.0.8154.108-1"
+            record = Path(folder) / "engine/chromium/BACKPORTS.json"
+            record.parent.mkdir(parents=True)
+            self.assertEqual(es.engine_backports(source), {})
+            fixes = {"111": "tested.patch"}
+            record.write_text(json.dumps({"source": source, "backports": fixes}))
+            self.assertEqual(es.engine_backports(source), fixes)
+            self.assertEqual(es.engine_backports("zrr1999/weft@engine-159.0.8154.108-2"), {})
+            self.assertEqual(es.engine_backports(source.replace("zrr1999", "other")), {})
+            self.assertEqual(es.engine_backports("custom"), {})
+
     def test_only_the_reviewed_cra_asset_gets_its_security_fixes(self):
         tag = "engine-159.0.8154.74-1"
         with patch.dict(os.environ, {"ENGINE_RELEASE": tag}, clear=True):

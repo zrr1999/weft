@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-source scripts/engine-version.sh
+source scripts/engine-version.sh --release
 scripts/require-arm64.sh
 DIR="${ENGINE_DIR:-vendor/engine}"
 asset=weft_framework_arm64.tar.xz

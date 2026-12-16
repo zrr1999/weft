@@ -108,7 +108,7 @@ def pristine(src: pathlib.Path, path: str) -> bytes | None:
 
 def upstream_files(work: pathlib.Path, paths: set[str]) -> None:
     """Fetch the same inputs as git show HEAD:path, including absence for files the series adds."""
-    selection = subprocess.run(["bash", HERE.parents[1] / "scripts/engine-version.sh"],
+    selection = subprocess.run(["bash", HERE.parents[1] / "scripts/engine-version.sh", "--source"],
                                stdout=subprocess.PIPE, text=True)
     if selection.returncode:
         sys.exit(selection.returncode)

@@ -6,18 +6,20 @@ The migration notes below describe the November 2026 switch. To check an old pro
 current build, run `scripts/scenario.sh cef-profile-cookies`. With an archived CEF build,
 `scripts/engine-migration.sh` also checks that the tab's back and forward history survives.
 
-The default Apple silicon download is the pinned upstream `Cra Framework.framework`. Its install
+The first engine pin uses the upstream `Cra Framework.framework`. Its install
 name, Objective-C symbols and private DevTools domain are fixed in that binary. SwiftPM selects
 its ABI when linking it. A framework built from this tree is `Weft Framework.framework` and
 exports the Weft names directly. Both use the same Keychain service so existing profiles can
 still decrypt saved passwords and cookies.
+The [release guide](release.md#the-chromium-engine) covers building, testing and publishing a Weft framework.
 
 ## Checking bridge changes
 
 When a PR changes the layer in `engine/chromium/weft`, its shared app headers or the two
 Chromium hook headers, the macOS job checks the framework executable embedded in the app.
 `engine/chromium/apply.sh` writes a SHA-256 fingerprint of these inputs into the copy of
-`bridge.mm` compiled by Chromium. The engine publisher checks the linked binary before upload.
+`bridge.mm` compiled by Chromium. A second fingerprint binds the Chromium checkout's version to the
+ordered patches applied to it. The engine publisher checks both in the linked binary before upload.
 The existing upstream Cra binary predates the fingerprint and can serve unchanged bridge inputs.
 
 After a bridge edit, reapply the layer and rebuild with `scripts/build-chromium.sh apply`

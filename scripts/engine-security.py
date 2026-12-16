@@ -391,10 +391,10 @@ def issue_body(report: Report) -> str:
                 "a different Chrome version, so Weft's patches may need rebasing and the build compiles everything")
         out += ["", f"Move to **`{show(report.target)}`**: {kind}. On the Mac that builds the engine "
                     "(docs/chromium-engine.md):", "", "```sh",
-                f"CHROMIUM_TAG={show(report.target)} scripts/build-chromium.sh all",
-                "```", "", "Set `engine/chromium/RELEASE` to the new engine tag and run `scripts/publish-engine.sh`. "
-                "Set `ENGINE_REPO` in the build environment if publishing from a fork. "
-                "Run the scenarios on `build/weft.app`, commit and release."]
+                f"echo zrr1999/weft@engine-{show(report.target)}-1 > engine/chromium/NEXT",
+                "scripts/build-chromium.sh all", "scripts/publish-engine.sh --check",
+                "```", "", "Run the scenarios against the local framework. Publish a new engine revision and "
+                "promote its pin and backport record together as described in `docs/release.md`."]
     else:
         out += ["", f"No build of the engine's branch (`{show(branch(report.engine))}`) has every fix yet. Watch for a "
                     f"newer tag, or move to Chrome stable `{show(report.stable)}`."]
@@ -451,6 +451,19 @@ def engine_backports(source: str) -> dict[str, str]:
     custom = os.environ.get("WEFT_ENGINE_PATCHES")
     if custom:
         return patched_bugs(Path(custom))
+    # NEXT can already contain a different set of patches. Credit only the
+    # snapshot saved by the publisher for this exact framework.
+    record = ROOT / "engine/chromium/BACKPORTS.json"
+    if source.startswith("zrr1999/weft@engine-") and record.exists():
+        try:
+            snapshot = json.loads(record.read_text())
+            if snapshot["source"] == source:
+                fixes = snapshot["backports"]
+                if isinstance(fixes, dict) and all(k.isdigit() and isinstance(v, str) and v for k, v in fixes.items()):
+                    return fixes
+                raise ValueError("expected a map of Chromium bug IDs to patch names")
+        except (ValueError, KeyError, TypeError) as error:
+            raise Unreadable(f"Could not read {record}: {error}") from error
     if source != "VictorKildahl/cra@engine-159.0.8154.74-1":
         return {}
     # The published asset is immutable with respect to changes in our source patch series.
@@ -468,13 +481,18 @@ def main(argv: list) -> int:
     data = os.environ.get("WEFT_ENGINE_SECURITY_DATA")
     try:
         engine, source = selected_engine()
-        report = assess(Source(Path(data) if data else None), engine, engine_backports(source))
+        backports = engine_backports(source)
+        report = assess(Source(Path(data) if data else None), engine, backports)
     except (Unreadable, OSError) as error:
         print(error, file=sys.stderr)
         return 1
     print(summary(report))
     if mode == "--check":
-        return 1 if report.behind else 0
+        if report.behind:
+            return 1
+        if argv[2:3] == ["--record-backports"] and len(argv) == 4:
+            Path(argv[3]).write_text(json.dumps({"source": source, "backports": backports}, indent=2) + "\n")
+        return 0
     if mode == "--issue":
         file_issue(report)
     return 0

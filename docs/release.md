@@ -333,14 +333,13 @@ Weft runs on Chrome's own framework with Weft's layer, patches and branding buil
 ([chromium-engine.md](chromium-engine.md)). `scripts/build-chromium.sh` builds it from a Chrome stable tag
 (`CHROMIUM_TAG`, Apple silicon; ~45 GB for the checkout, 2–4 h on the M2 Max, official build with
 ThinLTO and PGO, H.264/AAC), after `engine/chromium/apply.sh` puts the layer, the hooks, Weft's patches,
-ungoogled-chromium's and the branding in the tree. Publish the arm64 engine into a pre-release:
+ungoogled-chromium's and the branding in the tree.
 
-    scripts/publish-engine.sh                      # Apple silicon asset (engine-<version>-<n>)
-
-`engine/chromium/RELEASE` pins both the Chromium version and Cra's build number. Renovate proposes upstream Cra
-`engine-*` releases in a dedicated PR for manual review. To publish a Weft build, set the release tag in that file
-and set `ENGINE_REPO` to the fork in the build environment. If future releases come from that fork too,
-update the Cra repository in `.github/renovate.json`. A rebuild of the same Chromium version gets a new `-<n>` suffix.
+`engine/chromium/RELEASE` selects the published framework that the app, CI and release security check use.
+An unqualified `engine-<version>-<n>` selects Cra. `zrr1999/weft@engine-<version>-<n>` selects our arm64 build.
+During an upgrade, put the intended Weft pin in `engine/chromium/NEXT`. The Chromium builder, patch checks
+and engine publisher use it while the app can still download the last published framework. Increment
+the revision for every rebuild of the same Chrome version. The publisher refuses to replace an asset.
 
 An `ENGINE_RELEASE` override in the same format selects its own Chromium version. For an arbitrary tag,
 `ENGINE_URL` or a local `WEFT_ENGINE_OUT`, supply the actual four-part `ENGINE_VERSION` for the security check.
@@ -352,15 +351,34 @@ repository enables Issues, it opens or updates a tracking issue here. Set
 `WEFT_ALLOW_OLD_ENGINE=1` for an urgent release with an older engine and record the reason
 in the release notes.
 
-To move to a new Chrome stable: `CHROMIUM_TAG=<version> scripts/build-chromium.sh sync`, then `apply`; a patch
-that no longer applies is rebased in `engine/chromium/patches` (`apply.sh` names it), then `gen` and `build` for
-arm64, the scenarios on the new build (`scripts/scenario.sh web-features` first), `publish-engine.sh` and the new
-pin. `build-chromium.sh apply` and `publish-engine.sh` stop when the new Chrome has a page hook
-(`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
+On an Apple silicon Mac with Xcode, choose a dedicated checkout on a volume with room for the
+sources, tools and build output. Set `CHROMIUM_ROOT` to an absolute path without spaces to place it
+outside the default `~/chromium.noindex`. Sync installs depot_tools there if `gclient` is unavailable.
+With `NEXT` set, run these commands from the Weft checkout.
 
-The macOS build uses Chromium for every release. Test older profiles with
-`scripts/scenario.sh cef-profile-cookies` and verify the older Sparkle update path with
-`scripts/test-update-channels.sh`.
+    python3 -I engine/chromium/apply-patches.py --check-upstream
+    scripts/build-chromium.sh all
+    scripts/publish-engine.sh --check
+    WEFT_ENGINE_OUT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}/src/out/Weft_arm64" scripts/build.sh
+    scripts/scenario.sh web-features
+    scripts/scenario.sh cef-profile-cookies
+    scripts/test-update-channels.sh
+
+Resolve patch conflicts against the selected Chrome sources before continuing. `build-chromium.sh apply`
+and `publish-engine.sh` stop when the new Chrome has a page hook
+(`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
+The local publication check verifies both compiled fingerprints and checks this build's security fixes.
+
+Once the tested commit is pushed, `scripts/publish-engine.sh` creates an engine pre-release at that commit.
+Review the published framework and promote its pin and backport record together in the PR.
+
+    mv engine/chromium/NEXT engine/chromium/RELEASE
+    cp build/engine/BACKPORTS.json engine/chromium/
+    scripts/fetch-engine.sh
+    scripts/check-engine-update.sh --check
+
+The backport record applies only to the exact published repository and tag. Later patch edits cannot
+change that record. Run the app checks on the download and rehearse CD on main before tagging the app.
 
 ## Homebrew
 
