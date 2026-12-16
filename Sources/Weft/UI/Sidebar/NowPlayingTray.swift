@@ -260,7 +260,7 @@ final class NowPlayingTrayView: NSView {
         // replaced may still fire once, and then does nothing.
         observation &+= 1
         let generation = observation
-        let shown = withObservationTracking { () -> [(NowPlaying.Entry, NowPlayingCardModel)] in
+        let shown = observeNextChange(for: self) { () -> [(NowPlaying.Entry, NowPlayingCardModel)] in
             ui.nowPlaying.shown.map { e in
                 let item = store.item(e.id)
                 let icon = favicons.image(forKey: item?.tab?.iconKey)
@@ -278,11 +278,9 @@ final class NowPlayingTrayView: NSView {
                 }
                 return (e, model)
             }
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, self.observation == generation else { return }
-                self.observe()
-            }
+        } onChange: { tray in
+            guard tray.observation == generation else { return }
+            tray.observe()
         }
         apply(shown)
     }

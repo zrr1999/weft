@@ -61,8 +61,38 @@ enum MCPTransportTests {
         precondition(!MCPConnection.peerIsOpen(input))
         precondition(!MCPConnection.write(Data([1]), to: -1))
         print("MCP transport: fragmentation, batching, Unicode, limits and EOF passed")
+        finalRequestSurvivesHalfClose()
         try fullServerSaysWhy()
         bridgeWithoutStderr()
+    }
+
+    // Make the gap between fragments observable. No bytes available is not the end of input.
+    static func finalRequestSurvivesHalfClose() {
+        var pair: [Int32] = [-1, -1]
+        precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+        let server = pair[0], client = pair[1]
+        defer { close(server); close(client) }
+        precondition(fcntl(server, F_SETFL, fcntl(server, F_GETFL) | O_NONBLOCK) == 0)
+        precondition(MCPConnection.Reader().next(server, timeoutMilliseconds: 0) == nil)
+        precondition(MCPConnection.write(Data("last".utf8), to: client))
+
+        let started = DispatchSemaphore(value: 0)
+        let drained = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            let reader = MCPConnection.Reader()
+            started.signal()
+            precondition(reader.next(server) == Data("last request".utf8), "lost the final request")
+            precondition(reader.next(server) == nil)
+            precondition(MCPConnection.write(Data("reply\n".utf8), to: server))
+            drained.signal()
+        }
+        precondition(started.wait(timeout: .now() + 5) == .success)
+        precondition(drained.wait(timeout: .now() + 0.05) == .timedOut)
+        precondition(MCPConnection.write(Data(" request\nunfinished".utf8), to: client))
+        precondition(shutdown(client, SHUT_WR) == 0)
+        precondition(drained.wait(timeout: .now() + 5) == .success, "missed the peer's half-close")
+        precondition(MCPConnection.Reader().next(client) == Data("reply".utf8))
+        print("MCP half-close: delivered the last complete request and its reply")
     }
 
     // promise: crash-mcp-bridge-closed-stderr

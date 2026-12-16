@@ -3,6 +3,7 @@
 # page ⌘W unloads. Reported as closed tabs still listed after ⌘W (0.1.56); these closes were right already. A
 # Favorite ⌘W only deselects (its page keeps running, #740) leaves the switcher too, as in Arc:
 # tab-switcher-favorite-close.
+# covers: Sources/Weft/UI/TabSwitcher/TabSwitcherView.swift
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 weft://open?url=${PAGE}?n=1

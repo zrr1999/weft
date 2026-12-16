@@ -501,7 +501,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     }
 
     private func observe() {
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = store.archive
             _ = DownloadHistory.shared.entries
             _ = DownloadHistory.shared.live
@@ -510,9 +510,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             _ = BoostStore.shared.boosts
             _ = store.settings.mediaLibraryEnabled
             _ = store.settings.mediaFolders
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         reload()
     }
 

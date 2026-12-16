@@ -94,7 +94,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var slowResponseCheck: ScheduledWork?
     /// releaseHiddenFrames, HiddenFrameRelease.afterPageChange after the last page change.
     private var frameReleaseAfterChange: ScheduledWork?
-    private var commandObserving = false
     /// Closed for good (another window stayed open): it no longer follows the store.
     private var isTornDown = false
 
@@ -209,7 +208,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         browsers = BrowserManager(store: store, favicons: app.favicons, container: shell.parkingView, clock: app.composition.clock)
         // What extensions set for a tab (chrome.action.setIcon with tabId) went with its page.
-        browsers.pageClosed = { ExtensionStore.shared.forgetActionTab($0) }
+        browsers.pageLeftTab = { ExtensionActions.shared.pageLeftTab($0, movingTo: $1) }
         browsers.delegate = self
         // A split pane's thumbnail is taken in its place's shape on the split's switcher card (#554).
         browsers.snapshotAspect = { [weak self] id in
@@ -264,7 +263,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             }
         }
 
-        commandPanel = CommandBarPanel()
+        commandPanel = CommandBarPanel(background: HitchMonitor.background)
         commandHost = CommandBarView(controller: commandBar, favicons: app.favicons)
         commandPanel.contentView = commandHost
         commandPanel.delegate = self
@@ -669,19 +668,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     private func observeStore() {
         guard !isTornDown else { return }
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = store.revision
             _ = store.prefs
             _ = store.settings
             _ = TidyTabsService.shared.modelAvailable
             _ = store.spaces
             _ = SystemAppearance.shared.isDark
-            _ = TidyTabsService.shared.modelAvailable
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.refresh()
-                self?.observeStore()
-            }
+        } onChange: { controller in
+            controller.refresh()
+            controller.observeStore()
         }
     }
 
@@ -4908,6 +4904,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// weft://debug?commandBarIcon (#755): the open bar's n-th row's favicon.
     func debugCommandBarIcon(_ i: Int) -> String { commandHost?.debugRowIcon(i) ?? "none" }
     func debugCommandBarRow(_ i: Int) -> String { commandHost?.debugRowLayout(i) ?? "none" }
+
+    /// The search index can still be building, or a reused view can still show the old row.
+    /// Report the first actual layout of the requested row, even when its text doesn't fit.
+    func logCommandBarRow(_ id: String) {
+        Task { [weak self, query = commandBar.query] in
+            for _ in 0..<50 {
+                guard let self, self.commandBar.isOpen, self.commandBar.query == query else { break }
+                if let layout = self.commandHost?.debugRowLayout(for: id) {
+                    WeftLog.note("command bar row \(id): \(layout)")
+                    return
+                }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+            WeftLog.note("command bar row \(id): none")
+        }
+    }
+
     /// weft://debug?commandBarShown (#805): which of the open bar's rows are in view.
     var debugCommandBarShown: String { commandHost?.debugShown ?? "none" }
     /// weft://debug?commandBarDelete (#779): the open bar's n-th row's ✕, in screen points; nil when it shows none.
@@ -5717,23 +5730,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
         // Key immediately (typing never waits); CommandBarView fades itself in.
         commandPanel.makeKeyAndOrderFront(nil)
-        observeCommandBar()
-    }
-
-    private func observeCommandBar() {
-        guard !commandObserving else { return }
-        commandObserving = true
-        withObservationTracking {
-            _ = commandBar.rowPlaces
-            _ = commandBar.isOpen
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.commandObserving = false
-                guard let self, self.commandBar.isOpen else { return }
-                self.positionCommandPanel()
-                self.observeCommandBar()
-            }
-        }
+        commandBar.observePanelLayout { [weak self] in self?.positionCommandPanel() }
     }
 
     private func positionCommandPanel() {

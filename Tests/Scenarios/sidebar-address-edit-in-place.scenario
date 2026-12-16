@@ -6,6 +6,7 @@
 # edit. With no tab, or an empty split pane, the click still opens the command bar to fill it. A
 # pinned tab loads its own host and sends another to a new Today tab, as ⌘L does. Off is
 # sidebar-address-opens-command-bar; the rules are SidebarAddressEditTests.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarView.swift
 budget rss=600 stalls50=8
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "editAddressInPlace": true}
 wait 2
