@@ -746,13 +746,14 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "${2:-}" = row ] && [ "${4:-}" = "move" ] && count=0
       [ -x "$OUT/click" ] || clang -fobjc-arc -framework AppKit "$ROOT/scripts/hid-click/click.m" -o "$OUT/click" 2>"$OUT/click-build.log"
       [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }
-      seen=$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")
+      seen=$(awk -v mark="$mark " 'index($0, mark) { n++ } END { print n+0 }' "$DATA"/weft*.log) ||
+        { problem "click $2: cannot read the log"; continue; }
       send "weft://debug?$ask"
-      xy=""
-      for _ in $(seq 1 50); do
-        [ "$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")" -gt "$seen" ] && \
-          { xy=$(cat "$DATA"/weft*.log | grep "$mark" | tail -1 | sed "s/.*$mark //"); break; }
-        sleep 0.2
+      # A fast reply must leave time for a real click inside the first 0.6 s (#807).
+      # Poll every 20 ms for the first 200 ms, then keep the original ten-second budget.
+      for ((attempt = 0; attempt < 59; attempt++)); do
+        xy=$(scenario_click_point "$mark" "$seen" "$DATA"/weft*.log) && break
+        if ((attempt < 10)); then sleep 0.02; else sleep 0.2; fi
       done
       case "$xy" in
         [0-9]*" "[0-9]*) out=$("$OUT/click" "$PID" $xy $count) || problem "click $2: $out"; echo "  $out" ;;

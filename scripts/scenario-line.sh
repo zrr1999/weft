@@ -29,3 +29,14 @@ PY
     *) printf '%s\n' "$1" ;;
   esac
 }
+
+# The newest matching reply since the request. A single pass avoids racing a separate
+# count and extraction, and a negative reply ("none") supersedes an older point.
+scenario_click_point() {
+  local mark="$1 " seen="$2"
+  shift 2
+  awk -v mark="$mark" -v seen="$seen" '
+    index($0, mark) && ++n > seen { reply = substr($0, index($0, mark) + length(mark)) }
+    END { if (reply == "") exit 1; print reply }
+  ' "$@"
+}
