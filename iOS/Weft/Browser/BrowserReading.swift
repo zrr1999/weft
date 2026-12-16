@@ -198,11 +198,11 @@ extension BrowserViewController {
         let id = page.tabID
         let incognito = store.tabs.first { $0.id == id }?.isIncognito ?? false
         let marker = Self.browseCacheMarker(query)
+        page.isBrowsing = true
         if let saved = savedAnswer(for: id, query: query) {
-            page.webView.loadHTMLString(saved, baseURL: nil)
+            page.showBrowseAnswer(saved)
             return
         }
-        page.isBrowsing = true
         store.update(id, url: nil, title: query)
         let loading = BrowseLoadingView(query: query)
         loading.tabID = id
@@ -218,8 +218,7 @@ extension BrowserViewController {
                 case .reading(let sites): loading.showReading(sites)
                 case .making: loading.showMaking()
                 case .done(let html, _):
-                    page.isBrowsing = false
-                    page.webView.loadHTMLString(html, baseURL: nil)
+                    page.showBrowseAnswer(html)
                     if !incognito { try? (marker + html).write(to: Self.browseCache(id), atomically: true, encoding: .utf8) }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     // The page's cards slide up as the gradient fades (60fps.design's account of
