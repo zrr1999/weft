@@ -300,7 +300,8 @@ On macOS, Weft records the name of each authorized tool call in
 tab IDs when you open a regular tab or split pane, even with MCP off. Incognito tabs and
 panes stay out of it. Events include a timestamp, source and kind. They contain no tool
 arguments, page addresses or page content. The file is shared with Rill on this Mac and
-keeps up to 1 MiB. The development app and runs with `WEFT_DATA_DIR` set do not write to it.
+keeps up to 1 MiB. When the file exceeds that limit, it drops the oldest whole lines to leave
+at least 16 KiB free for new events. The development app and runs with `WEFT_DATA_DIR` set do not write to it.
 
 ## Development checks
 

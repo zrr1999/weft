@@ -147,6 +147,28 @@ struct LocalTimelineTests {
         #expect(parsed?.timeMilliseconds == 10)
     }
 
+    @Test func defaultRotationLeavesRoomForMoreWholeLines() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("events.jsonl")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let line = #"{"v":1,"t":10,"src":"weft","kind":"page.opened"}"#.padding(toLength: 127, withPad: " ", startingAt: 0) + "\n"
+        let next = #"{"v":1,"t":20,"src":"rill","kind":"dictation.started"}"#.padding(toLength: 127, withPad: " ", startingAt: 0) + "\n"
+        let limit = 1 << 20
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(String(repeating: line, count: limit / 128 - 1).utf8).write(to: url)
+        try LocalTimeline.append(line, to: url)
+        #expect(try Data(contentsOf: url).count == limit)
+
+        try LocalTimeline.append(next, to: url)
+        let rotated = try Data(contentsOf: url)
+        #expect(rotated.count == limit - 16 * 1024)
+        #expect(rotated.starts(with: line.utf8))
+        #expect(rotated.suffix(128).elementsEqual(next.utf8))
+        try LocalTimeline.append(line, to: url)
+        #expect(try Data(contentsOf: url).count == rotated.count + 128)
+    }
+
     @Test func appendDropsTheOldestLinesPastTheLimit() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
