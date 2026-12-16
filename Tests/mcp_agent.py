@@ -6,30 +6,20 @@ import argparse
 import base64
 import http.server
 import json
-import os
 from pathlib import Path
-import plistlib
-import shutil
-import socket
 import subprocess
-import tempfile
-import threading
+import sys
 import time
+
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_fixture import Browser, MCPClient, eventually
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--app", default="build/WeftDev.app")
 options = parser.parse_args()
-app = Path(options.app).resolve()
-with (app / "Contents/Info.plist").open("rb") as file:
-    executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
-# Short: a Unix socket path holds at most 104 bytes.
-folder = Path(tempfile.mkdtemp(prefix="weft-mcp-agent-", dir="/tmp"))
-profile = folder / "data"
-profile.mkdir()
-(profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
-commands = folder / "commands"
-commands.touch()
-socket_path = profile / "mcp.sock"
+browser = Browser(options.app, prefix="weft-mcp-agent-")
+folder = browser.folder
 fixtures = Path(__file__).parent / "Fixtures/MCP"
 checks = []
 
@@ -37,15 +27,6 @@ def check(name, condition, detail=None):
     assert condition, name + (": " + json.dumps(detail)[:800] if detail is not None else "")
     checks.append(name)
     print("PASS " + name, flush=True)
-
-def eventually(predicate, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = predicate()
-        if result:
-            return result
-        time.sleep(.1)
-    raise AssertionError("Condition timed out")
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -67,47 +48,23 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) for _ in range(2)]
-for server in servers:
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+servers = [browser.serve(Fixture) for _ in range(2)]
 url = "http://127.0.0.1:" + str(servers[0].server_port)
 other_site = servers[1].server_port  # served as localhost: another site, so another process
 
-environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
-log = (folder / "browser.log").open("ab")
-process = subprocess.Popen([str(executable), "-AppleLanguages", "(en)", "-mcpEnabled", "YES", "-mcpAllowsScripts", "YES"], env=environment, stdout=log, stderr=log)
 
-def listening():
-    try:
-        with socket.socket(socket.AF_UNIX) as probe:
-            probe.connect(str(socket_path))
-        return True
-    except OSError:
-        return False
+class Client(MCPClient):
+    response_timeout = None
 
-class Client:
     def __init__(self, name="weft-agent"):
-        self.proc = subprocess.Popen([str(executable), "--mcp", str(socket_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        self.next_id = 0
-        assert "result" in self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": name, "version": "1"}})
-        self.proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-        self.proc.stdin.flush()
-    def call(self, method, params=None):
-        self.next_id += 1
-        message = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
-        if params is not None:
-            message["params"] = params
-        self.proc.stdin.write(json.dumps(message).encode() + b"\n")
-        self.proc.stdin.flush()
-        return json.loads(self.proc.stdout.readline())
+        super().__init__(browser, name, stderr=None, close_timeout=10)
+
     def tool(self, tool_name, /, **arguments):
         started = time.monotonic()
-        response = self.call("tools/call", {"name": tool_name, "arguments": arguments})
+        response = super().tool(tool_name, arguments)
         response["seconds"] = time.monotonic() - started
         return response
-    def close(self):
-        self.proc.stdin.close()
-        self.proc.wait(timeout=10)
+
 
 def value(response):
     assert "result" in response and not response["result"]["isError"], response
@@ -119,8 +76,7 @@ def failure(response):
 def activations():
     """How often Weft asked to come to the front while in the background (the test copy refuses)."""
     label = "a" + str(time.monotonic_ns())
-    with commands.open("a") as file:
-        file.write("weft://debug?activations=" + label + "\n")
+    browser.command("weft://debug?activations=" + label)
     line = eventually(lambda: next((l for l in (folder / "browser.log").read_text(errors="replace").splitlines() if "activations " + label + ":" in l), None))
     if "active=1" in line:
         return None  # Weft is the active app already (nothing else is in front): requests aren't counted
@@ -134,23 +90,20 @@ def activation_check(name, condition_from, before):
         return
     check(name, condition_from(before, after))
 
-def command(line):
-    with commands.open("a") as file:
-        file.write(line + "\n")
-
 def window_titles():
     script = ("import CoreGraphics; let l = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as! [[String: Any]]; "
               "for w in l where (w[kCGWindowOwnerPID as String] as? Int32) == " + str(process.pid) + " { print(w[kCGWindowName as String] as? String ?? \"\") }")
     return subprocess.run(["swift", "-e", script], capture_output=True, text=True).stdout
 
 try:
-    eventually(listening, timeout=30)
+    process = browser.start("-AppleLanguages", "(en)", "-mcpEnabled", "YES", "-mcpAllowsScripts", "YES")
+    eventually(browser.listening, timeout=30)
     client = Client()
     # A new agent gets nothing until the user allows it; Weft asks once and remembers.
     asked = client.tool("tabs_list")
     check("a new agent waits for the user's answer", "asking the user to allow weft-agent" in failure(asked))
     check("Weft asks the user", eventually(lambda: "Let “weft-agent” use weft?" in window_titles(), timeout=20))
-    command("weft://debug?mcpAnswer=allow")
+    browser.command("weft://debug?mcpAnswer=allow")
     eventually(lambda: not client.tool("tabs_list")["result"]["isError"])
     client.close()
     client = Client()
@@ -159,7 +112,7 @@ try:
     asked_stranger = stranger.tool("tabs_list")
     check("a different agent waits for a decision", "asking the user to allow other-agent" in failure(asked_stranger))
     eventually(lambda: "other-agent" in window_titles(), timeout=20)
-    command("weft://debug?mcpAnswer=deny")
+    browser.command("weft://debug?mcpAnswer=deny")
     check("refusing an agent closes its connection", eventually(lambda: stranger.proc.poll() is not None))
     stranger = Client("other-agent")
     check("a refused agent is refused again", "didn't allow other-agent" in failure(stranger.tool("tabs_list")))
@@ -167,10 +120,10 @@ try:
 
     advertised = client.call("tools/list")["result"]["tools"]
     check("33 tools advertised (history off)", len(advertised) == 33, [tool["name"] for tool in advertised])
-    command("weft://debug?mcpScripts=off")
+    browser.command("weft://debug?mcpScripts=off")
     eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 32)
     check("page_evaluate is off unless the user turns it on", "page_evaluate is off" in failure(client.tool("page_evaluate", tabId="x", expression="1")))
-    command("weft://debug?mcpScripts=on")
+    browser.command("weft://debug?mcpScripts=on")
     eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 33)
     def js(tab, expression):
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
@@ -229,10 +182,10 @@ try:
     check("split cleanup restores the user's selected tab", restored[user_tab].get("selected") is True and not restored[tab].get("selected"))
     # A split beside a tab in another space, without select=true, leaves the user's window where it is (#799):
     # no space switch, nothing picked; the split shows when the user next picks it.
-    command("weft://action/newSpace")
+    browser.command("weft://action/newSpace")
     time.sleep(1)
-    command("weft://debug?spaceCreation=type:Agent%20Split")
-    command("weft://debug?spaceCreation=create")
+    browser.command("weft://debug?spaceCreation=type:Agent%20Split")
+    browser.command("weft://debug?spaceCreation=create")
     eventually(lambda: any(t["space"] == "Agent Split" for t in value(client.tool("tabs_list"))) or
                "Agent Split" in failure(client.tool("tab_open", url=url + "/index.html?probe", space="Nowhere")), timeout=10)
     far = value(client.tool("tab_open", url=url + "/index.html?far-anchor", space="Agent Split"))["tabId"]
@@ -438,10 +391,10 @@ try:
 
     # History: off until the user turns it on.
     check("history_search is off by default", "history_search is off" in failure(client.tool("history_search", query="agent fixture")))
-    command("weft://debug?mcpHistory=on")
+    browser.command("weft://debug?mcpHistory=on")
     found = eventually(lambda: (lambda r: r if not r["result"]["isError"] and value(r)["count"] else None)(client.tool("history_search", query="agent fixture")))
     check("history_search finds visited pages", any("agent.html" in e["url"] for e in value(found)["entries"]))
-    command("weft://debug?mcpHistory=off")
+    browser.command("weft://debug?mcpHistory=off")
 
     # Organizing tabs like the sidebar does.
     spare = value(client.tool("tab_open", url=url + "/index.html?spare"))["tabId"]
@@ -481,7 +434,7 @@ try:
     value(client.tool("tab_close", tabId=probe))
 
     # Only web pages: a browser or extension page in the sidebar is listed but out of reach.
-    command("weft://open?url=chrome://version&background=1")
+    browser.command("weft://open?url=chrome://version&background=1")
     browser_page = eventually(lambda: next((t for t in value(client.tool("tabs_list")) if t["url"].startswith("chrome://")), None))
     check("a browser page is marked as not a web page", browser_page.get("webPage") is False)
     check("agents can't work in browser pages", "isn't a web page" in failure(client.tool("page_read", tabId=browser_page["id"])))
@@ -490,8 +443,7 @@ try:
     sleepy = value(client.tool("tab_open", url=url + "/index.html?sleepy"))["tabId"]
     value(client.tool("page_wait", tabId=sleepy))
     time.sleep(2.5)
-    with commands.open("a") as file:
-        file.write("weft://debug?sleepTabs=1\n")
+    browser.command("weft://debug?sleepTabs=1")
     eventually(lambda: not next(t for t in value(client.tool("tabs_list")) if t["id"] == sleepy)["loaded"])
     woken = client.tool("page_read", tabId=sleepy)
     check("a sleeping tab wakes for the request that needs it", "MCP" in value(woken)["text"] and next(t for t in value(client.tool("tabs_list")) if t["id"] == sleepy)["loaded"])
@@ -542,7 +494,7 @@ try:
     # by a smooth scroll the user can follow (not a jump), and a wheel scroll is paced under the
     # cursor. This copy is behind other apps, so the shown tab is counted as watched.
     value(client.tool("tab_show", tabId=tab))
-    command("weft://debug?mcpWatched=on")
+    browser.command("weft://debug?mcpWatched=on")
     js(tab, "scrollTo(0, 0); window.scrolls = []; addEventListener('scroll', () => window.scrolls.push(Math.round(scrollY))); 1")
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
     log = (folder / "browser.log").read_text(errors="replace")
@@ -561,41 +513,33 @@ try:
     pill_log = lambda: (folder / "browser.log").read_text(errors="replace")
     check("the tab the user looks at gets the whole pill", "mcp pill look: full" in pill_log())
     # A step in a tab out of sight: back to the face; a click on the face opens the whole pill.
-    command("weft://debug?mcpWatched=off")
+    browser.command("weft://debug?mcpWatched=off")
     faces = pill_log().count("mcp pill look: face")
     out_of_sight = value(client.tool("tab_open", url=url + "/agent.html?out-of-sight-again"))["tabId"]
     value(client.tool("page_click", tabId=out_of_sight, selector="#bottom"))
     check("a step out of sight shrinks the whole pill to its face", eventually(lambda: pill_log().count("mcp pill look: face") > faces))
     fulls = pill_log().count("mcp pill look: full")
-    command("weft://debug?mcpPill=open")
+    browser.command("weft://debug?mcpPill=open")
     check("a click on the face opens the whole pill",
           eventually(lambda: "mcp pill: opened from the face" in pill_log() and pill_log().count("mcp pill look: full") > fulls))
     # The ×: the pill stays away while this agent works on, and ⌘. still takes over.
-    command("weft://debug?mcpPill=close")
+    browser.command("weft://debug?mcpPill=close")
     check("the × puts the pill away", eventually(lambda: "mcp pill: closed until the session ends" in pill_log()))
     looks = pill_log().count("mcp pill look:")
     value(client.tool("page_click", tabId=tab, selector="#bottom"))
     check("the agent keeps working after the ×", "bottom clicked" in events(tab)[-1:])
     time.sleep(.5)
     check("the pill stays away for the rest of the session", pill_log().count("mcp pill look:") == looks)
-    command("weft://debug?mcpPill=takeover")
+    browser.command("weft://debug?mcpPill=takeover")
     check("⌘. takes over after the ×", eventually(lambda: "mcp pill: ⌘. took over" in pill_log()))
     check("Take Over ends the acting agent's session", eventually(lambda: client.proc.poll() is not None))
     check("Take Over takes its faces off the sidebar", eventually(lambda: "mcp faces: 0 tabs" in (folder / "browser.log").read_text(errors="replace")))
-    check("Take Over leaves MCP on", listening())
+    check("Take Over leaves MCP on", browser.listening())
     check("another agent keeps working after Take Over", isinstance(value(bystander.tool("tabs_list")), list))
     again = Client()
     check("the stopped agent can connect again", isinstance(value(again.tool("tabs_list")), list))
     again.close(); bystander.close()
     print("ALL " + str(len(checks)) + " CHECKS PASSED", flush=True)
 finally:
-    if process.poll() is None:
-        with commands.open("a") as file:
-            file.write("weft://debug?quit=1\n")
-        try:
-            process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            process.kill()
-    for server in servers:
-        server.shutdown()
+    browser.close()
     print("ARTIFACT " + str(folder), flush=True)
