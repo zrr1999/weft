@@ -92,6 +92,7 @@ final class PaneToolbarView: NSView {
     /// Arc lifts the whole developer bar ~9% toward white while its address field is edited.
     private let editVeil = NSView()
     private var press = WindowDragGesture(source: "toolbar")
+    private var windowFrameAtPress: NSRect?
     /// Not store state: the tracking area sets it and syncs.
     private var hovered = false {
         didSet { if hovered != oldValue { sync() } }
@@ -746,16 +747,20 @@ final class PaneToolbarView: NSView {
     // drag moves the window.
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesClickFromChildWindow }
-    override func mouseDown(with event: NSEvent) { press.begin(event) }
+    override func mouseDown(with event: NSEvent) {
+        windowFrameAtPress = window?.frame
+        press.begin(event)
+    }
     override func mouseDragged(with event: NSEvent) { press.drag(event) }
     override func mouseUp(with event: NSEvent) {
         guard press.finish() else { return }
         if !placeholderLabel.isHidden, placeholderLabel.frame.contains(convert(event.locationInWindow, from: nil)) {
             editURL()
         } else if TitleBarDoubleClick.runs(clickCount: event.clickCount, dragged: false) {
-            // The bar stands in for the hidden title bar: a double click on its empty part zooms (or minimizes) the
-            // window as macOS is set to, as the sidebar's top and the strip above the card do (#685).
-            (window as? WeftWindow)?.performTitleDoubleClickAction()
+            // In the hidden title bar, AppKit can zoom or restore the window before delivering
+            // mouseUp. Only supply the title bar action when AppKit left the window alone (#685).
+            guard let window = window as? WeftWindow, window.frame == windowFrameAtPress, !window.isMiniaturized else { return }
+            window.performTitleDoubleClickAction()
         } else if let id = paneTabID {
             actions.focusPane(id)
         }
