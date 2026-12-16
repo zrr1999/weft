@@ -592,20 +592,6 @@ renderers() {
 }
 alive() { kill -0 "$PID" 2>/dev/null; }
 
-# Record the synthetic full-screen video on the disposable Actions display only.
-capture_test_video() {
-  [ "$NAME" = pip-mission-control ] && [ "${GITHUB_ACTIONS:-}" = true ] &&
-    [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] &&
-    [ "${GITHUB_REPOSITORY:-}" = zrr1999/weft ] && [ "${GITHUB_REF_NAME:-}" = codex/pip-mission-control ] &&
-    [ "${WEFT_TEST_SCREEN:-}" = "Weft Test Display" ] && [ -s "$ROOT/build/vdisplay.pid" ] &&
-    grep -Eq '^ready 2 0,[0-9]+ 1728x1117' "$ROOT/build/vdisplay.log" || return 0
-  kill -0 "$(cat "$ROOT/build/vdisplay.pid")" 2>/dev/null || return 0
-  /usr/sbin/screencapture -x -D 2 -t png "$OUT/video-$1.png" 2>"$OUT/virtual-$1.log" || :
-  if [ "$1" = restored ]; then
-    send 'weft://debug?cdp=Page.captureScreenshot&params={"format":"png"}'
-  fi
-}
-
 # Ready once Weft reads the command file (it empties the file when it starts reading).
 ready() {
   for _ in $(seq 1 150); do
@@ -636,13 +622,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
   alive || { problem "Weft exited during: $line"; break; }
   set -f; set -- $line; set +f
   case "$1" in
-    weft://*)
-      case "$line" in
-        weft://debug\?coverWindow=aside) capture_test_video before ;;
-        weft://debug\?missionControl=close) capture_test_video grid ;;
-        weft://debug\?coverWindow=other) capture_test_video restored ;;
-      esac
-      send "$line"; sleep "$PACE" ;;
+    weft://*) send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
     repeat)
