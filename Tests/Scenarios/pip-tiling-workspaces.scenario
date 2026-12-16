@@ -29,5 +29,5 @@ wait 2
 weft://debug?pip=video
 expect-log Weft pip video: windows=1
 weft://debug?pipAx=video
-expect-log pip accessibility video: .*video=AXSystemFloatingWindow getter=AXSystemFloatingWindow title="Picture-in-Picture" children=[1-9]
+expect-log pip accessibility video: .*video=AXSystemFloatingWindow getter=AXSystemFloatingWindow title="Picture in Picture" children=[1-9]
 expect-log pip accessibility video: .*main=AXStandardWindow getter=AXStandardWindow
