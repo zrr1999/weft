@@ -33,6 +33,11 @@ through Chromium's commits) or stable is newer; a release needs every fix.
 The Swift module `WeftCEF` exposes the Chromium bridge. Keep the Objective-C runtime names for the
 prebuilt Cra framework. Existing profiles use the same Chromium folder and `Cra Safe Storage` key.
 
+The main-thread callbacks in [WeftCEF.apinotes](../Sources/WeftCEF/include/WeftCEF.apinotes)
+import into Swift as `@MainActor`. Clang finds the notes next to the module map. When a block
+signature changes in the shared `WeftCEF.h`, update the matching selector and parameter there,
+rebuild the engine and run `python3 -I Tests/test_macos_architecture.py` for both sets of names.
+
 ## Interface localization
 
 Edit the Apple String Catalogs in Xcode. Mac, iPhone, the widget and the share extension

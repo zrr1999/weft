@@ -1985,6 +1985,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 TranslatedSitePrompts.debug(t, profile: dict["profile"], label: dict["label"] ?? t, store: store)
                 return
             }
+            if let id = dict["shortcutSettings"], let action = bindings.action(id) {
+                showShortcutSettings(id)
+                WeftLog.note("shortcut \(id): \(ShortcutDescriptions.text(for: action))")
+                return
+            }
             // settingsPane=max: Settings opened on that tab (the old pane names open the tab that holds them).
             if let p = dict["settingsPane"].flatMap(SettingsTab.init(pane:)) {
                 showSettingsWindow(on: p)
@@ -3441,6 +3446,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // ⇧⌘4 leaves one, for Spotlight to find; fakeScreenshot=-<name> deletes it again.
             if let name = dict["fakeScreenshot"] {
                 ScreenshotWatcher.writeFakeScreenshot(named: name)
+                return
+            }
+            // Read the same Quick Look thumbnail twice without scanning any of the user's folders.
+            if let path = dict["mediaThumbnail"] {
+                let file = MediaLibrary.File(path: path, date: .distantPast)
+                let scanner = MediaScanner.shared
+                _ = scanner.thumbnail(file, size: MediaGridMetrics.tile) { image in
+                    let cached = scanner.thumbnail(file, size: MediaGridMetrics.tile) { _ in }
+                    WeftLog.note("media thumbnail: valid=\(image.isValid) cached=\(image === cached)")
+                }
                 return
             }
             // libraryDownloads=<label>: Library ▸ Downloads' finished rows, newest first, as "name: line under it" (#898).
