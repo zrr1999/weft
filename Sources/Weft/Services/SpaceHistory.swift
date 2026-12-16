@@ -11,9 +11,12 @@ final class SpaceHistory {
         let date: Date
     }
 
+    /// Stores can overlap during a reload. Their writes and checkpoints use the same file and queue.
+    @MainActor static let shared = SpaceHistory(file: AppPaths.file("space-history.sqlite"))
+
     private let file: URL
     private let queue = DispatchQueue(label: "weft.space-history", qos: .utility)
-    init(file: URL = AppPaths.file("space-history.sqlite")) { self.file = file }
+    init(file: URL) { self.file = file }
 
     func record(_ snapshots: [SpaceSnapshot], at now: Date, completion: (@MainActor (Bool) -> Void)? = nil) {
         queue.async {

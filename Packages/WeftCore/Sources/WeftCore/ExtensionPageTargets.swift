@@ -4,8 +4,13 @@ import Foundation
 @MainActor
 public struct ExtensionPageTargets {
     /// Current owners for future extension events.
-    public let live: [String: UUID]
+    public private(set) var live: [String: UUID]
     private let observed: [String: UUID]
+
+    /// A split can take a page without changing its Chromium target.
+    public mutating func pageLeftTab(_ tab: UUID, movingTo next: UUID?) {
+        for (target, owner) in live where owner == tab { live[target] = next }
+    }
 
     /// A queued request stays specific to its tab if the page closed during the lookup.
     public func tab(forQueuedTarget target: String) -> UUID? { live[target] ?? observed[target] }

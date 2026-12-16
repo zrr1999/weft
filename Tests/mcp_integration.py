@@ -3,35 +3,29 @@
 import argparse
 import http.server
 import json
-import os
 from pathlib import Path
-import plistlib
 import select
 import socket
 import subprocess
-import tempfile
+import sys
 import threading
 import time
 from urllib.parse import quote
+
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_fixture import Browser, MCPClient, eventually, evaluate, tabs, value
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--app", default="build/WeftDev.app")
 parser.add_argument("--pause-before-input", action="store_true", help="Wait for a start-input file after focusing the test window.")
 parser.add_argument("--hold", action="store_true", help="Keep the isolated instance for a real MCP client; Ctrl-C cleans up.")
 options = parser.parse_args()
-app = Path(options.app).resolve()
-with (app / "Contents/Info.plist").open("rb") as file:
-    executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
-folder = Path(tempfile.mkdtemp(prefix="weft-mcp-integration-", dir="/tmp"))
-profile = folder / "data"
-profile.mkdir()
-(profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
-commands = folder / "commands"
-commands.touch()
-socket_path = profile / "mcp.sock"
-log = (folder / "browser.log").open("ab")
-process = None
-clients = []
+browser = Browser(options.app)
+folder = browser.folder
+profile = browser.profile
+executable = browser.executable
+socket_path = browser.socket_path
 checks = []
 seen_paths = set()
 
@@ -39,15 +33,6 @@ def check(name, condition):
     assert condition, name
     checks.append(name)
     print("PASS " + name, flush=True)
-
-def eventually(predicate, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = predicate()
-        if result:
-            return result
-        time.sleep(.1)
-    raise AssertionError("Condition timed out")
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -72,97 +57,20 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
-threading.Thread(target=http.serve_forever, daemon=True).start()
+http = browser.serve(Fixture)
 url = "http://127.0.0.1:" + str(http.server_port)
 
-def command(value):
-    with commands.open("a") as file:
-        file.write(value + "\n")
-
-def launch(enabled):
-    global process
-    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
-    process = subprocess.Popen([str(executable), "-mcpEnabled", "YES" if enabled else "NO", "-mcpApprovesAgents", "YES", "-mcpAllowsScripts", "YES"],
-                               env=environment, stdout=log, stderr=log)
-    marker = ("pid " + str(process.pid) + " reads commands from WEFT_COMMAND_FILE").encode()
-    eventually(lambda: marker in (folder / "browser.log").read_bytes())
-    if enabled:
-        def listening():
-            try:
-                with socket.socket(socket.AF_UNIX) as probe:
-                    probe.connect(str(socket_path))
-                return True
-            except OSError:
-                return False
-        eventually(listening)
-    else:
-        check("disabled server has no socket", not socket_path.exists())
-
-def quit_browser():
-    if process is not None and process.poll() is None:
-        command("weft://debug?quit=1")
-        try:
-            process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise AssertionError("Browser did not quit cleanly")
-
-class Client:
-    def __init__(self):
-        self.proc = subprocess.Popen([str(executable), "--mcp", str(socket_path)],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.next_id = 0
-        clients.append(self)
-        result = self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                         "clientInfo": {"name": "weft-integration", "version": "1"}})
-        assert "result" in result, result
-        self.proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-        self.proc.stdin.flush()
-    def call(self, method, params=None):
-        self.next_id += 1
-        request = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
-        if params is not None:
-            request["params"] = params
-        self.proc.stdin.write(json.dumps(request).encode() + b"\n")
-        self.proc.stdin.flush()
-        assert select.select([self.proc.stdout], [], [], 125)[0], "MCP response timeout"
-        line = self.proc.stdout.readline()
-        if not line:
-            raise EOFError("MCP connection closed")
-        response = json.loads(line)
-        assert response["id"] == self.next_id
-        return response
-    def tool(self, name, arguments=None):
-        return self.call("tools/call", {"name": name, "arguments": arguments or {}})
-    def close(self):
-        if self.proc.poll() is None:
-            self.proc.stdin.close()
-            self.proc.wait(timeout=5)
-
-def value(response):
-    assert not response.get("error"), response
-    result = response["result"]
-    assert not result.get("isError"), result
-    return json.loads(result["content"][0]["text"])
-
-def tabs(client):
-    return value(client.tool("tabs_list"))
-
-def evaluate(client, tab, expression):
-    return client.tool("page_evaluate", {"tabId": tab, "expression": expression})
-
 try:
-    launch(False)
+    browser.launch(False)
+    check("disabled server has no socket", not socket_path.exists())
     unavailable = subprocess.run([str(executable), "--mcp", str(socket_path)], input=b"", capture_output=True, timeout=5)
     check("disabled bridge fails without stdout", unavailable.returncode != 0 and not unavailable.stdout)
-    quit_browser()
-    launch(True)
-    client = Client()
+    browser.quit()
+    browser.launch()
+    client = MCPClient(browser)
     check("33 tools advertised (history off)", len(client.call("tools/list")["result"]["tools"]) == 33)
     check("socket mode 0600", socket_path.stat().st_mode & 0o777 == 0o600)
-    command("weft://open?url=" + quote(url + "/regression", safe=""))
+    browser.command("weft://open?url=" + quote(url + "/regression", safe=""))
     tab = eventually(lambda: next((t["id"] for t in tabs(client) if t["url"] == url + "/regression"), None))
     eventually(lambda: "/regression" in seen_paths)
     def read_page():
@@ -334,7 +242,7 @@ try:
     search = value(client.tool("tabs_search", {"query": "agent 1", "space": listed["space"], "section": "today"}))
     check("tabs_search finds a tab by URL with space and section filters", search["count"] == 1 and search["tabs"][0]["id"] == agent_tab)
     # Today tabs close from any connection, like ⌘W.
-    foreign = Client()
+    foreign = MCPClient(browser)
     value(foreign.tool("tab_close", {"tabId": agent_tab}))
     foreign.close()
     check("a today tab closes", agent_tab not in [t["id"] for t in tabs(client)])
@@ -357,7 +265,7 @@ try:
     check("connection survives cancellation", client.call("ping")["result"] == {})
     check("MCP cancellation stops remaining input", 0 < value(evaluate(client, tab, "document.querySelector('#name').value.length"))["result"]["value"] < 90)
     # A connection closing mid-gesture must stop typing and release the per-tab lease.
-    owner = Client()
+    owner = MCPClient(browser)
     seen_paths.clear()
     owner.next_id += 1
     owner.proc.stdin.write(json.dumps({"jsonrpc":"2.0", "id":owner.next_id, "method":"tools/call", "params":{"name":"page_fill", "arguments":{"tabId":tab, "selector":"#name", "text":"z"*90, "humanize":True}}}).encode() + b"\n")
@@ -437,10 +345,10 @@ try:
         closed = True
     raw.close()
     check("oversized frame disconnects", closed)
-    other = Client()
+    other = MCPClient(browser)
     check("concurrent client works", other.call("ping")["result"] == {})
     other.close()
-    peers = [Client() for _ in range(31)]  # Together with client, the 32 admitted sessions.
+    peers = [MCPClient(browser) for _ in range(31)]  # Together with client, the 32 admitted sessions.
     excess = subprocess.run([str(executable), "--mcp", str(socket_path)],
                             input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
                             capture_output=True, timeout=5)
@@ -451,10 +359,11 @@ try:
         peer.close()
     check("existing client survives capacity limit", client.call("ping")["result"] == {})
     for _ in range(10):
-        transient = Client()
+        transient = MCPClient(browser)
         transient.close()
+        assert transient.proc.stdin.closed and transient.proc.stdout.closed and transient.proc.stderr.closed, "bridge left pipes open"
     check("repeated disconnects release client slots", client.call("ping")["result"] == {})
-    slow = Client()
+    slow = MCPClient(browser)
     started = time.monotonic()
     try:
         answer = evaluate(slow, tab, "new Promise(() => {})")
@@ -465,31 +374,32 @@ try:
     check("other client survives page timeout", client.call("ping")["result"] == {})
     slow.close()
     client.close()
-    client = Client()
+    client = MCPClient(browser)
     check("new client after timeout", client.call("ping")["result"] == {})
-    process.kill()
-    process.wait(timeout=10)
+    browser.process.kill()
+    browser.process.wait(timeout=10)
     eventually(lambda: client.proc.poll() is not None)
     check("browser crash disconnects client", True)
-    launch(True)
-    client = Client()
+    browser.launch()
+    client = MCPClient(browser)
     check("restart recovers stale socket", client.call("ping")["result"] == {})
     client.close()
-    quit_browser()
+    browser.quit()
     check("clean shutdown removes socket", not socket_path.exists())
-    launch(False)
+    browser.launch(False)
+    check("disabled server has no socket", not socket_path.exists())
     check("restart disabled stays unreachable", not socket_path.exists())
-    quit_browser()
+    browser.quit()
     (folder / "results.json").write_text(json.dumps(checks, indent=2))
     print("RESULTS " + str(folder / "results.json"), flush=True)
     if options.hold:
-        launch(True)
-        client = Client()
+        browser.launch()
+        client = MCPClient(browser)
         existing = next((t for t in tabs(client) if t["url"].startswith(url + "/")), None)
         if existing:
             value(client.tool("page_navigate", {"tabId": existing["id"], "url": url + "/"}))
         else:
-            command("weft://open?url=" + quote(url + "/", safe=""))
+            browser.command("weft://open?url=" + quote(url + "/", safe=""))
         eventually(lambda: any(t["url"] == url + "/" for t in tabs(client)))
         client.close()
         config = folder / "mcp.json"
@@ -503,17 +413,11 @@ try:
 except Exception:
     print("DIAGNOSTICS " + str(folder), flush=True)
     try:
-        diagnostic = Client()
+        diagnostic = MCPClient(browser)
         (folder / "input-events.json").write_text(json.dumps(evaluate(diagnostic, tab, "({events:window.inputEvents,visibility:document.visibilityState,focus:document.hasFocus()})"), indent=2))
         diagnostic.close()
     except Exception:
         pass
     raise
 finally:
-    for client in clients:
-        if client.proc.poll() is None:
-            client.proc.terminate()
-            client.proc.wait(timeout=5)
-    quit_browser()
-    http.shutdown()
-    log.close()
+    browser.close()

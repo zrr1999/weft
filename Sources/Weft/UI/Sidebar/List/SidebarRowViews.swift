@@ -630,27 +630,6 @@ extension NSView {
 
 @MainActor
 class SidebarRowView: NSView {
-    /// Arc's selection while a row's name is edited (#944): the row's ink at 20 % over the row, as the URL field's,
-    /// not the system's accent colour. The window's field editor is shared, so its colours go back when the edit ends.
-    private var savedRenameSelection: [NSAttributedString.Key: Any]?
-
-    func themeRenameEditor(_ field: NSTextField) {
-        guard let editor = field.currentEditor() as? NSTextView else { return }
-        if savedRenameSelection == nil { savedRenameSelection = editor.selectedTextAttributes }
-        editor.selectedTextAttributes = Self.renameSelection(ink: colors.textPrimary)
-        editor.insertionPointColor = colors.textPrimary
-    }
-
-    func restoreRenameEditor(_ field: NSTextField) {
-        if let editor = field.currentEditor() as? NSTextView, let saved = savedRenameSelection { editor.selectedTextAttributes = saved }
-        savedRenameSelection = nil
-    }
-
-    /// The selection's colours for a row whose text is `ink`.
-    static func renameSelection(ink: NSColor) -> [NSAttributedString.Key: Any] {
-        [.backgroundColor: ink.withAlphaComponent(0.2), .foregroundColor: ink]
-    }
-
     weak var list: SpaceListView?
     let key: SpaceListView.RowKey
     var colors: SidebarColors
@@ -856,6 +835,46 @@ class SidebarRowView: NSView {
     }
 }
 
+/// Tabs, folders and splits share a name field and its keyboard handling.
+/// Each row decides how to store its name, including an empty one.
+class EditableSidebarRowView: SidebarRowView, NSTextFieldDelegate {
+    private(set) var renameField: InlineTextField?
+
+    func updateRenameField(_ text: String?, weight: NSFont.Weight = .regular) {
+        guard let text else {
+            guard let field = renameField else { return }
+            renameField = nil
+            field.delegate = nil
+            if let window, let editor = field.currentEditor(), window.firstResponder === editor { window.makeFirstResponder(nil) }
+            field.removeFromSuperview()
+            return
+        }
+        // A model refresh must leave the user's partial edit intact.
+        guard renameField == nil else { return }
+        let field = InlineTextField(text, font: .systemFont(ofSize: WeftMetrics.titleSize, weight: weight), ink: colors.textPrimary)
+        field.delegate = self
+        renameField = field
+        addSubview(field)
+        needsLayout = true
+        DispatchQueue.main.async { [weak self, weak field] in
+            guard let self, let field, field === self.renameField else { return }
+            // A click in the floating sidebar doesn't make its panel key. Without this,
+            // the name looks selected but the page gets the keys (#424).
+            field.focus()
+        }
+    }
+
+    func commitRename() {}
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.cancelOperation(_:)) { list?.ui.renamingID = nil; return true }
+        if sel == #selector(NSResponder.insertNewline(_:)) { commitRename(); return true }
+        return false
+    }
+
+    func controlTextDidEndEditing(_ obj: Notification) { commitRename() }
+}
+
 /// The badge a folder or split shows while a drop would go into it.
 private final class DropBadgeView: NSView {
     private let pill = NSView()
@@ -964,13 +983,12 @@ private final class PullRequestStatusIcon: NSImageView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
+final class TabRowView: EditableSidebarRowView, ArcTooltipTarget {
     private(set) var model: TabRowModel?
     private let favicon = SidebarFaviconView()
     private let titleLabel = NSTextField.sidebarLabel(size: WeftMetrics.titleSize)
     private let subtitleLabel = NSTextField.sidebarLabel(size: 11)
     private var statusIcon: PullRequestStatusIcon?
-    private var renameField: NSTextField?
     private var accessories: [NSView] = []
     private var focusRing: FocusRingLayer?
     /// Arc's ring round a tab a call shares (TabSharing): 2 pt systemYellow along the fill's edge.
@@ -1042,12 +1060,13 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         if overIcon, !canReset { overIcon = false; stopWatchingFlags(); needsLayout = true }
         refreshIcon()
         slash.color = (colors.isDark ? NSColor.white : .black).withAlphaComponent(0.3)
+        updateRenameField(m.editing ? m.renameText : nil)
+        titleLabel.isHidden = m.editing
         titleLabel.stringValue = m.title
         titleLabel.textColor = colors.textPrimary
         refreshSubtitle()
         setAccessibilityLabel(m.title)
         setAccessibilityHelp(m.pullRequestStatus?.summary == nil ? nil : m.subtitle)
-        if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
         // The keyboard's ring wins over developer mode's; they differ in tone and dash length.
         let ring: Bool? = m.focusRing ? false : (m.developerMode && m.selected ? true : nil)
         if ring != focusRing.map(\.developer) {
@@ -1590,42 +1609,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
 
     // MARK: Rename
 
-    private func beginRename(_ text: String) {
-        let f = NSTextField(string: text)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = .systemFont(ofSize: WeftMetrics.titleSize)
-        f.textColor = colors.textPrimary
-        f.delegate = self
-        f.cell?.isScrollable = true
-        renameField = f
-        addSubview(f)
-        titleLabel.isHidden = true
-        subtitleLabel.isHidden = true
-        needsLayout = true
-        DispatchQueue.main.async { [weak self, weak f] in
-            guard let f, let w = self?.window else { return }
-            // The sidebar sliding out at the edge is a panel that becomes key only when a click needs
-            // it, and a click on a row doesn't: the field showed selected while keys went to the page (#424).
-            w.makeKey()
-            w.makeFirstResponder(f)
-            self?.themeRenameEditor(f)
-        }
-    }
-
-    private func endRename() {
-        guard let f = renameField else { return }
-        renameField = nil
-        f.delegate = nil
-        restoreRenameEditor(f)
-        if let w = window, let editor = f.currentEditor(), w.firstResponder === editor { w.makeFirstResponder(nil) }
-        f.removeFromSuperview()
-        titleLabel.isHidden = false
-        refreshSubtitle()
-    }
-
-    private func commitRename() {
+    override func commitRename() {
         guard let m = model, let list, list.ui.renamingID == m.id, let f = renameField else { return }
         let typed = f.stringValue
         list.store.rename(m.id, to: typed)
@@ -1633,14 +1617,6 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         // Whether typed keys reached the field (#424), without the name itself.
         WeftLog.note(typed == m.renameText ? "sidebar rename: name unchanged" : "sidebar rename: new name, \(typed.count) characters")
     }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.cancelOperation(_:)) { list?.ui.renamingID = nil; return true }
-        if sel == #selector(NSResponder.insertNewline(_:)) { commitRename(); return true }
-        return false
-    }
-
-    func controlTextDidEndEditing(_ obj: Notification) { commitRename() }
 
     // MARK: Events
 
@@ -1740,11 +1716,10 @@ struct FolderRowModel: Equatable {
     var symbol: FolderSymbol? = nil
 }
 
-final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
+final class FolderRowView: EditableSidebarRowView {
     private(set) var model: FolderRowModel?
     private let glyph = FolderGlyphView(frame: NSRect(x: 0, y: 0, width: WeftMetrics.favicon, height: 20))
     private let titleLabel = NSTextField.sidebarLabel(size: WeftMetrics.titleSize, weight: .medium)
-    private var renameField: NSTextField?
     private var accessory: NSView?
     private var resetButton: SidebarGlyphButton?
     private static let resetTitle = String(localized: "Reset all tabs in this folder")
@@ -1772,7 +1747,8 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         titleLabel.stringValue = m.title
         titleLabel.textColor = colors.textPrimary
         setAccessibilityLabel(m.title)
-        if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
+        titleLabel.isHidden = m.editing
+        updateRenameField(m.editing ? m.renameText : nil, weight: .medium)
         rebuildAccessory()
         refreshBackground()
     }
@@ -1898,54 +1874,13 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         }
     }
 
-    private func beginRename(_ text: String) {
-        let f = NSTextField(string: text)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = .systemFont(ofSize: WeftMetrics.titleSize, weight: .medium)
-        f.textColor = colors.textPrimary
-        f.delegate = self
-        f.cell?.isScrollable = true
-        renameField = f
-        addSubview(f)
-        titleLabel.isHidden = true
-        needsLayout = true
-        DispatchQueue.main.async { [weak self, weak f] in
-            guard let f, let w = self?.window else { return }
-            // The sidebar sliding out at the edge is a panel that becomes key only when a click needs
-            // it, and a click on a row doesn't: the field showed selected while keys went to the page (#424).
-            w.makeKey()
-            w.makeFirstResponder(f)
-            self?.themeRenameEditor(f)
-        }
-    }
-
-    private func endRename() {
-        guard let f = renameField else { return }
-        renameField = nil
-        f.delegate = nil
-        restoreRenameEditor(f)
-        if let w = window, let editor = f.currentEditor(), w.firstResponder === editor { w.makeFirstResponder(nil) }
-        f.removeFromSuperview()
-        titleLabel.isHidden = false
-    }
-
-    private func commitRename() {
+    override func commitRename() {
         guard let m = model, let list, list.ui.renamingID == m.id, let f = renameField else { return }
         list.store.rename(m.id, to: f.stringValue.isEmpty ? "Folder" : f.stringValue)
         list.ui.renamingID = nil
         // A count, not the name: weft.log keeps no names.
         WeftLog.note(f.stringValue == m.renameText ? "folder rename: name unchanged" : "folder rename: new name, \(f.stringValue.count) characters")
     }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.cancelOperation(_:)) { list?.ui.renamingID = nil; return true }
-        if sel == #selector(NSResponder.insertNewline(_:)) { commitRename(); return true }
-        return false
-    }
-
-    func controlTextDidEndEditing(_ obj: Notification) { commitRename() }
 
     override func dragItemID(at point: NSPoint) -> UUID? { model?.editing == true ? nil : model?.id }
 
@@ -2020,7 +1955,7 @@ struct SplitRowModel: Equatable {
 /// pane a pill while the split is open. Its close buttons follow SidebarClose.split: one at the
 /// row's end for a pinned split or a Today split in the background, one in every pane of an
 /// open Today split (GitHub #139). A renamed split shows its name instead of the panes.
-final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget {
+final class SplitRowView: EditableSidebarRowView, ArcTooltipTarget {
     private(set) var model: SplitRowModel?
     private var cells: [SplitCellView] = []
     private var separators: [NSView] = []
@@ -2028,7 +1963,6 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
     private let countBadge = SplitCountBadgeView()
     private let iconView = NSImageView()
     private let titleLabel = NSTextField.sidebarLabel(size: WeftMetrics.titleSize)
-    private var renameField: NSTextField?
     private lazy var closeButton: SidebarGlyphButton = {
         let b = SidebarGlyphButton(symbol: "xmark", size: SplitRowMetrics.button, iconSize: 13, help: "", colors: colors) {}
         b.setCloseMark(minus: false, help: "")
@@ -2085,7 +2019,7 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
         titleLabel.stringValue = m.named ? m.shownTitle : ""
         titleLabel.textColor = colors.textPrimary
         titleLabel.isHidden = !m.named || m.editing
-        if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
+        updateRenameField(m.editing ? m.renameText : nil)
         if m.focusRing != (focusRing != nil) {
             if m.focusRing {
                 let r = FocusRingLayer()
@@ -2225,51 +2159,12 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
 
     // MARK: Rename (Arc: CustomInfo.isEditingTitle)
 
-    private func beginRename(_ text: String) {
-        let f = NSTextField(string: text)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = .systemFont(ofSize: WeftMetrics.titleSize)
-        f.textColor = colors.textPrimary
-        f.delegate = self
-        f.cell?.isScrollable = true
-        renameField = f
-        addSubview(f)
-        needsLayout = true
-        DispatchQueue.main.async { [weak self, weak f] in
-            guard let f, let w = self?.window else { return }
-            // The sidebar sliding out at the edge is a panel that becomes key only when a click needs
-            // it, and a click on a row doesn't: the field showed selected while keys went to the page (#424).
-            w.makeKey()
-            w.makeFirstResponder(f)
-            self?.themeRenameEditor(f)
-        }
-    }
-
-    private func endRename() {
-        guard let f = renameField else { return }
-        renameField = nil
-        f.delegate = nil
-        restoreRenameEditor(f)
-        if let w = window, let editor = f.currentEditor(), w.firstResponder === editor { w.makeFirstResponder(nil) }
-        f.removeFromSuperview()
-    }
-
     /// An empty name gives the split its panes back.
-    private func commitRename() {
+    override func commitRename() {
         guard let m = model, let list, list.ui.renamingID == m.id, let f = renameField else { return }
         list.store.rename(m.id, to: f.stringValue)
         list.ui.renamingID = nil
     }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.cancelOperation(_:)) { list?.ui.renamingID = nil; return true }
-        if sel == #selector(NSResponder.insertNewline(_:)) { commitRename(); return true }
-        return false
-    }
-
-    func controlTextDidEndEditing(_ obj: Notification) { commitRename() }
 
     // Arc shows the split's menu over any pane; each pane's own items are a submenu in it.
     override func contextMenu(at point: NSPoint) -> NSMenu? {

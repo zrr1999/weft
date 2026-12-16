@@ -5,6 +5,7 @@
 # Center. The keys go through the app's event queue as typed ones do; from the command bar (no ⌘ held) it opens
 # as the sliders button does, nothing ringed. The decision is ExtensionPickerTests.
 # covers: Sources/Weft/UI/SiteControlCenter.swift
+# covers: Sources/Weft/App/AppDelegate.swift
 budget rss=900 stalls50=30
 pace 0.5
 weft://debug?installExtension=${FIXTURES}/Extension

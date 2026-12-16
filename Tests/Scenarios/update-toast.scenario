@@ -2,6 +2,7 @@
 # using the sidebar in the hidden, I may not even notice it"). With the sidebar out the banner says
 # it and no toast shows; hiding the sidebar toasts it once, and showing and hiding it again doesn't
 # repeat it. A newer update is news again, at once while the sidebar is hidden.
+# covers: Sources/Weft/UI/Updates/UpdateBanner.swift
 weft://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 weft://debug?bannerReady=0.1.98

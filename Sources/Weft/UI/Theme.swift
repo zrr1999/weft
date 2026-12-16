@@ -350,9 +350,7 @@ final class SpaceBackgroundView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     private func observe() {
-        let palette = withObservationTracking { store.focusedSpace(window: ui.windowID).theme.palette } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        let palette = observeNextChange(for: self) { store.focusedSpace(window: ui.windowID).theme.palette } onChange: { $0.observe() }
         noise.apply(palette)
     }
 
@@ -440,16 +438,14 @@ final class PagedGradientView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     private func observe() {
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = store.pagedSpaces(window: ui.windowID).map(\.theme)
             _ = store.focusedSpaceID(window: ui.windowID)
             _ = WeftTuning.shared.gradientAlphaScale
             _ = SidebarGlassSetting.shared.isOn
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.placed = nil
-                self?.observe()
-            }
+        } onChange: { view in
+            view.placed = nil
+            view.observe()
         }
         needsLayout = true
     }

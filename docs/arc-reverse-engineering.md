@@ -5703,10 +5703,12 @@ ignore a press with no hover before it), read off full-screen 2x captures with t
   screen's visible frame (1728 × 1084); a second double click there put it back at 1200 × 800. That is macOS's
   "Double-click a window's title bar to" (Zoom here, the setting unset). A first try right after bringing Arc
   forward did nothing; every later one zoomed.
-- Weft (#685): the toolbar's empty part runs WeftWindow.performTitleDoubleClickAction on the second click of a
-  double click that stayed a click (WeftCore `TitleBarDoubleClick`, which also reads the setting), as the sidebar's
-  top and the strip above the card already did. Pinned by `TitleBarDoubleClickTests` and the
-  `toolbar-double-click-zoom` scenario.
+- [O live] In Weft on macOS 27.0.1 (16 Dec 2026), the edge-to-edge toolbar sits in the hidden title bar.
+  On the second release the window was 1000 × 700 at `sendEvent` and already 1728 × 1008 at the toolbar's
+  `mouseUp`. Running the title bar action again undid the zoom at all six empty points on both backdrops.
+- Weft (#685) uses `WeftWindow.performTitleDoubleClickAction` on an empty toolbar double click only when
+  the window kept its frame and is not minimized. A drag moves the window. See `TitleBarDoubleClickTests`,
+  `toolbar-double-click-zoom` and `toolbar-double-click-zoom-edge-to-edge`.
 
 
 ## The app icon on the app (Arc 1.174.1, Victor's Arc, 22 Nov 2026)

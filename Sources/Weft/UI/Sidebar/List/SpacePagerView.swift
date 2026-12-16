@@ -67,12 +67,10 @@ final class SpacePagerView: NSView {
     }
 
     private func observeSpaces() {
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = store.pagedSpaces(window: ui.windowID).map(\.id)
             _ = store.focusedSpaceID(window: ui.windowID)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observeSpaces() }
-        }
+        } onChange: { $0.observeSpaces() }
         needsLayout = true
     }
 

@@ -1,0 +1,40 @@
+# The toolbar badge belongs to a page. A pinned page keeps it when a split takes
+# over the page, and later updates still reach that pane alone.
+# covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/ExtensionActions.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
+budget rss=900 stalls50=30
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+weft://debug?installExtension=${FIXTURES}/TabsCreateExtension
+relaunch
+weft://open?url=${PAGE}?n=other-pane
+wait 1
+weft://open?url=${PAGE}?n=pane-badge
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 3
+weft://action/pinTab
+wait 1
+weft://debug?actionState=${TABS_CREATE_EXTENSION_ID}&tabBadge=pinned
+expect-log tab badge pinned: 7
+weft://action/addSplitView
+expect-log hands its page to its split copy
+wait 2
+weft://commandbar?query=n%3Dother-pane
+wait 1
+weft://debug?commandBarPick=n=other-pane
+expect-log command bar pick n=other-pane: tab
+wait 1
+weft://debug?paneFocus=pane-badge
+expect-log page focus \S+: selects its pane
+wait 1
+weft://debug?actionState=${TABS_CREATE_EXTENSION_ID}&tabBadge=copy
+expect-log tab badge copy: 7
+weft://debug?cdp=Runtime.evaluate&params={"expression":"location.hash='next'"}
+wait 1
+weft://debug?actionState=${TABS_CREATE_EXTENSION_ID}&tabBadge=changed
+expect-log tab badge changed: 8
+weft://debug?paneFocus=other-pane
+wait 1
+weft://debug?actionState=${TABS_CREATE_EXTENSION_ID}&tabBadge=other
+expect-log tab badge other: empty

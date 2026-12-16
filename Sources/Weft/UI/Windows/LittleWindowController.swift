@@ -234,7 +234,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     private var commandBarOpenedAt = Date.distantPast
     /// The window that took the keys from the bar and closed it (#429); nil when the bar closed itself.
     private var commandBarLostKeysTo: CommandBarClosing.KeyHolder?
-    private var commandObserving = false
     private var popup: LittlePopupPanel?
     /// The "Open in" menu last closed because Weft lost the keyboard to another app (weft://debug?littleMenu).
     private var popupClosedByFocusLoss = false
@@ -399,7 +398,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             }
         }
 
-        commandPanel = CommandBarPanel()
+        commandPanel = CommandBarPanel(background: HitchMonitor.background)
         commandHost = CommandBarView(controller: commandBar, favicons: app.favicons)
         commandPanel.contentView = commandHost
         commandPanel.delegate = self
@@ -1513,23 +1512,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if commandPanel.parent == nil { window.addChildWindow(commandPanel, ordered: .above) }
         commandBarOpenedAt = Date()
         commandPanel.makeKeyAndOrderFront(nil)
-        observeCommandBar()
-    }
-
-    private func observeCommandBar() {
-        guard !commandObserving else { return }
-        commandObserving = true
-        withObservationTracking {
-            _ = commandBar.rowPlaces
-            _ = commandBar.isOpen
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.commandObserving = false
-                guard let self, self.commandBar.isOpen else { return }
-                self.positionCommandPanel()
-                self.observeCommandBar()
-            }
-        }
+        commandBar.observePanelLayout { [weak self] in self?.positionCommandPanel() }
     }
 
     /// Arc puts the bar's top a third of the way down the window; in the card it is the window, inside
@@ -3744,14 +3727,12 @@ final class LittleToolbarView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        let (url, hover, popupOpen, space, spaces, profile, waiting, tones) = withObservationTracking {
+        let (url, hover, popupOpen, space, spaces, profile, waiting, tones) = observeNextChange(for: self) {
             (state.url, state.hover, state.popupOpen, store.space(state.targetSpaceID) ?? store.focusedSpace, store.spaceOrder.count,
              // Arc's shouldShowProfileIndicators: only once there is a profile besides Default.
              store.profiles.isEmpty ? nil : store.profileName(state.profileID), state.awaitsFirstResponse,
              state.chromeTones(store: store))
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         if tones != self.tones { paint(tones) }
         let chevronShown = LittleMoveMenu.showsChevron(spaces: spaces)
         if state.showsChevron != chevronShown { state.showsChevron = chevronShown }

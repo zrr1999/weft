@@ -1,4 +1,5 @@
 # AppKit expands every localized title. Read the menu item and measure the rendered command row.
+# covers: Sources/Weft/UI/CommandBar/CommandBarView.swift
 arg -AppleLanguages
 arg (zh-Hans)
 arg -NSDoubleLocalizedStrings

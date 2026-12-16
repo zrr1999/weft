@@ -40,8 +40,19 @@ final class CommandBarView: NSView {
     private var shownRows = 0
     /// weft://debug?commandBarIcon (#755): the n-th row's favicon as it is drawn.
     func debugRowIcon(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugIcon : "none" }
+    /// weft://debug?commandBarRow: match the current results and the view the user sees.
+    func debugRowLayout(for id: String) -> String? {
+        guard let i = controller.result.items.firstIndex(where: { $0.id == id }),
+              rows.indices.contains(i), !rows[i].isHidden, rows[i].shownID == id else { return nil }
+        return debugRowLayout(i)
+    }
+
     /// weft://debug?commandBarPill: the n-th row's space pill as it is drawn (CommandBarSpaceRow).
-    func debugRowLayout(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none" }
+    func debugRowLayout(_ i: Int) -> String {
+        // A result can arrive in the same run-loop pass as the readout.
+        layoutSubtreeIfNeeded()
+        return rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none"
+    }
     /// weft://debug?commandBarShown (#805): the rows in view, as drawn: listed, first in view, and each row
     /// showing inside the clip, top down.
     var debugShown: String {
@@ -171,9 +182,7 @@ final class CommandBarView: NSView {
 
     private func sync() {
         syncQueued = false
-        withObservationTracking { apply() } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleSync() }
-        }
+        observeNextChange(for: self) { apply() } onChange: { $0.scheduleSync() }
     }
 
     /// Colours turned into CGColors resolve against the current drawing appearance, which is the
@@ -632,6 +641,7 @@ final class CommandBarRowView: NSView {
     private let pillEmoji = NSTextField.sidebarLabel(size: 11)
     private let pillName = NSTextField.sidebarLabel(size: 14, weight: .semibold)
     private var shown: (Suggestion, NSImage?, Bool, NSColor, String?, Bool, Bool, Bool)?
+    fileprivate var shownID: String? { shown?.0.id }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
