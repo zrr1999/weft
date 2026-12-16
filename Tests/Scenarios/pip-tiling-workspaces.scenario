@@ -6,6 +6,9 @@
 # by attribute name as AeroSpace asks and by the getter: both kinds of Picture in Picture window answer
 # AXSystemFloatingWindow and keep their title and contents for VoiceOver, and the browser window is still a standard
 # window.
+# Chromium's en-GB video title is "Picture-in-Picture". Its en-US title uses spaces.
+arg -AppleLanguages
+arg (en-GB)
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 weft://open?url=file://${FIXTURES}/Pages/video.html
 expect-log loaded file:
@@ -29,5 +32,5 @@ wait 2
 weft://debug?pip=video
 expect-log Weft pip video: windows=1
 weft://debug?pipAx=video
-expect-log pip accessibility video: .*video=AXSystemFloatingWindow getter=AXSystemFloatingWindow title="Picture in Picture" children=[1-9]
+expect-log pip accessibility video: .*video=AXSystemFloatingWindow getter=AXSystemFloatingWindow title="Picture-in-Picture" children=[1-9]
 expect-log pip accessibility video: .*main=AXStandardWindow getter=AXStandardWindow
