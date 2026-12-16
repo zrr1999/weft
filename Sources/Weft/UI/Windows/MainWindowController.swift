@@ -6614,13 +6614,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             WeftLog.note("Mission Control \(mode) active Space: video=\(window.isOnActiveSpace) cover=\(debugCover.isOnActiveSpace)")
         }
         if Self.missionControlShowing() != want {
-            // The launcher only asks the Dock to toggle Mission Control. Bringing it forward can
-            // leave the full-screen Space we are testing.
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.activates = false
             WeftLog.note("Mission Control \(mode) displays=\(NSScreen.screens.count) separate=\(NSScreen.screensHaveSeparateSpaces) active=\(NSApp.isActive)")
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Mission Control.app"),
-                                               configuration: configuration) { _, error in
+                                               configuration: NSWorkspace.OpenConfiguration()) { _, error in
                 if let error = error as NSError? {
                     WeftLog.note("Mission Control launch failed: \(error.domain) \(error.code)")
                 } else {
@@ -6632,15 +6628,25 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     // Only for the screen scenario. A failed launch and an unrecognised Dock overlay both used to
-    // read "not showing after open". Log the Dock's layers as they change, without titles or process IDs.
+    // read "not showing after open". Log only layers owned by the Dock and WindowManager, without titles or process IDs.
     private static func sayMissionControl(when want: Bool, after mode: String, triesLeft: Int, previous: String? = nil) {
         let windows = onScreenWindows()
         let showing = WindowCoverage.missionControlShowing(windows)
         let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
-        let layers = windows.compactMap(WindowCoverage.Listed.init).filter { $0.owner == "Dock" || $0.ownerPID == dock }.map {
-            "\($0.owner == "Dock" ? "Dock" : "pid")@\($0.layer) \(Int($0.frame.width))x\(Int($0.frame.height))"
+        let manager = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first?.processIdentifier
+        let layers = windows.compactMap(WindowCoverage.Listed.init).compactMap { entry -> String? in
+            let name: String
+            if entry.owner == "Dock" || entry.ownerPID == dock {
+                name = "Dock"
+            } else if entry.owner == "WindowManager" || entry.ownerPID == manager {
+                name = entry.owner == "WindowManager" ? "WindowManager" : "ManagerPID"
+            } else {
+                return nil
+            }
+            let f = entry.frame
+            return "\(name)@\(entry.layer) \(Int(f.width))x\(Int(f.height)) at \(Int(f.minX)),\(Int(f.minY)) a=\(entry.alpha)"
         }.joined(separator: ", ")
-        if layers != previous { WeftLog.note("Mission Control \(mode) Dock layers: [\(layers)]") }
+        if layers != previous { WeftLog.note("Mission Control \(mode) Dock layers and WindowManager: [\(layers)]") }
         guard showing == want || triesLeft <= 0 else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 sayMissionControl(when: want, after: mode, triesLeft: triesLeft - 1, previous: layers)
@@ -6692,11 +6698,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                     ?? CGRect(origin: corners[0], size: size)
             }
             let cover = DebugCoverWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-            // A key window in another Space would move us off the video before Mission Control
-            // can show it (#698). Keep both the small and the opaque cover on the video's Space.
-            if mode != "child", window.styleMask.contains(.fullScreen) {
-                cover.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
-            }
             cover.isReleasedWhenClosed = false
             cover.isOpaque = true
             cover.backgroundColor = .systemTeal
