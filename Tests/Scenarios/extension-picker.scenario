@@ -4,6 +4,7 @@
 # and opens the ringed extension's popup, as a click on its tile does. Weft's ⌘E only opened the Site Control
 # Center. The keys go through the app's event queue as typed ones do; from the command bar (no ⌘ held) it opens
 # as the sliders button does, nothing ringed. The decision is ExtensionPickerTests.
+# covers: Sources/Weft/UI/SiteControlCenter.swift
 budget rss=900 stalls50=30
 pace 0.5
 weft://debug?installExtension=${FIXTURES}/Extension
