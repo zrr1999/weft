@@ -746,10 +746,19 @@ final class PaneToolbarView: NSView {
     // drag moves the window.
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesClickFromChildWindow }
-    override func mouseDown(with event: NSEvent) { press.begin(event) }
+    override func mouseDown(with event: NSEvent) {
+        if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
+            WeftLog.note("zoom probe toolbar down \(event.clickCount)")
+        }
+        press.begin(event)
+    }
     override func mouseDragged(with event: NSEvent) { press.drag(event) }
     override func mouseUp(with event: NSEvent) {
-        guard press.finish() else { return }
+        let clicked = press.finish()
+        if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
+            WeftLog.note("zoom probe toolbar up \(event.clickCount) clicked=\(clicked) placeholder=\(!placeholderLabel.isHidden)")
+        }
+        guard clicked else { return }
         if !placeholderLabel.isHidden, placeholderLabel.frame.contains(convert(event.locationInWindow, from: nil)) {
             editURL()
         } else if TitleBarDoubleClick.runs(clickCount: event.clickCount, dragged: false) {

@@ -6867,6 +6867,9 @@ final class WeftWindow: NSWindow {
     /// call this on a double-click of their empty parts; it performs the system
     /// "double-click a window's title bar" action from System Settings.
     func performTitleDoubleClickAction() {
+        if ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
+            WeftLog.note("zoom probe action setting=\(UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "unset") fullscreen=\(styleMask.contains(.fullScreen)) zoomed=\(isZoomed) frame=\(frame)")
+        }
         guard !styleMask.contains(.fullScreen) else { return }
         switch TitleBarDoubleClick(setting: UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")) {
         case .nothing: break
@@ -6973,6 +6976,12 @@ final class WeftWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .leftMouseUp].contains(event.type),
+           ProcessInfo.processInfo.environment["WEFT_TOOLBAR_SAMPLE"] != nil {
+            let hit = contentView?.superview?.hitTest(event.locationInWindow)
+            let role = hit.map { NSStringFromClass(type(of: $0)) } ?? "none"
+            WeftLog.note("zoom probe window \(event.type.rawValue) count=\(event.clickCount) location=\(event.locationInWindow) key=\(isKeyWindow) target=\(role) frame=\(frame)")
+        }
         // ⌘. while an agent's pill is up here: Take Over (AgentPill). Here, because a key for the
         // page goes from Chrome's application straight to this window: no local key monitor
         // sees it, and the page would make it Escape before the menu's Stop Loading.

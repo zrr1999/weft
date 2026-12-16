@@ -258,6 +258,14 @@ if grep -Eq '^requires walltime([[:space:]]|$)' "$FILE"; then
   exit 0
 fi
 case_values=$(sed -n 's/^cases //p' "$FILE")
+if [ "$NAME" = toolbar-double-click-zoom-edge-to-edge ] && [ "${GITHUB_ACTIONS:-}" = true ] &&
+   [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] &&
+   [ "${GITHUB_REPOSITORY:-}" = zrr1999/weft ] && [ "${GITHUB_REF_NAME:-}" = codex/toolbar-click-trace ] &&
+   [ "${WEFT_TEST_SCREEN:-}" = "Weft Test Display" ]; then
+  # Repeat the original scenario unchanged with different empty targets.
+  case_values='original center low centerlow high centerhigh'
+  export WEFT_TOOLBAR_SAMPLE="${2:-original}"
+fi
 if [ -n "$case_values" ]; then
   read -ra values <<< "$case_values"
   for value in "${values[@]}"; do
