@@ -615,9 +615,13 @@ final class CommandBarPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    init() {
+    init(background: Bool) {
+        // A nonactivating panel can take the keyboard even when another app is active.
+        // A scripted background browser must leave typing with the foreground app.
+        var style: NSWindow.StyleMask = [.borderless, .fullSizeContentView]
+        if !background { style.insert(.nonactivatingPanel) }
         super.init(contentRect: NSRect(x: 0, y: 0, width: 680, height: 60),
-                   styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+                   styleMask: style,
                    backing: .buffered, defer: false)
         isFloatingPanel = true
         level = .floating

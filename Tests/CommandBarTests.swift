@@ -41,6 +41,14 @@ enum CommandBarTests {
     }
 
     static func main() async {
+        _ = NSApplication.shared
+        let backgroundPanel = CommandBarPanel(background: true)
+        let regularPanel = CommandBarPanel(background: false)
+        expect(!backgroundPanel.styleMask.contains(.nonactivatingPanel),
+               "a background test panel cannot take the foreground application's keyboard")
+        expect(regularPanel.styleMask.contains(.nonactivatingPanel) && regularPanel.canBecomeKey,
+               "the regular command panel still accepts keys without activating its app")
+
         let store = SidebarStore(clock: ManualScheduler())
         store.settings.searchSuggestions = false
         store.settings.commandBarCurrentSpaceOnly = false

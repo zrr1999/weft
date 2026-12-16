@@ -263,7 +263,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             }
         }
 
-        commandPanel = CommandBarPanel()
+        commandPanel = CommandBarPanel(background: HitchMonitor.background)
         commandHost = CommandBarView(controller: commandBar, favicons: app.favicons)
         commandPanel.contentView = commandHost
         commandPanel.delegate = self
