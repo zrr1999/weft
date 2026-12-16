@@ -6614,8 +6614,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             WeftLog.note("Mission Control \(mode) active Space: video=\(window.isOnActiveSpace) cover=\(debugCover.isOnActiveSpace)")
         }
         if Self.missionControlShowing() != want {
+            // The launcher only asks the Dock to toggle Mission Control. Bringing it forward can
+            // leave the full-screen Space we are testing.
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = false
+            WeftLog.note("Mission Control \(mode) displays=\(NSScreen.screens.count) separate=\(NSScreen.screensHaveSeparateSpaces) active=\(NSApp.isActive)")
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Mission Control.app"),
-                                               configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                                               configuration: configuration) { _, error in
                 if let error = error as NSError? {
                     WeftLog.note("Mission Control launch failed: \(error.domain) \(error.code)")
                 } else {
