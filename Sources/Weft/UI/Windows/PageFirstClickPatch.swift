@@ -35,8 +35,12 @@ enum PageFirstClickPatch {
             let answer = chromium(view, sel, event)
             guard Thread.isMainThread else { return answer }
             return MainActor.assumeIsolated {
-                PageFirstClick.reachesPage(weftIsActive: NSApp.isActive, clickedAt: event?.timestamp, activatedAt: activatedAt,
-                                           chromiumAnswer: answer)
+                let accepted = PageFirstClick.reachesPage(weftIsActive: NSApp.isActive, clickedAt: event?.timestamp,
+                                                         activatedAt: activatedAt, chromiumAnswer: answer)
+                if ProcessInfo.processInfo.environment["WEFT_SAMPLE_INPUT"] != nil {
+                    WeftLog.note("first mouse probe active=\(NSApp.isActive) key=\((view as? NSView)?.window?.isKeyWindow == true) event=\(event != nil) chromium=\(answer) accepted=\(accepted)")
+                }
+                return accepted
             }
         }
         // Replaces the class's own, or adds one over the inherited (whose code `chromium` holds).

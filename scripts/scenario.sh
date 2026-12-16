@@ -258,11 +258,13 @@ if grep -Eq '^requires walltime([[:space:]]|$)' "$FILE"; then
   exit 0
 fi
 case_values=$(sed -n 's/^cases //p' "$FILE")
-if [ "$NAME" = command-bar-quick-click ] || [ "$NAME" = page-top-click ] || [ "$NAME" = command-bar-row-details ]; then
+unset WEFT_SAMPLE_INPUT
+if [[ "$NAME" =~ ^(page-top-click|link-option-click-split|option-command-click-little-window|split-middle-click-pane)$ ]]; then
   [ "$GITHUB_ACTIONS" = true ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] &&
     [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ "$GITHUB_REPOSITORY" = zrr1999/weft ] &&
-    [ "$GITHUB_REF_NAME" = codex/toolbar-click-trace ] && [ "$WEFT_TEST_SCREEN" = "Weft Test Display" ] || exit 2
-  case_values="a b c d e f"
+    [ "$GITHUB_REF_NAME" = codex/toolbar-click-trace ] && [ "$WEFT_TEST_SCREEN" = "Weft Test Display" ] &&
+    [ "$WEFT_SCENARIO_SCREEN" = 1 ] || exit 2
+  case_values="behind active repeat"
   export WEFT_SAMPLE_INPUT=1
 fi
 if [ -n "$case_values" ]; then
@@ -290,6 +292,15 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 if [ -n "$case_values" ]; then
   sed -e '/^cases /d' -e "s/@case@/$2/g" "$FILE" > "$OUT/input.scenario" || exit 2
   FILE="$OUT/input.scenario"
+  if [ "${WEFT_SAMPLE_INPUT:-}" = 1 ] && [ "$2" != behind ]; then
+    # Keep the original actions and checks. Activate the disposable browser on the hosted
+    # screen after navigation, before the existing wait and the first gesture.
+    awk 'BEGIN { print "requires screen"; print "env WEFT_TEST_BACKGROUND=0" }
+         { print }
+         /^expect-log loaded / && !seen++ { print "weft://debug?activate=1" }
+         END { if (!seen) exit 2 }' "$FILE" > "$OUT/in-front.scenario" || exit 2
+    FILE="$OUT/in-front.scenario"
+  fi
 fi
 # replace-app replaces the app it runs, so that is a copy of the build.
 if grep -q '^replace-app' "$FILE"; then
