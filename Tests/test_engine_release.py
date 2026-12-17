@@ -18,7 +18,7 @@ class EngineReleaseTests(unittest.TestCase):
         scripts = self.root / "scripts"
         scripts.mkdir()
         for name in ("build-chromium.sh", "fetch-engine.sh", "engine-framework.sh", "engine-version.sh",
-                     "check-engine-update.sh", "engine-security.py", "publish-engine.sh"):
+                     "check-engine-update.sh", "engine-security.py", "publish-engine.sh", "engine-cd.sh"):
             shutil.copy(ROOT / "scripts" / name, scripts)
         # Stand in for the Apple silicon host and depot_tools. No download or source checkout is needed.
         for name in ("require-arm64.sh", "gclient"):
@@ -120,7 +120,11 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertIn("engine/chromium/NEXT", result.stderr)
         self.assertFalse((self.root / "chromium/.weft-tag").exists())
 
-    def test_publish_checks_the_built_version_and_never_replaces_an_existing_release(self):
+    def git(self, *args):
+        return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                                       cwd=self.root, env=self.env, text=True).strip()
+
+    def prepare_publisher(self):
         self.pin.write_text("engine-159.0.8154.13-9\n")
         self.pin.with_name("NEXT").write_text("zrr1999/weft@engine-159.0.8154.45-1\n")
         framework = self.root / "chromium/src/out/Weft_arm64/Weft.app/Contents/Frameworks/Weft Framework.framework"
@@ -133,15 +137,22 @@ class EngineReleaseTests(unittest.TestCase):
             "import sys\nassert sys.argv[-2:] == ['--engine-version', '159.0.8154.45']\n")
         (self.root / "scripts/web-features.py").write_text("")
         gh = self.root / "scripts/gh"
-        gh.write_text('#!/bin/sh\necho "$GH_REPO $*" >> "$HOME/calls"\n'
-                      'if [ "$2" = view ]; then test "$EXISTS" = 1; fi\n')
+        gh.write_text('#!/bin/bash\necho "$GH_REPO $*" >> "$HOME/calls"\n'
+                      'case "$1 $2" in\n'
+                      '  "api "*) cat "$HOME/release.json" ;;\n'
+                      '  "release download") cp "$HOME/bundle/engine-build.json" "${!#}/" ;;\n'
+                      '  "release view") test "$EXISTS" = 1 ;;\n'
+                      'esac\n')
         gh.chmod(0o755)
         self.env["PATH"] = str(gh.parent) + os.pathsep + self.env["PATH"]
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "engine", "scripts")
+        self.git("commit", "-qm", "base")
+        return self.root / "chromium/.weft-tag"
+
+    def test_publish_checks_the_built_version_and_never_replaces_an_existing_release(self):
+        stamp = self.prepare_publisher()
         log = self.root / "calls"
-        for args in (["init", "-q"], ["add", "engine", "scripts"],
-                     ["-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--no-gpg-sign", "-qm", "base"]):
-            subprocess.run(["git", *args], cwd=self.root, check=True)
-        stamp = self.root / "chromium/.weft-tag"
         for version in (None, "159.0.8154.13"):
             if version:
                 stamp.write_text(version)
@@ -168,10 +179,69 @@ class EngineReleaseTests(unittest.TestCase):
         created = log.read_text().splitlines()[-1]
         self.assertIn("zrr1999/weft release create engine-159.0.8154.45-1", created)
         self.assertIn("--prerelease --latest=false", created)
-        self.assertIn("--target " + subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root,
-                                                          text=True).strip(), created)
+        self.assertIn("--target " + self.git("rev-parse", "HEAD"), created)
         self.assertEqual(json.loads(record.read_text()), {"source": "zrr1999/weft@engine-159.0.8154.45-1",
                                                          "backports": {"1212": "backport.patch"}})
+
+    def test_pr_builds_changed_engine_inputs_only_on_a_separate_runner(self):
+        self.prepare_publisher()
+        output = self.root / "outputs"
+        self.env.update(GITHUB_OUTPUT=str(output), WEFT_ENGINE_RUNNER_LABEL="main-mac",
+                        WEFT_ENGINE_PR_RUNNER_LABEL="pr-mac")
+        self.pin.with_name("NEXT").replace(self.pin)
+        self.git("commit", "-qam", "promote the tested candidate")
+        result = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(output.exists())
+        (self.pin.parent / "patches/backport.patch").write_text("updated")
+        self.git("commit", "-qam", "change engine inputs")
+        denied = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1", WEFT_ENGINE_PR_RUNNER_LABEL="main-mac")
+        self.assertNotEqual(denied.returncode, 0)
+        result = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(output.read_text(), "build=true\n")
+
+    def test_engine_cd_reuses_only_matching_assets_and_rejects_obsolete_builds(self):
+        # Use the real packager and receipt. The fixture framework needs no Mac build or UI.
+        for script in ("build-chromium.sh", "build.sh", "scenario.sh"):
+            tool = self.root / "scripts" / script
+            tool.unlink(missing_ok=True)
+            tool.symlink_to(shutil.which("true"))
+        self.prepare_publisher().write_text("159.0.8154.45")
+        bundle = self.root / "bundle"
+        result = self.run_script("engine-cd.sh", "build", bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "calls").exists())
+        receipt = json.loads((bundle / "engine-build.json").read_text())
+        archive = bundle / "weft_framework_arm64.tar.xz"
+        release = self.root / "release.json"
+        output = self.root / "outputs"
+        self.env.update(GITHUB_OUTPUT=str(output), WEFT_ENGINE_RUNNER_LABEL="main-mac")
+        # Failure to read GitHub must not be treated as a missing release.
+        self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
+        release.write_text("")
+        result = self.run_script("engine-cd.sh", "plan")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(output.read_text(), "build=true\n")
+        output.unlink()
+        release.write_text(json.dumps({"prerelease": True, "draft": False, "assets": [
+            {"name": archive.name, "state": "uploaded", "digest": receipt["archive"]},
+            {"name": "BACKPORTS.json", "state": "uploaded", "digest": receipt["backports"]}]}))
+        result = self.run_script("engine-cd.sh", "plan")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(output.exists())
+        (self.pin.parent / "patches/backport.patch").write_text("updated")
+        self.git("commit", "-qam", "change engine inputs without a new tag")
+        self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
+        self.git("remote", "add", "origin", str(self.root))
+        self.git("checkout", "-q", "--detach", "HEAD^1")
+        result = self.run_script("engine-cd.sh", "publish", bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("obsolete candidate", result.stdout)
+        archive.write_bytes(b"changed")
+        result = self.run_script("engine-cd.sh", "publish", bundle)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", result.stderr)
 
     def test_local_overrides(self):
         self.pin.write_text("engine-159.0.8154.13-11\n")

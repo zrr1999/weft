@@ -56,6 +56,5 @@ jobs:
       - name: Check the Chromium engine pin and security gate
         run: |
           python3 Tests/test_engine_release.py
-          Tests/test-engine-cd.sh
           python3 Tests/test_engine_security.py
           python3 Tests/test_engine_download.py
