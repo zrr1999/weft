@@ -134,10 +134,10 @@ is a text file; the invariants come for free.
 
 The PR build runs new, edited and renamed standalone scenarios on a virtual Retina display,
 including all their cases. Each must pass. A skip, a missing result or a snapshot difference
-fails the build. The Debug build reports performance budgets. To run the same check locally,
-build the app first and stage any new files so Git includes them in the diff. A migration
-that needs an archived CEF app must use `scripts/engine-migration.sh` and cannot count as a
-standalone test.
+fails the build. The PR uses an ad-hoc signed Release build and reports performance budgets.
+To run the same check locally, build the app and stage any new files so Git includes them
+in the diff. A migration that needs an archived CEF app must use
+`scripts/engine-migration.sh` and cannot count as a standalone test.
 
 `web-features` runs the scenarios `Tests/web-features.tsv` names: every way a page reaches its browser (file
 pickers, print, dialogs, permission prompts, device choosers, full screen, sharing, payments, passkeys), each
@@ -213,7 +213,7 @@ names the seed and the draw.
 
 `scripts/fuzz.sh` is separate. A mutated importer fixture only has to parse without crashing.
 
-## Nightly
+## Browser regression checks (CE)
 
 `.github/workflows/ce-nightly.yml`: every scenario on both backdrop paths, the harnesses under
 AddressSanitizer, ThreadSanitizer and UBSan (`WEFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
@@ -222,6 +222,6 @@ macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leav
 in `build/fuzz/crash-input`. The bug properties above are not part of that job; raise
 `WEFT_PROPERTY_ROUNDS` to run them for the night.
 
-On GitHub’s runners the nightly sets `WEFT_BUDGETS=report`. Memory budget and snapshot
+On GitHub’s runners the regression suite sets `WEFT_BUDGETS=report`. Memory budget and snapshot
 differences appear in the job summary. A failed action, fault, crash, leaked helper or unclean
 quit fails the job. The release snapshot gate also requires a matching image.

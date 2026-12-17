@@ -1,55 +1,41 @@
 name: CD - Chromium Engine
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: cd-chromium-engine-${{ github.event.pull_request.number || 'main' }}
+  group: cd-chromium-engine-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
-    name: Check whether an engine build is needed
-    if: >-
-      github.repository == 'zrr1999/weft' &&
-      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    name: Check Chromium build inputs
+    if: github.repository == 'zrr1999/weft'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      build: ${{ steps.plan.outputs.build || steps.pr.outputs.build }}
+      build: ${{ steps.plan.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - id: plan
-        if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
-          WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
-        run: scripts/engine-cd.sh plan
-
-      - id: pr
-        if: github.event_name == 'pull_request'
-        env:
+          # A PR tests the checked-out merge tree. A push can include more than one commit.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
           WEFT_ENGINE_PR_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
           WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
-        shell: bash
-        run: |
-          # The PR merge ref can be regenerated against a newer base than the event payload.
-          # With depth 2 both parents of the checked-out merge commit are available.
-          git rev-parse --verify 'HEAD^2^{commit}' >/dev/null
-          scripts/engine-cd.sh plan-pr 'HEAD^1'
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: scripts/engine-cd.sh plan "$BASE"
 
-  verify-pr:
-    name: Build and verify PR engine (no publication)
+  pr-build:
+    name: Build Chromium for the pull request
     needs: plan
     if: github.event_name == 'pull_request' && needs.plan.outputs.build == 'true'
     runs-on: ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
@@ -58,14 +44,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/engine-cd.sh verify
+      - run: scripts/build-chromium.sh all
 
   build:
     name: Build and verify Apple Silicon engine
     needs: plan
-    if: >-
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      needs.plan.outputs.build == 'true'
+    if: github.event_name == 'push' && needs.plan.outputs.build == 'true'
     runs-on: [self-hosted, macOS, ARM64, "${{ vars.WEFT_ENGINE_RUNNER_LABEL }}"]
     timeout-minutes: 720
     steps:
@@ -84,7 +68,7 @@ jobs:
   publish:
     name: Publish the verified candidate
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

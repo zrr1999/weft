@@ -47,6 +47,24 @@ On Apple silicon with macOS 14 or later, open `weft.dmg` from the fork's GitHub 
 and drag weft to Applications. The standalone installer downloads `weft.zip` from the
 same release and checks the architecture before replacing an installation.
 
+## What runs when
+
+| Workflow | Trigger | Result |
+| --- | --- | --- |
+| [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | Workflows, patches, source rules and release tests |
+| [CI - Tests](../.github/workflows/ci-tests.yml) | Code PRs, merge queue, code pushes to main | WeftCore, harness coverage and iPhone simulator tests |
+| [CE - Engine Security](../.github/workflows/ce-engine-updates.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
+| [CE - Browser Regression](../.github/workflows/ce-nightly.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
+| [CD - Chromium Engine](../.github/workflows/cd-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
+| CD - Chromium Engine | Push to main with changed inputs and a new candidate | Build, verify and publish the framework |
+| [CD - Release](../.github/workflows/cd-release.yml) | PR or merge queue | Build the macOS app in Release configuration and test the bundle |
+| CD - Release | Daily schedule or version tag | Sign, notarize, verify, publish and update Sparkle |
+
+Both app builds use `scripts/build.sh release`. The PR uses an ad-hoc signature and has
+read access only. Signing credentials stay in the `release` environment on main. A manual
+dispatch with a version alone rehearses the signed build. It leaves GitHub Releases and
+the update feed unchanged. Policy workflows maintain PRs and issues separately.
+
 ## Cutting a release
 
 Run the manual checks in [release-checklist.md](release-checklist.md) for every area the
@@ -314,7 +332,7 @@ builds `vX.Y.Z-nightly.YYYYMMDD.RUN_ID`. Scheduled builds use the same signing, 
 iCloud and browser checks as Stable. Only after those checks does CD push a lightweight
 tag at the scheduled commit and publish a GitHub prerelease. A manually pushed SemVer
 prerelease also goes to Nightly. A manual rehearsal without a tag SHA publishes nothing.
-**CE - Nightly** continues to run the longer tests separately.
+**CE - Browser Regression** runs the longer tests separately.
 
 Each release carries its own update item. After publication, `scripts/sparkle_feed.py`
 keeps the latest item from each channel in a single `appcast.xml` on the orphan `updates`
@@ -342,8 +360,8 @@ ungoogled-chromium's and the branding in the tree.
    has less disk space than the source tree alone needs. If Actions schedules this work on a
    self-hosted Mac, run only trusted revisions there and keep the app signing credentials in CD.
 2. **Verify and publish the engine.** Test the framework selected by `NEXT` in an isolated app.
-   Publish the verified framework and its helpers as a versioned engine pre-release. Keep the
-   Chromium build directory on the Mac. Only the framework archive needs to reach GitHub.
+   Publish the verified framework and its helpers as a versioned engine pre-release. Upload the archive,
+   backport record and receipt. Keep the Chromium build directory on the Mac.
 3. **Promote in a PR.** Review the published pin and backport record together. The existing
    [app release workflow](../.github/workflows/cd-release.yml) downloads that framework, runs
    the release checks, signs and notarizes the app. A source upgrade alone leaves CD on the
@@ -367,34 +385,34 @@ in the release notes.
 
 ### Engine CD
 
-[CD - Chromium Engine](../.github/workflows/cd-engine.yml) checks on every push to
-`main` and can run manually on `main`. Without `NEXT` it does nothing. With `NEXT`,
-it compares the committed engine inputs with the receipt and asset digests in
-the candidate pre-release, not with the previous push. A missing candidate
-builds; a verified match is reused. If a tag already exists but its receipt or
-assets do not match, do not replace them. Use a new revision in `NEXT`, or
-inspect and resolve an interrupted publication before retrying.
+[CD - Chromium Engine](../.github/workflows/cd-engine.yml) compares the effective
+source pin (`NEXT` if present, otherwise `RELEASE`) and the committed build inputs
+on a PR and a push to main. A PR compares its merge tree with its first parent.
+A push compares the entire push with the previous main commit. An app change, a
+workflow edit or the promotion of the same candidate skips Chromium on both events.
+Stage a new `NEXT` for a source change, including a patch to the same version of Chrome.
+Without a candidate, a changed build input fails planning before it can consume a Mac.
+The hourly security check runs independently.
 
-To enable builds, set `WEFT_ENGINE_RUNNER_LABEL` to the custom label of a
-dedicated self-hosted Apple Silicon runner with Xcode, `jq`, an available
-unlocked desktop for the scenarios, and enough disk space. Keep its persistent
-Chromium tree outside the Actions checkout (default `~/chromium.noindex`;
-configure `CHROMIUM_ROOT` in the runner's environment if needed). Until the
-label is set, CD reports missing candidates without queueing builds. Keep the
-persistent runner restricted to the trusted main workflow at the runner
-provider or group, not just by a YAML condition. It uses no app signing secrets.
+On a PR, `WEFT_ENGINE_PR_RUNNER_LABEL` selects an isolated, disposable Apple silicon
+Mac with Xcode and space to build Chromium. It compiles the sources without publishing
+or exporting an artifact. Keep the trusted main runner inaccessible to PRs at the
+runner provider or group. GitHub ignores case when comparing labels. The labels must
+be distinct. When a build is required, a missing label fails the job.
 
-PRs run the same engine build and scenarios when their effective source pin
-or engine inputs change. Set `WEFT_ENGINE_PR_RUNNER_LABEL` to a **separate,
-isolated, disposable** Apple Silicon runner with enough disk, Xcode and an
-available desktop. A missing PR runner is reported rather than falling back
-to the main machine. PRs have no publish step or release credentials, and
-the main workflow does not consume their artifacts.
+On main, a staged candidate with a matching tag commit, build receipt and asset digests
+is already complete. A conflicting tag requires a new revision or recovery of the
+interrupted release. For a new candidate, `WEFT_ENGINE_RUNNER_LABEL` selects a
+dedicated Apple silicon Mac with Xcode, `jq` and an unlocked test desktop. Keep
+the Chromium tree outside the Actions checkout (default `~/chromium.noindex`,
+overridable with `CHROMIUM_ROOT`). The Mac rebuilds from trusted sources and
+runs the web feature, strict snapshot and CEF cookie migration checks with the default
+app settings and snapshot recording disabled. A separate GitHub-hosted job has
+permission to publish the archive, `BACKPORTS.json` and
+`engine-build.json`. It checks that main still selects the tested inputs.
 
-The Mac builds and runs the web features and snapshots on both backdrop modes,
-then hands the framework archive, `BACKPORTS.json` and `engine-build.json` to a
-GitHub-hosted publisher. Publication does not change `RELEASE`, `NEXT`, or
-either app channel. Download the backport record from the published engine
+Publication leaves `RELEASE`, `NEXT` and both app channels unchanged.
+Download the backport record from the published engine
 when preparing the promotion PR below. For an already-built candidate,
 use the local adoption procedure below instead of recompiling it merely to enable CD.
 

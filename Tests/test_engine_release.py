@@ -147,6 +147,7 @@ class EngineReleaseTests(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("add", "engine", "scripts")
         self.git("commit", "-qm", "base")
+        self.git("remote", "add", "origin", str(self.root))
         return self.root / "chromium/.weft-tag"
 
     def test_engine_packager_checks_version_and_security_and_cannot_publish(self):
@@ -181,23 +182,69 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertEqual(json.loads((bundle / "BACKPORTS.json").read_text()), {
             "source": "zrr1999/weft@engine-159.0.8154.45-1", "backports": {"1212": "backport.patch"}})
 
-    def test_pr_builds_changed_engine_inputs_only_on_a_separate_runner(self):
+    def test_app_edits_and_promotion_skip_chromium_on_pr_and_push(self):
+        self.prepare_publisher()
+        output = self.root / "outputs"
+        self.env.update(GITHUB_OUTPUT=str(output))
+        (self.root / "scripts/scenario.sh").write_text("# app verification")
+        module = self.root / "Sources/WeftCEF/include/module.modulemap"
+        module.parent.mkdir(parents=True)
+        module.write_text("module WeftCEF {}")
+        (self.pin.parent / "patches/README.md").write_text("Patch notes")
+        self.git("add", "scripts", "Sources", "engine")
+        self.git("commit", "-qm", "app and documentation only")
+        self.pin.with_name("NEXT").replace(self.pin)
+        self.git("commit", "-qam", "promote the tested candidate")
+        for event in ("pull_request", "push"):
+            for base in ("HEAD^1", "HEAD~2"):
+                with self.subTest(event=event, base=base):
+                    result = self.run_script("engine-cd.sh", "plan", base, GITHUB_EVENT_NAME=event)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertFalse((self.root / "calls").exists())
+
+        (self.pin.parent / "patches/backport.patch").write_text("unversioned change")
+        self.git("commit", "-qam", "forgot to stage a new revision")
+        for event in ("pull_request", "push"):
+            result = self.run_script("engine-cd.sh", "plan", "HEAD^1", GITHUB_EVENT_NAME=event)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("NEXT", result.stderr)
+
+    def test_engine_changes_need_a_real_build_on_the_right_runner(self):
         self.prepare_publisher()
         output = self.root / "outputs"
         self.env.update(GITHUB_OUTPUT=str(output), WEFT_ENGINE_RUNNER_LABEL="main-mac",
                         WEFT_ENGINE_PR_RUNNER_LABEL="pr-mac")
-        self.pin.with_name("NEXT").replace(self.pin)
-        self.git("commit", "-qam", "promote the tested candidate")
-        result = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(output.exists())
+        (self.root / "release.json").write_text("")
+
+        def plan(event, **env):
+            return self.run_script("engine-cd.sh", "plan", "HEAD^1", GITHUB_EVENT_NAME=event, **env)
+
         (self.pin.parent / "patches/backport.patch").write_text("updated")
         self.git("commit", "-qam", "change engine inputs")
-        denied = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1", WEFT_ENGINE_PR_RUNNER_LABEL="main-mac")
-        self.assertNotEqual(denied.returncode, 0)
-        result = self.run_script("engine-cd.sh", "plan-pr", "HEAD^1")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(output.read_text(), "build=true\n")
+        for label in ("", "main-mac", "MAIN-MAC"):
+            with self.subTest(label=label):
+                result = plan("pull_request", WEFT_ENGINE_PR_RUNNER_LABEL=label)
+                self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "calls").exists())
+        self.assertNotEqual(plan("push", WEFT_ENGINE_RUNNER_LABEL="").returncode, 0)
+        self.assertFalse(output.exists())
+
+        def expect_build():
+            for event in ("pull_request", "push"):
+                with self.subTest(event=event, head=self.git("rev-parse", "HEAD")):
+                    calls = self.root / "calls"
+                    calls.unlink(missing_ok=True)
+                    result = plan(event)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(output.read_text(), "build=true\n")
+                    self.assertEqual(calls.exists(), event == "push")
+                    output.unlink()
+
+        expect_build()
+        self.pin.with_name("NEXT").write_text("zrr1999/weft@engine-159.0.8154.45-2\n")
+        self.git("commit", "-qam", "bump the candidate")
+        expect_build()
 
     def test_engine_cd_reuses_only_matching_assets_and_rejects_obsolete_builds(self):
         # Use the real packager and receipt. The fixture framework needs no Mac build or UI.
@@ -225,13 +272,17 @@ class EngineReleaseTests(unittest.TestCase):
         release.write_text(json.dumps({"prerelease": True, "draft": False, "assets": [
             {"name": archive.name, "state": "uploaded", "digest": receipt["archive"]},
             {"name": "BACKPORTS.json", "state": "uploaded", "digest": receipt["backports"]}]}))
+        self.git("tag", receipt["tag"])
         result = self.run_script("engine-cd.sh", "plan")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(output.exists())
+        receipt_file = bundle / "engine-build.json"
+        receipt_file.write_text(json.dumps(receipt | {"commit": "0" * 40}))
+        self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
+        receipt_file.write_text(json.dumps(receipt))
         (self.pin.parent / "patches/backport.patch").write_text("updated")
         self.git("commit", "-qam", "change engine inputs without a new tag")
         self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
-        self.git("remote", "add", "origin", str(self.root))
         self.git("checkout", "-q", "--detach", "HEAD^1")
         result = self.run_script("engine-cd.sh", "publish", bundle)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -246,7 +297,7 @@ class EngineReleaseTests(unittest.TestCase):
         for name, command in {
             "build-chromium.sh": "exit 99",
             "build.sh": 'echo "app:$WEFT_ENGINE_OUT" >> "$HOME/scenarios"',
-            "scenario.sh": 'echo "${WEFT_FLAGS:-default}:$1" >> "$HOME/scenarios"',
+            "scenario.sh": 'echo "${WEFT_FLAGS:-default}:$WEFT_SNAPSHOT_RECORD:$1" >> "$HOME/scenarios"',
         }.items():
             tool = self.root / "scripts" / name
             tool.write_text("#!/bin/bash\n" + command + "\n")
@@ -255,16 +306,16 @@ class EngineReleaseTests(unittest.TestCase):
         original = self.git("rev-parse", "HEAD")
         self.git("commit", "--allow-empty", "-qm", "later app revision")
         current = self.git("rev-parse", "HEAD")
+        self.git("tag", "engine-159.0.8154.45-1")
         bundle = self.root / "bundle"
-        result = self.run_script("engine-cd.sh", "adopt", original, bundle)
+        result = self.run_script("engine-cd.sh", "adopt", original, bundle,
+                                 WEFT_SNAPSHOT_RECORD="1", WEFT_FLAGS="unexpected")
         self.assertEqual(result.returncode, 0, result.stderr)
         receipt = json.loads((bundle / "engine-build.json").read_text())
         self.assertEqual((receipt["built_from"], receipt["commit"]), (original, current))
         self.assertEqual((self.root / "scenarios").read_text().splitlines(), [
             f"app:{self.root}/chromium/src/out/Weft_arm64",
-            "backdrop=layer:web-features", "backdrop=layer:snapshots",
-            "backdrop=material:web-features", "backdrop=material:snapshots",
-            "default:cef-profile-cookies",
+            "default:0:web-features", "default:0:snapshots", "default:0:cef-profile-cookies",
         ])
         self.assertFalse((self.root / "calls").exists())
         release = self.root / "release.json"

@@ -1,6 +1,8 @@
 name: CD - Release
 
-# A tag dispatches the signing workflow on main, the only ref allowed to use the release environment.
+# Pull requests and the merge queue build the app without release credentials.
+# The daily schedule builds Nightly. A version tag dispatches signing on main.
+# Only main can use the release environment.
 # A manual dispatch with just a version rehearses the same build without publishing it.
 #
 # Secrets (Settings → Environments → release):
@@ -20,6 +22,9 @@ name: CD - Release
 #                                turns on Safe Browsing (docs/release.md)
 
 on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
   schedule:
     - cron: "17 18 * * *"  # 02:17 Asia/Shanghai
   push:
@@ -39,9 +44,103 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.version || github.ref_name }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Same Release configuration as scripts/release.sh, ad-hoc signed on an isolated runner.
+  # This job has no release environment, signing secrets or path to publication.
+  pr-build:
+    name: Build weft.app
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      APP: build/weft.app
+      WEFT_BUDGETS: report  # Only the packaged app has release performance budgets.
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Test scenario selection and bridge verification
+        run: |
+          python3 -I Tests/test_pr_scenarios.py
+          python3 -I Tests/test_bridge_source.py
+
+      - name: Test installer artwork and embedded binary architectures
+        run: |
+          python3 Tests/test_macos_architecture.py
+          swift scripts/make-dmg-background.swift
+
+      - name: Cache the engine
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/engine
+          key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
+
+      - name: Build and verify the app bundle
+        id: bundle
+        run: |
+          WEFT_SIGN_IDENTITY=- WEFT_LOCALIZATION_DIR="$RUNNER_TEMP/weft-strings" scripts/build.sh release
+          python3 -I scripts/check-localization.py --stringsdata "$RUNNER_TEMP/weft-strings" --bundle "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Contents/Info.plist")" = weft
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
+          scripts/check-app-arch.sh "$APP"
+
+      - name: Test Simplified Chinese menus, shortcuts, app icons and expanded text
+        run: |
+          scripts/scenario.sh simplified-chinese
+          scripts/scenario.sh simplified-chinese-expanded
+          scripts/scenario.sh app-icon-arc-set
+
+      - name: Check website shortcut priority with the bundled engine
+        run: |
+          scripts/scenario.sh shortcut-priority
+          scripts/scenario.sh control-shortcut-routing
+
+      - name: Open a legacy CEF cookie store and a profile with Chrome hosting disabled
+        run: |
+          scripts/scenario.sh cef-profile-cookies
+          scripts/scenario.sh legacy-engine-setting
+
+      - name: Keep the app icon
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-icon
+          path: build/app-icon
+
+      - name: Smoke test
+        continue-on-error: true
+        timeout-minutes: 5
+        run: Tests/smoke-launch.sh "$APP"
+
+      - name: Scenario
+        continue-on-error: true
+        timeout-minutes: 5
+        run: scripts/scenario.sh sleep-tabs
+
+      - name: Run changed scenarios and those covering changed files
+        run: python3 -I scripts/pr-scenarios.py --base "$BASE_SHA"
+
+      - name: Verify changed bridge code in the bundled framework
+        if: ${{ !cancelled() && steps.bundle.outcome == 'success' }}
+        run: |
+          source scripts/engine-framework.sh
+          frameworks="$APP/Contents/Frameworks"
+          name=$(engine_framework "$frameworks")
+          python3 -I engine/chromium/bridge-source.py --base "$BASE_SHA" --verify "$frameworks/$name.framework/$name"
+
+      - name: Keep scenario logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenario-logs
+          path: build/scenarios
+          if-no-files-found: ignore
+
   dispatch:
     name: Start release from main
     if: github.event_name == 'push' && github.event.created && !github.event.deleted
@@ -59,7 +158,10 @@ jobs:
 
   source:
     name: Resolve the release commit
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.repository == 'zrr1999/weft')) && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && github.repository == 'zrr1999/weft'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

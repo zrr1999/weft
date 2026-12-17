@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reconcile a staged engine (NEXT) with its immutable GitHub pre-release.
+# Plan engine builds and publish a verified NEXT candidate from main.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=zrr1999/weft
@@ -18,25 +18,26 @@ identity() {
   inputs "$1"
 }
 
-inputs() {
-  # Hash committed bytes, modes and paths rather than the app commit or checkout path.
-  # The staged tag is the release identity, not a source input.
-  git -c core.quotePath=true ls-tree -r "$1" -- engine/chromium Sources/WeftCEF resources/AppIcon.icns \
+engine_tree() {
+  local ref=$1
+  shift
+  git -c core.quotePath=true ls-tree -r "$ref" -- engine/chromium "$@" resources/AppIcon.icns \
     scripts/{build-chromium,engine-version,require-arm64}.sh |
-    sed -E '/[[:space:]]engine\/chromium\/(RELEASE|NEXT|BACKPORTS\.json)$/d' |
-    shasum -a 256 | cut -d' ' -f1
+    sed -E '/[[:space:]]engine\/chromium\/(RELEASE|NEXT|BACKPORTS\.json)$/d'
 }
 
-verification_inputs() {
-  git rev-parse --verify "$1^{commit}" >/dev/null || return 1
+inputs() {
+  # Keep the original receipt format, including the complete app-side bridge.
+  engine_tree "$1" Sources/WeftCEF | shasum -a 256 | cut -d' ' -f1
+}
+
+source_key() {
   local selected=engine/chromium/NEXT
+  git rev-parse --verify "$1^{commit}" >/dev/null || return 1
   if [[ -z $(git ls-tree "$1" -- "$selected") ]]; then selected=engine/chromium/RELEASE; fi
-  # Promoting an unchanged NEXT to RELEASE does not require a second source build.
-  git show "$1:$selected"
-  inputs "$1"
-  # Test changes to verification and publication wiring too, even on the same tag.
-  git -c core.quotePath=true ls-tree -r "$1" -- .github/workflows/cd-engine.yml \
-    scripts/{engine-cd,publish-engine,scenario}.sh Tests/web-features.tsv
+  # Promotion keeps the same pin. Only the two headers copied by apply.sh enter Chromium.
+  git show "$1:$selected" || return 1
+  engine_tree "$1" Sources/WeftCEF/{include/WeftCEF.h,WeftContentBlocker.h} | sed '/\.md$/d'
 }
 
 release_row() {
@@ -46,12 +47,14 @@ release_row() {
 }
 
 matches_release() {
-  local row=$1 dir
+  local row=$1 dir target
   jq -e '.prerelease and (.draft | not)' <<< "$row" >/dev/null || return 1
+  target=$(remote_tag_commit) || return 1
+  [[ -n $target ]] || return 1
   dir=$(mktemp -d)
   if gh release download "$tag" --repo "$repo" --pattern "$receipt" --dir "$dir" &&
-    jq -e --arg tag "$tag" --arg input "$input" --arg archive "$archive" --argjson row "$row" '
-      .tag == $tag and .input == $input and
+    jq -e --arg tag "$tag" --arg input "$input" --arg target "$target" --arg archive "$archive" --argjson row "$row" '
+      .tag == $tag and .input == $input and .commit == $target and
       (.archive | strings | test("^sha256:[0-9a-f]{64}$")) and
       (.backports | strings | test("^sha256:[0-9a-f]{64}$")) and
       (.archive as $digest | any($row.assets[]; .name == $archive and .state == "uploaded" and .digest == $digest)) and
@@ -79,11 +82,10 @@ verify_engine() {
   root="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
   WEFT_ENGINE_OUT="$root/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
   export WEFT_APP="$PWD/build/engine/weft.app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report
-  unset WEFT_SCENARIO_SHARD
-  for backdrop in layer material; do
-    WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh web-features
-    WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh snapshots
-  done
+  export WEFT_SNAPSHOT_RECORD=0
+  unset WEFT_FLAGS WEFT_SCENARIO_SHARD
+  scripts/scenario.sh web-features
+  scripts/scenario.sh snapshots
   scripts/scenario.sh cef-profile-cookies
 }
 
@@ -104,43 +106,39 @@ selection=$(identity HEAD)
 read -r tag input <<< "$selection"
 case "$command" in
   plan)
-    if [[ -z $selection ]]; then
+    # Actions passes the merge parent for a PR and the pre-push commit for main.
+    # A local plan without a base only inspects the current candidate.
+    if [[ $# == 2 ]]; then
+      before=$(source_key "$2")
+      after=$(source_key HEAD)
+      if [[ $before == "$after" ]]; then
+        echo "Chromium version, revision and build inputs are unchanged."
+        exit 0
+      fi
+      [[ -n $selection ]] || fail "Engine inputs changed. Stage a new version or revision in engine/chromium/NEXT."
+    elif [[ $# != 1 || -n ${GITHUB_ACTIONS:-} ]]; then
+      fail "usage: $0 plan <base commit>"
+    elif [[ -z $selection ]]; then
       echo "No staged Chromium engine (NEXT)."
       exit 0
     fi
-    row=$(release_row)
-    if [[ -n $row ]]; then
-      matches_release "$row" ||
-        fail "$tag exists without matching verified assets; use a new NEXT revision or resolve the incomplete release."
-      echo "$tag already has verified assets for $input."
-      exit 0
-    fi
-    echo "$tag needs an engine build ($input)."
-    if [[ -z ${WEFT_ENGINE_RUNNER_LABEL:-} ]]; then
-      echo "::warning::Set WEFT_ENGINE_RUNNER_LABEL to enable the dedicated Apple Silicon runner."
+
+    if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+      [[ -n ${WEFT_ENGINE_PR_RUNNER_LABEL:-} ]] || fail "Set WEFT_ENGINE_PR_RUNNER_LABEL to build this change on an isolated Mac."
+      shopt -s nocasematch  # Actions treats runner labels as case-insensitive.
+      [[ $WEFT_ENGINE_PR_RUNNER_LABEL != "${WEFT_ENGINE_RUNNER_LABEL:-}" ]] || fail "Do not route pull requests to the main engine runner."
     else
-      echo "build=true" >> "${GITHUB_OUTPUT:?}"
+      row=$(release_row)
+      if [[ -n $row ]]; then
+        matches_release "$row" ||
+          fail "$tag exists without matching verified assets; use a new NEXT revision or resolve the incomplete release."
+        echo "$tag already has verified assets for $input."
+        exit 0
+      fi
+      echo "$tag needs an engine build ($input)."
+      [[ -n ${WEFT_ENGINE_RUNNER_LABEL:-} ]] || fail "Set WEFT_ENGINE_RUNNER_LABEL to build this candidate on the main Mac."
     fi
-    ;;
-  plan-pr)
-    [[ $# == 2 ]] || fail "usage: $0 plan-pr <base commit>"
-    before=$(verification_inputs "$2")
-    after=$(verification_inputs HEAD)
-    if [[ $before == "$after" ]]; then
-      echo "PR does not change the engine inputs or selected source."
-    elif [[ -z ${WEFT_ENGINE_PR_RUNNER_LABEL:-} ]]; then
-      echo "::warning::Engine build required, but the isolated PR runner is not configured."
-    elif [[ $WEFT_ENGINE_PR_RUNNER_LABEL == "${WEFT_ENGINE_RUNNER_LABEL:-}" ]]; then
-      fail "Do not route pull requests to the main engine runner."
-    else
-      echo "build=true" >> "${GITHUB_OUTPUT:?}"
-    fi
-    ;;
-  verify)
-    scripts/build-chromium.sh all
-    verify_engine
-    source scripts/engine-version.sh --source
-    if [[ $ENGINE_REPO == "$repo" ]]; then scripts/publish-engine.sh --check; fi
+    echo "build=true" >> "${GITHUB_OUTPUT:?}"
     ;;
   build)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 build <output directory> (requires NEXT)"
@@ -192,5 +190,5 @@ case "$command" in
     done
     fail "Could not verify the published engine assets"
     ;;
-  *) fail "usage: $0 {identity [ref]|plan|plan-pr <base>|verify|build <dir>|adopt <original build commit> <dir>|publish <dir>}" ;;
+  *) fail "usage: $0 {identity [ref]|plan [base]|build <dir>|adopt <original build commit> <dir>|publish <dir>}" ;;
 esac
