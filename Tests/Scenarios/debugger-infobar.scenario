@@ -6,6 +6,7 @@
 # resize, and a click on the bar's ✕ reaches Chrome's views: the bar goes and the page fills
 # the card again.
 # promise: #241
+# covers: scripts/scenario.sh
 budget rss=700 stalls50=5
 weft://debug?installExtension=${FIXTURES}/DebuggerExtension
 relaunch
