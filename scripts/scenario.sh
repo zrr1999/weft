@@ -148,6 +148,12 @@ if [ "${1:-}" = "all" ]; then
   echo "Failed: ${failed[*]}"; exit 1
 fi
 
+# AppKit can ignore even a direct performMiniaturize on a background window.
+# Give these checks the display to themselves and bring Weft forward when allowed.
+minimizes_window() {
+  [[ "$1" == native-window-shortcuts || "$1" == toolbar-back-sidebar-hidden ]]
+}
+
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
 # a release's build. Run independent scenarios WEFT_LANES at a time (default 3), then the interactive and screen
 # ones individually (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
@@ -158,14 +164,19 @@ if [ "${1:-}" = "web-features" ]; then
   RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
   quiet=() exclusive=()
   for n in $names; do
-    # Focus, menu keys, pointer events and first-frame sampling share a WindowServer.
-    # Finish the other browsers before observing them, even for background windows.
+    # Focus, pointer events and first-frame sampling share a WindowServer. Opening
+    # other browsers can also resize the Dock and move the visible edge under a PiP.
     case "$n" in
       new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
-      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing)
+      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
+      pip-document-window|library-swipe-out-still-pointer)
         exclusive+=("$n"); continue ;;
     esac
-    if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then exclusive+=("$n"); else quiet+=("$n"); fi
+    if minimizes_window "$n" || grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then
+      exclusive+=("$n")
+    else
+      quiet+=("$n")
+    fi
   done
   run_one() { "$1" "$2" > "build/scenarios/$2.out" 2>&1; echo "$2 $?" >> "$3"; }
   export -f run_one
@@ -305,6 +316,9 @@ touch "$STARTED"
 # The scenario's own data files, environment and home folder.
 # The microphone indicator normally pulses. Exercise Reduce Motion separately, independent of the host.
 app_env=(env WEFT_TEST_RECORDING_REDUCE_MOTION=0)
+if [[ "${WEFT_SCENARIO_SCREEN:-}" == 1 ]] && minimizes_window "$NAME"; then
+  app_env+=(WEFT_TEST_BACKGROUND=0)
+fi
 while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
 while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
 if grep -q '^home$' "$FILE"; then

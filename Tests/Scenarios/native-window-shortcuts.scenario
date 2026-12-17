@@ -4,6 +4,7 @@
 # Keys the user gave a Weft shortcut (here New Tab on ⌘H, Prefer Websites) are that shortcut's: the page keeps
 # them and Weft stays on screen.
 # Keep Weft in the menu bar so we can observe the quit command without ending the scenario.
+# covers: scripts/scenario.sh
 budget rss=700 stalls50=15
 home
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "keepInMenuBar": true}
