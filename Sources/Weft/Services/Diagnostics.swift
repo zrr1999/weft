@@ -141,6 +141,22 @@ enum Diagnostics {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
+    private static var stageManagerEnabled: Bool {
+        UserDefaults.standard.persistentDomain(forName: "com.apple.WindowManager")?["GloballyEnabled"] as? Bool ?? false
+    }
+
+    /// Only windowState needs the presented size. Leave ordinary AppKit visibility and PiP alone.
+    static func visibleInWorkspace(_ window: NSWindow) -> Bool {
+        let requested = (window as? WeftWindow)?.minimizeRequested == true
+        var listed: WindowCoverage.Listed?
+        if requested, window.isVisible, !window.isKeyWindow, window.windowNumber > 0, stageManagerEnabled {
+            let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber)) as? [[String: Any]]
+            listed = info?.first.flatMap(WindowCoverage.Listed.init)
+        }
+        return WindowCoverage.visibleInWorkspace(appKitVisible: window.isVisible, minimizeRequested: requested,
+                                                 minimumSize: window.minSize, stageManagerWindow: listed)
+    }
+
     private static func summary(store: SidebarStore) -> String {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
@@ -155,14 +171,13 @@ enum Diagnostics {
                                       minimumHz: DisplayDiagnostics.hz(interval: screen.maximumRefreshInterval),
                                       builtIn: CGDisplayIsBuiltin(id) != 0, main: screen == NSScreen.screens.first)
         }
-        // Chromium switches part of its window tracking off under Stage Manager (crbug 448103577).
-        let stageManager = UserDefaults.standard.persistentDomain(forName: "com.apple.WindowManager")?["GloballyEnabled"] as? Bool ?? false
         var lines = [
             "weft \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))",
             EngineVersion.label(chromium: WeftCEFRuntime.chromiumVersion()),
             "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(String(cString: model)), \(ProcessInfo.processInfo.physicalMemory >> 30) GB, \(ProcessInfo.processInfo.activeProcessorCount) cores",
             DisplayDiagnostics.summary(displays),
-            "Stage Manager: \(stageManager ? "on" : "off")",
+            // Chromium switches part of its window tracking off under Stage Manager (crbug 448103577).
+            "Stage Manager: \(stageManagerEnabled ? "on" : "off")",
             // The sidebar goes opaque under it, like AppKit's materials (GitHub #156).
             "Reduce transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? "on" : "off"), increase contrast: \(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? "on" : "off")",
             "Running from: \(Bundle.main.bundlePath)",

@@ -6859,6 +6859,20 @@ final class WeftWindow: NSWindow {
     override var canBecomeKey: Bool { !Self.stayBehindWhileComingForward && super.canBecomeKey }
     override var canBecomeMain: Bool { !Self.stayBehindWhileComingForward && super.canBecomeMain }
 
+    /// Stage Manager can move a window to its strip without a didMiniaturize notification.
+    /// Remember the request for windowState until the user brings this window back.
+    private(set) var minimizeRequested = false
+
+    override func miniaturize(_ sender: Any?) {
+        minimizeRequested = true
+        super.miniaturize(sender)
+    }
+
+    override func becomeKey() {
+        minimizeRequested = false
+        super.becomeKey()
+    }
+
     /// AppKit's private per-button hook: the window buttons keep their colours
     /// while the window or the app is inactive. Nothing else about the window's
     /// inactive look changes.
