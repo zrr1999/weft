@@ -1694,14 +1694,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let raw = dict["flags"].flatMap(UInt64.init) { TestGesture.flagsChanged(CGEventFlags(rawValue: raw)); return }
             // activate=1: Weft to the front with its window key, for a screen scenario that types (#424).
             if dict["activate"] == "1" { main.showWindow(nil); NSApp.activate(ignoringOtherApps: true); main.window?.makeKey(); return }
-            // deactivate=1: Weft goes behind as when the user picks another app (Finder), its windows still on
-            // screen (#511). NSApp.deactivate() alone sometimes left Weft the active app with no key window.
-            if dict["deactivate"] == "1" {
-                if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
+            // A foreground test hands activation to Finder (#511, #876). Calling deactivate() alone
+            // can leave Weft active with a key window. Background tests keep the user's app in front.
+            if let label = dict["deactivate"] {
+                if label == "1" || !HitchMonitor.background,
+                   let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
                     NSApp.yieldActivation(to: finder)
                     finder.activate(from: .current, options: [])
                 } else {
                     NSApp.deactivate()
+                }
+                guard label != "1" else { return }
+                // With nothing key, actions can still find the front Little Window (#495).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self else { return }
+                    WeftLog.note("deactivated \(label): active=\(NSApp.isActive ? 1 : 0) key=\(NSApp.keyWindow == nil ? 0 : 1) little=\(self.keyLittleWindow == nil ? 0 : 1)")
                 }
                 return
             }
@@ -2338,6 +2345,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 NSApp.appearance = v == "system" ? nil : NSAppearance(named: v == "dark" ? .darkAqua : .aqua)
                 return
             }
+            // Exercise both accessibility states in a scripted copy without changing macOS settings.
+            if let v = dict["reduceTransparency"], ProcessInfo.processInfo.environment["WEFT_COMMAND_FILE"] != nil {
+                SystemAppearance.shared.testReduceTransparency = v == "system" ? nil : v == "on"
+                return
+            }
             // externalURL=<url>: a link as another app hands it over (Air Traffic Control, #258);
             // the installed Weft would get one sent with `open`.
             if let url = dict["externalURL"] { openExternalURL(url); return }
@@ -2531,18 +2543,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let step = dict["littleCard"] { littleWindows.last?.debugCardStep(step); return }
             // littleToolbar=<command>: the newest Little Window's floating toolbar, see debugToolbar (#435).
             if let command = dict["littleToolbar"] { littleWindows.last?.debugToolbar(command); return }
-            // deactivate=<label> (any but 1, which hands activation to Finder above): Weft stops being the
-            // active app without bringing another one forward, so nothing of Weft's is key; then logs whether
-            // the actions (⌘[, ⌘W…) still find the Little Window in front (keyLittleWindow's front-window
-            // path, #495).
-            if let label = dict["deactivate"] {
-                NSApp.deactivate()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    guard let self else { return }
-                    WeftLog.note("deactivated \(label): active=\(NSApp.isActive ? 1 : 0) key=\(NSApp.keyWindow == nil ? 0 : 1) little=\(self.keyLittleWindow == nil ? 0 : 1)")
-                }
-                return
-            }
             // littleBarSwipe=<label>&fingers=right|left[&points=n]: a two-finger swipe over the newest
             // Little Window's address bar (#495).
             if let label = dict["littleBarSwipe"] {

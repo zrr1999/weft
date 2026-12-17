@@ -68,11 +68,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var lastSidebarVisible = true
     /// The theme the window's root views were made with.
     private var shownTheme: SpaceTheme?
-    /// Settings ▸ Tabs ▸ "Translucent sidebar" as the window last drew it (#366).
-    private var shownGlass: Bool?
-    private var shownLightMaterial: Bool?
-    /// macOS's own Dark, which picks an inactive window's grey under the sidebar (#876).
-    private var shownMacOSDark: Bool?
     private var lastSidebarWidth: CGFloat = 0
     private var commandBarOpenedAt = Date.distantPast
     /// The sidebar address the open bar hangs from (#663), nil while it is the centred bar.
@@ -676,6 +671,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             _ = TidyTabsService.shared.modelAvailable
             _ = store.spaces
             _ = SystemAppearance.shared.isDark
+            _ = SystemAppearance.shared.reduceTransparency
             _ = TidyTabsService.shared.modelAvailable
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -707,12 +703,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // every view, so all of these follow the theme only when it changes. What the root
         // views show beyond the palette they observe themselves.
         // The material too: View ▸ Appearance picks it for every space without changing the theme (#700).
-        if shownTheme != space.theme.shown || shownGlass != palette.glass || shownLightMaterial != palette.lightMaterial
-            || shownMacOSDark != palette.macOSDark {
+        let previous = shell.palette
+        if shownTheme != space.theme.shown || previous?.glass != palette.glass || previous?.lightMaterial != palette.lightMaterial
+            || previous?.macOSDark != palette.macOSDark || previous?.reduceTransparency != palette.reduceTransparency {
             shownTheme = space.theme.shown
-            shownGlass = palette.glass
-            shownLightMaterial = palette.lightMaterial
-            shownMacOSDark = palette.macOSDark
             // A swipe in the floating sidebar changes space under it (issue #12).
             floatingSidebar?.refreshBackdrop()
             shell.cardGround = (space.theme.appearance, CardVeil.lightness(of: space.theme.shown.colors))

@@ -14,6 +14,7 @@
 # WEFT_APP (default build/weft.app) picks the build. WEFT_FLAGS is passed to the test app.
 # "requires screen" and "# needs: foreground" require WEFT_SCENARIO_SCREEN=1.
 # The latter launches Weft in front for native minimization and loss of focus.
+# "# needs: transparency" starts with Reduce Transparency off in the test copy only.
 # WEFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
 # without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
 # does (expect-log, faults, crashes, helpers, quitting) fails everywhere. WEFT_SNAPSHOTS=strict fails
@@ -618,6 +619,7 @@ ready() {
       # Automatic views such as the tab switcher were captured in Dark. Set the app alone
       # on each launch. A scenario can still switch to Light or System before a snapshot.
       if [ -n "${snapshot_dir:-}" ]; then send "weft://debug?systemAppearance=dark"; fi
+      if grep -qx '# needs: transparency' "$FILE"; then send "weft://debug?reduceTransparency=off"; fi
       return 0
     fi
     sleep 0.2

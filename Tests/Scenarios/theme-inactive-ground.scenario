@@ -1,12 +1,13 @@
 # promise: #876
 # needs: foreground
+# needs: transparency
 # covers: Sources/Weft/UI/ShellView.swift
 # covers: Sources/Weft/UI/Windows/MainWindowController.swift
 # covers: Packages/WeftCore/Sources/WeftCore/SidebarBackdrop.swift
 # An inactive window on macOS Dark lays a one-colour space and a dark gradient on Arc's dark grey (25 and 27.5),
 # so the sidebar goes darker when the window loses focus, as Arc's does (Arc 1.174.3, 27 Nov 2026). Weft laid them on
-# 212 and went lighter. On macOS Light the grey stays Arc's 212. deactivate=<label> makes Weft inactive without bringing
-# another app forward; systemAppearance flips the app's appearance, which Weft reads as macOS's here.
+# 212 and went lighter. On macOS Light the grey stays Arc's 212. deactivate=<label> hands activation to Finder.
+# systemAppearance flips the app's appearance, which Weft reads as macOS's here.
 # Active on macOS Dark, the one-colour space blurs through a darker material, 35 + 0.35 · backdrop (35 over black,
 # 124 over white), as Arc 1.174 does (28 Nov 2026); Weft used macOS Light's 66 / 198, lighter and
 # more see-through than Arc's (#876, "even with the slider all the way up it still appears semi-translucent").

@@ -1,5 +1,6 @@
 # promise: #596 #643
 # needs: foreground
+# needs: transparency
 # covers: Sources/Weft/UI/ShellView.swift
 # covers: Sources/Weft/UI/Theme.swift
 # The theme editor's slider on a two-colour space makes the window see-through, as Arc's does (#596, #643).

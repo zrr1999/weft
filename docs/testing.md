@@ -164,11 +164,16 @@ the window with `weft://debug?coverWindow=` and play `sound-video.html`, the fix
 
 Scenarios marked `# needs: foreground` start Weft in front with `WEFT_SCENARIO_SCREEN=1`.
 Even a virtual display shares focus with other apps on the Mac. Native minimization,
-the active material in `theme-gradient-see-through` and the loss of focus in
-`theme-inactive-ground` need an active window. The release gate rejects a skipped web feature.
+the active material in `theme-gradient-see-through` and the handoff to Finder in
+`theme-inactive-ground` and `little-window-back-inactive` need an active window.
+The release gate rejects a skipped web feature.
 
-The sidebar and the player use the system material. The `sidebar-glass` and `player-island-narrow`
-scenarios exercise the translucent and opaque views.
+Scenarios marked `# needs: transparency` start with Reduce Transparency off in the test
+process. Some hosted Macs have it on. The `sidebar-glass` and `player-island-narrow`
+scenarios then switch it on and off with `weft://debug?reduceTransparency=on` and
+`weft://debug?reduceTransparency=off`. They check that the material and player overlay
+both update without a theme change. The override affects Weft's choice of material in
+the scripted copy only. AppKit still composites it according to the Mac's own settings.
 
 ## Component snapshots
 

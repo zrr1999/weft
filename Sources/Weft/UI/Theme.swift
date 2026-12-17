@@ -46,6 +46,7 @@ struct SpacePalette {
     /// on a dark grey on macOS Dark (SidebarBackdrop.solidInactiveDark, #876).
     var oneColour = false
     var macOSDark = false
+    var reduceTransparency = false
     /// The sidebar's colour at the bottom of the tab list, opaque, as it shows over its material: what a
     /// now-playing card in the theme's colour is laid over (NowPlayingTint.theme, Ideas #366).
     var playerGround: Color = .clear
@@ -117,6 +118,7 @@ extension SpaceTheme {
         p.glass = glass
         p.oneColour = !glass && theme.solid
         p.macOSDark = SystemAppearance.shared.macOSDark
+        p.reduceTransparency = SystemAppearance.shared.reduceTransparency
         return p
     }
 
@@ -206,6 +208,11 @@ final class SystemAppearance: @unchecked Sendable {
     /// takes it, as Arc's one appearance setting does (#700).
     private(set) var forcedDark: Bool?
 
+    /// The sidebar, its floating panel and the player share one accessibility setting.
+    private var macOSReduceTransparency = false
+    var testReduceTransparency: Bool?
+    var reduceTransparency: Bool { testReduceTransparency ?? macOSReduceTransparency }
+
     /// macOS's own Light or Dark, also while View ▸ Appearance forces the app's: what Arc's material follows when
     /// its window is inactive (#876). macOS writes AppleInterfaceStyle "Dark" in Dark and none in Light.
     var macOSDark: Bool {
@@ -215,11 +222,21 @@ final class SystemAppearance: @unchecked Sendable {
     /// View ▸ Appearance changed (WebsiteAppearance.forcesDark).
     @MainActor func setForced(_ dark: Bool?) { if dark != forcedDark { forcedDark = dark } }
     @ObservationIgnored private var observation: NSKeyValueObservation?
+    @ObservationIgnored private var displayOptions: NSObjectProtocol?
 
     @MainActor func start() {
         update()
         observation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.update() }
+        }
+        let workspace = NSWorkspace.shared
+        macOSReduceTransparency = workspace.accessibilityDisplayShouldReduceTransparency
+        displayOptions = workspace.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.macOSReduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            }
         }
     }
 

@@ -13,7 +13,6 @@ final class ShellView: NSView {
     private let tintHost = NSView()
     private let lift = CAGradientLayer()
     private var loggedBackdrop: String?
-    private var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     private(set) var drawnBackdrop: SidebarBackdrop?
     var windowFullscreen = false {
         didSet {
@@ -243,6 +242,7 @@ final class ShellView: NSView {
         }
 
         let t = WeftTuning.shared
+        let reduceTransparency = palette.reduceTransparency
         let backdrop: SidebarBackdrop
         if palette.glass {
             backdrop = SidebarGlass.backdrop(dark: palette.isDark, fullscreen: windowFullscreen,
@@ -305,9 +305,6 @@ final class ShellView: NSView {
         tintHost.wantsLayer = true
         tintHost.isHidden = true
         addSubview(tintHost)
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(accessibilityDisplayOptionsChanged),
-            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         addSubview(backgroundHost)
         contentContainer.wantsLayer = true
         contentContainer.layer?.backgroundColor = NSColor.clear.cgColor
@@ -349,13 +346,6 @@ final class ShellView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    @objc private func accessibilityDisplayOptionsChanged() {
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        guard reduce != reduceTransparency else { return }
-        reduceTransparency = reduce
-        refreshBackdrop()
-    }
 
     override var isFlipped: Bool { false }
 

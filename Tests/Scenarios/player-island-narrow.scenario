@@ -4,6 +4,8 @@
 # 138 pt tall. With the translucent sidebar on, the card is glass, in the space's colour and in Arc's alike: an
 # overlay colour under 1 over its own capture of what is behind the window; off again, it is the opaque fill.
 # covers: Sources/Weft/UI/Sidebar/NowPlayingFill.swift
+# covers: Sources/Weft/UI/Sidebar/List/SidebarView.swift
+# needs: transparency
 budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "nowPlayingStyle": "island", "nowPlayingTint": "theme"}
 seed windows.json {"sidebarWidth": 210}
@@ -30,6 +32,16 @@ wait 1
 weft://debug?nowPlaying=state&label=glass
 expect-log Weft nowPlaying\[glass\] tint=theme fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
 expect-log Weft nowPlaying\[glass\] card island h=30 open=0 .* fill=#[0-9A-F]{6} glass times=.* layout=beside/40/pip-under
+
+# The same player follows Reduce Transparency immediately, before any other setting changes.
+weft://debug?reduceTransparency=on
+wait 1
+weft://debug?nowPlaying=state&label=reduced
+expect-log Weft nowPlaying\[reduced\] tint=theme fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@1\.00$
+weft://debug?reduceTransparency=off
+wait 1
+weft://debug?nowPlaying=state&label=restored
+expect-log Weft nowPlaying\[restored\] tint=theme fill=#[0-9A-F]{6} glass=#[0-9A-F]{6}@0\.[0-9]{2}
 
 weft://debug?nowPlayingTint=arc
 wait 1
