@@ -6555,7 +6555,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.windowVisibilityChanged(covered: true)
     }
 
-    /// Mission Control or App Exposé is up, by the Dock's windows over the displays (WindowCoverage).
+    /// The Dock or WindowManager covers the displays during Mission Control and App Exposé.
     private static func missionControlShowing() -> Bool {
         WindowCoverage.missionControlShowing(CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? [])
     }
@@ -6596,7 +6596,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var offScreenWait = WindowCoverage.OffScreenWait()
 
     /// `weft://debug?missionControl=open|close|state`: opens or closes Mission Control (Mission Control.app
-    /// toggles it), and says once the Dock's windows show it or are gone, for the #698 scenario.
+    /// toggles it) and reports when the system overlays appear or disappear (#698).
     func debugMissionControl(_ mode: String) {
         let want: Bool
         switch mode {
