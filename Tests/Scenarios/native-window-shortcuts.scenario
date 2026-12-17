@@ -6,6 +6,8 @@
 # Keep Weft in the menu bar so we can observe the quit command without ending the scenario.
 # covers: scripts/scenario.sh
 # covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/Diagnostics.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
 budget rss=700 stalls50=15
 home
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "keepInMenuBar": true}
