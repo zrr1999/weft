@@ -39,10 +39,14 @@ jobs:
       - id: pr
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           WEFT_ENGINE_PR_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
           WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
-        run: scripts/engine-cd.sh plan-pr "$BASE_SHA"
+        shell: bash
+        run: |
+          # The PR merge ref can be regenerated against a newer base than the event payload.
+          # With depth 2 both parents of the checked-out merge commit are available.
+          git rev-parse --verify 'HEAD^2^{commit}' >/dev/null
+          scripts/engine-cd.sh plan-pr 'HEAD^1'
 
   verify-pr:
     name: Build and verify PR engine (no publication)

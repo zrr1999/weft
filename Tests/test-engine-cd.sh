@@ -107,4 +107,28 @@ FIXTURE=api-error pr_plan "$staged"
 [[ -z $(scripts/engine-cd.sh identity) ]]
 FIXTURE=api-error plan
 [[ ! -s $GITHUB_OUTPUT ]]
+# GitHub may regenerate the merge ref after an event was queued. Reproduce a
+# depth-2 checkout where the event base is absent but the actual merge base
+# parent is present and already contains the engine change.
+git checkout -qb topic
+echo 'PR readme' > README.md
+commit
+git checkout -q main
+stale_base=$(git rev-parse HEAD)
+echo 'new base patch' > engine/chromium/patches/example.patch
+commit
+git merge --no-ff -qm 'PR test merge' topic
+git -c protocol.file.allow=always clone -q --depth=2 "file://$work" "$work/shallow"
+(
+  cd "$work/shallow"
+  git rev-parse --verify 'HEAD^2^{commit}' >/dev/null
+  if git cat-file -e "$stale_base^{commit}" 2>/dev/null; then
+    echo 'Event base unexpectedly present in the shallow fixture' >&2; exit 1
+  fi
+  if pr_plan "$stale_base"; then
+    echo 'Stale event base did not reproduce the failure' >&2; exit 1
+  fi
+  pr_plan 'HEAD^1'
+  [[ ! -s $GITHUB_OUTPUT ]]
+)
 echo "Engine CD planner checks passed"

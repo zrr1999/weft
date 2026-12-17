@@ -8,7 +8,7 @@ receipt=engine-build.json
 fail() { echo "$*" >&2; exit 1; }
 
 identity() {
-  git rev-parse --verify "$1^{commit}" >/dev/null
+  git rev-parse --verify "$1^{commit}" >/dev/null || return 1
   local pin
   if [[ -z $(git ls-tree "$1" -- engine/chromium/NEXT) ]]; then return 0; fi
   pin=$(git show "$1:engine/chromium/NEXT")
@@ -28,7 +28,7 @@ inputs() {
 }
 
 verification_inputs() {
-  git rev-parse --verify "$1^{commit}" >/dev/null
+  git rev-parse --verify "$1^{commit}" >/dev/null || return 1
   local selected=engine/chromium/NEXT
   if [[ -z $(git ls-tree "$1" -- "$selected") ]]; then selected=engine/chromium/RELEASE; fi
   # Promoting an unchanged NEXT to RELEASE does not require a second source build.
