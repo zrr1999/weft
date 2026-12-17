@@ -280,10 +280,25 @@ class EngineReleaseTests(unittest.TestCase):
         receipt_file.write_text(json.dumps(receipt | {"commit": "0" * 40}))
         self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
         receipt_file.write_text(json.dumps(receipt))
+        # A docs-only push schedules no replacement build. The in-flight artifact must
+        # still publish, and its receipt belongs to its tagged commit.
+        (self.pin.parent / "patches/README.md").write_text("New patch notes")
+        self.git("add", "engine")
+        self.git("commit", "-qm", "document patches during compilation")
+        with self.subTest("reuse after documentation change"):
+            result = self.run_script("engine-cd.sh", "plan")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(output.exists())
+        self.git("checkout", "-q", "--detach", receipt["commit"])
+        with self.subTest("finish after documentation change"):
+            result = self.run_script("engine-cd.sh", "publish", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("obsolete candidate", result.stdout)
+        self.git("checkout", "-q", "main")
         (self.pin.parent / "patches/backport.patch").write_text("updated")
         self.git("commit", "-qam", "change engine inputs without a new tag")
         self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
-        self.git("checkout", "-q", "--detach", "HEAD^1")
+        self.git("checkout", "-q", "--detach", receipt["commit"])
         result = self.run_script("engine-cd.sh", "publish", bundle)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("obsolete candidate", result.stdout)

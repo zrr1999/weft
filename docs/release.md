@@ -409,7 +409,9 @@ overridable with `CHROMIUM_ROOT`). The Mac rebuilds from trusted sources and
 runs the web feature, strict snapshot and CEF cookie migration checks with the default
 app settings and snapshot recording disabled. A separate GitHub-hosted job has
 permission to publish the archive, `BACKPORTS.json` and
-`engine-build.json`. It checks that main still selects the tested inputs.
+`engine-build.json`. It checks that main still stages the same candidate and build
+inputs. Documentation and module map edits leave an in-flight build valid. Verify
+the receipt against the tagged commit that produced it.
 
 Publication leaves `RELEASE`, `NEXT` and both app channels unchanged.
 Download the backport record from the published engine

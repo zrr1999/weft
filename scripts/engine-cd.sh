@@ -40,6 +40,13 @@ source_key() {
   engine_tree "$1" Sources/WeftCEF/{include/WeftCEF.h,WeftContentBlocker.h} | sed '/\.md$/d'
 }
 
+same_source() {
+  local before after
+  before=$(source_key "$1") || fail "Cannot read Chromium inputs at $1"
+  after=$(source_key HEAD) || fail "Cannot read Chromium inputs at HEAD"
+  [[ $before == "$after" ]]
+}
+
 release_row() {
   gh api --paginate "repos/$repo/releases?per_page=100" \
     --jq ".[] | select(.tag_name == \"$tag\")" | jq -sc '
@@ -47,13 +54,16 @@ release_row() {
 }
 
 matches_release() {
-  local row=$1 dir target
+  local row=$1 dir target recorded_input
   jq -e '.prerelease and (.draft | not)' <<< "$row" >/dev/null || return 1
   target=$(remote_tag_commit) || return 1
   [[ -n $target ]] || return 1
+  same_source "$target" || return 1
+  # The receipt describes the tagged commit, including its documentation and module map.
+  recorded_input=$(inputs "$target") || return 1
   dir=$(mktemp -d)
   if gh release download "$tag" --repo "$repo" --pattern "$receipt" --dir "$dir" &&
-    jq -e --arg tag "$tag" --arg input "$input" --arg target "$target" --arg archive "$archive" --argjson row "$row" '
+    jq -e --arg tag "$tag" --arg input "$recorded_input" --arg target "$target" --arg archive "$archive" --argjson row "$row" '
       .tag == $tag and .input == $input and .commit == $target and
       (.archive | strings | test("^sha256:[0-9a-f]{64}$")) and
       (.backports | strings | test("^sha256:[0-9a-f]{64}$")) and
@@ -109,9 +119,7 @@ case "$command" in
     # Actions passes the merge parent for a PR and the pre-push commit for main.
     # A local plan without a base only inspects the current candidate.
     if [[ $# == 2 ]]; then
-      before=$(source_key "$2")
-      after=$(source_key HEAD)
-      if [[ $before == "$after" ]]; then
+      if same_source "$2"; then
         echo "Chromium version, revision and build inputs are unchanged."
         exit 0
       fi
@@ -132,7 +140,7 @@ case "$command" in
       if [[ -n $row ]]; then
         matches_release "$row" ||
           fail "$tag exists without matching verified assets; use a new NEXT revision or resolve the incomplete release."
-        echo "$tag already has verified assets for $input."
+        echo "$tag already has verified assets for this source."
         exit 0
       fi
       echo "$tag needs an engine build ($input)."
@@ -169,7 +177,7 @@ case "$command" in
              archive: $archive, backports: $backports}' "$2/$receipt" >/dev/null ||
       fail "Engine bundle does not match this build"
     git fetch --no-tags --depth=1 origin refs/heads/main
-    if [[ $(identity FETCH_HEAD) != "$selection" ]]; then
+    if ! git cat-file -e FETCH_HEAD:engine/chromium/NEXT 2>/dev/null || ! same_source FETCH_HEAD; then
       echo "The staged engine changed on main; not publishing an obsolete candidate."
       exit 0
     fi
