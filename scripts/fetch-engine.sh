@@ -1,6 +1,6 @@
 #!/bin/bash
 # Downloads the pinned engine (Chrome's framework with Weft's layer and patches, built by
-# scripts/build-chromium.sh and published by scripts/publish-engine.sh) into vendor/engine
+# scripts/build-chromium.sh and published by scripts/engine-cd.sh) into vendor/engine
 # (ENGINE_DIR overrides). Safe to re-run;
 # skips what is already there. docs/chromium-engine.md says what the engine is.
 set -euo pipefail

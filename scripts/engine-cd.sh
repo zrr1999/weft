@@ -75,7 +75,7 @@ remote_tag_commit() {
 }
 
 verify_engine() {
-  scripts/build-chromium.sh all
+  local root
   root="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
   WEFT_ENGINE_OUT="$root/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
   export WEFT_APP="$PWD/build/engine/weft.app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report
@@ -85,6 +85,17 @@ verify_engine() {
     WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh snapshots
   done
   scripts/scenario.sh cef-profile-cookies
+}
+
+package_engine() {
+  local dir=$1 built_from=$2 archive_digest backports_digest
+  scripts/publish-engine.sh --package "$dir"
+  archive_digest=$(digest "$dir/$archive")
+  backports_digest=$(digest "$dir/BACKPORTS.json")
+  jq -n --arg tag "$tag" --arg input "$input" --arg commit "$(git rev-parse HEAD)" \
+    --arg built_from "$built_from" --arg archive "$archive_digest" --arg backports "$backports_digest" \
+    '{tag: $tag, input: $input, commit: $commit, built_from: $built_from,
+      archive: $archive, backports: $backports}' > "$dir/$receipt"
 }
 
 command=${1:-}
@@ -126,28 +137,38 @@ case "$command" in
     fi
     ;;
   verify)
+    scripts/build-chromium.sh all
     verify_engine
     source scripts/engine-version.sh --source
     if [[ $ENGINE_REPO == "$repo" ]]; then scripts/publish-engine.sh --check; fi
     ;;
   build)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 build <output directory> (requires NEXT)"
+    scripts/build-chromium.sh all
     verify_engine
-    scripts/publish-engine.sh --package "$2"
-    archive_digest=$(digest "$2/$archive")
-    backports_digest=$(digest "$2/BACKPORTS.json")
-    jq -n --arg tag "$tag" --arg input "$input" --arg commit "$(git rev-parse HEAD)" \
-      --arg archive "$archive_digest" --arg backports "$backports_digest" \
-      '{tag: $tag, input: $input, commit: $commit, archive: $archive, backports: $backports}' > "$2/$receipt"
+    package_engine "$2" "$(git rev-parse HEAD)"
+    ;;
+  adopt)
+    [[ -n $selection && $# == 3 ]] || fail "usage: $0 adopt <original build commit> <output directory> (requires NEXT)"
+    built_from=$(git rev-parse --verify "$2^{commit}") || fail "The original build commit is not present"
+    [[ $(inputs "$built_from") == "$input" ]] || fail "Existing build inputs differ from the staged engine"
+    scripts/publish-engine.sh --check
+    verify_engine
+    package_engine "$3" "$built_from"
     ;;
   publish)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 publish <artifact directory> (requires NEXT)"
     commit=$(git rev-parse HEAD)
+    built_from=$(jq -er '.built_from | strings | select(test("^[0-9a-f]{40}$"))' "$2/$receipt") ||
+      fail "Engine bundle is missing its original build commit"
+    [[ $(git rev-parse --verify "$built_from^{commit}") == "$built_from" && $(inputs "$built_from") == "$input" ]] ||
+      fail "Engine bundle was built from different inputs"
     archive_digest=$(digest "$2/$archive")
     backports_digest=$(digest "$2/BACKPORTS.json")
     jq -e --arg tag "$tag" --arg input "$input" --arg commit "$commit" \
-      --arg archive "$archive_digest" --arg backports "$backports_digest" \
-      '. == {tag: $tag, input: $input, commit: $commit, archive: $archive, backports: $backports}' "$2/$receipt" >/dev/null ||
+      --arg built_from "$built_from" --arg archive "$archive_digest" --arg backports "$backports_digest" \
+      '. == {tag: $tag, input: $input, commit: $commit, built_from: $built_from,
+             archive: $archive, backports: $backports}' "$2/$receipt" >/dev/null ||
       fail "Engine bundle does not match this build"
     git fetch --no-tags --depth=1 origin refs/heads/main
     if [[ $(identity FETCH_HEAD) != "$selection" ]]; then
@@ -171,5 +192,5 @@ case "$command" in
     done
     fail "Could not verify the published engine assets"
     ;;
-  *) fail "usage: $0 {identity [ref]|plan|plan-pr <base>|verify|build <dir>|publish <dir>}" ;;
+  *) fail "usage: $0 {identity [ref]|plan|plan-pr <base>|verify|build <dir>|adopt <original build commit> <dir>|publish <dir>}" ;;
 esac

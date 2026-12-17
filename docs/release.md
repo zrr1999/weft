@@ -396,24 +396,27 @@ then hands the framework archive, `BACKPORTS.json` and `engine-build.json` to a
 GitHub-hosted publisher. Publication does not change `RELEASE`, `NEXT`, or
 either app channel. Download the backport record from the published engine
 when preparing the promotion PR below. For an already-built candidate,
-use the local procedure instead of recompiling it merely to enable CD.
+use the local adoption procedure below instead of recompiling it merely to enable CD.
 
 ### Build and test a candidate
 
 On an Apple silicon Mac with Xcode, choose a dedicated checkout on a volume with room for the
 sources, tools and build output. Set `CHROMIUM_ROOT` to an absolute path without spaces to place it
 outside the default `~/chromium.noindex`. Sync installs depot_tools there if `gclient` is unavailable.
-With `NEXT` set, run these commands from the Weft checkout. The web feature tests need an unlocked
-desktop and take over the screen. Release mode fails if any scenario is skipped.
+With `NEXT` set, use the same validation as CD. These scenarios need an unlocked
+desktop; release mode fails if any is skipped.
 
-    python3 -I engine/chromium/apply-patches.py --check-upstream
-    scripts/build-chromium.sh all
-    scripts/publish-engine.sh --check
-    WEFT_ENGINE_OUT="${CHROMIUM_ROOT:-$HOME/chromium.noindex}/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 scripts/build.sh
-    app="$PWD/build/engine/weft.app"
-    WEFT_APP="$app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report scripts/scenario.sh web-features
-    WEFT_APP="$app" scripts/scenario.sh cef-profile-cookies
-    scripts/test-update-channels.sh
+    scripts/engine-cd.sh build "$PWD/build/engine-release"
+
+For an existing framework, use the actual commit that produced it. The local
+Git checkout must contain that commit; set `ORIGINAL_BUILD_COMMIT` to its SHA. Adoption checks that its engine inputs
+match the current candidate and checks the framework's compiled markers and
+version. It rebuilds the isolated Weft test app and runs the same scenarios,
+but does not recompile Chromium.
+
+    scripts/engine-cd.sh adopt "$ORIGINAL_BUILD_COMMIT" "$PWD/build/engine-release"
+
+Both commands produce the archive, the backport record and the receipt.
 
 If compilation was interrupted after generation, keep the same checkout and run
 `scripts/build-chromium.sh build` to reuse the completed work. After a bridge or patch change,
@@ -426,11 +429,17 @@ The local publication check verifies both compiled fingerprints and checks this 
 
 ### Publish and promote
 
-Once the tested commit is pushed, `scripts/publish-engine.sh` creates an engine pre-release at that commit.
+From the checkout that prepared the bundle, after pushing the tested candidate
+to main, publish the same three assets as CD (requires GitHub release access):
+
+    scripts/engine-cd.sh publish "$PWD/build/engine-release"
+
+Run `scripts/engine-cd.sh plan` from the candidate checkout afterwards. It should
+report that verified assets already exist for the candidate.
 Review the published framework and promote its pin and backport record together in the PR.
 
     mv engine/chromium/NEXT engine/chromium/RELEASE
-    cp build/engine/BACKPORTS.json engine/chromium/
+    cp build/engine-release/BACKPORTS.json engine/chromium/
     scripts/fetch-engine.sh
     scripts/check-engine-update.sh --check
 
