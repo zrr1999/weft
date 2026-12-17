@@ -13,7 +13,8 @@ RELEASE = re.compile(r"https://github\.com/(VictorKildahl/cra|zrr1999/weft)/rele
 
 
 def download(url, destination, accept=None):
-    command = ["curl", "--fail", "--location", "--retry", "2", "--connect-timeout", "15",
+    # A partial transfer must retry or fail before the temporary file can replace the archive.
+    command = ["curl", "--fail", "--location", "--retry", "2", "--retry-all-errors", "--connect-timeout", "15",
                "--max-time", "600", "--silent", "--show-error", "--output", str(destination)]
     if accept:
         command += ["--header", "Accept: " + accept]

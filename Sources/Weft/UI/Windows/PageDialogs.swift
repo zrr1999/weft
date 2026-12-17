@@ -89,9 +89,9 @@ enum PageDialogs {
         var seen = Set<ObjectIdentifier>()
         return (NSWindow.windowNumbers(options: []) ?? []).compactMap { number in
             guard let window = NSApp.window(withWindowNumber: number.intValue) else { return nil }
-            // AppKit can order a sheet's glass child on screen and omit the sheet itself.
-            // The parent owns the controls and occupies that position in the window order.
-            let surface = window.parent.flatMap { $0.isSheet ? $0 : nil } ?? window
+            // AppKit can list only the glass child of a sheet or an app-modal alert.
+            // The parent owns the controls. Count it once at the child's position.
+            let surface = window.parent.flatMap { $0.isSheet || $0 === NSApp.modalWindow ? $0 : nil } ?? window
             return seen.insert(ObjectIdentifier(surface)).inserted ? surface : nil
         }
     }

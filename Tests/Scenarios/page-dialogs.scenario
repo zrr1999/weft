@@ -1,4 +1,5 @@
 # promise: #574 #951
+# covers: Sources/Weft/UI/Windows/PageDialogs.swift
 # A page's alert, confirm and prompt attach to the Weft window that owns the page.
 # A second profile and a Little Window must each receive their own dialog and answer.
 budget rss=1000 stalls50=30

@@ -3,6 +3,7 @@
 # back with its tab, whose page loads again; the incognito window stays closed. The scenario's own
 # quit at the end (weft://debug?quit=1, the menu bar item's Quit) still quits.
 # promise: #231
+# covers: Sources/Weft/App/AppDelegate.swift
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "keepInMenuBar": true}
 weft://open?url=${PAGE}?n=kept
