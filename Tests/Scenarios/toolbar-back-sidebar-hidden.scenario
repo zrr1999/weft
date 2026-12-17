@@ -1,4 +1,5 @@
 # promise: #449
+# needs: foreground
 # The toolbar's toggle and ← with the sidebar hidden sit where the window's traffic lights are, and
 # on macOS 27.2 a click on ← there did nothing or zoomed the window (GitHub #449). The hidden lights
 # wait outside the window, spaced as they were; the bar's buttons are what a press there finds. ⌘M

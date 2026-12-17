@@ -1,4 +1,5 @@
 # promise: #495
+# needs: foreground
 # Back on a Little Window's first page closes it also while Weft isn't the active app (another app
 # clicked, a weft://action from a script): with no key window the window in front stands in, and a
 # Little Window is a panel, which NSApp.orderedWindows leaves out, so Back went to the browser window

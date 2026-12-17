@@ -226,6 +226,7 @@ final class SidebarView: NSView {
         let (space, library, trayOpen, recentCount) = withObservationTracking {
             let space = store.focusedSpace(window: ui.windowID)
             _ = SystemAppearance.shared.isDark
+            _ = SystemAppearance.shared.reduceTransparency
             _ = store.settings.nowPlayingTint
             _ = store.settings.nowPlayingStyle
             _ = SidebarGlassSetting.shared.isOn
@@ -245,7 +246,8 @@ final class SidebarView: NSView {
             if lastSpaceID != nil, ui.draggingID == nil { ui.clearPicks() }
             lastSpaceID = space.id
         }
-        if paletteChanged || palette.isDark != space.theme.palette.isDark {
+        if paletteChanged || palette.isDark != space.theme.palette.isDark
+            || palette.reduceTransparency != SystemAppearance.shared.reduceTransparency {
             palette = space.theme.palette
             let colors = SidebarColors(palette)
             trayHost.colors = colors
@@ -258,7 +260,7 @@ final class SidebarView: NSView {
                 NowPlayingTint.glassOverlay(sidebarGlass: palette.glass,
                                             colour: (Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)),
                                             colourAlpha: Double(c.alphaComponent), dark: palette.isDark,
-                                            reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+                                            reduceTransparency: palette.reduceTransparency)
             }
             player.setTheme(shown.accent ?? shown.colors.first, dark: palette.isDark, tint: playerLook.tint,
                             ground: NSColor(palette.playerGround), glass: glass)

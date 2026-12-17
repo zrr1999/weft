@@ -122,7 +122,7 @@ one. Every launch checks the sidebar and logs a fault for each broken link.
     scripts/scenario.sh fifty-tabs      # one
     python3 -I scripts/pr-scenarios.py --base origin/main    # changed and associated scenarios
     scripts/scenario.sh all             # every one, about 6 minutes
-    WEFT_SCENARIO_SHARD=2/4 scripts/scenario.sh all   # every 4th from the 2nd (Nightly runs 4 per backdrop)
+    WEFT_SCENARIO_SHARD=2/4 scripts/scenario.sh all   # every 4th from the 2nd (four regression shards)
     scripts/scenario.sh web-features    # what pages ask the browser for: a release's gate
 
 A scenario (`Tests/Scenarios/*.scenario`) is a list of `weft://` commands plus a few
@@ -161,9 +161,19 @@ So do `pip-window-covered` and `pip-window-minimised`: a background copy reports
 visible, so automatic Picture in Picture of a window out of sight only runs on screen. They cover
 the window with `weft://debug?coverWindow=` and play `sound-video.html`, the fixture that makes sound
 (#117, #533).
-`WEFT_FLAGS=backdrop=material` runs any scenario on the sidebar's `NSVisualEffectView` path
-instead of the private `CABackdropLayer` one (`FeatureFlags`); nightly runs both, so a macOS
-that breaks the private path fails a run instead of shipping.
+
+Scenarios marked `# needs: foreground` start Weft in front with `WEFT_SCENARIO_SCREEN=1`.
+Even a virtual display shares focus with other apps on the Mac. Native minimization,
+the active material in `theme-gradient-see-through` and the handoff to Finder in
+`theme-inactive-ground` and `little-window-back-inactive` need an active window.
+The release gate rejects a skipped web feature.
+
+Scenarios marked `# needs: transparency` start with Reduce Transparency off in the test
+process. Some hosted Macs have it on. The `sidebar-glass` and `player-island-narrow`
+scenarios then switch it on and off with `weft://debug?reduceTransparency=on` and
+`weft://debug?reduceTransparency=off`. They check that the material and player overlay
+both update without a theme change. The override affects Weft's choice of material in
+the scripted copy only. AppKit still composites it according to the Mac's own settings.
 
 ## Component snapshots
 
@@ -215,7 +225,7 @@ names the seed and the draw.
 
 ## Nightly
 
-`.github/workflows/ce-nightly.yml`: every scenario on both backdrop paths, the harnesses under
+`.github/workflows/ce-nightly.yml`: every scenario, the harnesses under
 AddressSanitizer, ThreadSanitizer and UBSan (`WEFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
 (`scripts/fuzz.sh`), and on Mondays mutation testing. Xcode's toolchain has no libFuzzer on
 macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leaves its input

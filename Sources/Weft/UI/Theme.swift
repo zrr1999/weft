@@ -34,7 +34,7 @@ struct SpacePalette {
     let gradientAlpha: Double
     let gradientAlphaBottom: Double
     let vibrant: Bool
-    /// One flat colour over Arc's solid-theme material (ShellView.solidBackdrop).
+    /// One flat colour over the sidebar material.
     let solid: Bool
     /// Whether that material is Arc's light one: the space's Light or Dark, or macOS' on Auto (#455).
     var lightMaterial = false
@@ -46,6 +46,7 @@ struct SpacePalette {
     /// on a dark grey on macOS Dark (SidebarBackdrop.solidInactiveDark, #876).
     var oneColour = false
     var macOSDark = false
+    var reduceTransparency = false
     /// The sidebar's colour at the bottom of the tab list, opaque, as it shows over its material: what a
     /// now-playing card in the theme's colour is laid over (NowPlayingTint.theme, Ideas #366).
     var playerGround: Color = .clear
@@ -117,6 +118,7 @@ extension SpaceTheme {
         p.glass = glass
         p.oneColour = !glass && theme.solid
         p.macOSDark = SystemAppearance.shared.macOSDark
+        p.reduceTransparency = SystemAppearance.shared.reduceTransparency
         return p
     }
 
@@ -168,15 +170,7 @@ extension SpaceTheme {
             countBadgeFill: dark ? Color(hex: self.accent ?? base[0]).opacity(0.6) : Color(folder.front),
             noise: noise,
             // Calibrated against Arc's rendering of a 0.25-intensity vibrant theme.
-            // Fitted to Arc's Victor theme (intensity 0.25) over white and black
-            // backdrops: light vibrant themes run 0.45 → 0.59 over a HUD blur
-            // (which passes ~55% of the backdrop and adds ~30/255 grey).
-            // Re-fitted 25 Oct against Arc 1.170 over solid white/black backdrops (same
-            // screen, same window frame): Arc's sidebar = c + k·backdrop with k 0.32 → 0.23
-            // and c 123/116/83 → 159/129/95 (Victor theme). The dark HUD material (own tint
-            // 27, passes 52 %) could not reach both, so light vibrant themes now blur through
-            // an untinted CABackdropLayer with a 0.19 dim and a 0.16→0.18 lift (ShellView);
-            // opacity 0.43 top / 0.59 bottom then matches Arc within ±5 over white and black.
+            // These stops carry the theme colour over the system material and its dim and lift.
             gradientAlpha: alphaTop,
             gradientAlphaBottom: alphaBottom,
             vibrant: vibrant || solid || glass,
@@ -214,6 +208,11 @@ final class SystemAppearance: @unchecked Sendable {
     /// takes it, as Arc's one appearance setting does (#700).
     private(set) var forcedDark: Bool?
 
+    /// The sidebar, its floating panel and the player share one accessibility setting.
+    private var macOSReduceTransparency = false
+    var testReduceTransparency: Bool?
+    var reduceTransparency: Bool { testReduceTransparency ?? macOSReduceTransparency }
+
     /// macOS's own Light or Dark, also while View ▸ Appearance forces the app's: what Arc's material follows when
     /// its window is inactive (#876). macOS writes AppleInterfaceStyle "Dark" in Dark and none in Light.
     var macOSDark: Bool {
@@ -223,11 +222,21 @@ final class SystemAppearance: @unchecked Sendable {
     /// View ▸ Appearance changed (WebsiteAppearance.forcesDark).
     @MainActor func setForced(_ dark: Bool?) { if dark != forcedDark { forcedDark = dark } }
     @ObservationIgnored private var observation: NSKeyValueObservation?
+    @ObservationIgnored private var displayOptions: NSObjectProtocol?
 
     @MainActor func start() {
         update()
         observation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.update() }
+        }
+        let workspace = NSWorkspace.shared
+        macOSReduceTransparency = workspace.accessibilityDisplayShouldReduceTransparency
+        displayOptions = workspace.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.macOSReduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            }
         }
     }
 
