@@ -1328,7 +1328,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // (WEFT_TEST_BACKGROUND) never comes to the front.
         let little = u.host == "open" && q("little") == "1"
         let background = u.host == "open" && q("background") == "1"
-        if InternalURLRaise.raises(host: u.host, little: little, background: background, littleWindowIsKey: keyLittleWindow != nil),
+        let action = String(u.path.dropFirst())
+        if InternalURLRaise.raises(host: u.host, action: action, little: little, background: background,
+                                   littleWindowIsKey: keyLittleWindow != nil),
            !HitchMonitor.background {
             main.showWindow(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -1339,7 +1341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if !(main.commandBar.isOpen && q("query") != nil) { main.openCommandBar(q("mode") == "edit" ? .editURL : .newTab) }
             if let text = q("query") { main.commandBar.setQuery(text) }
         case "action":
-            perform(String(u.path.dropFirst()))
+            perform(action)
         case "navigate":
             // Load a URL in the focused tab / split pane (scripting).
             if let url = q("url"), !AppLinks.isRetiredEaselURL(url) { main.loadInSelectedTab(url) }
