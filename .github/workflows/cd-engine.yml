@@ -1,0 +1,74 @@
+name: CD - Chromium Engine
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-chromium-engine
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Check for a missing candidate engine
+    if: github.repository == 'zrr1999/weft' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
+        run: scripts/engine-cd.sh plan
+
+  build:
+    name: Build and verify Apple Silicon engine
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: [self-hosted, macOS, ARM64, "${{ vars.WEFT_ENGINE_RUNNER_LABEL }}"]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Chromium and test the local framework
+        run: scripts/engine-cd.sh build "$RUNNER_TEMP/engine-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-engine-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/engine-${{ github.run_id }}-${{ github.run_attempt }}
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish the verified candidate
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # Failed-job reruns can reuse the most recent successful build artifact.
+          pattern: chromium-engine-*
+          path: ${{ runner.temp }}/engine-builds
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          dir=$(find "$RUNNER_TEMP/engine-builds" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -n "$dir"
+          scripts/engine-cd.sh publish "$dir"

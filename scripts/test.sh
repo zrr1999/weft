@@ -24,6 +24,7 @@ suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
 suite "Engine security check" python3 Tests/test_engine_security.py
 suite "Chromium engine release pin" python3 Tests/test_engine_release.py
+suite "Chromium engine CD" Tests/test-engine-cd.sh
 suite "Linked Chromium bridge" python3 -I Tests/test_bridge_source.py
 suite "Browser startup benchmark harness" python3 -I Tests/test_browser_benchmark.py
 suite "Web features map" python3 -I scripts/web-features.py

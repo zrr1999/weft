@@ -365,6 +365,31 @@ repository enables Issues, it opens or updates a tracking issue here. Set
 `WEFT_ALLOW_OLD_ENGINE=1` for an urgent release with an older engine and record the reason
 in the release notes.
 
+### Engine CD
+
+[CD - Chromium Engine](../.github/workflows/cd-engine.yml) checks on every push to
+`main` and can run manually on `main`. Without `NEXT` it does nothing. With `NEXT`,
+it compares the committed engine inputs with the receipt and asset digests in
+the candidate pre-release, not with the previous push. A missing candidate
+builds; a verified match is reused. If a tag already exists but its receipt or
+assets do not match, do not replace them. Use a new revision in `NEXT`, or
+inspect and resolve an interrupted publication before retrying.
+
+To enable builds, set `WEFT_ENGINE_RUNNER_LABEL` to the custom label of a
+dedicated self-hosted Apple Silicon runner with Xcode, `jq`, an available
+unlocked desktop for the scenarios, and enough disk space. Keep its persistent
+Chromium tree outside the Actions checkout (default `~/chromium.noindex`;
+configure `CHROMIUM_ROOT` in the runner's environment if needed). Until the
+label is set, CD reports missing candidates without queueing builds. Do not
+route untrusted PR jobs to this runner. It uses no application signing secrets.
+
+The Mac builds and runs the web features and snapshots on both backdrop modes,
+then hands the framework archive, `BACKPORTS.json` and `engine-build.json` to a
+GitHub-hosted publisher. Publication does not change `RELEASE`, `NEXT`, or
+either app channel. Download the backport record from the published engine
+when preparing the promotion PR below. For an already-built candidate,
+use the local procedure instead of recompiling it merely to enable CD.
+
 ### Build and test a candidate
 
 On an Apple silicon Mac with Xcode, choose a dedicated checkout on a volume with room for the
