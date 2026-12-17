@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>weft</title>
+    <link>https://github.com/zrr1999/weft/releases</link>
+    <item>
+      <title>weft 0.1.1-nightly.20261217.50031757026</title>
+      <pubDate>Thu, 17 Dec 2026 11:38:37 +0000</pubDate>
+      <sparkle:version>20261217105337</sparkle:version>
+      <sparkle:shortVersionString>0.1.1-nightly.20261217.50031757026</sparkle:shortVersionString><sparkle:channel>nightly</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/zrr1999/weft/releases</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/zrr1999/weft/releases/download/v0.1.1-nightly.20261217.50031757026/weft.zip" type="application/octet-stream" sparkle:edSignature="GjjDJlKb7HKyDIOblUnXZFWRI+luXHnFZzjsyBSHFESL8BxHAMJxiWBehVzQkkfiWQkLSI5tkT6/Suf9LLOYDA==" length="185095684" />
+    </item>
+  </channel>
+</rss>
