@@ -1,0 +1,7 @@
+{
+  "source": "zrr1999/weft@engine-159.0.8154.108-1",
+  "backports": {
+    "587680871": "blink-xr-camera-update-uaf.patch",
+    "571871625": "blink-xr-camera-update-uaf.patch"
+  }
+}
