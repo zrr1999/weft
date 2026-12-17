@@ -168,11 +168,13 @@ if [ "${1:-}" = "web-features" ]; then
     # other browsers can also resize the Dock and move the visible edge under a PiP.
     case "$n" in
       new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
-      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
+      find-bar-focus|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
       pip-document-window|library-swipe-out-still-pointer)
         exclusive+=("$n"); continue ;;
     esac
-    if minimizes_window "$n" || grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then
+    # clickAt goes through AppKit's event queue and first-click handling, even
+    # for background windows. Keep other browsers off the display for the click.
+    if minimizes_window "$n" || grep -Eq '^requires screen|^weft://debug\?([^[:space:]]*&)?clickAt=' "Tests/Scenarios/$n.scenario"; then
       exclusive+=("$n")
     else
       quiet+=("$n")
