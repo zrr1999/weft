@@ -2777,13 +2777,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     let drawn = m.window?.contentView.flatMap(sidebar(in:)).map { side($0.palette.isDark) } ?? "-"
                     // material: the one-colour sidebar's material, Arc's light or dark one (#455); "-" for other themes;
                     // glass-dark or glass-light with Settings ▸ Tabs ▸ Translucent sidebar (#366), for every theme.
-                    let material = m.shell.glass ? "glass-" + side(!m.shell.solidLightMaterial)
-                        : m.shell.solidBackdrop ? (m.shell.solidDarkGradient && !m.shell.solidLightMaterial ? "dark-gradient" : side(!m.shell.solidLightMaterial)) : "-"
-                    // seeThrough: the window shows the blurred desktop under the sidebar, through the material
-                    // (dark vibrant) or the backdrop layer (light vibrant, one colour), not an opaque fill (#643).
-                    // ground: the backdrop layer's flat grey (0–255) while it draws no capture, an inactive window's (#876);
-                    // "blur:<b>/<w>" while it blurs, the material over a black and a white backdrop (#876); "tint" in
-                    // full screen, "-" off the layer path.
+                    let material: String
+                    if let p = m.shell.palette, p.solid {
+                        let shade = side(!p.lightMaterial)
+                        material = p.glass ? "glass-" + shade : p.darkGradient && !p.lightMaterial ? "dark-gradient" : shade
+                    } else {
+                        material = "-"
+                    }
+                    // Report the applied overlay over black and white. AppKit supplies the material below it.
                     let ground = m.shell.drawnBackdrop.map { b -> String in
                         switch b.source {
                         case .none: return String(format: "%.0f", 255 * b.liftTop)
@@ -2794,7 +2795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     NSLog("Weft theme shown %@: space=%@ follows=%d theme=%@ shell=%@ sidebar=%@ library=%@ material=%@ seeThrough=%d vibrant=%d intensity=%.2f active=%d ground=%@",
                           label, space.title, space.theme.followsSystem ? 1 : 0,
                           side(space.theme.shown.isDark), side(m.shell.isDarkTheme), drawn, m.sidebarUI.libraryPage.map { "\($0)" } ?? "-", material,
-                          m.window?.isOpaque == false && !(m.shell.vibrancy.isHidden && m.shell.backdropHost.isHidden) ? 1 : 0,
+                          m.window?.isOpaque == false && !m.shell.vibrancy.isHidden ? 1 : 0,
                           space.theme.shown.vibrant ? 1 : 0, space.theme.shown.intensity, m.shell.windowActive ? 1 : 0, ground)
                 }
                 return
@@ -4395,7 +4396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             WeftTuning.shared.apply(dict)
             main.refresh()
-            main.shell.refreshLift()
+            main.shell.refreshBackdrop()
             if let w = main.window {
                 let v = main.shell.vibrancy
                 NSLog("Weft debug: opaque=%d bg=%@ key=%d main=%d vibHidden=%d state=%ld material=%ld blend=%ld appearance=%@ shellLayerOpaque=%d contentViewIsShell=%d",

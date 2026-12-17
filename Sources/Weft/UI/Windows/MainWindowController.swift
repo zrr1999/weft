@@ -387,7 +387,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 if let self { LinkSummaryPreviewController.shared.stop(windowID: self.windowID) }
             }
         }
-        shell.activeAppearance.onChange = { [weak self] in self?.refreshMaterialActive() }
         // Any window: key and main move between this window, its page windows and other windows.
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeMainNotification,
                      NSWindow.didResignMainNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
@@ -417,9 +416,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             while let x = w { if x === window { return true }; w = x.parent }
             return false
         }
+        // A full-screen Space keeps its material during a Space switch, even when its app loses key.
         return SidebarBackdrop.windowActive(appActive: NSApp.isActive, miniaturized: window.isMiniaturized,
                                             holdsKeyOrMain: holds(NSApp.keyWindow) || holds(NSApp.mainWindow),
-                                            activeAppearance: shell.activeAppearance.isActive ?? false)
+                                            activeAppearance: shell.windowFullscreen && window.isVisible)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -715,7 +715,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             shownMacOSDark = palette.macOSDark
             // A swipe in the floating sidebar changes space under it (issue #12).
             floatingSidebar?.refreshBackdrop()
-            shell.isDarkTheme = palette.isDark
             shell.cardGround = (space.theme.appearance, CardVeil.lightness(of: space.theme.shown.colors))
             // The space's light or dark goes to the window's content (sidebar, toolbar, pages'
             // frame), not to the window: AppKit hands a window's appearance to every menu, sheet,
@@ -725,12 +724,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             // The command bar follows macOS (#187); only its selected row and info badge take the
             // space's palette, also when the space changes under an open bar.
             commandBar.theme = space.theme.shown
-            // Vibrant themes see through to the desktop like Arc; others are opaque.
-            shell.vibrancy.isHidden = !palette.vibrant
-            shell.vibrancyLift.isHidden = !palette.vibrant
-            shell.setTheme(vibrantDark: palette.isDark, vibrantLight: palette.vibrant && !palette.isDark, solid: palette.solid,
-                           lightMaterial: palette.lightMaterial, darkGradient: palette.darkGradient, glass: palette.glass,
-                           oneColour: palette.oneColour, macOSDark: palette.macOSDark)
+            shell.palette = palette
             window?.isOpaque = !palette.vibrant
             window?.backgroundColor = palette.vibrant ? .clear : NSColor(palette.gradientColors.first ?? .gray)
         }
@@ -6491,6 +6485,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let fullScreen = window?.styleMask.contains(.fullScreen) == true
         sidebarUI.windowFullscreen = fullScreen
         shell.windowFullscreen = fullScreen
+        refreshMaterialActive()
         (window as? WeftWindow)?.fullScreenChanged()
         shell.needsLayout = true
     }
@@ -6742,6 +6737,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     override func showWindow(_ sender: Any?) {
         app.browserWindowWillShow(self)
         super.showWindow(sender)
+        // A background launch (such as a restart after an update) may never receive a key change.
+        refreshMaterialActive()
         // A window that opens with no tab and its sidebar hidden (a relaunch) holds it open now that
         // it is on screen; the first refresh ran before it was.
         holdSidebarOpenIfEmpty()

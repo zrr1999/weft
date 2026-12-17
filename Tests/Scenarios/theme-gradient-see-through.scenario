@@ -1,4 +1,7 @@
 # promise: #596 #643
+# needs: foreground
+# covers: Sources/Weft/UI/ShellView.swift
+# covers: Sources/Weft/UI/Theme.swift
 # The theme editor's slider on a two-colour space makes the window see-through, as Arc's does (#596, #643).
 # The space was saved by the editor before the fix: two colours on Light, opaque, so the slider only took them
 # toward white. Moving the slider saves it again as Arc's editor does, vibrant at the slider's intensity, and

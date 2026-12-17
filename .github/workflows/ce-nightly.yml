@@ -1,7 +1,6 @@
 name: CE - Nightly
 
-# The slow test layers (docs/testing.md): every scenario on both sidebar backdrop paths
-# (the private CABackdropLayer one and NSVisualEffectView), fullscreen included; the harnesses
+# The slow test layers (docs/testing.md) run every scenario, including full screen, and the harnesses
 # under AddressSanitizer, ThreadSanitizer and UBSan; the parser fuzzer; and on Mondays
 # mutation testing. Also by hand: Actions ▸ CE - Nightly ▸ Run workflow.
 on:
@@ -11,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       scenarios:
-        description: "Only these scenarios (space-separated names), in each backdrop's first job; empty runs all"
+        description: "Run these space-separated scenarios in one job. Leave empty to run all."
         required: false
         default: ""
 
@@ -25,15 +24,13 @@ concurrency:
 jobs:
   scenarios:
     if: github.event.schedule != '41 3 * * 1'
-    name: Scenarios (backdrop=${{ matrix.backdrop }}, ${{ matrix.shard }}/4)
+    name: Scenarios (${{ matrix.shard }}/4)
     runs-on: xcode-27
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      # Four jobs per backdrop share the list (WEFT_SCENARIO_SHARD): one ran out of its hour after 118 of 321.
+      # Each scenario runs on one of four Macs. A targeted manual run needs only one.
       matrix:
-        backdrop: [layer, material]
-        # A run by hand for a few scenarios needs one job per backdrop, and nothing else holding the runners.
         shard: ${{ fromJSON(github.event.inputs.scenarios != '' && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +53,6 @@ jobs:
 
       - name: Scenarios
         env:
-          WEFT_FLAGS: backdrop=${{ matrix.backdrop }}
           WEFT_TEST_SCREEN: Weft Test Display
           ONLY: ${{ github.event.inputs.scenarios }}
           WEFT_SCENARIO_SCREEN: "1"
@@ -66,14 +62,12 @@ jobs:
           WEFT_SCENARIO_SHARD: ${{ matrix.shard }}/4
         run: |
           {
-            echo "## Scenarios, backdrop=${{ matrix.backdrop }}, shard ${{ matrix.shard }}/4"
+            echo "## Scenarios, shard ${{ matrix.shard }}/4"
             echo
             echo "| Scenario | Result | Memory | Problems |"
             echo "|---|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$ONLY" ]; then
-            # A run by hand for a few scenarios: the first job of each backdrop runs them, the others nothing.
-            [ "${{ matrix.shard }}" = 1 ] || exit 0
             failed=()
             for s in $ONLY; do scripts/scenario.sh "$s" || failed+=("$s"); done
             [ ${#failed[@]} -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }
@@ -85,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: scenarios-${{ matrix.backdrop }}-${{ matrix.shard }}
+          name: scenarios-${{ matrix.shard }}
           path: build/scenarios
           if-no-files-found: ignore
 

@@ -1,4 +1,8 @@
 # promise: #876
+# needs: foreground
+# covers: Sources/Weft/UI/ShellView.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
+# covers: Packages/WeftCore/Sources/WeftCore/SidebarBackdrop.swift
 # An inactive window on macOS Dark lays a one-colour space and a dark gradient on Arc's dark grey (25 and 27.5),
 # so the sidebar goes darker when the window loses focus, as Arc's does (Arc 1.174.3, 27 Nov 2026). Weft laid them on
 # 212 and went lighter. On macOS Light the grey stays Arc's 212. deactivate=<label> makes Weft inactive without bringing

@@ -3,6 +3,7 @@
 # At a 210 pt sidebar the open card keeps the artwork (40 pt) beside the title, with Picture in Picture under close,
 # 138 pt tall. With the translucent sidebar on, the card is glass, in the space's colour and in Arc's alike: an
 # overlay colour under 1 over its own capture of what is behind the window; off again, it is the opaque fill.
+# covers: Sources/Weft/UI/Sidebar/NowPlayingFill.swift
 budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "nowPlayingStyle": "island", "nowPlayingTint": "theme"}
 seed windows.json {"sidebarWidth": 210}
