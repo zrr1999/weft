@@ -15,12 +15,28 @@ identity() {
   [[ $pin =~ ^zrr1999/weft@(engine-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)$ ]] ||
     fail "NEXT must name a Weft engine release"
   printf '%s ' "${BASH_REMATCH[1]}"
+  inputs "$1"
+}
+
+inputs() {
   # Hash committed bytes, modes and paths rather than the app commit or checkout path.
   # The staged tag is the release identity, not a source input.
   git -c core.quotePath=true ls-tree -r "$1" -- engine/chromium Sources/WeftCEF resources/AppIcon.icns \
     scripts/{build-chromium,engine-version,require-arm64}.sh |
     sed -E '/[[:space:]]engine\/chromium\/(RELEASE|NEXT|BACKPORTS\.json)$/d' |
     shasum -a 256 | cut -d' ' -f1
+}
+
+verification_inputs() {
+  git rev-parse --verify "$1^{commit}" >/dev/null
+  local selected=engine/chromium/NEXT
+  if [[ -z $(git ls-tree "$1" -- "$selected") ]]; then selected=engine/chromium/RELEASE; fi
+  # Promoting an unchanged NEXT to RELEASE does not require a second source build.
+  git show "$1:$selected"
+  inputs "$1"
+  # Test changes to verification and publication wiring too, even on the same tag.
+  git -c core.quotePath=true ls-tree -r "$1" -- .github/workflows/cd-engine.yml \
+    scripts/{engine-cd,publish-engine,scenario}.sh Tests/web-features.tsv
 }
 
 release_row() {
@@ -58,6 +74,19 @@ remote_tag_commit() {
   git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | awk 'END { print $1 }'
 }
 
+verify_engine() {
+  scripts/build-chromium.sh all
+  root="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
+  WEFT_ENGINE_OUT="$root/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
+  export WEFT_APP="$PWD/build/engine/weft.app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report
+  unset WEFT_SCENARIO_SHARD
+  for backdrop in layer material; do
+    WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh web-features
+    WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh snapshots
+  done
+  scripts/scenario.sh cef-profile-cookies
+}
+
 command=${1:-}
 if [[ $command == identity ]]; then identity "${2:-HEAD}"; exit; fi
 selection=$(identity HEAD)
@@ -82,18 +111,28 @@ case "$command" in
       echo "build=true" >> "${GITHUB_OUTPUT:?}"
     fi
     ;;
+  plan-pr)
+    [[ $# == 2 ]] || fail "usage: $0 plan-pr <base commit>"
+    before=$(verification_inputs "$2")
+    after=$(verification_inputs HEAD)
+    if [[ $before == "$after" ]]; then
+      echo "PR does not change the engine inputs or selected source."
+    elif [[ -z ${WEFT_ENGINE_PR_RUNNER_LABEL:-} ]]; then
+      echo "::warning::Engine build required, but the isolated PR runner is not configured."
+    elif [[ $WEFT_ENGINE_PR_RUNNER_LABEL == "${WEFT_ENGINE_RUNNER_LABEL:-}" ]]; then
+      fail "Do not route pull requests to the main engine runner."
+    else
+      echo "build=true" >> "${GITHUB_OUTPUT:?}"
+    fi
+    ;;
+  verify)
+    verify_engine
+    source scripts/engine-version.sh --source
+    if [[ $ENGINE_REPO == "$repo" ]]; then scripts/publish-engine.sh --check; fi
+    ;;
   build)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 build <output directory> (requires NEXT)"
-    scripts/build-chromium.sh all
-    root="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
-    WEFT_ENGINE_OUT="$root/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
-    export WEFT_APP="$PWD/build/engine/weft.app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report
-    unset WEFT_SCENARIO_SHARD
-    for backdrop in layer material; do
-      WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh web-features
-      WEFT_FLAGS="backdrop=$backdrop" scripts/scenario.sh snapshots
-    done
-    scripts/scenario.sh cef-profile-cookies
+    verify_engine
     scripts/publish-engine.sh --package "$2"
     archive_digest=$(digest "$2/$archive")
     backports_digest=$(digest "$2/BACKPORTS.json")
@@ -132,5 +171,5 @@ case "$command" in
     done
     fail "Could not verify the published engine assets"
     ;;
-  *) fail "usage: $0 {identity [ref]|plan|build <dir>|publish <dir>}" ;;
+  *) fail "usage: $0 {identity [ref]|plan|plan-pr <base>|verify|build <dir>|publish <dir>}" ;;
 esac

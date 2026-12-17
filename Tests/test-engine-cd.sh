@@ -18,6 +18,7 @@ commit() {
   git commit -qm test
 }
 commit
+base=$(git rev-parse HEAD)
 initial=$(scripts/engine-cd.sh identity)
 read -r tag fingerprint <<< "$initial"
 echo 'docs only' > README.md
@@ -44,6 +45,10 @@ chmod +x bin/gh
 export PATH="$PWD/bin:$PATH" RESPONSE="$PWD/response.json" RECEIPT="$PWD/receipt.json"
 export GITHUB_OUTPUT="$PWD/outputs" WEFT_ENGINE_RUNNER_LABEL=weft-chromium
 plan() { : > "$GITHUB_OUTPUT"; scripts/engine-cd.sh plan; }
+pr_plan() { : > "$GITHUB_OUTPUT"; scripts/engine-cd.sh plan-pr "$1"; }
+export WEFT_ENGINE_PR_RUNNER_LABEL=isolated-chromium-pr
+FIXTURE=api-error pr_plan "$base"
+[[ ! -s $GITHUB_OUTPUT ]]
 
 : > "$RESPONSE"
 plan
@@ -82,13 +87,23 @@ echo 'framework' > "$bundle/weft_framework_arm64.tar.xz"
 echo 'changed patch' > engine/chromium/patches/example.patch
 commit
 [[ $(scripts/engine-cd.sh identity) != "$initial" ]]
+FIXTURE=api-error pr_plan "$base"
+grep -qx 'build=true' "$GITHUB_OUTPUT"
+WEFT_ENGINE_PR_RUNNER_LABEL= FIXTURE=api-error pr_plan "$base"
+[[ ! -s $GITHUB_OUTPUT ]]
+if WEFT_ENGINE_PR_RUNNER_LABEL=$WEFT_ENGINE_RUNNER_LABEL pr_plan "$base"; then
+  echo "PR was routed to the main engine runner" >&2; exit 1
+fi
 if plan; then echo "A changed engine reused an immutable tag" >&2; exit 1; fi
 git remote add origin "$PWD"
 git checkout -q --detach "$candidate"
 FIXTURE=api-error scripts/engine-cd.sh publish "$bundle" | grep -q 'not publishing an obsolete candidate'
 git checkout -q main
-rm engine/chromium/NEXT
+staged=$(git rev-parse HEAD)
+mv engine/chromium/NEXT engine/chromium/RELEASE
 commit
+FIXTURE=api-error pr_plan "$staged"
+[[ ! -s $GITHUB_OUTPUT ]]
 [[ -z $(scripts/engine-cd.sh identity) ]]
 FIXTURE=api-error plan
 [[ ! -s $GITHUB_OUTPUT ]]

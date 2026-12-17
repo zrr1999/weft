@@ -380,8 +380,16 @@ dedicated self-hosted Apple Silicon runner with Xcode, `jq`, an available
 unlocked desktop for the scenarios, and enough disk space. Keep its persistent
 Chromium tree outside the Actions checkout (default `~/chromium.noindex`;
 configure `CHROMIUM_ROOT` in the runner's environment if needed). Until the
-label is set, CD reports missing candidates without queueing builds. Do not
-route untrusted PR jobs to this runner. It uses no application signing secrets.
+label is set, CD reports missing candidates without queueing builds. Keep the
+persistent runner restricted to the trusted main workflow at the runner
+provider or group, not just by a YAML condition. It uses no app signing secrets.
+
+PRs run the same engine build and scenarios when their effective source pin
+or engine inputs change. Set `WEFT_ENGINE_PR_RUNNER_LABEL` to a **separate,
+isolated, disposable** Apple Silicon runner with enough disk, Xcode and an
+available desktop. A missing PR runner is reported rather than falling back
+to the main machine. PRs have no publish step or release credentials, and
+the main workflow does not consume their artifacts.
 
 The Mac builds and runs the web features and snapshots on both backdrop modes,
 then hands the framework archive, `BACKPORTS.json` and `engine-build.json` to a
