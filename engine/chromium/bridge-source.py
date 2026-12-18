@@ -49,19 +49,17 @@ def write_bridge(output, version):
 
 
 def verify(binary, base, version):
-    if base and not version and binary.name == "Cra Framework":
-        # Existing upstream Cra binaries predate the marker. Only unchanged inputs can use them.
-        start = subprocess.check_output(["git", "merge-base", base, "HEAD"], text=True).strip()
-        if not subprocess.check_output(["git", "diff", "--name-only", start, "--", LAYER, *HEADERS]):
-            print("Bridge inputs unchanged")
-            return
     expected = fingerprint()
     with binary.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as image:
         if image.find(expected.encode() + b"\0") < 0:
+            if base:
+                subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD", "--", LAYER, *HEADERS], check=True)
             sys.exit(f"{binary} does not contain {expected}. Reapply the bridge, rebuild Chromium and "
                      "pin the resulting framework. Changing the release tag alone cannot update the bridge.")
         if version and image.find(engine_fingerprint(version).encode() + b"\0") < 0:
             sys.exit(f"{binary} does not match Chromium {version} and the current patch series. Rebuild Chromium.")
+        if version and (image.find(b"Weft Safe Storage\0") < 0 or image.find(b"Cra Safe Storage\0") >= 0):
+            sys.exit(f"{binary} must use Weft Safe Storage. Rebuild the Chromium Keychain provider.")
     print(f"{binary}: {expected}")
 
 
@@ -70,7 +68,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", type=Path, help="write the bridge.mm compiled by Chromium")
     mode.add_argument("--verify", type=Path, help="inspect the framework executable")
-    parser.add_argument("--base", help="allow a prebuilt framework if bridge inputs are unchanged")
+    parser.add_argument("--base", help="list changed bridge inputs on verification failure")
     parser.add_argument("--engine-version", help="also bind the binary to this Chromium version and patch series")
     args = parser.parse_args()
     if args.write:

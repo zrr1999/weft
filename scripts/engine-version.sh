@@ -8,13 +8,9 @@ fi
 pin=$(<"$engine_dir/$pin_file")
 version_pattern='[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
 tag_pattern="^engine-($version_pattern)-([0-9]+)$"
-# Unqualified tags are the original Cra downloads.
-if [[ $pin == zrr1999/weft@* ]]; then
-  ENGINE_REPO=${ENGINE_REPO:-zrr1999/weft}
-  pin=${pin#*@}
-else
-  ENGINE_REPO=${ENGINE_REPO:-VictorKildahl/cra}
-fi
+# Both the download and the source build use the Weft bridge ABI.
+ENGINE_REPO=${ENGINE_REPO:-zrr1999/weft}
+pin=${pin#zrr1999/weft@}
 if [[ ! $pin =~ $tag_pattern ]]; then
   echo "Invalid engine/chromium/$pin_file: $pin" >&2
   exit 1

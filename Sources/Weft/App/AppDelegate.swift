@@ -1391,7 +1391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
         case "import":
             // Headless import (scripting): weft://import?source=arc&archive=1&settings=1, source any
-            // ImportSource id that reads from disk (arc, dia, yab, ardia, phi, crest, chrome, zen…), or
+            // ImportSource id that reads from disk (cra, arc, dia, yab, ardia, phi, crest, chrome, zen…), or
             // source=bookmarks-file&file=<path> for a bookmarks .html file (#928).
             let source = ImportSource.allCases.first { $0.id == (q("source") ?? "arc") }
             let plan: ImportPlan?
@@ -1406,19 +1406,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let plan {
                 let r = store.apply(plan, includeArchive: q("archive") != "0", includeSettings: q("settings") != "0")
                 favicons.reset()
-                NSLog("Weft: imported %d spaces, %d tabs, %d folders, %d archived, %d of %d tabs copied", r.spaces, r.tabs, r.folders, r.archived,
-                      r.report[.tabs].copied, r.report[.tabs].total)
-                if let source, source.kind == .arc, q("browsingData") != "0" {
+                r.logCounts()
+                if let source, source.kind.offersBrowsingData, q("browsingData") != "0" {
                     let folder = source.dataDir, sources = r.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)
                     Task.detached(priority: .userInitiated) {
                         do {
                             let counts = try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
-                            WeftLog.note("Arc profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
-                        } catch { WeftLog.note("Arc profile import could not be staged") }
+                            WeftLog.note("\(source.name) profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
+                        } catch { WeftLog.note("\(source.name) profile import could not be staged") }
                     }
                 }
                 // What was typed in the browser comes with its spaces, as in the import window (#809).
-                if let source, source.kind.keepsChromiumHistory, source.kind != .arc || q("browsingData") != "0" {
+                if let source, source.kind.keepsChromiumHistory, !source.kind.offersBrowsingData || q("browsingData") != "0" {
                     store.importTypedHistory(userData: source.dataDir, sources: r.historySources) { NSLog("Weft: imported %d typed addresses", $0) }
                 }
             }
@@ -1614,6 +1613,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let g = dict["clickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
                let w = dict["target"] == "little" ? littleWindows.last?.window
                     : dict["target"] == "floating" ? main.floatingSidebar?.panelWindow
+                    : dict["target"] == "import" ? main.importWindow?.window
                     : dict["target"] == "historyMenu" ? main.backForwardMenu.content?.window : main.window {
                 let point = NSPoint(x: g[0], y: w.frame.height - g[1])
                 if let b = dict["button"], let button = ["back": MouseButtonSpaceSwitch.back, "forward": MouseButtonSpaceSwitch.forward][b] {
@@ -2000,6 +2000,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 return
             }
             // Scenario hooks (scripts/scenario.sh): what a journey needs without a pointer.
+            if let id = dict["shortcutInfo"], let action = bindings.action(id) {
+                WeftLog.note("shortcut \(id): \(action.name) — \(ShortcutDescriptions.text(for: action))")
+                return
+            }
             if dict["checkStore"] != nil { logSidebarProblems(); return }
             // releaseFrames: hidden tabs' page windows release Chromium's evicted frames now (#195).
             if dict["releaseFrames"] != nil { for w in mainWindows { w.releaseHiddenFrames(now: composition.clock.now) }; return }

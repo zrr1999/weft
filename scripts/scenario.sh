@@ -577,7 +577,7 @@ fi
 # hold-fds: this shell holds 3 and 4 open while it starts Weft, so Weft inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
 WEFT_DATA_DIR="$APP_DATA" WEFT_COMMAND_FILE="$CMD" WEFT_TEST_BACKGROUND=1 WEFT_WEBKIT_HOSTS=localhost \
-  WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
+  WEFT_CRA_DIR="$DATA/no-cra" WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
 grep -q '^hold-fds' "$FILE" && exec 3<&- 4<&-

@@ -16,6 +16,7 @@ enum KeyBindingsTests {
         recordedShortcuts()
         localizedCommandNames()
         let registry = KeyBindingRegistry.shared
+        expect(registry.action("importData")?.triggers.contains("cra") == true, "searching for Cra finds the browser import command")
         let builtIn = registry.actions.count
         let github = KeyAction(id: "newGitHubLiveFolder", name: "New GitHub Live Folder", section: .file, shortcuts: [], triggers: ["github"])
         let jira = KeyAction(id: "liveFolderPlugin:weft.jira", name: "New Jira Live Folder", section: .file, shortcuts: [], triggers: ["jira"])

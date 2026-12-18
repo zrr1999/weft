@@ -108,8 +108,6 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>weft-boost</string>
-				<!-- Existing links from the public Boost gallery. -->
-				<string>cra-boost</string>
 			</array>
 		</dict>
 	</array>

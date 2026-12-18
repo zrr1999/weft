@@ -10,11 +10,10 @@ source scripts/engine-version.sh --release
 scripts/require-arm64.sh
 DIR="${ENGINE_DIR:-vendor/engine}"
 asset=weft_framework_arm64.tar.xz
-[ "$ENGINE_REPO" != VictorKildahl/cra ] || asset=cra_framework_arm64.tar.xz
 URL="${ENGINE_URL:-https://github.com/${ENGINE_REPO}/releases/download/${ENGINE_RELEASE}/$asset}"
 source scripts/engine-framework.sh
 
-if engine_framework "$DIR" >/dev/null && [ "$(cat "$DIR/.weft-source" 2>/dev/null || cat "$DIR/.cra-source" 2>/dev/null)" = "$URL" ]; then
+if engine_framework "$DIR" >/dev/null && [ "$(cat "$DIR/.weft-source" 2>/dev/null)" = "$URL" ]; then
   exit 0
 fi
 echo "Downloading the engine ${ENGINE_RELEASE} (arm64)..."

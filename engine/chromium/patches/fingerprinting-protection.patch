@@ -328,7 +328,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 +  // a site can't match this profile's canvas, audio and so on to another
 +  // profile's or to an earlier launch; Blink mixes in the top-level site.
 +  if (const PrefService::Preference* pref =
-+          prefs->FindPreference("cra.fingerprinting_protection");
++          prefs->FindPreference("weft.fingerprinting_protection");
 +      pref && pref->GetValue()->is_bool() && pref->GetValue()->GetBool()) {
 +    static const uint64_t launch_secret = base::RandUint64();
 +    std::ostringstream id;
@@ -352,7 +352,7 @@ diff --git a/chrome/browser/ui/prefs/pref_watcher.cc b/chrome/browser/ui/prefs/p
      prefs::kPageColorsBlockList,
      prefs::kXSLTDeprecationBannerSuppressed,
 +    // Weft: Settings > Privacy > Fingerprinting protection, live in open pages.
-+    "cra.fingerprinting_protection",
++    "weft.fingerprinting_protection",
  };
  
  }  // namespace

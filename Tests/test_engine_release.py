@@ -26,7 +26,7 @@ class EngineReleaseTests(unittest.TestCase):
         self.pin = self.root / "engine/chromium/RELEASE"
         self.pin.parent.mkdir(parents=True)
         self.engine = self.root / "vendor/engine"
-        (self.engine / "Cra Framework.framework").mkdir(parents=True)
+        (self.engine / "Weft Framework.framework").mkdir(parents=True)
         self.env = {
             "PATH": os.environ["PATH"], "HOME": str(self.root),
             "CHROMIUM_ROOT": str(self.root / "chromium"), "DEPOT_TOOLS": str(scripts),
@@ -38,7 +38,7 @@ class EngineReleaseTests(unittest.TestCase):
                               cwd=self.root, capture_output=True, text=True)
 
     def check_download(self, tag, **overrides):
-        url = f"https://github.com/VictorKildahl/cra/releases/download/{tag}/cra_framework_arm64.tar.xz"
+        url = f"https://github.com/zrr1999/weft/releases/download/{tag}/weft_framework_arm64.tar.xz"
         (self.engine / ".weft-source").write_text(url + "\n")
         result = self.run_script("fetch-engine.sh", **overrides)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -48,7 +48,7 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((self.root / "chromium/.weft-tag").read_text().strip(), expected)
 
-    def test_chromium_and_cra_build_change_together(self):
+    def test_chromium_and_weft_build_change_together(self):
         for chromium, revision, gate in (("159.0.8154.13", 9, 1), ("159.0.8154.13", 11, 1), ("159.0.8154.45", 1, 0)):
             with self.subTest(chromium=chromium, revision=revision):
                 tag = f"engine-{chromium}-{revision}"
@@ -72,7 +72,6 @@ class EngineReleaseTests(unittest.TestCase):
 
         candidate.replace(self.pin)
         expected = "https://github.com/zrr1999/weft/releases/download/engine-159.0.8154.45-1/weft_framework_arm64.tar.xz"
-        (self.engine / "Cra Framework.framework").rename(self.engine / "Weft Framework.framework")
         (self.engine / ".weft-source").write_text(expected + "\n")
         result = self.run_script("fetch-engine.sh")
         self.assertEqual(result.returncode, 0, result.stderr)

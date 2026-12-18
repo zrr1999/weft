@@ -8,6 +8,12 @@ import Foundation
 /// Arc caches one favicon per sidebar item, SidebarItemsFaviconCache). A key falls back down its
 /// `chain` to the host.
 public enum FaviconKey {
+    /// The same single path component for cache lookup and a read-only sidebar import.
+    public static func fileName(_ key: String) -> String {
+        let safe = key.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? String($0) : "_" }.joined()
+        return safe + ".png"
+    }
+
     public static func key(for urlString: String) -> String? {
         guard let host = URL(string: urlString)?.host, !host.isEmpty else { return nil }
         return host.lowercased()
