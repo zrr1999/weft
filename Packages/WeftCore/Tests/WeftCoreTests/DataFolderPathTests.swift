@@ -43,6 +43,20 @@ struct DataFolderPathTests {
         #expect(DataFolderPath.sharesCraProfile(destination, in: support))
     }
 
+    @Test func twoChromiumLinksToTheSameExternalDiskAreStillShared() throws {
+        let fm = FileManager.default
+        let support = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: support) }
+        let external = support.appendingPathComponent("SSD/Browser", isDirectory: true)
+        try fm.createDirectory(at: external, withIntermediateDirectories: true)
+        let weft = DataFolderPath.directory(in: support)
+        for folder in [weft, support.appendingPathComponent("Cra")] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: folder.appendingPathComponent("Chromium"), withDestinationURL: external)
+        }
+        #expect(DataFolderPath.sharesCraProfile(weft, in: support))
+    }
+
     /// The folder moved to another disk with a symbolic link left in its place: Chromium resolves its user data folder
     /// through the link and refuses a profile whose folder is named through it ("Cannot create profile at path"), so
     /// every page in a space on its own profile stayed black. Weft names its folders from the resolved path.

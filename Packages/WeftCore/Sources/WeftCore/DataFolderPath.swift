@@ -9,15 +9,17 @@ public enum DataFolderPath {
         parent.appendingPathComponent(development ? "WeftDev" : "Weft", isDirectory: true)
     }
 
-    /// A symlink can still make two different folder names open the same databases.
-    /// Check the roots only. Importing is the only time we look inside Cra's folder.
+    /// Either browser can move its whole folder or only its Chromium data to another disk.
+    /// Resolve both roots before opening any files, even when the folder names differ.
     public static func sharesCraProfile(_ directory: URL, in support: URL, importSource: URL? = nil) -> Bool {
-        let paths = [directory, directory.appendingPathComponent("Chromium")].map { resolved($0).path }
-        var roots = ["Cra", "CraDev"].map { support.appendingPathComponent($0, isDirectory: true) }
-        if let importSource { roots.append(importSource) }
-        return roots.contains { root in
-            let other = resolved(root).path
-            return paths.contains { $0 == other || $0.hasPrefix(other + "/") }
+        func roots(_ folder: URL) -> [String] {
+            [folder, folder.appendingPathComponent("Chromium")].map { resolved($0).path }
+        }
+        let paths = roots(directory)
+        var sources = ["Cra", "CraDev"].map { support.appendingPathComponent($0, isDirectory: true) }
+        if let importSource { sources.append(importSource) }
+        return sources.flatMap(roots).contains { other in
+            paths.contains { $0 == other || $0.hasPrefix(other + "/") }
         }
     }
 
