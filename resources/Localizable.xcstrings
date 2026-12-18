@@ -1002,6 +1002,50 @@
         }
       }
     },
+    "%lld bookmarks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个书签"
+          }
+        }
+      }
+    },
+    "%lld cookies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个 Cookie"
+          }
+        }
+      }
+    },
+    "%lld extensions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个扩展"
+          }
+        }
+      }
+    },
+    "%lld favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个收藏项"
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1157,6 +1201,17 @@
         }
       }
     },
+    "%lld passwords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 条密码"
+          }
+        }
+      }
+    },
     "%lld pauses of a quarter second or more since launch." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1243,12 +1298,13 @@
         }
       }
     },
-    "%lld visits, %lld bookmarks" : {
+    "%lld visits" : {
+      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 条访问记录，%lld 个书签"
+            "value" : "%lld 条访问记录"
           }
         }
       }
@@ -1439,6 +1495,50 @@
         }
       }
     },
+    "1 bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个书签"
+          }
+        }
+      }
+    },
+    "1 cookie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个 Cookie"
+          }
+        }
+      }
+    },
+    "1 extension" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个扩展"
+          }
+        }
+      }
+    },
+    "1 favorite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个收藏项"
+          }
+        }
+      }
+    },
     "1 day" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1489,6 +1589,17 @@
         }
       }
     },
+    "1 password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条密码"
+          }
+        }
+      }
+    },
     "1 rule" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1517,6 +1628,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 个标签页"
+          }
+        }
+      }
+    },
+    "1 visit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条访问记录"
           }
         }
       }
@@ -13191,6 +13313,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请退出其他正在运行的 Weft，解锁登录钥匙串后重试。升级时如果 macOS 提示访问原有密钥，请允许访问。"
+          }
+        }
+      }
+    },
+    "Some items were skipped. Click a count to see why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有些项目未导入。点按带箭头的数量即可查看原因。"
           }
         }
       }

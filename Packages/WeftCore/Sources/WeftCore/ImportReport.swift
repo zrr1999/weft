@@ -118,6 +118,39 @@ public struct ImportReport: Equatable, Sendable {
     }
 }
 
+/// Labels shared by the space picker and the import progress tiles.
+public enum ImportSummary {
+    public enum Item: Sendable { case tab, space, favorite, password, cookie, `extension`, visit, bookmark }
+
+    public static func count(_ n: Int, _ item: Item) -> String {
+        switch item {
+        case .tab: n == 1 ? String(localized: "1 tab") : String(localized: "\(n) tabs")
+        case .space: n == 1 ? String(localized: "1 space") : String(localized: "\(n) spaces")
+        case .favorite: n == 1 ? String(localized: "1 favorite") : String(localized: "\(n) favorites")
+        case .password: n == 1 ? String(localized: "1 password") : String(localized: "\(n) passwords")
+        case .cookie: n == 1 ? String(localized: "1 cookie") : String(localized: "\(n) cookies")
+        case .extension: n == 1 ? String(localized: "1 extension") : String(localized: "\(n) extensions")
+        case .visit: n == 1 ? String(localized: "1 visit") : String(localized: "\(n) visits")
+        case .bookmark: n == 1 ? String(localized: "1 bookmark") : String(localized: "\(n) bookmarks")
+        }
+    }
+
+    public static func browsingData(visits: Int, bookmarks: Int) -> String {
+        var parts: [String] = []
+        if visits > 0 { parts.append(count(visits, .visit)) }
+        if bookmarks > 0 { parts.append(count(bookmarks, .bookmark)) }
+        return parts.isEmpty ? String(localized: "Nothing to import") : parts.joined(separator: " · ")
+    }
+
+    public static func completion(failed: Bool, reports: [ImportReport]) -> String {
+        if failed { return String(localized: "Some import steps failed:") }
+        if reports.contains(where: { !$0.skipped.isEmpty }) {
+            return String(localized: "Some items were skipped. Click a count to see why.")
+        }
+        return String(localized: "Everything is in place.")
+    }
+}
+
 /// One import's reports, a tile each.
 public struct ImportReports: Equatable, Sendable {
     private var reports: [ImportKind: ImportReport]
