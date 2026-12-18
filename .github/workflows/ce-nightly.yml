@@ -5,22 +5,114 @@ on:
 permissions: {}
 
 jobs:
-  tests:
-    name: Verify Cra migration and Mac recovery on the candidate
+  scenarios:
+    name: Verify Chromium 159.0.8154.113
     if: github.repository == 'zrr1999/weft' && github.actor == 'zrr1999' && github.ref == 'refs/heads/codex/verify-weft-engine-113'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
+    # GitHub only exposes an unpublished release to push-capable tokens. Only the
+    # download step gets GH_TOKEN, before any checkout. No credentials persist.
     permissions:
-      contents: read
+      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: df9a8ecdcc312df5c67f8df77bae868be9ca7f80
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Test the candidate on a Mac desktop with the PR coverage gates
+      - name: Fetch the exact unpublished framework
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "df9a8ecdcc312df5c67f8df77bae868be9ca7f80"
-          scripts/promises.py
-          scripts/coverage.py --base "6cb8608904306049edb91159f07899abd091f6e0"
+          gh api repos/zrr1999/weft/releases/487330871 > "$RUNNER_TEMP/draft.json"
+          jq -e '.draft and .prerelease and .tag_name == "engine-159.0.8154.113-1" and
+            any(.assets[]; .id == 899064176 and .name == "weft_framework_arm64.tar.xz" and
+              .state == "uploaded" and .digest == "sha256:1ea60de83b5e4ed1f22355a54bd336d59b50b3dfa3c51062f7438a2cc9c34dbf")' "$RUNNER_TEMP/draft.json"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 4 --retry-all-errors \
+            -H 'Accept: application/octet-stream' -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/zrr1999/weft/releases/assets/899064176 -o framework.tar.xz
+          unset GH_TOKEN
+          echo '1ea60de83b5e4ed1f22355a54bd336d59b50b3dfa3c51062f7438a2cc9c34dbf  framework.tar.xz' | shasum -a 256 -c -
+          mkdir -p candidate/Weft.app/Contents/Frameworks
+          tar -xJf framework.tar.xz -C candidate/Weft.app/Contents/Frameworks
+          rm framework.tar.xz
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 21e1199e120d6bad41d615f56bd4f02fcc517f37
+          persist-credentials: false
+
+      - name: Verify the bridge and build the isolated application
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "21e1199e120d6bad41d615f56bd4f02fcc517f37"
+          test "$(cat engine/chromium/NEXT)" = "zrr1999/weft@engine-159.0.8154.113-1"
+          swift test --package-path Packages/WeftCore --filter DataFolderPathTests
+          export WEFT_ENGINE_OUT="$RUNNER_TEMP/candidate"
+          fw="$WEFT_ENGINE_OUT/Weft.app/Contents/Frameworks/Weft Framework.framework"
+          python3 -I engine/chromium/bridge-source.py --verify "$fw/Weft Framework" --engine-version 159.0.8154.113
+          WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
+          app="$PWD/build/engine/weft.app"
+          codesign --verify --deep --strict "$app"
+          scripts/check-app-arch.sh "$app"
+          otool -L "$app/Contents/MacOS/WeftEngine" | grep -F 'Weft Framework.framework/Versions/159.0.8154.113/Weft Framework'
+          echo "WEFT_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Start an independent Retina test display
+        run: scripts/virtual-display.sh
+
+      - name: Test Cra import, browser lifecycle, web features and strict snapshots
+        env:
+          WEFT_TEST_SCREEN: Weft Test Display
+          WEFT_RELEASE: "1"
+          WEFT_SCENARIO_SCREEN: "1"
+          WEFT_SNAPSHOT_RECORD: "0"
+          WEFT_SNAPSHOTS: strict
+          WEFT_BUDGETS: report
+          WEFT_LANES: "2"
+        run: |
+          set -euo pipefail
+          python3 - "$PWD/build/scenarios/cra-captures" Tests/Scenarios/cra-photos.scenario <<'PY'
+          import sys
+          from pathlib import Path
+          from urllib.parse import quote
+          out=Path(sys.argv[1])
+          out.mkdir(parents=True, exist_ok=True)
+          src=Path('Tests/Scenarios/cra-import.scenario').read_text().splitlines()
+          result=[]
+          labels=iter(['source','selected','spaces','copied'])
+          shown=False
+          for line in src:
+              if line.startswith("weft://action/importData"):
+                  shown=True
+              result.append(line)
+              if shown and line.startswith("wait "):
+                  name=next(labels)
+                  path=quote(str(out/(name+'.png')),safe='/')
+                  result+=['weft://debug?snapshot=NSHostingView%3CImportFlowView%3E&out='+path,'wait 1']
+          dest=Path(sys.argv[2])
+          with dest.open('x') as f:f.write('\n'.join(result)+'\n')
+          PY
+          checks=(cra-photos cra-import cef-profile-cookies legacy-engine-setting fingerprinting-switch fingerprinting-protection web-features snapshots toolbar-back-sidebar-hidden native-window-hide)
+          failed=()
+          WEFT_CRA_DIR="$RUNNER_TEMP/no-cra" Tests/smoke-launch.sh "$WEFT_APP" || failed+=(smoke)
+          for test_name in "${checks[@]}"; do
+            scripts/scenario.sh "$test_name" || failed+=("$test_name")
+          done
+          if (( ${#failed[@]} )); then printf 'Failed: %s\n' "${failed[@]}"; exit 1; fi
+          grep -Fx 'passed 92, skipped 0, failed 0' build/scenarios/web-features.txt
+          grep -Fx 'passed 19, failed 0' build/scenarios/snapshots.txt
+          cd build/scenarios/cra-captures
+          test "$(shasum -a 256 source.png selected.png spaces.png copied.png | cut -d ' ' -f 1 | sort -u | wc -l | tr -d ' ')" = 4
+
+      - name: Verify Sparkle channels
+        if: always() && !cancelled()
+        run: scripts/test-update-channels.sh
+
+      - name: Save test reports only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-113-${{ github.run_attempt }}
+          path: |
+            build/scenarios
+            !build/scenarios/**/app/**
+            !build/scenarios/**/*.app/**
+          if-no-files-found: ignore
