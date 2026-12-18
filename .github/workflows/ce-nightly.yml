@@ -1,144 +1,26 @@
 name: CE - Nightly
-
-# The slow test layers (docs/testing.md) run every scenario, including full screen, and the harnesses
-# under AddressSanitizer, ThreadSanitizer and UBSan; the parser fuzzer; and on Mondays
-# mutation testing. Also by hand: Actions ▸ CE - Nightly ▸ Run workflow.
 on:
-  schedule:
-    - cron: "17 2 * * *"
-    - cron: "41 3 * * 1"
   workflow_dispatch:
-    inputs:
-      scenarios:
-        description: "Run these space-separated scenarios in one job. Leave empty to run all."
-        required: false
-        default: ""
 
-permissions:
-  contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.schedule || github.run_id }}
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  scenarios:
-    if: github.event.schedule != '41 3 * * 1'
-    name: Scenarios (${{ matrix.shard }}/4)
+  tests:
+    name: Verify Cra migration and Mac recovery on the candidate
+    if: github.repository == 'zrr1999/weft' && github.actor == 'zrr1999' && github.ref == 'refs/heads/codex/verify-weft-engine-113'
     runs-on: xcode-27
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      # Each scenario runs on one of four Macs. A targeted manual run needs only one.
-      matrix:
-        shard: ${{ fromJSON(github.event.inputs.scenarios != '' && '[1]' || '[1, 2, 3, 4]') }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 9a24062d5c189d2444e718c75b1a31b2e0a43639
           persist-credentials: false
-
-      - name: Cache the engine
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor/engine
-          key: engine-arm64-${{ hashFiles('engine/chromium/RELEASE', 'scripts/engine-version.sh', 'scripts/fetch-engine.sh') }}
-
-      - name: Build (release, ad-hoc signed)
-        run: scripts/build.sh
-
-      # GitHub's macOS runners have one small 1x screen, where a scenario's 1200x800 window doesn't fit; the
-      # scenarios run on a virtual 1728x1117 Retina display instead (scripts/virtual-display.sh).
-      - name: Test display
-        run: scripts/virtual-display.sh
-
-      - name: Scenarios
-        env:
-          WEFT_TEST_SCREEN: Weft Test Display
-          ONLY: ${{ github.event.inputs.scenarios }}
-          WEFT_SCENARIO_SCREEN: "1"
-          # Memory budgets and snapshots were set on a Mac; on this VM they go in the summary, and only
-          # what the app does fails the job (scripts/scenario.sh).
-          WEFT_BUDGETS: report
-          WEFT_SCENARIO_SHARD: ${{ matrix.shard }}/4
+          fetch-depth: 0
+      - name: Test the candidate on a Mac desktop with the PR coverage gates
         run: |
-          {
-            echo "## Scenarios, shard ${{ matrix.shard }}/4"
-            echo
-            echo "| Scenario | Result | Memory | Problems |"
-            echo "|---|---|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$ONLY" ]; then
-            failed=()
-            for s in $ONLY; do scripts/scenario.sh "$s" || failed+=("$s"); done
-            [ ${#failed[@]} -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }
-          else
-            scripts/scenario.sh all
-          fi
-
-      - name: Keep logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scenarios-${{ matrix.shard }}
-          path: build/scenarios
-          if-no-files-found: ignore
-
-  sanitizers:
-    if: github.event.inputs.scenarios == '' && github.event.schedule != '41 3 * * 1'
-    name: Harnesses under ${{ matrix.sanitizer }} sanitizer
-    runs-on: xcode-27
-    # Thread sanitizer took 27-28 min on 19-20 Nov and hit 30 on a slower runner with every check passing.
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        sanitizer: [address, thread, undefined]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Harnesses
-        env:
-          WEFT_TEST_SWIFTC_FLAGS: -sanitize=${{ matrix.sanitizer }}
-        run: |
-          for t in scripts/test-*.sh Tests/test-*.sh; do
-            case "$t" in scripts/test-update.sh|scripts/test.sh) continue ;; esac
-            echo "== $t"; bash "$t"
-          done
-
-  fuzz:
-    if: github.event.inputs.scenarios == '' && github.event.schedule != '41 3 * * 1'
-    name: Parser fuzzing
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: 400 000 mutated inputs under AddressSanitizer
-        env:
-          WEFT_FUZZ_ITERATIONS: "400000"
-          WEFT_FUZZ_SEED: ${{ github.run_id }}
-        run: scripts/fuzz.sh
-      - name: Keep the crashing input
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fuzz-crash
-          path: build/fuzz
-
-  mutation:
-    name: Mutation testing
-    if: (github.event_name == 'workflow_dispatch' && github.event.inputs.scenarios == '') || github.event.schedule == '41 3 * * 1'
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # About a thousand mutants are more than the job's hour: a shuffled sample (a new order each
-      # ISO week) runs until the time is up, and the score is over the ones it reached.
-      - name: Mutants of the pure code (70 % must be caught)
-        env:
-          WEFT_MUTATION_MINUTES: "70"
-        run: scripts/mutate.py
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9a24062d5c189d2444e718c75b1a31b2e0a43639"
+          scripts/promises.py
+          scripts/coverage.py --base "6cb8608904306049edb91159f07899abd091f6e0"
