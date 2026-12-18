@@ -1,8 +1,8 @@
-name: CE - Nightly
+name: CE - Browser Regression
 
 # The slow test layers (docs/testing.md) run every scenario, including full screen, and the harnesses
 # under AddressSanitizer, ThreadSanitizer and UBSan; the parser fuzzer; and on Mondays
-# mutation testing. Also by hand: Actions ▸ CE - Nightly ▸ Run workflow.
+# mutation testing. Also by hand: Actions ▸ CE - Browser Regression ▸ Run workflow.
 on:
   schedule:
     - cron: "17 2 * * *"

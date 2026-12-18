@@ -31,7 +31,7 @@ jobs:
           "$RUNNER_TEMP/workflow-lint/bin/jactionlint" --no-online .github/workflows/*.yml
       - name: Apply the series and hooks to the pinned Chromium sources
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
         run: |
           # A missing base (e.g. a multi-commit push in this shallow checkout) also runs the check.
           if ! git diff --quiet "$BASE_SHA" HEAD -- engine/chromium/patches engine/chromium/apply-patches.py \

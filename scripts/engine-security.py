@@ -5,7 +5,7 @@
   scripts/check-engine-update.sh --check   exit 1 when the engine lacks a fix or is older than stable (release.sh)
   scripts/check-engine-update.sh --issue   when it does, open or update one "Chromium engine update available"
                                            issue naming the CVEs and the build to move to (hourly,
-                                           .github/workflows/ce-engine-updates.yml)
+                                           .github/workflows/ce-engine-security.yml)
 
 Three sources, all public:
   - Google's version history: the builds Mac stable is SERVING (releases without an end time). The plain versions
