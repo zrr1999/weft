@@ -7,14 +7,19 @@ archive=weft_framework_arm64.tar.xz
 receipt=engine-build.json
 fail() { echo "$*" >&2; exit 1; }
 
+pin_tag() {
+  local pin
+  pin=$(git show "$1:engine/chromium/$2") || return 1
+  [[ $pin =~ ^zrr1999/weft@(engine-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)$ ]] || return 1
+  printf '%s' "${BASH_REMATCH[1]}"
+}
+
 identity() {
   git rev-parse --verify "$1^{commit}" >/dev/null || return 1
-  local pin
+  local candidate
   if [[ -z $(git ls-tree "$1" -- engine/chromium/NEXT) ]]; then return 0; fi
-  pin=$(git show "$1:engine/chromium/NEXT")
-  [[ $pin =~ ^zrr1999/weft@(engine-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)$ ]] ||
-    fail "NEXT must name a Weft engine release"
-  printf '%s ' "${BASH_REMATCH[1]}"
+  candidate=$(pin_tag "$1" NEXT) || fail "NEXT must name a Weft engine release"
+  printf '%s ' "$candidate"
   inputs "$1"
 }
 
@@ -123,7 +128,17 @@ case "$command" in
         echo "Chromium version, revision and build inputs are unchanged."
         exit 0
       fi
-      [[ -n $selection ]] || fail "Engine inputs changed. Stage a new version or revision in engine/chromium/NEXT."
+      if [[ -z $selection ]]; then
+        if git diff --quiet "$2" HEAD -- engine/chromium/RELEASE; then
+          fail "Engine inputs changed. Stage a new version or revision in engine/chromium/NEXT."
+        fi
+        tag=$(pin_tag HEAD RELEASE) || fail "RELEASE must name a Weft engine release for direct promotion."
+        row=$(release_row)
+        [[ -n $row ]] && matches_release "$row" ||
+          fail "$tag has no matching verified assets for these inputs; stage a verified candidate first."
+        echo "$tag already has verified assets for this source."
+        exit 0
+      fi
     elif [[ $# != 1 || -n ${GITHUB_ACTIONS:-} ]]; then
       fail "usage: $0 plan <base commit>"
     elif [[ -z $selection ]]; then

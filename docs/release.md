@@ -394,6 +394,9 @@ A push compares the entire push with the previous main commit. An app change, a
 workflow edit or the promotion of the same candidate skips Chromium on both events.
 Stage a new `NEXT` for a source change, including a patch to the same version of Chrome.
 Without a candidate, a changed build input fails planning before it can consume a Mac.
+A direct change to `RELEASE` can instead reuse an existing Weft engine: planning verifies
+the published tag's build inputs, receipt and asset digests on both events, without
+requesting a build or publishing anything.
 The hourly security check runs independently.
 
 On a PR, `WEFT_ENGINE_PR_RUNNER_LABEL` selects an isolated, disposable Apple silicon
