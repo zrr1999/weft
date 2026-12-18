@@ -4,7 +4,7 @@ import Testing
 
 /// Weft's data folder as Chromium sees it (#906).
 struct DataFolderPathTests {
-    @Test func existingProfilesAndSyncFoldersStayReachable() throws {
+    @Test func existingCraProfilesAndSyncFoldersStaySeparate() throws {
         let fm = FileManager.default
         let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? fm.removeItem(at: parent) }
@@ -12,13 +12,35 @@ struct DataFolderPathTests {
         let new = parent.appendingPathComponent("Weft", isDirectory: true)
         #expect(DataFolderPath.directory(in: parent) == new)
         try fm.createDirectory(at: old, withIntermediateDirectories: true)
-        #expect(DataFolderPath.directory(in: parent) == old)
-        #expect(SettingsSync.bundleFolder(in: old) == old)
-        #expect(SettingsSync.bundleFolder(in: parent) == old)
+        try fm.createDirectory(at: parent.appendingPathComponent("CraDev"), withIntermediateDirectories: true)
+        #expect(DataFolderPath.directory(in: parent) == new)
+        #expect(SettingsSync.bundleFolder(in: old) == old.appendingPathComponent("Weft", isDirectory: true))
+        #expect(SettingsSync.bundleFolder(in: parent) == new)
+        #expect(!fm.fileExists(atPath: new.path))
         #expect(DataFolderPath.directory(in: parent, development: true).lastPathComponent == "WeftDev")
         try fm.createDirectory(at: new, withIntermediateDirectories: true)
         #expect(DataFolderPath.directory(in: parent) == new)
         #expect(SettingsSync.bundleFolder(in: new) == new)
+    }
+
+    @Test func linkedProfilesCannotSilentlyRejoinCra() throws {
+        let fm = FileManager.default
+        let support = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: support) }
+        let source = support.appendingPathComponent("Cra/Chromium", isDirectory: true)
+        let destination = DataFolderPath.directory(in: support)
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        let moved = support.appendingPathComponent("Imported Profile", isDirectory: true)
+        try fm.createDirectory(at: moved, withIntermediateDirectories: true)
+        #expect(!DataFolderPath.sharesCraProfile(moved, in: support))
+        #expect(DataFolderPath.sharesCraProfile(moved, in: support, importSource: moved))
+        #expect(!DataFolderPath.sharesCraProfile(destination, in: support))
+        try fm.createSymbolicLink(at: destination, withDestinationURL: source.deletingLastPathComponent())
+        #expect(DataFolderPath.sharesCraProfile(destination, in: support))
+        try fm.removeItem(at: destination)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: destination.appendingPathComponent("Chromium"), withDestinationURL: source)
+        #expect(DataFolderPath.sharesCraProfile(destination, in: support))
     }
 
     /// The folder moved to another disk with a symbolic link left in its place: Chromium resolves its user data folder

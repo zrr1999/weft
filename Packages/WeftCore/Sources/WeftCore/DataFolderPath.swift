@@ -4,21 +4,25 @@ import Foundation
 /// profile only right inside the resolved one, so a data folder moved to another disk with a link left in its place
 /// made every profile but Default fail ("Cannot create profile at path"), with black pages in their spaces (#906).
 public enum DataFolderPath {
-    /// `folder` with every symbolic link resolved, as realpath(3) gives it (/tmp is /private/tmp: Foundation's
-    /// resolvingSymlinksInPath drops /private again); a folder that can't be resolved (not there yet) as given.
-    /// Prefer the current location. Older installations keep using their original directory
-    /// (and Chromium's existing lock); opening Weft never moves or copies an active profile.
+    /// Choosing a destination must never depend on whether another browser is installed.
     public static func directory(in parent: URL, development: Bool = false) -> URL {
-        let current = parent.appendingPathComponent(development ? "WeftDev" : "Weft", isDirectory: true)
-        let previous = parent.appendingPathComponent(development ? "CraDev" : "Cra", isDirectory: true)
-        var directory: ObjCBool = false
-        if !FileManager.default.fileExists(atPath: current.path),
-           FileManager.default.fileExists(atPath: previous.path, isDirectory: &directory), directory.boolValue {
-            return previous
-        }
-        return current
+        parent.appendingPathComponent(development ? "WeftDev" : "Weft", isDirectory: true)
     }
 
+    /// A symlink can still make two different folder names open the same databases.
+    /// Check the roots only. Importing is the only time we look inside Cra's folder.
+    public static func sharesCraProfile(_ directory: URL, in support: URL, importSource: URL? = nil) -> Bool {
+        let paths = [directory, directory.appendingPathComponent("Chromium")].map { resolved($0).path }
+        var roots = ["Cra", "CraDev"].map { support.appendingPathComponent($0, isDirectory: true) }
+        if let importSource { roots.append(importSource) }
+        return roots.contains { root in
+            let other = resolved(root).path
+            return paths.contains { $0 == other || $0.hasPrefix(other + "/") }
+        }
+    }
+
+    /// `folder` with every symbolic link resolved, as realpath(3) gives it (/tmp is /private/tmp: Foundation's
+    /// resolvingSymlinksInPath drops /private again); a folder that can't be resolved (not there yet) as given.
     public static func resolved(_ folder: URL) -> URL {
         guard let real = realpath(folder.path, nil) else { return folder }
         defer { free(real) }

@@ -1,11 +1,11 @@
 import AppKit
 
 /// A browser the import can read: Dia's list (Arc, Brave, Chrome, Edge,
-/// Firefox, Opera, Opera GX, Safari) plus Dia itself, Vivaldi, Chromium, Helium, Yab, Ardia, Phi, Crest and Zen.
+/// Firefox, Opera, Opera GX, Safari) plus Cra, Dia itself, Vivaldi, Chromium, Helium, Yab, Ardia, Phi, Crest and Zen.
 struct ImportSource: Identifiable, Hashable {
     enum Kind: Hashable {
-        /// Arc and Dia: their own sidebar stores, and a Chromium profile for passwords and cookies.
-        case arc, dia
+        /// Cra, Arc and Dia: their own sidebar stores, and a Chromium profile for passwords and cookies.
+        case cra, arc, dia
         /// Yab and Ardia: Arc-style spaces in their own files, Chromium profiles for passwords and cookies.
         case yab, ardia
         /// Phi: spaces in its own SwiftData store, Chromium profiles right in its folder.
@@ -23,8 +23,11 @@ struct ImportSource: Identifiable, Hashable {
         /// Read from a file the person picks, not from the browser's folder.
         var takesExportedFile: Bool { self == .safari || self == .bookmarksFile }
 
+        /// Browsers whose spaces map directly to profiles for full history and bookmark import.
+        var offersBrowsingData: Bool { self == .arc || self == .cra }
+
         /// Its profiles keep a Chromium History under `dataDir`, whose typed addresses an import brings (#809).
-        var keepsChromiumHistory: Bool { [.arc, .dia, .yab, .ardia, .phi, .crest, .chromium].contains(self) }
+        var keepsChromiumHistory: Bool { [.cra, .arc, .dia, .yab, .ardia, .phi, .crest, .chromium].contains(self) }
     }
 
     let id: String
@@ -52,6 +55,10 @@ struct ImportSource: Identifiable, Hashable {
                      keychainService: service ?? "\(account) Safe Storage", keychainAccount: account)
     }
 
+    static let cra = ImportSource(id: "cra", name: "Cra", bundleID: "dk.kildahl.cra", kind: .cra,
+                                  dataDir: AppPaths.craImportDir.appendingPathComponent("Chromium", isDirectory: true),
+                                  keychainService: SafeStorage.legacyService, keychainAccount: SafeStorage.account,
+                                  ownFolder: AppPaths.craImportDir)
     static let arc = ImportSource(id: "arc", name: "Arc", bundleID: "company.thebrowser.Browser", kind: .arc,
                                   dataDir: ArcImporter.userData,
                                   keychainService: "Arc Safe Storage", keychainAccount: "Arc", ownFolder: ArcImporter.supportDir)
@@ -60,7 +67,7 @@ struct ImportSource: Identifiable, Hashable {
                                   keychainService: "Dia Safe Storage", keychainAccount: "Dia", ownFolder: DiaImporter.supportDir)
 
     static let allCases: [ImportSource] = [
-        arc, dia,
+        arc, dia, cra,
         chromium("chrome", "Chrome", "com.google.Chrome", "Google/Chrome", account: "Chrome"),
         chromium("brave", "Brave", "com.brave.Browser", "BraveSoftware/Brave-Browser", account: "Brave"),
         chromium("edge", "Edge", "com.microsoft.edgemac", "Microsoft Edge", account: "Microsoft Edge"),
@@ -129,6 +136,7 @@ struct ImportSource: Identifiable, Hashable {
 
     func plan() throws -> ImportPlan {
         switch kind {
+        case .cra: return try CraImporter.plan(in: dataDir.deletingLastPathComponent())
         case .arc: return try ArcImporter.plan(favicons: dataDir)
         case .dia: return try DiaImporter.plan()
         case .yab: return try YabImporter.plan()
@@ -151,6 +159,7 @@ struct ImportSource: Identifiable, Hashable {
         // any folder no space uses hold none of the person's sign-ins.
         let names: [String: String]
         switch kind {
+        case .cra: names = CraImporter.profileNames(in: dataDir.deletingLastPathComponent())
         case .yab: names = YabImporter.profileNames(supportDir: dataDir.deletingLastPathComponent())
         case .ardia: names = ArdiaImporter.profileNames()
         case .crest: names = CrestImporter.profileNames()
@@ -166,9 +175,19 @@ struct ImportSource: Identifiable, Hashable {
         return profiles.filter { !unused($0) }.map { ChromiumProfile(id: $0.id, name: names[$0.id] ?? $0.name, dir: $0.dir) }
     }
 
+    /// Called only after the user selects profiles and requests their credentials.
+    /// Unmarked Cra development profiles used Chromium's mock provider.
+    func credentialSecret(read: (String, String) -> String? = ChromiumCrypto.keychainSecret) -> String? {
+        guard let service = keychainService, let account = keychainAccount else { return nil }
+        if kind == .cra && !FileManager.default.fileExists(atPath: dataDir.appendingPathComponent(service).path) {
+            return SafeStorage.developmentSecret
+        }
+        return read(service, account)
+    }
+
     func topSites(limit: Int) -> [TopSite] {
         switch kind {
-        case .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: return ChromiumImporter.topSites(userData: dataDir, limit: limit)
+        case .cra, .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: return ChromiumImporter.topSites(userData: dataDir, limit: limit)
         case .firefox, .zen: return FirefoxImporter.topSites(root: dataDir, limit: limit)
         case .safari, .bookmarksFile: return []
         }
@@ -181,7 +200,7 @@ struct ImportSource: Identifiable, Hashable {
 
     func extensions() -> [ImportableExtension] {
         switch kind {
-        case .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: return ExtensionImporter.extensions(inUserData: dataDir)
+        case .cra, .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: return ExtensionImporter.extensions(inUserData: dataDir)
         case .firefox, .zen, .safari, .bookmarksFile: return []
         }
     }
@@ -209,7 +228,7 @@ extension ImportSource.Kind {
         case .yab:
             return ImportFavicons.Stores(own: YabImporter.ownIcons(supportDir: dataDir.deletingLastPathComponent()),
                                          databases: { ChromiumImporter.favicons(userData: dataDir, hosts: $0) })
-        case .arc, .dia, .ardia, .phi, .crest, .chromium: return ImportFavicons.Stores(databases: { ChromiumImporter.favicons(userData: dataDir, hosts: $0) })
+        case .cra, .arc, .dia, .ardia, .phi, .crest, .chromium: return ImportFavicons.Stores(databases: { ChromiumImporter.favicons(userData: dataDir, hosts: $0) })
         case .firefox, .zen: return ImportFavicons.Stores(databases: { FirefoxImporter.favicons(root: dataDir, hosts: $0) })
         case .safari, .bookmarksFile: return ImportFavicons.Stores()
         }

@@ -350,7 +350,7 @@ ungoogled-chromium's and the branding in the tree.
    previous engine, which must still pass the security check.
 
 `engine/chromium/RELEASE` selects the published framework that the app, CI and release security check use.
-An unqualified `engine-<version>-<n>` selects Cra. `zrr1999/weft@engine-<version>-<n>` selects our arm64 build.
+Use `zrr1999/weft@engine-<version>-<n>` for the arm64 build. An unqualified tag also selects Weft by default.
 During an upgrade, put the intended Weft pin in `engine/chromium/NEXT`. The Chromium builder, patch checks
 and engine publisher use it while the app can still download the last published framework. Increment
 the revision for every rebuild of the same Chrome version. The publisher refuses to replace an asset.

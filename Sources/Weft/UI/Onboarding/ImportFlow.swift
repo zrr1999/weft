@@ -279,7 +279,7 @@ final class ImportFlowModel {
         plan = p
         selectedSpaces = Set(p.spaces.indices)
         previewSpace = p.spaces.isEmpty ? nil : 0
-        includeBrowsingData = source?.kind == .arc
+        includeBrowsingData = source?.kind.offersBrowsingData == true
         includeFavorites = !p.favorites.isEmpty
         includeArchive = !p.archive.isEmpty
         includeSettings = !p.settings.isEmpty
@@ -292,7 +292,7 @@ final class ImportFlowModel {
         switch source.kind {
         case .safari, .bookmarksFile: go(.safariExport)
         case .firefox, .zen: go(.passwordsFile)
-        case .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
+        case .cra, .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
         }
     }
 
@@ -345,7 +345,7 @@ final class ImportFlowModel {
     func unlock() { unlock(profiles: credentialProfiles.filter { selectedProfiles.contains($0.id) }) }
 
     private func unlock(profiles: [ChromiumProfile]) {
-        guard let source, let service = source.keychainService, let account = source.keychainAccount, !unlocking else { return }
+        guard let source, let service = source.keychainService, !unlocking else { return }
         let readsSidebar = unlockReadsSidebar
         guard !profiles.isEmpty || readsSidebar else { goToSpaces(); return }
         unlocking = true
@@ -353,7 +353,7 @@ final class ImportFlowModel {
         unlockError = nil
         Task { @MainActor in
             let (result, sidebar) = await Task.detached(priority: .userInitiated) { () -> (Result<ImportedCredentials, Error>, Result<ImportPlan, Error>?) in
-                guard let secret = ChromiumCrypto.keychainSecret(service: service, account: account) else {
+                guard let secret = source.credentialSecret() else {
                     WeftLog.note("import: no Keychain secret for \(service)")
                     let denied = CredentialImportError.keychainDenied(source.name)
                     return (.failure(denied), readsSidebar ? .failure(denied) : nil)
@@ -510,7 +510,7 @@ final class ImportFlowModel {
         if includeSettings && !plan.settings.isEmpty {
             cats.append(ImportCategory(id: "settings", title: String(localized: "Settings"), symbol: "gearshape.fill", detail: String(localized: "Auto-archive")))
         }
-        if includeBrowsingData && source?.kind == .arc && !selection.spaces.isEmpty {
+        if includeBrowsingData && source?.kind.offersBrowsingData == true && !selection.spaces.isEmpty {
             cats.append(ImportCategory(id: "browsingData", title: String(localized: "History and Bookmarks"), symbol: "clock", detail: ""))
         }
         categories = cats
@@ -525,12 +525,14 @@ final class ImportFlowModel {
         let emptyBefore = firstRun && !selection.spaces.isEmpty
             ? store.orderedSpaces.filter { store.tabs(under: $0.pinnedContainerID).isEmpty && store.tabs(under: $0.todayContainerID).isEmpty }
             : []
+        let unlocked = source?.kind == .cra ? credentials.profilesWithData(in: credentialProfiles) : []
         let result = store.apply(selection, includeArchive: includeArchive, includeSettings: includeSettings,
-                                 replacing: emptyBefore.map(\.id))
+                                 replacing: emptyBefore.map(\.id), credentialProfiles: unlocked)
+        if ProcessInfo.processInfo.environment["WEFT_COMMAND_FILE"] != nil { result.logCounts() }
         importedSpaceID = result.spaceIDs.first
         importedProfiles = result.profiles
         // What was typed in the browser's profiles comes with their spaces, so ⌘T completes as it did there (#809).
-        if let source, source.kind.keepsChromiumHistory, source.kind != .arc || includeBrowsingData {
+        if let source, source.kind.keepsChromiumHistory, !source.kind.offersBrowsingData || includeBrowsingData {
             store.importTypedHistory(userData: source.dataDir, sources: result.historySources)
         }
         favicons.reset()

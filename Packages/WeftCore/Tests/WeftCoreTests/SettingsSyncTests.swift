@@ -83,13 +83,15 @@ struct SettingsSyncTests {
     /// OneDrive kept "settings 2.json" and "sidebar 2.json". The user is part of the ID; the hardware's seed is unchanged.
     @Test func twoUsersOfOneMacAreTwoMacs() {
         let hw = "6B29FC40-CA47-1067-B31D-00DD010662DA"
+        #expect(SettingsSync.deviceSeed(hardwareUUID: hw, user: 501) == "weft-sync:\(hw):user-501")
         #expect(SettingsSync.deviceSeed(hardwareUUID: hw, user: 501) != SettingsSync.deviceSeed(hardwareUUID: hw, user: 502))
         #expect(SettingsSync.deviceSeed(hardwareUUID: hw, user: 501) == SettingsSync.deviceSeed(hardwareUUID: hw, user: 501))
         #expect(SettingsSync.legacyDeviceSeed(hardwareUUID: hw) == "cra-sync:\(hw)", "what a bundle from an older Weft names")
+        #expect(SettingsSync.legacyDeviceSeed(hardwareUUID: hw, user: 501) == "cra-sync:\(hw):user-501")
         var work = manifest("MacBook Pro")
         work.deviceID = "id-work"
-        #expect(!SettingsSync.isOwn(work, deviceID: "id-personal", legacyDeviceID: "id-mbp", lastWritten: nil))
-        #expect(SettingsSync.isOwn(work, deviceID: "id-work", legacyDeviceID: "id-mbp", lastWritten: nil))
+        #expect(!SettingsSync.isOwn(work, deviceID: "id-personal", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: nil))
+        #expect(SettingsSync.isOwn(work, deviceID: "id-work", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: nil))
     }
 
     /// After the update a Mac's last bundle in the folder still names the hardware alone: the very bundle it wrote last is
@@ -98,16 +100,16 @@ struct SettingsSyncTests {
         var mine = manifest("MacBook Pro", at: 4)
         mine.deviceID = "id-mbp"
         mine.id = UUID()
-        #expect(SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceID: "id-mbp", lastWritten: mine))
+        #expect(SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: mine))
         var theirs = mine
         theirs.id = UUID()
         theirs.writtenAt = mine.writtenAt.addingTimeInterval(5)
-        #expect(!SettingsSync.isOwn(theirs, deviceID: "id-personal", legacyDeviceID: "id-mbp", lastWritten: mine))
-        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceID: "id-mbp", lastWritten: nil))
-        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceID: nil, lastWritten: mine))
+        #expect(!SettingsSync.isOwn(theirs, deviceID: "id-personal", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: mine))
+        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: nil))
+        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceIDs: [], lastWritten: mine))
         var applied = mine
         applied.deviceID = "id-studio"
-        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceID: "id-mbp", lastWritten: applied),
+        #expect(!SettingsSync.isOwn(mine, deviceID: "id-personal", legacyDeviceIDs: ["id-mbp", "id-older"], lastWritten: applied),
                 "a bundle applied from elsewhere vouches for nothing")
     }
 

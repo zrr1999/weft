@@ -43,7 +43,7 @@ class MacArchitectureTests(unittest.TestCase):
                               capture_output=True, text=True)
 
     def test_browser_bundles_register_the_weft_schemes(self):
-        for path, expected in (("resources/Info.plist", {"http", "https", "weft", "weft-boost", "cra-boost"}),
+        for path, expected in (("resources/Info.plist", {"http", "https", "weft", "weft-boost"}),
                                ("iOS/Support/Info.plist", {"http", "https", "weft"})):
             with self.subTest(path=path):
                 info = plistlib.loads((ROOT / path).read_bytes())
@@ -66,7 +66,7 @@ class MacArchitectureTests(unittest.TestCase):
         self.assertIn("WEFT_ENGINE", result.stderr)
 
     @unittest.skipUnless(sys.platform == "darwin", "requires SwiftPM")
-    def test_package_links_the_chromium_bridge_for_both_framework_names(self):
+    def test_package_never_switches_to_a_leftover_cra_framework(self):
         for name in ("Cra Framework", "Weft Framework"):
             with self.subTest(name=name):
                 folder = self.root / name.split()[0]
@@ -76,7 +76,9 @@ class MacArchitectureTests(unittest.TestCase):
                 targets = {t["name"]: t for t in json.loads(manifest)["targets"]}
                 self.assertNotIn("WeftHelper", targets)
                 self.assertEqual(targets["WeftCEF"]["sources"], ["ChromiumEngine.m"])
-                self.assertIn(name, json.dumps(targets["WeftCEF"]["settings"]))
+                settings = json.dumps(targets["WeftCEF"]["settings"])
+                self.assertIn("Weft Framework", settings)
+                self.assertNotIn("Cra Framework", settings)
 
     def test_intel_install_stops_before_a_download_or_directory_change(self):
         result = self.script("install.sh", MACHINE="x86_64", ARM_HARDWARE="0")

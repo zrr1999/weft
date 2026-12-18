@@ -1,3 +1,4 @@
+# covers: engine/chromium/weft/profile_prefs.mm
 # Fingerprinting protection is off by default: the fingerprint fixture reads back exactly what it
 # drew, from a 2D canvas, toDataURL, WebGL, offline audio and an OffscreenCanvas in a worker.
 # Switched on while the page is open, the next readback carries the noise without a reload

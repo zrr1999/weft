@@ -5,9 +5,6 @@ import WeftCEF
 #error("weft for macOS requires Apple silicon.")
 #endif
 
-// Older launchers can still start an isolated data folder. All services use the same override.
-if let legacyFolder = getenv("CRA_DATA_DIR") { setenv("WEFT_DATA_DIR", legacyFolder, 0) }
-
 if CommandLine.arguments.dropFirst().first == ChromiumFilterLists.origin { ChromiumFilterLists.watch() }
 // Chromium's DevTools pipe (extension buttons' popups) can only use descriptors 3 and 4: hold them before AppKit
 // or anything else opens a file, and let go just before Chromium starts (#752).
@@ -27,6 +24,12 @@ MainActor.assumeIsolated {
     // Order matters: the CefAppProtocol NSApplication must exist before Chromium
     // initializes, and Chromium must be initialized before any browser is made.
     let app = WeftApplication.shared
+    // Check before constructing the store or writing any startup files.
+    if AppPaths.sharesCraProfile {
+        AppDialog(title: String(localized: "Weft and Cra need separate data folders"),
+                  message: String(localized: "The Weft data folder points to Cra. Choose a separate folder for Weft, then import from Cra in Settings.")).runModal()
+        exit(1)
+    }
     let delegate = AppDelegate()
     app.delegate = delegate
     Perf.phase("storeLoaded")
@@ -43,7 +46,7 @@ MainActor.assumeIsolated {
     // Chromium has it open: before initializing, and only when no other Weft runs.
     // The run loop has not started, so the list can still hold a Weft that just quit.
     let me = ProcessInfo.processInfo.processIdentifier
-    // No other Weft runs at all: Weft's Keychain item and the performance recorder are the Mac's, not a folder's.
+    // No other Weft runs at all: the performance recorder is shared across data folders.
     let noOtherWeft = !NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains(where: { $0.processIdentifier != me && kill($0.processIdentifier, 0) == 0 })
     // No other Weft has this data folder open (Chromium's profile lock in it): another Weft with a folder of its own,
     // such as a test copy while the installed Weft runs, leaves it to this one (DataFolderOwner, #299).
@@ -52,9 +55,12 @@ MainActor.assumeIsolated {
     let host = gethostname(&hostBytes, hostBytes.count) == 0 ? String(cString: hostBytes) : ""
     let profileIsFree = DataFolderOwner.isFree(lockTarget: lockTarget, host: host, me: me) { kill($0, 0) == 0 }
     WeftLog.startSession(owner: profileIsFree)
-    // Cookies and passwords move from the mock keychain to Weft's Keychain item first,
-    // staged imports included, so everything below writes with the key Chromium reads.
-    SafeStorage.prepare(profileIsFree: profileIsFree && noOtherWeft)
+    // Never open a partially upgraded profile with another key.
+    guard SafeStorage.prepare(profileIsFree: profileIsFree) else {
+        AppDialog(title: String(localized: "Weft could not unlock this profile"),
+                  message: String(localized: "Quit other copies of Weft, unlock your login keychain, and try again. Allow access to the previous key if macOS asks during the upgrade.")).runModal()
+        exit(1)
+    }
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         ArcProfileImport.applyPending(in: AppPaths.file(ArcProfileImport.inboxName), to: AppPaths.chromiumCache)

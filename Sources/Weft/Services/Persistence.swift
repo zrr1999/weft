@@ -25,14 +25,24 @@ enum ProfileCleanup {
 }
 
 enum AppPaths {
+    private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
+    // Finder launches have no shell environment. The dev bundle still needs its own profile.
+    private static let directory: URL = {
+        if let path = ProcessInfo.processInfo.environment["WEFT_DATA_DIR"], !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        return DataFolderPath.directory(in: support, development: Bundle.main.bundleIdentifier == "com.zrr1999.weft.dev")
+    }()
+
+    private static let craOverride = ProcessInfo.processInfo.environment["WEFT_CRA_DIR"].flatMap {
+        $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
+    }
+    static var craImportDir: URL { craOverride ?? support.appendingPathComponent("Cra", isDirectory: true) }
+    static var sharesCraProfile: Bool { DataFolderPath.sharesCraProfile(directory, in: support, importSource: craOverride) }
+
     static let supportDir: URL = {
-        // WEFT_DATA_DIR runs a second, independent Weft (testing next to the installed one).
-        // Finder launches have no shell environment. The dev bundle must still stay
-        // out of the signed application's profile when opened directly.
-        let override = ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let base = override.map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? DataFolderPath.directory(in: support, development: Bundle.main.bundleIdentifier == "com.zrr1999.weft.dev")
+        let base = directory
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         // Through any symbolic link, as Chromium names its user data folder: a folder moved to another disk with a
         // link left in its place made every profile but Default fail to load (#906).

@@ -25,7 +25,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     let tabSwitcher = TabSwitcher()
     private let tabSwitcherPanel = TabSwitcherPanel()
     private var spaceEditor: NSWindow?
-    private var importWindow: ImportWindowController?
+    private(set) var importWindow: ImportWindowController?
     private var scrollMonitor: Any?
     private var childClickMonitor: Any?
     private var middleClickMonitor: Any?

@@ -24,6 +24,6 @@ public enum DiagnosticsRedaction {
     /// macOS names a crash report after the process that crashed: `Weft-<date>.ips` and
     /// `Weft Helper (Renderer)-<date>.ips`. Other apps' names can start with "Weft" too (Craft).
     public static func isWeftCrashReport(_ fileName: String) -> Bool {
-        fileName.hasPrefix("Weft-") || fileName.hasPrefix("Weft Helper") || fileName.hasPrefix("Cra Helper")
+        fileName.hasPrefix("Weft-") || fileName.hasPrefix("Weft Helper")
     }
 }

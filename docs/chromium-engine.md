@@ -6,11 +6,8 @@ The migration notes below describe the November 2026 switch. To check an old pro
 current build, run `scripts/scenario.sh cef-profile-cookies`. With an archived CEF build,
 `scripts/engine-migration.sh` also checks that the tab's back and forward history survives.
 
-The first engine pin uses the upstream `Cra Framework.framework`. Its install
-name, Objective-C symbols and private DevTools domain are fixed in that binary. SwiftPM selects
-its ABI when linking it. A framework built from this tree is `Weft Framework.framework` and
-exports the Weft names directly. Both use the same Keychain service so existing profiles can
-still decrypt saved passwords and cookies.
+Weft links `Weft Framework.framework`. The main executable, every Chromium helper,
+the Objective-C runtime names and the bridge all use Weft's identity.
 The [release guide](release.md#the-chromium-engine) covers building, testing and publishing a Weft framework.
 
 ## Checking bridge changes
@@ -20,12 +17,31 @@ Chromium hook headers, the macOS job checks the framework executable embedded in
 `engine/chromium/apply.sh` writes a SHA-256 fingerprint of these inputs into the copy of
 `bridge.mm` compiled by Chromium. A second fingerprint binds the Chromium checkout's version to the
 ordered patches applied to it. The engine publisher checks both in the linked binary before upload.
-The existing upstream Cra binary predates the fingerprint and can serve unchanged bridge inputs.
+The check also rejects a framework that still uses the old Keychain service.
 
 After a bridge edit, reapply the layer and rebuild with `scripts/build-chromium.sh apply`
 and `scripts/build-chromium.sh build`. The PR needs to select the resulting framework for
 CI and release builds. A new release tag pointing at an old binary will fail the check.
 Add the source path to the scenario that proves the new behaviour ([testing.md](testing.md)).
+
+## Profile encryption
+
+The engine uses `Weft Safe Storage` (account `Chromium`). Keep the service in
+`keychain-service-name.patch` and `SafeStorage.swift` in sync. Fresh signed installs need
+only this item. Unsigned test copies use the mock provider on disposable, unmarked profiles.
+
+An existing Weft directory may have the old `Cra Safe Storage` marker in its Chromium root.
+With all other copies closed, a signed build reads the old key once and re-encrypts the
+profile databases and staged credentials before starting Chromium. Each database records
+the upgrade in the transaction that changes its rows. A pending marker keeps retries on the
+same destination key. If access is denied or a write fails, quit other copies, unlock the
+login Keychain and try again. The old Keychain item remains available to Cra.
+
+Keep a backup of the Weft data folder before an engine downgrade. Restore the matching
+pre-upgrade folder before opening an older binary. To bring over data stored in Cra's own
+folder, use [the import picker](development.md#separate-data-folders-and-importing-from-cra).
+The store harness uses fake secrets and SQLite fixtures. The release checklist covers a
+signed app upgrade.
 
 ## Why
 

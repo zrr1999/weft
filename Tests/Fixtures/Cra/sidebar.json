@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "spaceOrder": ["A0000000-0000-0000-0000-000000000002", "A0000000-0000-0000-0000-000000000001"],
+  "profiles": [{"id": "B0000000-0000-0000-0000-000000000001", "name": "Work"}],
+  "spaces": [
+    {"id": "A0000000-0000-0000-0000-000000000001", "title": "Personal", "emoji": "🌱", "theme": {"colors": ["#25404A", "#534279"]}, "favoritesContainerID": "C0000000-0000-0000-0000-000000000001", "pinnedContainerID": "C0000000-0000-0000-0000-000000000002", "todayContainerID": "C0000000-0000-0000-0000-000000000003", "createdAt": "2026-01-02T13:45:00Z"},
+    {"id": "A0000000-0000-0000-0000-000000000002", "title": "Design", "emoji": "🎨", "theme": {"colors": ["#25404A", "#534279"]}, "favoritesContainerID": "C0000000-0000-0000-0000-000000000004", "pinnedContainerID": "C0000000-0000-0000-0000-000000000005", "todayContainerID": "C0000000-0000-0000-0000-000000000006", "createdAt": "2026-01-02T13:45:00Z", "profileID": "B0000000-0000-0000-0000-000000000001", "symbol": "paintbrush"}
+  ],
+  "items": [
+    {"id": "C0000000-0000-0000-0000-000000000001", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"favorites": {"spaceID": "A0000000-0000-0000-0000-000000000001"}}}}},
+    {"id": "C0000000-0000-0000-0000-000000000002", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"pinned": {"spaceID": "A0000000-0000-0000-0000-000000000001"}}}}},
+    {"id": "C0000000-0000-0000-0000-000000000003", "children": ["D0000000-0000-0000-0000-000000000001", "D0000000-0000-0000-0000-000000000002"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"today": {"spaceID": "A0000000-0000-0000-0000-000000000001"}}}}},
+    {"id": "D0000000-0000-0000-0000-000000000001", "parentID": "C0000000-0000-0000-0000-000000000003", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "https://example.invalid/read", "savedTitle": "Reading"}}}},
+    {"id": "D0000000-0000-0000-0000-000000000002", "parentID": "C0000000-0000-0000-0000-000000000003", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "cra://debug", "savedTitle": "Private command"}}}},
+    {"id": "C0000000-0000-0000-0000-000000000004", "children": ["D0000000-0000-0000-0000-000000000003"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"favorites": {"spaceID": "A0000000-0000-0000-0000-000000000002"}}}}},
+    {"id": "C0000000-0000-0000-0000-000000000005", "children": ["D0000000-0000-0000-0000-000000000004"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"pinned": {"spaceID": "A0000000-0000-0000-0000-000000000002"}}}}},
+    {"id": "C0000000-0000-0000-0000-000000000006", "children": ["D0000000-0000-0000-0000-000000000006"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"container": {"_0": {"today": {"spaceID": "A0000000-0000-0000-0000-000000000002"}}}}},
+    {"id": "D0000000-0000-0000-0000-000000000003", "parentID": "C0000000-0000-0000-0000-000000000004", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "https://example.invalid/calendar", "savedTitle": "Calendar"}}}},
+    {"id": "D0000000-0000-0000-0000-000000000004", "parentID": "C0000000-0000-0000-0000-000000000005", "title": "Research", "children": ["D0000000-0000-0000-0000-000000000005"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"folder": {}}, "folderEmoji": "📚"},
+    {"id": "D0000000-0000-0000-0000-000000000005", "parentID": "D0000000-0000-0000-0000-000000000004", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "https://example.invalid/far", "savedTitle": "Article", "savedURL": "https://example.invalid/home", "homeTitle": "Home"}}}},
+    {"id": "D0000000-0000-0000-0000-000000000006", "parentID": "C0000000-0000-0000-0000-000000000006", "title": "Review", "children": ["D0000000-0000-0000-0000-000000000007", "D0000000-0000-0000-0000-000000000008"], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"split": {"_0": {"orientation": "vertical", "focusTabID": "D0000000-0000-0000-0000-000000000008", "widthFactors": ["D0000000-0000-0000-0000-000000000007", 0.45, "D0000000-0000-0000-0000-000000000008", 0.55]}}}},
+    {"id": "D0000000-0000-0000-0000-000000000007", "parentID": "D0000000-0000-0000-0000-000000000006", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "https://example.invalid/notes", "savedTitle": "Notes"}}}},
+    {"id": "D0000000-0000-0000-0000-000000000008", "parentID": "D0000000-0000-0000-0000-000000000006", "children": [], "isUnread": false, "createdAt": "2026-01-02T13:45:00Z", "data": {"tab": {"_0": {"url": "https://example.invalid/spec", "savedTitle": "Spec"}}}}
+  ]
+}
