@@ -6,7 +6,7 @@ permissions: {}
 
 jobs:
   tests:
-    name: Run the full offline suite on the migration branch
+    name: Verify Weft import from Cra on the published engine
     if: github.repository == 'zrr1999/weft' && github.actor == 'zrr1999' && github.ref == 'refs/heads/codex/verify-weft-engine-113'
     runs-on: xcode-27
     timeout-minutes: 90
@@ -15,12 +15,88 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 21e1199e120d6bad41d615f56bd4f02fcc517f37
+          ref: d6bf887ca4845d16c045234c0c4c1dd376d71420
           persist-credentials: false
           fetch-depth: 0
+      - name: Build with the public Chromium package
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d6bf887ca4845d16c045234c0c4c1dd376d71420"
+          test "$(cat engine/chromium/RELEASE)" = "zrr1999/weft@engine-159.0.8154.113-1"
+          WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh debug
+          app="$PWD/build/engine/weft.app"
+          codesign --verify --deep --strict "$app"
+          scripts/check-app-arch.sh "$app"
+          otool -L "$app/Contents/MacOS/WeftEngine" | grep -F 'Weft Framework.framework/Versions/159.0.8154.113/Weft Framework'
+
+      - name: Start an independent Retina test display
+        run: scripts/virtual-display.sh
+
+      - name: Import synthetic profiles in English and Simplified Chinese
+        env:
+          WEFT_TEST_SCREEN: Weft Test Display
+          WEFT_SCENARIO_SCREEN: "1"
+          WEFT_SNAPSHOT_RECORD: "0"
+          WEFT_BUDGETS: report
+        run: |
+          set -euo pipefail
+          export WEFT_APP="$PWD/build/engine/weft.app"
+          mkdir -p build/scenarios/cra-cn
+          trap 'rm -f Tests/Scenarios/cra-photos.scenario Tests/Scenarios/cra-cn-photos.scenario' EXIT
+          python3 - "$PWD/build/scenarios/cra-captures" Tests/Scenarios/cra-photos.scenario <<'PY'
+          import sys
+          from pathlib import Path
+          from urllib.parse import quote
+          out=Path(sys.argv[1])
+          out.mkdir(parents=True, exist_ok=True)
+          src=Path('Tests/Scenarios/cra-import.scenario').read_text().splitlines()
+          result=[]
+          labels=iter(['source','selected','spaces','copied'])
+          shown=False
+          for line in src:
+              if line.startswith("weft://action/importData"):
+                  shown=True
+              result.append(line)
+              if shown and line.startswith("wait "):
+                  name=next(labels)
+                  path=quote(str(out/(name+'.png')),safe='/')
+                  result+=['weft://debug?snapshot=NSHostingView%3CImportFlowView%3E&out='+path,'wait 1']
+          dest=Path(sys.argv[2])
+          with dest.open('x') as f:f.write('\n'.join(result)+'\n')
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path("Tests/Scenarios/cra-photos.scenario").read_text()
+          cn = src.replace("arg (en)", "arg (zh-Hans-CN)\narg -AppleLocale\narg zh_CN")
+          cn = cn.replace("Import from Another Browser… — Bring tabs, spaces and extensions over from another browser", "从其他浏览器导入… — 从其他浏览器导入标签页、空间和扩展")
+          cn = cn.replace("/cra-captures/", "/cra-cn/")
+          assert "arg (zh-Hans-CN)" in cn and "从其他浏览器导入…" in cn and cn.count("/cra-cn/") == 4
+          with Path("Tests/Scenarios/cra-cn-photos.scenario").open("x") as f:
+              f.write(cn)
+          PY
+          scripts/scenario.sh cra-import
+          scripts/scenario.sh cra-photos
+          scripts/scenario.sh cra-cn-photos
+          for photos in cra-captures cra-cn; do
+            ( cd "build/scenarios/$photos"
+              test "$(shasum -a 256 source.png selected.png spaces.png copied.png | cut -d ' ' -f 1 | sort -u | wc -l | tr -d ' ')" = 4 )
+          done
+          ! cmp -s build/scenarios/cra-captures/source.png build/scenarios/cra-cn/source.png
+
+      - name: Save import screenshots from disposable profiles only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-113-${{ github.run_attempt }}
+          path: |
+            build/scenarios
+            !build/scenarios/**/app/**
+            !build/scenarios/**/*.app/**
+          if-no-files-found: ignore
+
       - name: Run scripts/test.sh on a separate Mac desktop
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "21e1199e120d6bad41d615f56bd4f02fcc517f37"
+          test "$(git rev-parse HEAD)" = "d6bf887ca4845d16c045234c0c4c1dd376d71420"
           scripts/promises.py
           scripts/test.sh
