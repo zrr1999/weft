@@ -15,7 +15,7 @@
 # "requires screen" and "# needs: foreground" require WEFT_SCENARIO_SCREEN=1.
 # The latter launches Weft in front for native minimization and loss of focus.
 # "# needs: transparency" starts with Reduce Transparency off in the test copy only.
-# WEFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
+# WEFT_BUDGETS=report (CE - Browser Regression) prints budgets and snapshot differences
 # without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
 # does (expect-log, faults, crashes, helpers, quitting) fails everywhere. WEFT_SNAPSHOTS=strict fails
 # on a snapshot that differs or couldn't be compared (a 1x display) even then: the snapshots gate.
@@ -132,8 +132,8 @@ POPUP_CONTEXT_EXTENSION_ID="$(cat "$FIXTURES/PopupContextExtension/ID")"
 COMMANDS_EXTENSION_ID="$(cat "$FIXTURES/CommandsExtension/ID")"
 
 if [ "${1:-}" = "all" ]; then
-  # WEFT_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list: one job
-  # ran out of Nightly's hour after 118 of 321, and the rest never ran.
+  # WEFT_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list.
+  # A single job once timed out after 118 of 321 scenarios.
   shard="${WEFT_SCENARIO_SHARD:-1/1}"
   k="${shard%/*}"; n="${shard#*/}"
   [[ "$k" =~ ^[0-9]+$ && "$n" =~ ^[0-9]+$ && "$k" -ge 1 && "$k" -le "$n" ]] || { echo "WEFT_SCENARIO_SHARD is k/n, 1 <= k <= n: $shard" >&2; exit 2; }
@@ -382,7 +382,7 @@ budget_problem() {
 # The fixture pages over http on a free port: a real host, no network.
 FIXED_PORT=$(sed -n 's/^port \([0-9]*\).*/\1/p' "$FILE" | head -1)
 # Not `python3 -m http.server`: it looks up 127.0.0.1's name before it says its port, and on a CI
-# runner that lookup outlasted the wait for every scenario after the first (nightly, 3–6 Nov).
+# runner that lookup outlasted the wait for every scenario after the first (3–6 Nov).
 python3 -I -u -c '
 import functools, http.server, os, socketserver, sys
 class Server(http.server.ThreadingHTTPServer):

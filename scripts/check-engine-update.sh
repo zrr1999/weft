@@ -5,7 +5,7 @@
 #   scripts/check-engine-update.sh --check   exit 1 when the engine lacks one or is older than stable (scripts/release.sh)
 #   scripts/check-engine-update.sh --issue   when it does, open (or update) one "Chromium engine update available"
 #                                             issue naming the CVEs and the build to move to (hourly,
-#                                             .github/workflows/ce-engine-updates.yml)
+#                                             .github/workflows/ce-engine-security.yml)
 # It compares fixes, not version numbers: on 159 Beta the old number check let 158's critical CVE-2026-134401
 # through (scripts/engine-security.py says how, Tests/test_engine_security.py pins it).
 # For a local build set engine/chromium/NEXT, then build and publish on Apple silicon (docs/release.md).

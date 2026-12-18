@@ -49,13 +49,15 @@ same release and checks the architecture before replacing an installation.
 
 ## What runs when
 
+Workflow filenames use the Actions name in lowercase, with words joined by hyphens.
+
 | Workflow | Trigger | Result |
 | --- | --- | --- |
 | [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | Workflows, patches, source rules and release tests |
 | [CI - Tests](../.github/workflows/ci-tests.yml) | Code PRs, merge queue, code pushes to main | WeftCore, harness coverage and iPhone simulator tests |
-| [CE - Engine Security](../.github/workflows/ce-engine-updates.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
-| [CE - Browser Regression](../.github/workflows/ce-nightly.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
-| [CD - Chromium Engine](../.github/workflows/cd-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
+| [CE - Engine Security](../.github/workflows/ce-engine-security.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
+| [CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
+| [CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
 | CD - Chromium Engine | Push to main with changed inputs and a new candidate | Build, verify and publish the framework |
 | [CD - Release](../.github/workflows/cd-release.yml) | PR or merge queue | Build the macOS app in Release configuration and test the bundle |
 | CD - Release | Daily schedule or version tag | Sign, notarize, verify, publish and update Sparkle |
@@ -377,7 +379,7 @@ An `ENGINE_RELEASE` override in the same format selects its own Chromium version
 `ENGINE_URL` or a local `WEFT_ENGINE_OUT`, supply the actual four-part `ENGINE_VERSION` for the security check.
 
 The release build runs `scripts/check-engine-update.sh --check` and fetches the pinned
-arm64 engine before packaging. The hourly [engine check](../.github/workflows/ce-engine-updates.yml)
+arm64 engine before packaging. The hourly [engine check](../.github/workflows/ce-engine-security.yml)
 also compares the pin with Chrome stable and records the result in Actions. If this
 repository enables Issues, it opens or updates a tracking issue here. Set
 `WEFT_ALLOW_OLD_ENGINE=1` for an urgent release with an older engine and record the reason
@@ -385,7 +387,7 @@ in the release notes.
 
 ### Engine CD
 
-[CD - Chromium Engine](../.github/workflows/cd-engine.yml) compares the effective
+[CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) compares the effective
 source pin (`NEXT` if present, otherwise `RELEASE`) and the committed build inputs
 on a PR and a push to main. A PR compares its merge tree with its first parent.
 A push compares the entire push with the previous main commit. An app change, a

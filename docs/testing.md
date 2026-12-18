@@ -55,8 +55,8 @@ Commands for each piece are in [development.md](development.md#tests).
 | L0 static | `scripts/lint.py`: the bug classes below as rules | `scripts/test.sh` | every PR |
 | L1 unit | `Packages/WeftCore`: pure types, `swift test` | `scripts/test.sh` | every PR |
 | L2 contract | production files compiled against fakes: browser manager, store and importers on a manual clock, policies | `scripts/test-*.sh` | every PR |
-| L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `scripts/scenario.sh snapshots` | release, nightly |
-| L4 scenario | the real app driven through a journey | `scripts/scenario.sh` | changed and associated journeys on PRs, all nightly |
+| L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `scripts/scenario.sh snapshots` | CD - Release, CE - Browser Regression |
+| L4 scenario | the real app driven through a journey | `scripts/scenario.sh` | changed and associated journeys on PRs, all in CE - Browser Regression |
 | L5 human | the sidebar blur, fullscreen Spaces, GPU, real sites | the PR description | each PR, release |
 
 L0–L2 need no CEF and finish in about 20 seconds. L3 lives in the running app because Weft's
@@ -225,12 +225,14 @@ names the seed and the draw.
 
 ## Browser regression checks (CE)
 
-`.github/workflows/ce-nightly.yml`: every scenario, the harnesses under
-AddressSanitizer, ThreadSanitizer and UBSan (`WEFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
-(`scripts/fuzz.sh`), and on Mondays mutation testing. Xcode's toolchain has no libFuzzer on
-macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leaves its input
-in `build/fuzz/crash-input`. The bug properties above are not part of that job; raise
-`WEFT_PROPERTY_ROUNDS` to run them for the night.
+[CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) runs every scenario
+daily. It also runs the harnesses under AddressSanitizer, ThreadSanitizer and UBSan
+(`WEFT_TEST_SWIFTC_FLAGS`) and feeds 400 000 mutated inputs to the parsers (`scripts/fuzz.sh`).
+On Mondays a separate run checks mutations of the pure code.
+
+Xcode's toolchain has no libFuzzer on macOS, so the fuzzer mutates the fixtures itself
+with a fixed seed. A crash leaves its input in `build/fuzz/crash-input`. To run the bug
+properties above overnight, raise `WEFT_PROPERTY_ROUNDS` separately.
 
 On GitHub’s runners the regression suite sets `WEFT_BUDGETS=report`. Memory budget and snapshot
 differences appear in the job summary. A failed action, fault, crash, leaked helper or unclean

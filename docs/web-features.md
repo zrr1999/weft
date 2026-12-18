@@ -58,7 +58,8 @@ installed web apps only, no UI).
   `WEFT_SKIP_WEB_FEATURES="<why>"` releases without it; the notes say why.
 - **Stable and Nightly** both require `result: passed` in `web-features-arm64.txt` before publication.
   `WEFT_PROMOTE_UNTESTED="<why>"` for a release from before the check.
-- **Nightly**: every scenario, these among them, the screen ones too.
+- [CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) runs every scenario
+  daily, including the ones that need the screen.
 
 `scripts/scenario.sh web-features` runs independent scenarios three at a time (`WEFT_LANES`). It runs the
 first-frame and new-tab drawing, find focus, shortcut priority, middle click, DevTools hover, download
