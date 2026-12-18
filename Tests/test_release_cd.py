@@ -24,8 +24,11 @@ class ReleaseSourceTests(unittest.TestCase):
             for name in ("scenario.sh", "engine-framework.sh", "scenario-line.sh"):
                 (scripts / name).symlink_to(ROOT / "scripts" / name)
             (root / "Tests").symlink_to(ROOT / "Tests")
-            display = ["find-bar-focus", "middle-click-page", "page-pre-frame-canvas",
+            display = ["find-bar-focus", "middle-click-page", "background-tab-autoplay",
+                       "back-forward-menu", "debugger-infobar", "page-pre-frame-canvas",
                        "shortcut-priority", "control-shortcut-routing", "native-window-shortcuts",
+                       "toolbar-back-sidebar-hidden", "little-window-back-inactive",
+                       "theme-inactive-ground", "theme-gradient-see-through",
                        "pip-document-window", "library-swipe-out-still-pointer"]
             # One worker makes the order observable without sleeps. Run the real scheduler
             # and record each child launch in place of starting Chromium.

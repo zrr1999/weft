@@ -1,11 +1,7 @@
 import Foundation
 
-/// What the sidebar's backdrop layer draws for light vibrant and solid themes (ShellView's
-/// CABackdropLayer path): which capture is in the tree, and the black dim and white lift over it.
-///
-/// AppKit's material, and with it Arc's sidebar, keeps only the layer it draws from in the tree:
-/// no capture under an opaque fill, the desktop tint instead of the blur in fullscreen, and no
-/// capture at all with Reduce Transparency, where every material is one opaque fill (GitHub #156).
+/// The sidebar's tint over AppKit's material. An opaque fill hides the material
+/// while inactive or with Reduce Transparency (GitHub #156).
 public struct SidebarBackdrop: Equatable, Sendable {
     public enum Source: String, Sendable {
         case none = "flat"
@@ -80,7 +76,7 @@ public struct SidebarBackdrop: Equatable, Sendable {
 
     public static func resolve(
         solid: Bool, active: Bool, fullscreen: Bool, reduceTransparency: Bool,
-        tintAvailable: Bool, vibrant: Vibrant, lightMaterial: Bool = false, darkGradient: Bool = false,
+        tintAvailable: Bool = true, vibrant: Vibrant, lightMaterial: Bool = false, darkGradient: Bool = false,
         oneColour: Bool = false, macOSDark: Bool = false
     ) -> SidebarBackdrop {
         if solid {
@@ -116,11 +112,8 @@ public struct SidebarBackdrop: Equatable, Sendable {
     /// about 0.4 s after the app became active. Following the app instead asked for a live capture of a
     /// window still flying out of the Dock, which showed matte or sharp frames as it landed.
     ///
-    /// `activeAppearance` is AppKit's own answer for the window, read from a material that follows it. A full
-    /// screen window keeps its active appearance while its Space slides away and the app resigns active, so
-    /// Arc's sidebar keeps the desktop tint through a ⌃← / ⌃→ round trip (probe, 5 Nov 2026). Weft's own rule
-    /// dropped to the flat fill there and stepped back about 5 frames after the slide had landed. The rule
-    /// above still counts on its own, because AppKit's answer doesn't know about Weft's child page windows.
+    /// A full-screen window retains its active appearance while its Space slides away. Keep
+    /// the desktop tint through a Space switch even if the app no longer holds key (#156).
     public static func windowActive(
         appActive: Bool, miniaturized: Bool, holdsKeyOrMain: Bool, activeAppearance: Bool = false
     ) -> Bool {

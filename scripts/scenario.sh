@@ -11,9 +11,10 @@
 #   scripts/scenario.sh web-features      the web features' scenarios (Tests/web-features.tsv), a release's gate
 #   scripts/scenario.sh snapshots         every scenario that takes a snapshot, compared strictly on a 2x screen, a release's gate
 #
-# WEFT_APP (default build/weft.app) picks the build; WEFT_FLAGS (FeatureFlags) is passed on, so
-# WEFT_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
-# "requires screen" (they take over a Space) run only with WEFT_SCENARIO_SCREEN=1, as in CI.
+# WEFT_APP (default build/weft.app) picks the build. WEFT_FLAGS is passed to the test app.
+# "requires screen" and "# needs: foreground" require WEFT_SCENARIO_SCREEN=1.
+# The latter launches Weft in front for native minimization and loss of focus.
+# "# needs: transparency" starts with Reduce Transparency off in the test copy only.
 # WEFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
 # without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
 # does (expect-log, faults, crashes, helpers, quitting) fails everywhere. WEFT_SNAPSHOTS=strict fails
@@ -148,10 +149,9 @@ if [ "${1:-}" = "all" ]; then
   echo "Failed: ${failed[*]}"; exit 1
 fi
 
-# AppKit can ignore even a direct performMiniaturize on a background window.
-# Give these checks the display to themselves and bring Weft forward when allowed.
-minimizes_window() {
-  [[ "$1" == native-window-shortcuts || "$1" == toolbar-back-sidebar-hidden ]]
+# AppKit can ignore a minimize or a deactivate on an already inactive window.
+needs_foreground() {
+  grep -qx '# needs: foreground' "$1"
 }
 
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
@@ -168,11 +168,13 @@ if [ "${1:-}" = "web-features" ]; then
     # other browsers can also resize the Dock and move the visible edge under a PiP.
     case "$n" in
       new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
-      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
+      find-bar-focus|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
       pip-document-window|library-swipe-out-still-pointer)
         exclusive+=("$n"); continue ;;
     esac
-    if minimizes_window "$n" || grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then
+    # clickAt goes through AppKit's event queue and first-click handling, even
+    # for background windows. Keep other browsers off the display for the click.
+    if needs_foreground "Tests/Scenarios/$n.scenario" || grep -Eq '^requires screen|^weft://debug\?([^[:space:]]*&)?clickAt=' "Tests/Scenarios/$n.scenario"; then
       exclusive+=("$n")
     else
       quiet+=("$n")
@@ -285,7 +287,7 @@ fi
 # The app's executable: Weft, or WeftEngine for an isolated test build.
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Weft)"
 [ -x "$EXE" ] || { echo "No Weft at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
-if grep -q '^requires screen' "$FILE" && [ "${WEFT_SCENARIO_SCREEN:-}" != "1" ]; then
+if [[ "${WEFT_SCENARIO_SCREEN:-}" != 1 ]] && { needs_foreground "$FILE" || grep -q '^requires screen' "$FILE"; }; then
   echo "$NAME: skipped (takes over the screen; WEFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
@@ -316,7 +318,7 @@ touch "$STARTED"
 # The scenario's own data files, environment and home folder.
 # The microphone indicator normally pulses. Exercise Reduce Motion separately, independent of the host.
 app_env=(env WEFT_TEST_RECORDING_REDUCE_MOTION=0)
-if [[ "${WEFT_SCENARIO_SCREEN:-}" == 1 ]] && minimizes_window "$NAME"; then
+if needs_foreground "$FILE"; then
   app_env+=(WEFT_TEST_BACKGROUND=0)
 fi
 while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
@@ -617,6 +619,7 @@ ready() {
       # Automatic views such as the tab switcher were captured in Dark. Set the app alone
       # on each launch. A scenario can still switch to Light or System before a snapshot.
       if [ -n "${snapshot_dir:-}" ]; then send "weft://debug?systemAppearance=dark"; fi
+      if grep -qx '# needs: transparency' "$FILE"; then send "weft://debug?reduceTransparency=off"; fi
       return 0
     fi
     sleep 0.2

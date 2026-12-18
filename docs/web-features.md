@@ -83,7 +83,10 @@ Screen scenarios need `WEFT_SCENARIO_SCREEN=1`. A report with skipped scenarios 
   (dialogs, bubbles, popups, the colour panel, the share popover), where it sits against the page (WeftCore
   `PageDialogPlacement`: `page`, `window`, `sliver`, `off`), its text and buttons; presses and fills.
 - `weft://debug?permissionCard=<button>`: Weft's permission card and its answer.
-- `weft://debug?windowState=<label>`: sheets (`sheet=1`: the file pickers) and full screen.
+- `weft://debug?windowState=<label>` reports sheets (`sheet=1` for the file pickers) and full screen.
+  For a main window, `appKitVisible` and `miniaturized` are the native flags. Stage Manager can keep
+  a minimized window visible as a thumbnail. In that case `visible` becomes 0 only after a minimize
+  request on that window and a WindowServer frame below its minimum size in both dimensions.
 - `weft://debug?chromeWindows=<label>`: Chrome's own windows, the host strip among them.
 - `weft://debug?appWindows=<label>`: every window of Weft's on screen, for a feature no other readout knows.
 

@@ -92,6 +92,15 @@ public enum WindowCoverage {
         private static func double(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? Double) }
     }
 
+    /// Stage Manager can put both minimized and background windows in its strip. A minimize
+    /// request alone can also fail. Require the window server to show the thumbnail as well.
+    public static func visibleInWorkspace(appKitVisible: Bool, minimizeRequested: Bool, minimumSize: CGSize,
+                                          stageManagerWindow: Listed?) -> Bool {
+        guard appKitVisible, minimizeRequested, let window = stageManagerWindow,
+              window.onScreen, !window.frame.isEmpty else { return appKitVisible }
+        return window.frame.width >= minimumSize.width || window.frame.height >= minimumSize.height
+    }
+
     /// What the window server says about a window, for the decision and `weft://debug?windowCoverage=1`.
     public struct Reading: Sendable, Equatable {
         public var covered: Bool
