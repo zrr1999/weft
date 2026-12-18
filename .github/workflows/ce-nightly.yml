@@ -15,12 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 9a24062d5c189d2444e718c75b1a31b2e0a43639
+          ref: df9a8ecdcc312df5c67f8df77bae868be9ca7f80
           persist-credentials: false
           fetch-depth: 0
       - name: Test the candidate on a Mac desktop with the PR coverage gates
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9a24062d5c189d2444e718c75b1a31b2e0a43639"
+          test "$(git rev-parse HEAD)" = "df9a8ecdcc312df5c67f8df77bae868be9ca7f80"
           scripts/promises.py
           scripts/coverage.py --base "6cb8608904306049edb91159f07899abd091f6e0"
