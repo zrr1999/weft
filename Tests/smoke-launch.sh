@@ -26,9 +26,7 @@ fail() {
   exit 1
 }
 
-if [ "$EXE" = Weft ]; then
-  [ "$(readlink "$APP/Contents/MacOS/Cra")" = "$EXE" ] || fail "an existing MCP client cannot find the renamed executable"
-fi
+[[ ! -e "$APP/Contents/MacOS/Cra" && ! -L "$APP/Contents/MacOS/Cra" ]] || fail "unexpected Cra executable"
 cmp -s resources/brand/weft-weave.jpg "$APP/Contents/Resources/brand/weft-weave.jpg" || fail "missing welcome artwork"
 # The downloaded engine ships branded resources of its own. Check what the signed app will show in a notification.
 source scripts/engine-framework.sh
@@ -36,13 +34,21 @@ if name=$(engine_framework "$APP/Contents/Frameworks"); then
   framework="$APP/Contents/Frameworks/$name.framework"
   cmp -s resources/brand/weft-product-32.png "$framework/Resources/product_logo_32.png" || fail "engine product icon differs"
   for helper in "$framework"/Helpers/*.app; do
-    display=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$helper/Contents/Info.plist")
+    plist="$helper/Contents/Info.plist"
+    binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist") || fail "missing helper executable"
+    identifier=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist") || fail "missing helper identifier"
+    [[ "$identifier" == com.zrr1999.weft.* ]] || fail "unexpected helper identifier: $identifier"
+    [[ "$binary" == "Weft Helper"* && "$binary.app" == "$(basename "$helper")" && -x "$helper/Contents/MacOS/$binary" ]] ||
+      fail "unexpected helper executable: $binary"
+    display=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$plist")
     case "$display" in weft|"Weft Helper"*) ;; *) fail "unexpected helper display name: $display" ;; esac
   done
   for helper in "$framework"/Helpers/*"Alerts).app"; do
     icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$helper/Contents/Info.plist") || fail "missing Alerts icon"
     cmp -s "$APP/Contents/Resources/AppIcon.icns" "$helper/Contents/Resources/$icon" || fail "$helper has a different app icon"
   done
+else
+  fail "missing Weft Framework"
 fi
 
 # Seeds an off-centre frame on the secondary display when present, or quits like
@@ -151,6 +157,6 @@ run 1 "starts with no pages"
 run 2 "opens a page"
 run 3 "restores the page"
 sleep 3  # ReportCrash writes a moment after the process is gone
-CRASHES="$(find "$REPORTS" -maxdepth 1 \( -name "$EXE*.ips" -o -name "Cra Helper*.ips" \) -newer "$TEST_DIR/started" 2>/dev/null || true)"
+CRASHES="$(find "$REPORTS" -maxdepth 1 \( -name "$EXE*.ips" -o -name "Weft Helper*.ips" \) -newer "$TEST_DIR/started" 2>/dev/null || true)"
 [ -z "$CRASHES" ] || fail "crash reports were written:"$'\n'"$CRASHES"
 echo "Smoke: passed"

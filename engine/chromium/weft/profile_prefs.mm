@@ -42,7 +42,7 @@ bool g_secure_dns_pending = false;
 
 // Weft's own pref (patches/weft-prefs.patch), read by fingerprinting-protection.patch: pages get a seed for the
 // profile and launch, and Blink noises canvas, WebGL and offline audio readback with it.
-constexpr char kFingerprintingProtection[] = "cra.fingerprinting_protection";
+constexpr char kFingerprintingProtection[] = "weft.fingerprinting_protection";
 
 void ApplyWebsiteAppearance(Profile* profile) {
   ThemeService* themes = ThemeServiceFactory::GetForProfile(profile);
