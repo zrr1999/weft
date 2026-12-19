@@ -1,0 +1,26 @@
+# needs: foreground
+# covers: Sources/Weft/Services/Import/CraImporter.swift
+# covers: Sources/Weft/Services/Import/BrowserSources.swift
+# covers: Sources/Weft/UI/Onboarding/ImportFlow.swift
+# covers: Sources/Weft/UI/Onboarding/ImportFlowViews.swift
+# covers: Sources/Weft/UI/Settings/ShortcutsPane.swift
+# Open Import from Another Browser, select the first available source (the
+# synthetic Cra folder) and continue through the space picker. No Keychain.
+home
+arg -AppleLanguages
+arg (en)
+env WEFT_ARC_DIR=${FIXTURES}/no-arc
+env WEFT_DIA_DIR=${FIXTURES}/no-dia
+env WEFT_CRA_DIR=${FIXTURES}/Cra
+weft://debug?shortcutInfo=importData
+expect-log shortcut importData: Import from Another Browser… — Bring tabs, spaces and extensions over from another browser
+weft://action/importData
+wait 2
+weft://debug?target=import&clickAt=139,214
+wait 2
+weft://debug?target=import&clickAt=250,491
+wait 1
+weft://debug?target=import&clickAt=250,491
+expect-log imported 2 spaces, 5 tabs, 1 folders, 1 archived, 4 of 5 tabs copied
+wait 3
+weft://dismiss

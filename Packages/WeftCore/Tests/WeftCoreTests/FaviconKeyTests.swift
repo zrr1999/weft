@@ -3,6 +3,11 @@ import Foundation
 import Testing
 
 struct FaviconKeyTests {
+    @Test func importedKeysCannotLeaveTheFaviconsFolder() {
+        #expect(FaviconKey.fileName("../host#tab") == ".._host_tab.png")
+        #expect(FaviconKey.fileName("gitlab.com#tab-a") == "gitlab.com_tab-a.png")
+    }
+
     @Test func tabKeysAreIndependentAndStable() {
         let first = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let second = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!

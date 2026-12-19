@@ -4288,7 +4288,7 @@ class RendererReuseOnExit : public content::RenderProcessHostObserver {
       // Chrome 158 makes the "v10" key (the Keychain item's) unavailable outside Chrome's own data folder and
       // encrypts with a "v11" key instead. Every cookie and password Weft on CEF saved is v10, and a cookie that
       // won't decrypt takes its whole site down with it: everyone signed out at the first engine launch. The
-      // item is Weft's own ("Cra Safe Storage"), so there is no other app's data to protect from.
+      // item is Weft's own ("Weft Safe Storage").
       "KeychainKeyProviderUserDataDirProtection,"
       // Chrome unloads a profile once its last Chrome window closes. Weft's pages and spares live outside Chrome's
       // windows, so a profile whose hidden host closed went with pages still in it: ~WebContentsOfBrowserContext

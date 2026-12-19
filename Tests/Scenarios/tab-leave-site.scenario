@@ -1,4 +1,5 @@
 # promise: #944
+# covers: Sources/Weft/UI/Windows/PageDialogs.swift
 # Closing a tab whose page has unsaved work asks "Leave site?" first, as Arc 1.174's ⌘W does (measured 30 Nov 2026 in
 # Arc: its sheet "Leave site? / Changes that you made may not be saved.", and the tab stays until OK). Cancel keeps
 # the tab and shows it, its page as it was; Leave closes it, and what the page wrote on its way out is kept (#705). A

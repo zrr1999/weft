@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Engine download failures and fallback integrity, without network or a browser build."""
+"""Engine download failures and fallback integrity, without GitHub or a browser build."""
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from threading import Thread
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/download-engine.py"
@@ -36,7 +38,8 @@ if 'api.github.com' not in url:
     data=b'engine archive fixture'
 elif '/releases/tags/' in url:
     if mode == 'metadata-error': sys.exit(22)
-    asset={'id':123,'name':'cra_framework_arm64.tar.xz',
+    name='weft_framework_arm64.tar.xz' if '/zrr1999/weft/' in url else 'cra_framework_arm64.tar.xz'
+    asset={'id':123,'name':name,
            'digest':'sha256:'+hashlib.sha256(b'engine archive fixture').hexdigest()}
     if mode == 'missing-digest': asset.pop('digest')
     data=json.dumps({'assets':[] if mode == 'missing-asset' else [asset]}).encode()
@@ -51,6 +54,42 @@ Path(args[args.index('--output')+1]).write_bytes(data)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(calls,[URL]); self.assertEqual(data,PAYLOAD)
 
+    def test_interrupted_transfer_retries_without_installing_partial_bytes(self):
+        # Exercise real curl. Some versions report a partial transfer on stderr but
+        # exit successfully with --retry when the error is not considered retryable.
+        class Interrupted(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(PAYLOAD)))
+                self.end_headers()
+                self.wfile.write(PAYLOAD[:5] if self.server.partial else PAYLOAD)
+                self.server.partial = self.path == "/always-short"
+
+            def log_message(self, *args):
+                pass
+
+        archive = Path(self.temp.name) / "archive"
+        with HTTPServer(("127.0.0.1", 0), Interrupted) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                for path in ("always-short", "short-once"):
+                    with self.subTest(path=path):
+                        server.partial = True
+                        url = f"http://127.0.0.1:{server.server_port}/{path}"
+                        result = subprocess.run(["python3", str(SCRIPT), url, str(archive)],
+                                                env=dict(os.environ, no_proxy="127.0.0.1"),
+                                                capture_output=True, text=True, timeout=20)
+                        if path == "always-short":
+                            self.assertNotEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(archive.read_bytes(), b"existing archive")
+                        else:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(archive.read_bytes(), PAYLOAD)
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_release_failure_uses_verified_api_asset(self):
         result,calls,data=self.run_download('fallback')
         self.assertEqual(result.returncode,0,'A failed release download must recover through the official API: '+result.stderr)
@@ -61,6 +100,17 @@ Path(args[args.index('--output')+1]).write_bytes(data)
         result,_,data=self.run_download('corrupt')
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(data,b'existing archive')
+
+    def test_weft_release_uses_only_its_own_verified_asset(self):
+        url = 'https://github.com/zrr1999/weft/releases/download/engine-159.0.8154.108-1/weft_framework_arm64.tar.xz'
+        result, calls, data = self.run_download('fallback', url)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(data, PAYLOAD)
+        self.assertEqual(calls, [url, 'https://api.github.com/repos/zrr1999/weft/releases/tags/engine-159.0.8154.108-1',
+                                 'https://api.github.com/repos/zrr1999/weft/releases/assets/123'])
+        result, _, data = self.run_download('corrupt', url)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(data, PAYLOAD)
 
     def test_metadata_failures_preserve_existing_archive(self):
         for mode in ['metadata-error','missing-asset','missing-digest']:

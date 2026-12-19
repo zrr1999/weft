@@ -6,6 +6,7 @@
 # Control is up. The WeftCore half is MissionControlCoverageTests.
 # Opens the real Mission Control, so it needs the screen.
 # promise: #698
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
 requires screen
 env WEFT_TEST_BACKGROUND=0
 budget rss=900 stalls50=40

@@ -890,6 +890,7 @@ struct SpacePalette {
     var vibrant = false
     var isDark = false
     var glass = false
+    var reduceTransparency = false
 }
 
 final class PaletteBackgroundView: NSView {

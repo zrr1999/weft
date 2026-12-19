@@ -1,0 +1,22 @@
+[
+  {
+    "archivedAt": "2026-01-02T13:45:00Z",
+    "reason": "manual",
+    "sourceSpaceID": "A0000000-0000-0000-0000-000000000002",
+    "wasPinned": false,
+    "item": {
+      "id": "D0000000-0000-0000-0000-000000000009",
+      "children": [],
+      "isUnread": false,
+      "createdAt": "2026-01-02T13:45:00Z",
+      "data": {
+        "tab": {
+          "_0": {
+            "url": "https://example.invalid/archive",
+            "savedTitle": "Earlier draft"
+          }
+        }
+      }
+    }
+  }
+]

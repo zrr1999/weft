@@ -1,0 +1,22 @@
+{
+  "autoArchive": "sevenDays",
+  "autoArchiveEnabled": false,
+  "toolbarDefaultMigrated": true,
+  "showToolbar": true,
+  "toolbarShowsFullURL": true,
+  "linkRoutes": [
+    {
+      "id": "E0000000-0000-0000-0000-000000000001",
+      "match": "contains",
+      "text": "example.invalid",
+      "destination": {
+        "space": {
+          "_0": "A0000000-0000-0000-0000-000000000002"
+        }
+      }
+    }
+  ],
+  "defaultLinkDestination": {
+    "mostRecentSpace": {}
+  }
+}

@@ -9,11 +9,12 @@ import sys
 import tempfile
 from urllib.parse import quote
 
-API = "https://api.github.com/repos/VictorKildahl/cra"
+RELEASE = re.compile(r"https://github\.com/(VictorKildahl/cra|zrr1999/weft)/releases/download/([^/?#]+)/([^/?#]+)")
 
 
 def download(url, destination, accept=None):
-    command = ["curl", "--fail", "--location", "--retry", "2", "--connect-timeout", "15",
+    # A partial transfer must retry or fail before the temporary file can replace the archive.
+    command = ["curl", "--fail", "--location", "--retry", "2", "--retry-all-errors", "--connect-timeout", "15",
                "--max-time", "600", "--silent", "--show-error", "--output", str(destination)]
     if accept:
         command += ["--header", "Accept: " + accept]
@@ -28,13 +29,14 @@ def fetch(url, destination):
             download(url, archive)
         except subprocess.CalledProcessError:
             # A custom ENGINE_URL must never silently become a different Weft build.
-            release = re.fullmatch(r"https://github\.com/VictorKildahl/cra/releases/download/([^/?#]+)/([^/?#]+)", url)
+            release = RELEASE.fullmatch(url)
             if release is None:
                 raise
-            tag, name = release.groups()
+            repo, tag, name = release.groups()
+            api = "https://api.github.com/repos/" + repo
             print("Release download failed; trying the same asset through GitHub's API.", file=sys.stderr)
             metadata = Path(folder) / "release.json"
-            download(API + "/releases/tags/" + quote(tag, safe=""), metadata, "application/vnd.github+json")
+            download(api + "/releases/tags/" + quote(tag, safe=""), metadata, "application/vnd.github+json")
             assets = json.loads(metadata.read_text())["assets"]
             asset = next((item for item in assets if item.get("name") == name), None)
             if asset is None:
@@ -45,7 +47,7 @@ def fetch(url, destination):
             identifier = asset.get("id")
             if type(identifier) is not int or identifier <= 0:
                 raise ValueError("The engine asset ID is invalid.")
-            download(API + "/releases/assets/" + str(identifier), archive, "application/octet-stream")
+            download(api + "/releases/assets/" + str(identifier), archive, "application/octet-stream")
             checksum = hashlib.sha256()
             with archive.open("rb") as source:
                 for chunk in iter(lambda: source.read(1024 * 1024), b""):
