@@ -62,7 +62,7 @@ jobs:
           WEFT_SCENARIO_SHARD: ${{ matrix.shard }}/4
         run: |
           {
-            echo "## Scenarios, shard ${{ matrix.shard }}/4"
+            echo "## Scenarios, shard ${WEFT_SCENARIO_SHARD}"
             echo
             echo "| Scenario | Result | Memory | Problems |"
             echo "|---|---|---|---|"
