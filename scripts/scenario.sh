@@ -57,6 +57,7 @@
 #                               --remote-debugging-pipe has to go (#752)
 #   home                        a throwaway home folder, so downloads stay out of ~/Downloads
 #                               ${DOWNLOADS}/<folder> in a seeded download location creates a folder inside it
+#   expect-mcp-tab <url>        list the test profile’s tabs through MCP and check for this URL
 #   expect-download-size <name> <bytes>  wait for the completed file in that throwaway Downloads folder
 #   rename-download <old> <new>  rename a file in that folder outside the running browser
 #   data-symlink                Weft's data folder given as a symbolic link to it (a folder moved to another disk, #906)
@@ -692,6 +693,33 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         sleep 0.1
       done
       [ "$actual" = "$3" ] || problem "download $2 has $actual bytes, expected $3" ;;
+    expect-mcp-tab)
+      python3 -I - "$DATA/mcp.sock" "$2" <<'PYTHON' || problem "MCP did not return the expected tab"
+import json, socket, sys
+with socket.socket(socket.AF_UNIX) as client:
+    client.settimeout(5)
+    client.connect(sys.argv[1])
+
+    def call(number, method, **params):
+        request = dict(jsonrpc="2.0", method=method, params=params)
+        if number is not None:
+            request["id"] = number
+        client.sendall(json.dumps(request).encode() + b"\n")
+        if number is not None:
+            reply = json.loads(replies.readline())
+            if reply.get("id") != number or "result" not in reply or reply["result"].get("isError"):
+                sys.exit(f"MCP {method} failed")
+            return reply["result"]
+
+    with client.makefile("rb") as replies:
+        call(1, "initialize", protocolVersion="2025-11-25", capabilities={}, clientInfo={"name": "scenario", "version": "1"})
+        call(None, "notifications/initialized")
+        result = call(2, "tools/call", name="tabs_list", arguments={})
+    tabs = json.loads(result["content"][0]["text"])
+    if not any(tab["url"] == sys.argv[2] for tab in tabs):
+        sys.exit("Expected page missing from tabs_list")
+PYTHON
+      ;;
     expect-log)
       shift; re="$*"; found=""
       # chromium.log has the engine's own LOG lines (bridge hooks and patches; the app's go to stdout.log).
@@ -862,6 +890,10 @@ fi
 if [ "$PID" = "${PIDS[0]}" ] && ! alive; then
   wait "$PID" 2>/dev/null; status=$?
   [ "$status" -gt 128 ] && problem "Weft ended on signal $((status - 128)) (a crash; while quitting unless reported above)"
+fi
+# Check after shutdown so a queued note has time to reach the scenario's own home.
+if [ -e "$DATA/home/Library/Application Support/LocalTimeline/events.jsonl" ]; then
+  problem "the isolated profile wrote to the shared timeline"
 fi
 count_faults
 [ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in weft.log (faults.txt)"

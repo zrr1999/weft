@@ -1,0 +1,12 @@
+# Opening a page and an approved agent reading it in a separate profile must leave
+# the shared timeline alone. "home" gives the check a fresh Application Support folder.
+# covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/MCPServer.swift
+home
+arg -mcpEnabled
+arg YES
+arg -mcpApprovesAgents
+arg YES
+weft://open?url=${PAGE}?n=timeline
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+expect-mcp-tab ${PAGE}?n=timeline

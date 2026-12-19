@@ -25,14 +25,19 @@ enum ProfileCleanup {
 }
 
 enum AppPaths {
+    private static let override = ProcessInfo.processInfo.environment["WEFT_DATA_DIR"].flatMap { $0.isEmpty ? nil : $0 }
+    private static let development = Bundle.main.bundleIdentifier == "com.zrr1999.weft.dev"
     private static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
+    /// A separate data folder must not add events to the daily browser's timeline.
+    static let timelineHome = override == nil && !development ? FileManager.default.homeDirectoryForCurrentUser : nil
 
     // Finder launches have no shell environment. The dev bundle still needs its own profile.
     private static let directory: URL = {
-        if let path = ProcessInfo.processInfo.environment["WEFT_DATA_DIR"], !path.isEmpty {
+        if let path = override {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
-        return DataFolderPath.directory(in: support, development: Bundle.main.bundleIdentifier == "com.zrr1999.weft.dev")
+        return DataFolderPath.directory(in: support, development: development)
     }()
 
     private static let craOverride = ProcessInfo.processInfo.environment["WEFT_CRA_DIR"].flatMap {
