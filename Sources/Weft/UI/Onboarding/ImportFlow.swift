@@ -279,7 +279,7 @@ final class ImportFlowModel {
         plan = p
         selectedSpaces = Set(p.spaces.indices)
         previewSpace = p.spaces.isEmpty ? nil : 0
-        includeBrowsingData = source?.kind == .arc
+        includeBrowsingData = source?.kind.offersBrowsingData == true
         includeFavorites = !p.favorites.isEmpty
         includeArchive = !p.archive.isEmpty
         includeSettings = !p.settings.isEmpty
@@ -292,7 +292,7 @@ final class ImportFlowModel {
         switch source.kind {
         case .safari, .bookmarksFile: go(.safariExport)
         case .firefox, .zen: go(.passwordsFile)
-        case .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
+        case .cra, .arc, .dia, .yab, .ardia, .phi, .crest, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
         }
     }
 
@@ -345,7 +345,7 @@ final class ImportFlowModel {
     func unlock() { unlock(profiles: credentialProfiles.filter { selectedProfiles.contains($0.id) }) }
 
     private func unlock(profiles: [ChromiumProfile]) {
-        guard let source, let service = source.keychainService, let account = source.keychainAccount, !unlocking else { return }
+        guard let source, let service = source.keychainService, !unlocking else { return }
         let readsSidebar = unlockReadsSidebar
         guard !profiles.isEmpty || readsSidebar else { goToSpaces(); return }
         unlocking = true
@@ -353,7 +353,7 @@ final class ImportFlowModel {
         unlockError = nil
         Task { @MainActor in
             let (result, sidebar) = await Task.detached(priority: .userInitiated) { () -> (Result<ImportedCredentials, Error>, Result<ImportPlan, Error>?) in
-                guard let secret = ChromiumCrypto.keychainSecret(service: service, account: account) else {
+                guard let secret = source.credentialSecret() else {
                     WeftLog.note("import: no Keychain secret for \(service)")
                     let denied = CredentialImportError.keychainDenied(source.name)
                     return (.failure(denied), readsSidebar ? .failure(denied) : nil)
@@ -487,30 +487,30 @@ final class ImportFlowModel {
         var cats: [ImportCategory] = []
         if !selection.spaces.isEmpty {
             cats.append(ImportCategory(id: "spaces", title: String(localized: "Spaces"), symbol: "square.stack.fill",
-                                       detail: count(selection.spaces.count, "space")))
+                                       detail: ImportSummary.count(selection.spaces.count, .space)))
         }
         if expected[.tabs].isShown {
-            cats.append(ImportCategory(id: "tabs", title: String(localized: "Tabs & Folders"), symbol: "pin.fill", detail: count(expected[.tabs].copied, "tab")))
+            cats.append(ImportCategory(id: "tabs", title: String(localized: "Tabs & Folders"), symbol: "pin.fill", detail: ImportSummary.count(expected[.tabs].copied, .tab)))
         }
         if expected[.favorites].isShown {
-            cats.append(ImportCategory(id: "favorites", title: String(localized: "Favorites"), symbol: "star.fill", detail: count(expected[.favorites].copied, "favorite")))
+            cats.append(ImportCategory(id: "favorites", title: String(localized: "Favorites"), symbol: "star.fill", detail: ImportSummary.count(expected[.favorites].copied, .favorite)))
         }
         if expected[.archive].isShown {
-            cats.append(ImportCategory(id: "archive", title: String(localized: "Archive"), symbol: "archivebox.fill", detail: count(expected[.archive].copied, "tab")))
+            cats.append(ImportCategory(id: "archive", title: String(localized: "Archive"), symbol: "archivebox.fill", detail: ImportSummary.count(expected[.archive].copied, .tab)))
         }
         if !credentials.logins.isEmpty {
-            cats.append(ImportCategory(id: "passwords", title: String(localized: "Passwords"), symbol: "key.fill", detail: count(credentials.logins.count, "password")))
+            cats.append(ImportCategory(id: "passwords", title: String(localized: "Passwords"), symbol: "key.fill", detail: ImportSummary.count(credentials.logins.count, .password)))
         }
         if !credentials.cookies.isEmpty {
-            cats.append(ImportCategory(id: "cookies", title: String(localized: "Sign-ins"), symbol: "person.badge.key.fill", detail: count(credentials.cookies.count, "cookie")))
+            cats.append(ImportCategory(id: "cookies", title: String(localized: "Sign-ins"), symbol: "person.badge.key.fill", detail: ImportSummary.count(credentials.cookies.count, .cookie)))
         }
         if !chosen.isEmpty {
-            cats.append(ImportCategory(id: "extensions", title: String(localized: "Extensions"), symbol: "puzzlepiece.extension.fill", detail: count(chosen.count, "extension")))
+            cats.append(ImportCategory(id: "extensions", title: String(localized: "Extensions"), symbol: "puzzlepiece.extension.fill", detail: ImportSummary.count(chosen.count, .extension)))
         }
         if includeSettings && !plan.settings.isEmpty {
             cats.append(ImportCategory(id: "settings", title: String(localized: "Settings"), symbol: "gearshape.fill", detail: String(localized: "Auto-archive")))
         }
-        if includeBrowsingData && source?.kind == .arc && !selection.spaces.isEmpty {
+        if includeBrowsingData && source?.kind.offersBrowsingData == true && !selection.spaces.isEmpty {
             cats.append(ImportCategory(id: "browsingData", title: String(localized: "History and Bookmarks"), symbol: "clock", detail: ""))
         }
         categories = cats
@@ -525,12 +525,14 @@ final class ImportFlowModel {
         let emptyBefore = firstRun && !selection.spaces.isEmpty
             ? store.orderedSpaces.filter { store.tabs(under: $0.pinnedContainerID).isEmpty && store.tabs(under: $0.todayContainerID).isEmpty }
             : []
+        let unlocked = source?.kind == .cra ? credentials.profilesWithData(in: credentialProfiles) : []
         let result = store.apply(selection, includeArchive: includeArchive, includeSettings: includeSettings,
-                                 replacing: emptyBefore.map(\.id))
+                                 replacing: emptyBefore.map(\.id), credentialProfiles: unlocked)
+        if ProcessInfo.processInfo.environment["WEFT_COMMAND_FILE"] != nil { result.logCounts() }
         importedSpaceID = result.spaceIDs.first
         importedProfiles = result.profiles
         // What was typed in the browser's profiles comes with their spaces, so ⌘T completes as it did there (#809).
-        if let source, source.kind.keepsChromiumHistory, source.kind != .arc || includeBrowsingData {
+        if let source, source.kind.keepsChromiumHistory, !source.kind.offersBrowsingData || includeBrowsingData {
             store.importTypedHistory(userData: source.dataDir, sources: result.historySources)
         }
         favicons.reset()
@@ -549,7 +551,7 @@ final class ImportFlowModel {
                             try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
                         }.value
                         browsingDataStaged = counts.requiresRestart
-                        categories[i].detail = String(localized: "\(counts.visits) visits, \(counts.bookmarks) bookmarks")
+                        categories[i].detail = ImportSummary.browsingData(visits: counts.visits, bookmarks: counts.bookmarks)
                         categories[i].state = .done
                     } catch {
                         categories[i].state = .failed
@@ -567,7 +569,7 @@ final class ImportFlowModel {
                     try? await Task.sleep(nanoseconds: 420_000_000)
                     categories[i].state = credentialsStaged ? .done : .failed
                 default:
-                    if categories[i].id == "spaces" { categories[i].detail = count(result.spaces, "space") }
+                    if categories[i].id == "spaces" { categories[i].detail = ImportSummary.count(result.spaces, .space) }
                     if let kind = ["tabs": ImportKind.tabs, "favorites": .favorites, "archive": .archive][categories[i].id] {
                         categories[i].detail = result.report[kind].summary
                         categories[i].report = result.report[kind]
@@ -607,14 +609,12 @@ final class ImportFlowModel {
             }.value
             if ok { importedExtensionCount += 1 } else { failed.append(ext.name) }
         }
-        categories[i].detail = count(importedExtensionCount, "extension")
+        categories[i].detail = ImportSummary.count(importedExtensionCount, .extension)
         categories[i].state = failed.isEmpty ? .done : .failed
         if !failed.isEmpty { failures.append(String(localized: "Extensions import failed for \(failed.joined(separator: ", "))")) }
     }
 
-    private func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
-
-    /// Restarting is needed for extensions and for staged passwords and cookies.
+    /// Restart before Chromium opens the profiles to finish staged imports and load extensions.
     var needsRelaunch: Bool { importedExtensionCount > 0 || credentialsStaged || browsingDataStaged }
 
     // MARK: Pinned tabs (Dia's PinnedTabsView)

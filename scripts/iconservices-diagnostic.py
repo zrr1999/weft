@@ -4,13 +4,17 @@ import sys
 from pathlib import Path
 
 
-def is_icon_diagnostic(path):
-    if not path.name.startswith("ExcUserFault_Weft-"):
+def is_icon_diagnostic(path, executable):
+    if executable not in ("Weft", "WeftEngine") or not path.name.startswith(f"ExcUserFault_{executable}-"):
         return False
     try:
         with path.open() as stream:
             metadata = json.loads(stream.readline())
             report = json.load(stream)
+        if executable == "WeftEngine" and not (
+            metadata["bundleID"] == report["bundleInfo"]["CFBundleIdentifier"] == "com.zrr1999.weft.engine"
+        ):
+            return False
         thread = report["faultingThread"]
         if type(thread) is not int or thread < 0:
             return False
@@ -18,7 +22,7 @@ def is_icon_diagnostic(path):
         symbols = [frame.get("symbol") for frame in frames]
         return (
             metadata["is_simulated"] == report["isSimulated"] == 1
-            and report["procName"] == "Weft"
+            and report["procName"] == executable
             and report["os_fault"]["subsystem"] == "com.apple.iconservices"
             and report["exception"]["type"] == "EXC_GUARD"
             and report["exception"]["subtype"] == "GUARD_TYPE_USER"
@@ -32,4 +36,5 @@ def is_icon_diagnostic(path):
 
 
 if __name__ == "__main__":
-    sys.exit(0 if is_icon_diagnostic(Path(sys.argv[1])) else 1)
+    executable = sys.argv[2] if len(sys.argv) > 2 else "Weft"
+    sys.exit(0 if is_icon_diagnostic(Path(sys.argv[1]), executable) else 1)

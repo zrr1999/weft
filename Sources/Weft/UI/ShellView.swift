@@ -7,45 +7,21 @@ import SwiftUI
 /// Chromium view below) with dragger handles in the gaps between panes. With
 /// no tab selected a card with no page keeps the toolbar over the gradient.
 final class ShellView: NSView {
-    /// Behind-window blur for vibrant (Arc-style) themes.
+    /// AppKit owns the behind-window blur and its full-screen appearance. The theme
+    /// supplies only the black dim and white gradient drawn over that material.
     let vibrancy = NSVisualEffectView()
-    /// Light vibrant themes: an untinted behind-window blur (CABackdropLayer) under a
-    /// black dim and a white lift gradient. The system materials all tint and cap the
-    /// backdrop pass-through, so Arc's measured intercept and slope were unreachable with
-    /// them (docs, 25 Oct 2026). Falls back to `vibrancy` when the layer class is missing.
-    let backdropHost = NSView()
-    private var backdropLayer: CALayer?
-    /// In fullscreen there is nothing behind the window to capture (the backdrop read black),
-    /// so NSVisualEffectView, and with it Arc's sidebar, swaps its capture for the desktop
-    /// tint (CAChameleonLayer). We do the same (GitHub #83).
-    private var desktopTintLayer: CALayer?
-    var windowFullscreen = false { didSet { if windowFullscreen != oldValue { refreshLift(); needsLayout = true } } }
-    /// AppKit's answer to whether the window draws its active look (MainWindowController.materialActiveNow).
-    let activeAppearance = ActiveAppearanceProbe()
+    private let tintHost = NSView()
+    private let lift = CAGradientLayer()
     private var loggedBackdrop: String?
-    private let dimLayer = CALayer()
-    private let liftLayer = CAGradientLayer()
-    /// Light theme that wants the blur path (setTheme).
-    private(set) var vibrantLight = false
-    /// Arc's one-colour themes, light or dark: the blur under SpacePalette.solidAlpha's material.
-    private(set) var solidBackdrop = false
-    /// Arc's light material under a solid theme, for a space on Light (or Auto while macOS is light, #455).
-    private(set) var solidLightMaterial = false
-    /// The material under a gradient whose colours read dark (SidebarBackdrop.solidActiveDarkGradient, #643).
-    private(set) var solidDarkGradient = false
-    /// Settings ▸ Tabs ▸ "Translucent sidebar" (Ideas #366): SidebarGlass's material in place of Arc's.
-    private(set) var glass = false
-    /// A one-colour theme, and macOS's own Dark: an inactive window lays both on Arc's dark grey (#876).
-    private(set) var solidOneColour = false
-    private(set) var macOSDark = false
-    /// What the backdrop layer draws now (weft://debug?themeShown prints its grey).
     private(set) var drawnBackdrop: SidebarBackdrop?
-    /// System Settings ▸ Accessibility ▸ Display ▸ Reduce transparency (or Increase contrast):
-    /// AppKit's materials, and Arc's sidebar, go opaque. The backdrop layer path follows (GitHub #156).
-    private var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-    var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight && !vibrantDark) && backdropLayer != nil }
-    /// Lifts the dark blur toward Arc's mid-grey base before the gradient goes on.
-    let vibrancyLift = NSView()
+    var windowFullscreen = false {
+        didSet {
+            if windowFullscreen != oldValue {
+                refreshBackdrop()
+                needsLayout = true
+            }
+        }
+    }
     let backgroundHost: NSView
     let sidebarHost: NSView
     let resizeHandle = ResizeHandleView()
@@ -115,12 +91,14 @@ final class ShellView: NSView {
     var dropReplaceID: UUID? { didSet { if dropReplaceID != oldValue { updateFocusRings() } } }
     /// Panes without a page (Arc's tinted "Search or Enter URL…" pane).
     private(set) var emptyPaneIDs: Set<UUID> = []
-    var isDarkTheme = false {
+    var palette: SpacePalette? {
         didSet {
             for c in paneCards { c.isDark = isDarkTheme }
             refreshLoadingInk()
+            refreshBackdrop()
         }
     }
+    var isDarkTheme: Bool { palette?.isDark ?? false }
     /// The space's Auto, Light or Dark and how light its colours are, for a card with no tab (CardVeil.noTabCard, #669).
     var cardGround: (appearance: String, lightness: Double) = ("auto", 0.5) {
         didSet { for c in paneCards { c.ground = cardGround } }
@@ -251,143 +229,58 @@ final class ShellView: NSView {
     }
     var hasTab = false { didSet { needsLayout = true } }
     var onEdgeHover: ((Bool) -> Void)?
-    /// Set again each time the window becomes key; only a change rebuilds the backdrop.
     var windowActive = true {
-        didSet { if windowActive != oldValue { refreshLift() } }
+        didSet { if windowActive != oldValue { refreshBackdrop() } }
     }
 
-    /// Dark vibrant themes keep the earlier calibration (underWindowBackground + 15% lift).
-    private(set) var vibrantDark = false
-
-    /// A space's theme in one refresh: set one flag at a time, a switch from a vibrant to a solid
-    /// space drew a frame with the vibrant calibration (two weft.log lines, dim 0.36 then 0.30).
-    func setTheme(vibrantDark: Bool, vibrantLight: Bool, solid: Bool, lightMaterial: Bool = false, darkGradient: Bool = false,
-                  glass: Bool = false, oneColour: Bool = false, macOSDark: Bool = false) {
-        self.vibrantDark = vibrantDark
-        self.vibrantLight = vibrantLight
-        solidBackdrop = solid
-        solidLightMaterial = lightMaterial
-        solidDarkGradient = darkGradient
-        self.glass = glass
-        solidOneColour = oneColour
-        self.macOSDark = macOSDark
-        refreshLift()
-    }
-
-    /// Core Animation's gaussian blur (the filter NSVisualEffectView uses), built
-    /// through its private class; nil when the runtime does not provide it.
-    static func makeBackdropBlur(radius: Double) -> NSObject? {
-        guard let cls = NSClassFromString("CAFilter") as? NSObject.Type else { return nil }
-        let sel = NSSelectorFromString("filterWithType:")
-        guard cls.responds(to: sel), let filter = cls.perform(sel, with: "gaussianBlur")?.takeUnretainedValue() as? NSObject else { return nil }
-        filter.setValue(radius, forKey: "inputRadius")
-        filter.setValue(true, forKey: "inputNormalizeEdges")
-        return filter
-    }
-
-    /// The hudWindow material's capture, as AppKit builds it (probe dump, 5 Nov 2026): an eighth-scale
-    /// capture under SDR normalize, a 30 pt blur and saturate 1.6. Weft's own full-scale 40 pt blur was
-    /// blurrier and greyer than Arc's over a colourful backdrop, and 64 times the pixels for the window
-    /// server to rebuild whenever the capture comes back (the dropout out of Stage Manager, GitHub #156).
-    /// Over the plain white and black backdrops the dim and lift were fitted on, it draws the same.
-    static let backdropScale = 0.125
-    static func makeBackdropFilters() -> [NSObject] {
-        guard let blur = makeBackdropBlur(radius: 30) else { return [] }
-        let tint = makeTintFilters()
-        return tint.count == 2 ? [tint[0], blur, tint[1]] : [blur]
-    }
-
-    /// The blurred capture of what is behind the window, as the sidebar's backdrop draws it; nil without
-    /// CABackdropLayer or CAFilter (or with WEFT_FLAGS asking for the material). The now-playing cards under the
-    /// translucent sidebar make their own (NowPlayingFillView).
-    static func makeBehindWindowCapture() -> CALayer? {
-        guard FeatureFlags.current.backdrop == .layer,
-              let cls = NSClassFromString("CABackdropLayer") as? CALayer.Type,
-              case let filters = makeBackdropFilters(), !filters.isEmpty else { return nil }
-        let b = cls.init()
-        b.filters = filters
-        b.setValue(backdropScale, forKey: "scale")
-        b.setValue(true, forKey: "windowServerAware")
-        b.setValue("NSCGSWindowBehindWindowCaptureBackdropGroup", forKey: "groupName")
-        // While the window server rebuilds the capture (activation, a Space switch) the
-        // layer showed the stale, unblurred backdrop: the window behind, sharp (GitHub
-        // #83). NSVisualEffectView's own layer allows a substitute colour for that time.
-        if b.responds(to: NSSelectorFromString("setAllowsSubstituteColor:")) { b.setValue(true, forKey: "allowsSubstituteColor") }
-        return b
-    }
-
-    /// The hudWindow material's filters on its desktop tint: SDR normalize, saturate 1.6.
-    static func makeTintFilters() -> [NSObject] {
-        guard let cls = NSClassFromString("CAFilter") as? NSObject.Type else { return [] }
-        let sel = NSSelectorFromString("filterWithType:")
-        guard cls.responds(to: sel) else { return [] }
-        let make = { (type: String) in cls.perform(sel, with: type)?.takeUnretainedValue() as? NSObject }
-        guard let normalize = make("sdrNormalize"), let saturate = make("colorSaturate") else { return [] }
-        saturate.setValue(1.6, forKey: "inputAmount")
-        return [normalize, saturate]
-    }
-
-    /// Which blur path this run takes, once: scenarios run both (WEFT_FLAGS) and the
-    /// log says which one a crash or a stall happened on.
-    private static var loggedBackdropPath = false
-    private static func logBackdropPath(layer: Bool) {
-        guard !loggedBackdropPath else { return }
-        loggedBackdropPath = true
-        let why = FeatureFlags.current.backdrop == .material ? "WEFT_FLAGS" : "no CABackdropLayer or CAFilter"
-        WeftLog.note("sidebar backdrop: " + (layer ? "layer" : "material (\(why))"))
-    }
-
-    func refreshLift() {
-        let t = WeftTuning.shared
-        let lift = vibrantDark ? (windowActive ? 0.15 : 0.93) : (windowActive ? t.liftActive : t.liftInactive)
-        vibrancyLift.layer?.backgroundColor = NSColor(white: 1, alpha: lift).cgColor
-        if usesBackdropLayer {
+    func refreshBackdrop() {
+        guard let palette, palette.vibrant else {
             vibrancy.isHidden = true
-            vibrancyLift.isHidden = true
-            backdropHost.isHidden = false
-            CATransaction.begin(); CATransaction.setDisableActions(true)
-            let backdrop = glass
-                ? SidebarGlass.backdrop(dark: !solidLightMaterial, fullscreen: windowFullscreen,
-                                        reduceTransparency: reduceTransparency, tintAvailable: desktopTintLayer != nil)
-                : SidebarBackdrop.resolve(
-                    solid: solidBackdrop, active: windowActive, fullscreen: windowFullscreen,
-                    reduceTransparency: reduceTransparency, tintAvailable: desktopTintLayer != nil,
-                    vibrant: .init(dim: t.blurDim, liftTop: t.liftActive, liftBottom: t.liftActiveBottom,
-                                   dimInactive: t.blurDimInactive, liftInactive: t.liftInactive),
-                    lightMaterial: solidLightMaterial, darkGradient: solidDarkGradient,
-                    oneColour: solidOneColour, macOSDark: macOSDark)
-            drawnBackdrop = backdrop
-            dimLayer.opacity = Float(backdrop.dim)
-            // The desktop tint stays in the tree, as in AppKit's material: at 0.05 windowed, active or not,
-            // and in place of the blur in full screen. Only Reduce transparency takes it out. Inserted
-            // fresh, it drew nothing until the window server had resolved it (GitHub #156). It sits under
-            // the capture and the fill, so at 0.05 it doesn't change the calibrated colours.
-            if let tint = desktopTintLayer {
-                if reduceTransparency { tint.removeFromSuperlayer() } else if tint.superlayer == nil { backdropHost.layer?.insertSublayer(tint, at: 0) }
-                tint.opacity = backdrop.source == .desktopTint ? 1 : 0.05
-            }
-            // A capture added back on activation draws the substitute colour until it is live, where
-            // one kept under the fill showed the window behind sharp for a frame (GitHub #132).
-            if let b = backdropLayer, (backdrop.source == .blur) != (b.superlayer != nil) {
-                if backdrop.source == .blur { backdropHost.layer?.insertSublayer(b, at: desktopTintLayer?.superlayer == nil ? 0 : 1) } else { b.removeFromSuperlayer() }
-            }
-            liftLayer.colors = [NSColor(white: 1, alpha: backdrop.liftTop).cgColor, NSColor(white: 1, alpha: backdrop.liftBottom).cgColor]
-            CATransaction.commit()
-            let state = (glass ? "glass, " : "") + backdrop.logLine(active: windowActive, reduceTransparency: reduceTransparency)
-            if state != loggedBackdrop {
-                loggedBackdrop = state
-                WeftLog.note("sidebar backdrop: " + state)
-            }
-        } else {
+            tintHost.isHidden = true
             drawnBackdrop = nil
-            backdropHost.isHidden = true
-            vibrancyLift.isHidden = false
-            vibrancy.isHidden = !(vibrantLight || vibrantDark)
+            return
         }
-        vibrancy.material = vibrantDark ? .underWindowBackground : t.material
-        vibrancy.state = (t.forceActiveBlur || windowActive) ? .active : .inactive
+
+        let t = WeftTuning.shared
+        let reduceTransparency = palette.reduceTransparency
+        let backdrop: SidebarBackdrop
+        if palette.glass {
+            backdrop = SidebarGlass.backdrop(dark: palette.isDark, fullscreen: windowFullscreen,
+                                              reduceTransparency: reduceTransparency)
+        } else if palette.solid || !palette.isDark {
+            backdrop = SidebarBackdrop.resolve(
+                solid: palette.solid, active: windowActive, fullscreen: windowFullscreen,
+                reduceTransparency: reduceTransparency,
+                vibrant: .init(dim: t.blurDim, liftTop: t.liftActive, liftBottom: t.liftActiveBottom,
+                               dimInactive: t.blurDimInactive, liftInactive: t.liftInactive),
+                lightMaterial: palette.lightMaterial, darkGradient: palette.darkGradient,
+                oneColour: palette.oneColour, macOSDark: palette.macOSDark)
+        } else {
+            // Imported dark themes use the system background with a uniform white lift.
+            let white = windowActive ? 0.15 : 0.93
+            backdrop = SidebarBackdrop(source: .blur, dim: 0, liftTop: white, liftBottom: white)
+        }
+
+        vibrancy.material = palette.isDark ? .underWindowBackground : t.material
         vibrancy.appearance = NSAppearance(named: t.darkBlur ? .darkAqua : .aqua)
+        vibrancy.state = (t.forceActiveBlur || palette.glass || windowActive) ? .active : .inactive
+        vibrancy.isHidden = backdrop.source == .none
+        tintHost.isHidden = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lift.backgroundColor = NSColor(white: 0, alpha: backdrop.dim).cgColor
+        lift.colors = [NSColor(white: 1, alpha: backdrop.liftTop).cgColor,
+                       NSColor(white: 1, alpha: backdrop.liftBottom).cgColor]
+        CATransaction.commit()
+
+        drawnBackdrop = backdrop
+        let state = (palette.glass ? "glass, " : "") + backdrop.logLine(active: windowActive, reduceTransparency: reduceTransparency)
+        if state != loggedBackdrop {
+            loggedBackdrop = state
+            WeftLog.note("sidebar backdrop: " + state)
+        }
     }
+
     var statusVisible = false
     var findVisible = false
     private var trackingArea: NSTrackingArea?
@@ -406,42 +299,12 @@ final class ShellView: NSView {
         vibrancy.state = .active
         vibrancy.isHidden = true
         addSubview(vibrancy)
-        addSubview(activeAppearance)
-        backdropHost.wantsLayer = true
-        // A CABackdropLayer only blurs what is behind the window through Core
-        // Animation's own filters (private CAFilter "gaussianBlur"); a CIFilter in
-        // `filters` is ignored for the backdrop capture, which left the sidebar fully
-        // see-through (25 Oct 2026). Without the filter class we keep the NSVisualEffectView path.
-        // The window server only keeps a behind-window capture live for a layer that is
-        // window-server aware in AppKit's capture group (NSVisualEffectView's own settings);
-        // without them the blur showed only while the window was redrawing (GitHub #37).
-        if let b = ShellView.makeBehindWindowCapture() {
-            backdropHost.layer?.addSublayer(b)
-            backdropLayer = b
-            // AppKit's tint carries the material's colour filters, not the blur (hudWindow). Bare,
-            // it skipped the SDR normalize and the saturate: the fullscreen sidebar came out greyer
-            // than Arc's, and dark on the display in GitHub #132.
-            if let tintClass = NSClassFromString("CAChameleonLayer") as? CALayer.Type {
-                let t = tintClass.init()
-                t.filters = ShellView.makeTintFilters()
-                desktopTintLayer = t
-            }
-        }
-        dimLayer.backgroundColor = NSColor.black.cgColor
-        backdropHost.layer?.addSublayer(dimLayer)
-        liftLayer.startPoint = CGPoint(x: 0.5, y: 1)
-        liftLayer.endPoint = CGPoint(x: 0.5, y: 0)
-        backdropHost.layer?.addSublayer(liftLayer)
-        backdropHost.isHidden = true
-        addSubview(backdropHost)
-        Self.logBackdropPath(layer: backdropLayer != nil)
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(accessibilityDisplayOptionsChanged),
-            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        vibrancyLift.wantsLayer = true
-        vibrancyLift.layer?.backgroundColor = NSColor(white: 1, alpha: 0.15).cgColor
-        vibrancyLift.isHidden = true
-        addSubview(vibrancyLift)
+        lift.startPoint = CGPoint(x: 0.5, y: 1)
+        lift.endPoint = CGPoint(x: 0.5, y: 0)
+        tintHost.layer = lift
+        tintHost.wantsLayer = true
+        tintHost.isHidden = true
+        addSubview(tintHost)
         addSubview(backgroundHost)
         contentContainer.wantsLayer = true
         contentContainer.layer?.backgroundColor = NSColor.clear.cgColor
@@ -483,13 +346,6 @@ final class ShellView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    @objc private func accessibilityDisplayOptionsChanged() {
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        guard reduce != reduceTransparency else { return }
-        reduceTransparency = reduce
-        refreshLift()
-    }
 
     override var isFlipped: Bool { false }
 
@@ -1146,14 +1002,7 @@ final class ShellView: NSView {
     override func layout() {
         super.layout()
         vibrancy.frame = bounds
-        backdropHost.frame = bounds
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        backdropLayer?.frame = backdropHost.bounds
-        desktopTintLayer?.frame = backdropHost.bounds
-        dimLayer.frame = backdropHost.bounds
-        liftLayer.frame = backdropHost.bounds
-        CATransaction.commit()
-        vibrancyLift.frame = bounds
+        tintHost.frame = bounds
         backgroundHost.frame = bounds
         if animatingFrames { layoutContentChildren(); return }
         let f = frames(sidebarVisible: sidebarVisible, floating: floatingSidebar, fullscreen: contentFullscreen, width: sidebarWidth)

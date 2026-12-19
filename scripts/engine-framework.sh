@@ -1,14 +1,7 @@
 # Source this to locate Chrome's framework inside an engine download or an app.
-# The pinned upstream build keeps its original install name and helper paths.
 engine_framework() {
-  local name
-  for name in "Weft Framework" "Cra Framework"; do
-    if [ -d "$1/$name.framework" ]; then
-      echo "$name"
-      return 0
-    fi
-  done
-  return 1
+  [ -d "$1/Weft Framework.framework" ] || return 1
+  echo "Weft Framework"
 }
 
 # The app and the incremental development build must link and embed the same framework.
@@ -35,7 +28,7 @@ embed_engine_framework() {
   # The prebuilt engine carries its own app.icns. Alerts and permission prompts use the helper's icon.
   for helper in "$framework"/Helpers/*.app; do
     helper_name="$(basename "$helper" .app)"
-    helper_name="${helper_name/#Cra Helper/Weft Helper}"
+    [[ "$helper_name" == "Weft Helper"* ]] || { echo "Unexpected engine helper: $helper_name" >&2; return 1; }
     /usr/libexec/PlistBuddy -c "Set :CFBundleName $helper_name" -c "Set :CFBundleDisplayName $helper_name" "$helper/Contents/Info.plist"
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true

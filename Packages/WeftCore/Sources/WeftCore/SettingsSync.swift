@@ -76,7 +76,7 @@ public enum SettingsSync {
     public static let folderName = "Weft"
 
     public static func bundleFolder(in picked: URL) -> URL {
-        if [folderName, "Cra"].contains(picked.lastPathComponent) { return picked }
+        if picked.lastPathComponent == folderName { return picked }
         return DataFolderPath.directory(in: picked)
     }
 
@@ -114,18 +114,20 @@ public enum SettingsSync {
     /// Mac each have their own data folder and write their own bundle, so they sync as two Macs; with the hardware alone
     /// each took the other's bundle for its own write, never applied it and wrote over it, and a provider like OneDrive
     /// kept both as "settings 2.json" and "sidebar 2.json".
-    public static func deviceSeed(hardwareUUID: String, user: UInt32) -> String { "cra-sync:\(hardwareUUID):user-\(user)" }
+    public static func deviceSeed(hardwareUUID: String, user: UInt32) -> String { "weft-sync:\(hardwareUUID):user-\(user)" }
 
-    /// What a Weft before `deviceSeed` hashed, the hardware alone: what its bundles in the folder name.
-    public static func legacyDeviceSeed(hardwareUUID: String) -> String { "cra-sync:\(hardwareUUID)" }
+    /// Earlier Weft builds identified the hardware alone, then the hardware and user.
+    public static func legacyDeviceSeed(hardwareUUID: String, user: UInt32? = nil) -> String {
+        "cra-sync:\(hardwareUUID)" + (user.map { ":user-\($0)" } ?? "")
+    }
 
     /// Whether a manifest in the folder is this Mac's own write, which is never applied here: under its ID, or under the
     /// ID an older Weft gave it (`legacyDeviceSeed`) when it is the very bundle this Mac wrote last. Any other bundle under
     /// that ID is another macOS user's on this Mac, and is applied like another Mac's.
-    public static func isOwn(_ manifest: SyncManifest, deviceID: String, legacyDeviceID: String?, lastWritten: SyncManifest?) -> Bool {
+    public static func isOwn(_ manifest: SyncManifest, deviceID: String, legacyDeviceIDs: Set<String>, lastWritten: SyncManifest?) -> Bool {
         if manifest.deviceID == deviceID { return true }
-        guard let legacyDeviceID, manifest.deviceID == legacyDeviceID, let last = lastWritten else { return false }
-        return last.deviceID == legacyDeviceID && last.id == manifest.id && last.writtenAt == manifest.writtenAt
+        guard legacyDeviceIDs.contains(manifest.deviceID), let last = lastWritten else { return false }
+        return last.deviceID == manifest.deviceID && last.id == manifest.id && last.writtenAt == manifest.writtenAt
     }
 
     /// Whether the files on disk are the ones the manifest names: a provider delivers a bundle

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The test-*.sh loops (scripts/coverage.py and ce-nightly.yml's sanitizer job) run only harnesses: every script they pick up
-is a suite in scripts/test.sh, and the two copies of the skip list agree."""
+"""Check harness registration, sanitizer coverage and GitHub workflow names."""
 import importlib.util
 import io
 from pathlib import Path
@@ -11,13 +10,14 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github/workflows"
 spec = importlib.util.spec_from_file_location("coverage", ROOT / "scripts/coverage.py")
 coverage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(coverage)
 
 
 def looped():
-    """What coverage.py and the nightly loop run as harnesses, relative to the repo."""
+    """What coverage.py and the sanitizer job run as harnesses, relative to the repo."""
     found = {str(p.relative_to(ROOT)) for d in ("scripts", "Tests") for p in (ROOT / d).glob("test-*.sh")}
     return sorted(found - coverage.NOT_HARNESSES)
 
@@ -71,19 +71,31 @@ class HarnessTests(unittest.TestCase):
     def test_every_looped_script_is_a_suite_in_test_sh(self):
         missing = [s for s in looped() if s not in suites()]
         self.assertEqual(missing, [], "\n".join(
-            f"{s}: coverage.py and the nightly sanitizer loop run it as a harness, but scripts/test.sh doesn't. "
+            f"{s}: coverage.py and the sanitizer job run it as a harness, but scripts/test.sh doesn't. "
             "Wire it into scripts/test.sh with a `suite` line, or rename it if it isn't a test." for s in missing))
 
     def test_coverage_pys_ordering_lists_name_only_harnesses(self):
         stale = [s for s in coverage.SERIAL + coverage.FIRST if s.endswith(".sh") and s not in looped()]
         self.assertEqual(stale, [], "scripts/coverage.py's SERIAL or FIRST names scripts it doesn't run as harnesses")
 
-    def test_the_nightly_skip_list_is_coverage_pys(self):
-        nightly = (ROOT / ".github/workflows/ce-nightly.yml").read_text()
-        skip = re.search(r'case "\$t" in (\S+)\) continue', nightly)
-        self.assertIsNotNone(skip, "ce-nightly.yml: no `case \"$t\" in ...) continue` line in the harness loop")
+
+class WorkflowTests(unittest.TestCase):
+    def test_filenames_match_the_names_in_actions(self):
+        for path in sorted(WORKFLOWS.iterdir()):
+            if path.suffix not in {".yml", ".yaml"}:
+                continue
+            with self.subTest(workflow=path.name):
+                name = re.search(r"^name:[ \t]+([^#\n]+)", path.read_text(), re.MULTILINE)
+                self.assertIsNotNone(name, "missing top-level workflow name")
+                expected = "-".join(re.findall(r"[a-z0-9]+", name[1].lower()))
+                self.assertEqual(path.stem, expected)
+
+    def test_sanitizers_skip_the_same_scripts_as_coverage(self):
+        workflow = WORKFLOWS / "ce-browser-regression.yml"
+        skip = re.search(r'case "\$t" in (\S+)\) continue', workflow.read_text())
+        self.assertIsNotNone(skip, f"{workflow.name}: missing sanitizer harness skip list")
         self.assertEqual(set(skip.group(1).split("|")), coverage.NOT_HARNESSES,
-                         "ce-nightly.yml's harness loop skips other files than scripts/coverage.py's NOT_HARNESSES")
+                         f"{workflow.name} and scripts/coverage.py skip different harnesses")
 
 
 if __name__ == "__main__":

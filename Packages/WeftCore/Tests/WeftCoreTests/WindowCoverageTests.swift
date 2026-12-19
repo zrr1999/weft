@@ -64,6 +64,30 @@ import Testing
 
     // MARK: The window server's list
 
+    @Test func stageManagerKeepsTheMinimizedWindowOnScreenAsAThumbnail() {
+        let minimum = CGSize(width: 640, height: 420)
+        func visible(_ frame: CGRect, requested: Bool = true, onScreen: Bool = true) -> Bool {
+            let window = WindowCoverage.Listed(number: 1, ownerPID: Self.pid, frame: frame, alpha: 1, onScreen: onScreen)
+            return WindowCoverage.visibleInWorkspace(appKitVisible: true, minimizeRequested: requested,
+                                                     minimumSize: minimum, stageManagerWindow: window)
+        }
+
+        // Stage Manager can also put a background window in the strip without a minimize command.
+        let strip = CGRect(x: 15, y: 1491, width: 134, height: 129)
+        #expect(visible(strip, requested: false))
+        #expect(visible(Self.frame))
+        #expect(!visible(strip))
+        #expect(visible(CGRect(origin: .zero, size: minimum)))
+        #expect(visible(CGRect(x: 0, y: 0, width: 640, height: 129)))
+        #expect(visible(CGRect(x: 0, y: 0, width: 134, height: 420)))
+        #expect(visible(.zero))
+        #expect(visible(strip, onScreen: false))
+        for shown in [true, false] {
+            #expect(WindowCoverage.visibleInWorkspace(appKitVisible: shown, minimizeRequested: true,
+                                                     minimumSize: minimum, stageManagerWindow: nil) == shown)
+        }
+    }
+
     static let pid: Int32 = 54281, other: Int32 = 911
 
     /// An entry as `CGWindowListCopyWindowInfo` gives it: NSNumbers, bounds as a dictionary, and no

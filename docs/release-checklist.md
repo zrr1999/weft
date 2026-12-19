@@ -10,6 +10,18 @@ built release app with a test profile. Note anything that fails in the release's
 
 ## Manual checks
 
+### Weft data and an upgrade from an earlier release
+
+- On a disposable macOS account, use a signed older Weft with its own Weft directory
+  and a test sign-in. Quit it and back up that directory. Deny the first Keychain
+  prompt during the upgrade and check that Chromium stays closed. Allow the upgrade
+  on the next launch and check the saved login, cookie and a second launch. Both
+  launches after migration should work with only the Weft item.
+- In a separate disposable account with only a Cra profile, start Weft and verify
+  that the sidebar stays empty until Cra is chosen. Import one space with sign-ins
+  and history. Relaunch both browsers and change a tab in each. Each change must
+  stay in that browser. In Activity Monitor, Weft and all its helpers use Weft names.
+
 ### Themes and window chrome
 
 - **#739:** with Settings ▸ General ▸ App Icon on weft (check `defaults read com.zrr1999.weft appIcon`: a pick is

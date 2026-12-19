@@ -5,9 +5,9 @@ diff --git a/components/os_crypt/common/keychain_password_mac.mm b/components/os
  const char kDefaultAccountName[] = "Chrome";
  #else
 -const char kDefaultServiceName[] = "Chromium Safe Storage";
-+// Weft: its own item rather than the one every Chromium-based app shares. Weft creates
-+// it before Chromium starts (SafeStorage.swift); the account stays "Chromium", as in
-+// the items Weft made with the 156 framework scripts/fetch-cef.sh patched.
-+const char kDefaultServiceName[] = "Cra Safe Storage";
++// SafeStorage.swift creates this item before Chromium starts. Keep the
++// same account name as Chromium and give Weft its own service so a new
++// profile never creates or queries another browser's item.
++const char kDefaultServiceName[] = "Weft Safe Storage";
  const char kDefaultAccountName[] = "Chromium";
  #endif

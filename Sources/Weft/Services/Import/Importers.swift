@@ -104,6 +104,7 @@ struct ImportedSiteProfile: Equatable {
 
 struct ImportedSettings {
     var autoArchive: AutoArchiveThreshold?
+    var autoArchiveEnabled: Bool?
     var sidebarWidth: Double?
     var showToolbar: Bool?
     var toolbarShowsFullURL: Bool?
@@ -113,7 +114,7 @@ struct ImportedSettings {
     var siteProfiles: [ImportedSiteProfile] = []
 
     var isEmpty: Bool {
-        autoArchive == nil && sidebarWidth == nil && showToolbar == nil && toolbarShowsFullURL == nil && linkRoutes.isEmpty && defaultLinkDestination == nil
+        autoArchive == nil && autoArchiveEnabled == nil && sidebarWidth == nil && showToolbar == nil && toolbarShowsFullURL == nil && linkRoutes.isEmpty && defaultLinkDestination == nil
             && siteProfiles.isEmpty
     }
 }
@@ -641,6 +642,11 @@ extension SidebarStore {
         var historySources: [ImportHistorySource] = []
         /// How much of the plan is in Weft, and what was left out, a tile each.
         var report = ImportReports(tabs: 0, favorites: [], archive: 0, skipped: [])
+
+        func logCounts() {
+            NSLog("Weft: imported %d spaces, %d tabs, %d folders, %d archived, %d of %d tabs copied", spaces, tabs, folders, archived,
+                  report[.tabs].copied, report[.tabs].total)
+        }
     }
 
     /// Add a plan to the sidebar. Like Dia, every imported space is a new one (importing
@@ -650,7 +656,8 @@ extension SidebarStore {
     /// An Arc plan's sidebar bytes are frozen for today unless `recordArcSidebar` is false
     /// (a restore of a snapshot already on disk).
     @discardableResult
-    func apply(_ plan: ImportPlan, includeArchive: Bool, includeSettings: Bool, replacing: [UUID] = [], recordArcSidebar: Bool = true) -> ImportResult {
+    func apply(_ plan: ImportPlan, includeArchive: Bool, includeSettings: Bool, replacing: [UUID] = [],
+               recordArcSidebar: Bool = true, credentialProfiles: [ChromiumProfile] = []) -> ImportResult {
         if recordArcSidebar, let bytes = plan.arcSidebar {
             _ = ArcSidebarSnapshots.freeze(bytes, on: clock.now, calendar: .current,
                                            in: ArcSidebarSnapshots.directory(in: AppPaths.supportDir))
@@ -814,6 +821,9 @@ extension SidebarStore {
             insert(sp.pinned, into: space.pinnedContainerID, skip: existingURLs(under: space.pinnedContainerID), pinned: true)
             insert(sp.today, into: space.todayContainerID, skip: existingURLs(under: space.todayContainerID), pinned: false)
         }
+        for profile in credentialProfiles where result.profiles.folders[profile.id] == nil {
+            result.profiles.folders[profile.id] = importedProfile(named: profile.name).directoryName
+        }
         for id in replacing { deleteSpace(id) }
 
         if includeArchive {
@@ -833,6 +843,7 @@ extension SidebarStore {
 
         if includeSettings {
             if let a = plan.settings.autoArchive { settings.autoArchive = a }
+            if let enabled = plan.settings.autoArchiveEnabled { settings.autoArchiveEnabled = enabled }
             if let w = plan.settings.sidebarWidth { prefs.sidebarWidth = SidebarWidth.clamped(w) }
             if let t = plan.settings.showToolbar { settings.showToolbar = t }
             if let f = plan.settings.toolbarShowsFullURL { settings.toolbarShowsFullURL = f }

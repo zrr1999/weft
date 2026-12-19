@@ -22,7 +22,7 @@ store = '\n'.join(line for line in store.splitlines() if not line.startswith('im
 Path(sys.argv[1]).write_text(tests + '\n' + store)
 PY
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
-  Packages/WeftCore/Sources/WeftCore/Mobile/MobileTabs.swift Packages/WeftCore/Sources/WeftCore/AppLinks.swift \
+  Packages/WeftCore/Sources/WeftCore/Mobile/{MobileTabs,MobileDataFolder}.swift Packages/WeftCore/Sources/WeftCore/AppLinks.swift \
   Packages/WeftCore/Sources/WeftCore/DataFolderPath.swift Packages/WeftCore/Sources/WeftCore/PageHistory.swift \
   "$TEST_DIR/MobilePopupContractTests.swift" -o "$TEST_DIR/mobile-popup-tests"
 [ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/mobile-popup-tests" "$WEFT_TEST_KEEP/"

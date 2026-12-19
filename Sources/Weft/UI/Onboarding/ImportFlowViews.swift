@@ -149,10 +149,20 @@ private struct DefaultBrowserStep: View {
 private struct SourceStep: View {
     let model: ImportFlowModel
     let c: ImportColors
+
+    private var subtitle: String {
+        if model.source?.kind == .cra {
+            return String(localized: "Choose what to copy from Cra. Weft keeps its own data and leaves Cra unchanged.")
+        }
+        if model.source == nil && model.sources.contains(.cra) {
+            return String(localized: "If you used an earlier version of Weft, choose Cra to copy your spaces and tabs.")
+        }
+        return String(localized: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you.")
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StepHeader(title: String(localized: "Import now to get connected"),
-                       subtitle: String(localized: "Import once and stay in your flow. Your spaces, tabs, folders and extensions come with you."), c: c)
+            StepHeader(title: String(localized: "Import now to get connected"), subtitle: subtitle, c: c)
             let cols = [GridItem(.fixed(ImportMetrics.card.width), spacing: ImportMetrics.gap),
                         GridItem(.fixed(ImportMetrics.card.width))]
             // Three rows of cards fit; more browsers scroll under a soft edge.
@@ -222,10 +232,10 @@ private struct SpacesStep: View {
                                 else { Text(sp.emoji).font(.system(size: 18)) }
                             }
                             .frame(width: 24)
-                            RowTitle(title: sp.title, caption: sp.itemCount == 1 ? String(localized: "\(sp.itemCount) tab") : String(localized: "\(sp.itemCount) tabs"), c: c)
+                            RowTitle(title: sp.title, caption: ImportSummary.count(sp.itemCount, .tab), c: c)
                         }
                     }
-                    if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || !plan.settings.isEmpty || model.source?.kind == .arc {
+                    if let plan, !plan.favorites.isEmpty || !plan.archive.isEmpty || !plan.settings.isEmpty || model.source?.kind.offersBrowsingData == true {
                         Text("Also bring over")
                             .font(.system(size: 12, weight: .medium)).foregroundStyle(c.caption)
                             .padding(.top, 8).padding(.leading, 2)
@@ -235,7 +245,7 @@ private struct SpacesStep: View {
                                 RowTitle(title: String(localized: "Favorites"), caption: String(localized: "\(plan.favorites.count) in your current space"), c: c)
                             }
                         }
-                        if model.source?.kind == .arc && !model.selectedSpaces.isEmpty {
+                        if model.source?.kind.offersBrowsingData == true && !model.selectedSpaces.isEmpty {
                             SelectableRow(c: c, checked: model.includeBrowsingData, toggle: { model.includeBrowsingData.toggle() }) {
                                 RowSymbol(name: "clock", c: c)
                                 RowTitle(title: String(localized: "History and Bookmarks"), caption: String(localized: "From the selected Spaces’ profiles"), c: c)
@@ -244,7 +254,7 @@ private struct SpacesStep: View {
                         if !plan.archive.isEmpty {
                             SelectableRow(c: c, checked: model.includeArchive, toggle: { model.includeArchive.toggle() }) {
                                 RowSymbol(name: "archivebox.fill", c: c)
-                                RowTitle(title: String(localized: "Archived Tabs"), caption: String(localized: "\(plan.archive.count) tabs"), c: c)
+                                RowTitle(title: String(localized: "Archived Tabs"), caption: ImportSummary.count(plan.archive.count, .tab), c: c)
                             }
                         }
                         if !plan.settings.isEmpty {
@@ -311,6 +321,12 @@ private struct ExtensionsStep: View {
 private struct ProgressStep: View {
     let model: ImportFlowModel
     let c: ImportColors
+
+    private var subtitle: String {
+        guard model.finished else { return String(localized: "Hold on while we fetch your data") }
+        return ImportSummary.completion(failed: !model.failures.isEmpty, reports: model.categories.compactMap(\.report))
+    }
+
     var body: some View {
         let source = model.source?.rawValue ?? "Arc"
         ZStack(alignment: .topLeading) {
@@ -322,7 +338,7 @@ private struct ProgressStep: View {
                 .offset(y: ImportMetrics.titleTop)
             HStack(spacing: 8) {
                 if !model.finished { ProgressView().controlSize(.small) }
-                Text(model.finished ? (model.failures.isEmpty ? String(localized: "Everything is in place.") : String(localized: "Some import steps failed:")) : String(localized: "Hold on while we fetch your data"))
+                Text(subtitle)
                     .font(.system(size: 15)).foregroundStyle(model.finished ? c.body : c.loading)
             }
             .frame(height: 22)
@@ -562,6 +578,7 @@ struct CategoryTile: View {
                     .font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1).underline(hover)
                 } else {
                     Text(category.detail).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1)
+                        .minimumScaleFactor(0.8).help(category.detail)
                 }
             }
             Spacer(minLength: 4)

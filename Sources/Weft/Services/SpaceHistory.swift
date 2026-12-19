@@ -12,14 +12,16 @@ final class SpaceHistory {
     }
 
     /// Stores can overlap during a reload. Their writes and checkpoints use the same file and queue.
-    @MainActor static let shared = SpaceHistory(file: AppPaths.file("space-history.sqlite"))
+    @MainActor static let shared = SpaceHistory()
 
     private let file: URL
-    private let queue = DispatchQueue(label: "weft.space-history", qos: .utility)
-    init(file: URL) { self.file = file }
+    // AppPaths fixes one profile per process. A reopened store must also wait
+    // for writes queued by the previous instance before it checkpoints.
+    private static let queue = DispatchQueue(label: "weft.space-history", qos: .utility)
+    init(file: URL = AppPaths.file("space-history.sqlite")) { self.file = file }
 
     func record(_ snapshots: [SpaceSnapshot], at now: Date, completion: (@MainActor (Bool) -> Void)? = nil) {
-        queue.async {
+        Self.queue.async {
             let saved = self.save(snapshots, at: now, busyTimeout: 1000)
             if let completion { DispatchQueue.main.async { completion(saved) } }
         }
@@ -27,7 +29,7 @@ final class SpaceHistory {
 
     /// A destructive edit needs the result now. If another writer holds the file, keep the source for a retry.
     func recordBeforeRemoval(_ snapshot: SpaceSnapshot, at now: Date) -> Bool {
-        queue.sync { save([snapshot], at: now, busyTimeout: 0) }
+        Self.queue.sync { save([snapshot], at: now, busyTimeout: 0) }
     }
 
     private func save(_ snapshots: [SpaceSnapshot], at now: Date, busyTimeout: Int32) -> Bool {
@@ -53,7 +55,7 @@ final class SpaceHistory {
 
     /// Nil means a storage error; an empty list is a successful read on a fresh Mac.
     func versions(at now: Date) -> [Version]? {
-        queue.sync {
+        Self.queue.sync {
             perform { db in
                 try query(db, "SELECT id, space, title, saved FROM versions WHERE saved >= ? ORDER BY saved DESC, id DESC",
                           [now.addingTimeInterval(-SpaceSnapshot.retention).timeIntervalSince1970]) { row in
@@ -66,7 +68,7 @@ final class SpaceHistory {
     }
 
     func snapshot(_ id: Int64, at now: Date) -> SpaceSnapshot? {
-        queue.sync {
+        Self.queue.sync {
             perform { db in
                 try content(db, "SELECT content FROM versions WHERE id = ? AND saved >= ?",
                             [id, now.addingTimeInterval(-SpaceSnapshot.retention).timeIntervalSince1970]).map {
@@ -77,7 +79,7 @@ final class SpaceHistory {
     }
 
     func remove(profile: UUID?, in range: BrowsingDataClear.Range = .allTime) {
-        queue.sync {
+        Self.queue.sync {
             _ = perform { db in
                 let sql = "DELETE FROM versions WHERE profile IS ?"
                 let owner = profile?.uuidString
@@ -91,7 +93,7 @@ final class SpaceHistory {
     }
 
     func removeMissingProfiles(keeping profiles: [BrowserProfile]) {
-        queue.async {
+        Self.queue.async {
             guard FileManager.default.fileExists(atPath: self.file.path) else { return }
             let owners = profiles.map { $0.id.uuidString }
             let parameters = Array(repeating: "?", count: owners.count).joined(separator: ",")
@@ -101,7 +103,7 @@ final class SpaceHistory {
         }
     }
 
-    func flush() { queue.sync {} }
+    func flush() { Self.queue.sync {} }
 
     private func perform<T>(busyTimeout: Int32 = 1000, _ work: (OpaquePointer) throws -> T) -> T? {
         var handle: OpaquePointer?

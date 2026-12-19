@@ -28,6 +28,12 @@ enum StoreTests {
         setenv("WEFT_PHI_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Phi").path, 1)
         setenv("WEFT_CREST_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Crest").path, 1)
 
+        expect(SafeStorage.service == "Weft Safe Storage", "the app and its engine must not share Cra Safe Storage")
+        try storageUpgrade()
+        let cra = data.appendingPathComponent("Cra", isDirectory: true)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Cra"), to: cra)
+        setenv("WEFT_CRA_DIR", cra.path, 1)
+        expect(ImportSource.allCases.contains { $0.id == "cra" && $0.isAvailable }, "offer Cra only as an import source")
         try arcImport()
         try arcSidebarSnapshotRestoresNewSpaces()
         try arcKeepsAnyAddress()
@@ -189,7 +195,126 @@ enum StoreTests {
         recoveryRevealsSelectedFolderTab()
         syncedProfileRemovalErasesRecoveryHistory()
         try recoveryCleansOldProfileVersionsOnLaunch()
+        try craImport(in: cra)
         print("Store: \(checks) checks passed")
+    }
+
+    @MainActor
+    private static func craImport(in folder: URL) throws {
+        let fm = FileManager.default
+        let source = ImportSource.cra
+        let sidebar = folder.appendingPathComponent("sidebar.json")
+        let original = try Data(contentsOf: sidebar)
+        let chromium = folder.appendingPathComponent("Chromium", isDirectory: true)
+        let profile = "Profile B0000000-0000-0000-0000-000000000001"
+        let work = chromium.appendingPathComponent(profile, isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: work.appendingPathComponent("Preferences"))
+        try fm.createSymbolicLink(atPath: chromium.appendingPathComponent("SingletonLock").path, withDestinationPath: "another-host-100")
+        let lock = chromium.appendingPathComponent("SingletonLock")
+        expect(source.ownFolder == folder && source.dataDir == chromium && source.kind.offersBrowsingData, "Cra has its own import root")
+        expect(source.otherBrowser.nativeMessagingHosts == nil, "Weft never links Cra's native messaging manifests")
+        expect(source.credentialProfiles.map(\.name) == ["Work"], "the picker names the Chromium profile for its Cra owner")
+        let plan = try source.plan()
+        expect(plan.source == "Cra" && plan.arcSidebar == nil && plan.spaces.map(\.title) == ["Design", "Personal"],
+               "ordered Cra spaces import without claiming the Arc restore snapshot")
+        let report = plan.report(includeArchive: true)
+        expect(plan.tabCount == 5 && plan.folderCount == 1 && report[.tabs].copied == 4 && report[.tabs].total == 5,
+               "the picker counts one favorite, four tabs and a skipped internal command")
+        let space = plan.spaces[0]
+        expect(space.profile?.folder == profile && space.symbol == "paintbrush", "profile assignment and space icon")
+        expect(space.favorites.first?.pageTitle == "Calendar" && space.pinned.first?.customTitle == "Research", "favorites and folders")
+        expect(space.pinned.first?.children.first?.url == "https://example.invalid/home", "a pin keeps its home page")
+        let split = space.today.first?.split
+        expect(split?.orientation == .vertical && split?.widthFactors == [0.45, 0.55] && split?.focusIndex == 1, "split layout and focus")
+        expect(plan.spaces[1].today.count == 1 && plan.spaces[1].skipped.first?.reason == .weftAddress,
+               "a browser command cannot run as an imported tab")
+        expect(plan.archive.first?.spaceTitle == "Design" && plan.archive.first?.reason == .manual, "the archive keeps its space")
+        expect(plan.settings.showToolbar == true && plan.settings.sidebarWidth == 294 && plan.settings.autoArchiveEnabled == false,
+               "the settings picker offers the source preferences")
+        let store = AppComposition(clock: ManualScheduler()).store
+        let existing = store.orderedSpaces.map(\.id)
+        var requested = false
+        let dev = source.credentialSecret { _, _ in requested = true; return nil }
+        expect(!requested && dev == SafeStorage.developmentSecret, "no Keychain prompt for a development source")
+        try Data().write(to: chromium.appendingPathComponent("Cra Safe Storage"))
+        let denied = source.credentialSecret { service, account in
+            requested = service == "Cra Safe Storage" && account == "Chromium"
+            return nil
+        }
+        expect(requested && denied == nil, "only an explicit unlock reads the old service, with no fallback on denial")
+
+        let key = ChromiumCrypto.key(fromSecret: "cra-fixture")
+        func encrypted(_ data: Data) -> String {
+            ChromiumCrypto.encrypt(data, key: key).map { String(format: "%02x", $0) }.joined()
+        }
+        let cookieDB = work.appendingPathComponent("Cookies")
+        let loginDB = work.appendingPathComponent("Login Data")
+        let cookie = encrypted(ChromiumCrypto.hostDigest("example.invalid") + Data("session".utf8))
+        writeSQLite(cookieDB, """
+            CREATE TABLE meta(key TEXT, value TEXT);
+            INSERT INTO meta VALUES ('version','24');
+            CREATE TABLE cookies AS SELECT 'example.invalid' AS host_key, 'session' AS name, '' AS value, X'\(cookie)' AS encrypted_value,
+                '/' AS path, 0 AS expires_utc, 0 AS creation_utc, 0 AS last_access_utc, 1 AS is_secure, 1 AS is_httponly, 1 AS samesite;
+            """)
+        let password = encrypted(Data("sample".utf8))
+        writeSQLite(loginDB, """
+            CREATE TABLE logins AS SELECT 'https://example.invalid/' AS origin_url, '' AS action_url, '' AS username_element,
+                'fixture' AS username_value, '' AS password_element, X'\(password)' AS password_value,
+                'https://example.invalid/' AS signon_realm, 0 AS date_created, 0 AS blacklisted_by_user;
+            """)
+        let beforeCookies = try Data(contentsOf: cookieDB), beforeLogins = try Data(contentsOf: loginDB)
+        let secret = source.credentialSecret { _, _ in "cra-fixture" }
+        let credentials = try ChromiumImporter.credentials(browser: source.name, profiles: source.credentialProfiles, secret: secret ?? "",
+                                                             cookies: true, passwords: true)
+        expect(credentials.logins.first?.password == "sample" && credentials.cookies.first?.value == "session" &&
+               credentials.logins.first?.sourceProfile == profile && credentials.cookies.first?.sourceProfile == profile,
+               "Cra login and host-bound cookie decrypt with the source secret and retain their owner")
+        expect((try? Data(contentsOf: cookieDB)) == beforeCookies && (try? Data(contentsOf: loginDB)) == beforeLogins,
+               "reading credentials never rekeys the Cra databases")
+        let withoutWorkSpace = plan.selecting(spaces: [1], favorites: true)
+        let unlocked = credentials.profilesWithData(in: source.credentialProfiles)
+        let personal = store.apply(withoutWorkSpace, includeArchive: false, includeSettings: false, credentialProfiles: unlocked)
+        expect(personal.profiles.weftFolder(forSource: credentials.logins.first?.sourceProfile) != "Default",
+               "an unlocked work profile cannot fall back to Personal when its space is unchecked")
+        let result = store.apply(plan.selecting(spaces: [0], favorites: true), includeArchive: true, includeSettings: true)
+        expect(result.spaces == 1 && result.tabs == 4 && result.folders == 1 && result.archived == 1, "only selected spaces are added")
+        expect(store.orderedSpaces.prefix(existing.count).map(\.id) == existing, "existing Weft spaces survive an import")
+        let imported = store.space(result.spaceIDs[0])
+        expect(personal.profiles.folders[profile] == result.profiles.folders[profile] &&
+               personal.historySources.allSatisfy { $0.folder == "Default" },
+               "credentials use the named profile, history stays limited to selected spaces")
+        expect(imported?.profileID != nil && result.historySources.first?.profile == imported?.profileID &&
+               result.historySources.first?.folder == profile && result.profiles.folders[profile] != profile,
+               "a fresh Weft profile receives only its source browsing data")
+        expect(store.settings.linkRoutes.contains { $0.destination == .space(result.spaceIDs[0]) && $0.text == "example.invalid" } &&
+               store.prefs.siteProfiles.profile(for: "https://example.invalid")?.id == imported?.profileID, "remap routing rules to the new IDs")
+        expect(!store.settings.autoArchiveEnabled && store.settings.autoArchive == .sevenDays, "respect disabled auto-archive")
+        // A second store opening the same history must see an import checkpoint
+        // queued before the next destructive edit. It cannot race the first writer.
+        store.saveSpaceVersion(result.spaceIDs[0])
+        let reopened = SpaceHistory()
+        let versions = reopened.versions(at: store.clock.now)
+        expect(versions?.contains { $0.spaceID == result.spaceIDs[0] } == true, "a reopened store sees the saved Cra space immediately")
+        expect((try? Data(contentsOf: sidebar)) == original && (try? fm.destinationOfSymbolicLink(atPath: lock.path)) == "another-host-100",
+               "the source sidebar and live profile lock are untouched")
+        let backup = sidebar.appendingPathExtension("bak")
+        try original.write(to: backup)
+        let broken = Data("broken".utf8)
+        try broken.write(to: sidebar)
+        let recovered = try source.plan()
+        expect(recovered.spaces.count == 2 && (try? Data(contentsOf: sidebar)) == broken, "read the previous save without repairing Cra")
+        try fm.removeItem(at: backup)
+        do {
+            _ = try source.plan()
+            expect(false, "corruption is not a successful empty import")
+        } catch ImportError.unreadable { }
+        let legacy = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Packages/WeftCore/Tests/WeftCoreTests/Fixtures/Model/input/sidebar-legacy.json")
+        try Data(contentsOf: legacy).write(to: sidebar)
+        let old = try source.plan()
+        expect(old.spaces.first?.favorites.count == 1, "pre-profile Cra files preserve shared favorites")
+        try original.write(to: sidebar)
     }
 
     @MainActor
@@ -514,6 +639,95 @@ enum StoreTests {
         expect(store.profiles.count == 1 && work.profileID == client?.id && map.folders == ["Default": "Default", "Profile 2": client!.directoryName],
                "Work goes on a Client profile, Home stays on Default")
         expect(store.arcProfileMoves(plan).isEmpty, "a second rebuild finds nothing to move")
+    }
+
+    /// Uses only test secrets. No Keychain lookup or live profile enters this harness.
+    private static func storageUpgrade() throws {
+        let fm = FileManager.default
+        let root = AppPaths.chromiumCache
+        expect(!fm.fileExists(atPath: root.path), "storage upgrade starts with a disposable root")
+        let previous = root.appendingPathComponent("Cra Safe Storage")
+        let current = root.appendingPathComponent("Weft Safe Storage")
+        let journal = current.appendingPathExtension("pending")
+        let oldKey = ChromiumCrypto.key(fromSecret: "previous-fixture")
+        let newKey = ChromiumCrypto.key(fromSecret: "weft-fixture")
+        let cookie = root.appendingPathComponent("Default/Network/Cookies")
+        let login = root.appendingPathComponent("Profile Work/Login Data")
+        let plain = Data("fixture".utf8)
+        let before = ChromiumCrypto.encrypt(plain, key: oldKey)
+        let after = ChromiumCrypto.encrypt(plain, key: newKey)
+        for file in [cookie, login] {
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let hex = before.map { String(format: "%02x", $0) }.joined()
+            writeSQLite(file, """
+                CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO meta VALUES ('cra_safe_storage','keychain');
+                CREATE TABLE contents(value BLOB);
+                INSERT INTO contents VALUES (X'\(hex)');
+                """)
+        }
+        try Data().write(to: previous)
+        func contents(_ file: URL) -> Data? {
+            SQLiteSnapshot(copying: file)?.rows("SELECT value FROM contents").first?["value"] as? Data
+        }
+        var calls: [String] = []
+        func prepare(free: Bool = true, allow: Bool = true, signed: Bool = true) -> Bool {
+            calls.removeAll()
+            return SafeStorage.prepare(profileIsFree: free, signed: signed, matchingEngine: true) { service, create in
+                calls.append(service + (create ? " create" : " read"))
+                guard allow else { return nil }
+                return service == SafeStorage.service ? "weft-fixture" : "previous-fixture"
+            }
+        }
+        expect(!prepare(free: false) && calls.isEmpty, "do not touch a running profile")
+        expect(!prepare(allow: false) && calls == ["Cra Safe Storage read"], "denial never creates a legacy key")
+        expect(contents(cookie) == before && !fm.fileExists(atPath: current.path), "no changes on denial")
+        try Data("broken".utf8).write(to: CredentialImport.pendingFile)
+        expect(!prepare() && SafeStorage.key == nil, "a failed staged import cannot start Chromium with the wrong key")
+        expect(calls == ["Cra Safe Storage read", "Weft Safe Storage create"], "create only Weft's own item")
+        expect(contents(cookie) == before && contents(login) == before && fm.fileExists(atPath: journal.path),
+               "unfinished upgrades roll back all open databases and remember the destination key")
+        try fm.removeItem(at: CredentialImport.pendingFile)
+        // Simulate a crash after the first database committed but before the global marker moved.
+        let hex = after.map { String(format: "%02x", $0) }.joined()
+        writeSQLite(cookie, "UPDATE contents SET value=X'\(hex)'; INSERT INTO meta VALUES ('weft_safe_storage','keychain');")
+        expect(prepare() && calls == ["Cra Safe Storage read", "Weft Safe Storage read"], "retry uses the same key")
+        expect(contents(cookie) == after && contents(login) == after, "each database was re-encrypted once")
+        expect(SafeStorage.key == newKey && SafeStorage.usesKeychain && !fm.fileExists(atPath: previous.path),
+               "the importer and engine now use Weft's key")
+        expect(prepare() && calls == ["Weft Safe Storage read"], "later launches never need the old key")
+        expect(!prepare(allow: false) && calls == ["Weft Safe Storage read"], "a missing current key is never replaced")
+        try fm.removeItem(at: root)
+
+        expect(prepare(signed: false) && calls.isEmpty && !SafeStorage.usesKeychain, "development builds use disposable keys")
+        let fixture = ImportedLogin(url: "https://example.invalid/", username: "fixture", password: "fixture")!
+        var row = fixture
+        row.password = ""
+        var pending = CredentialImport.Pending(logins: [.init(l: row, encrypted: before)])
+        expect(pending.reencrypt(from: oldKey, to: newKey) && pending.logins.first?.encrypted == after,
+               "staged logins move with the profile")
+        expect(pending.reencrypt(from: oldKey, to: newKey) && pending.logins.first?.encrypted == after,
+               "retrying preserves staged ciphertext")
+
+        // Complete file protection can deny writes to a locked Mac. Exercise that failure as
+        // well as the successful protected round trip on an unlocked desktop.
+        let staged = CredentialImport.stage(ImportedCredentials(logins: [fixture]))
+        if !staged {
+            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+            expect(session?["CGSSessionScreenIsLocked"] as? Bool == true && !CredentialImport.hasPending,
+                   "a locked desktop never leaves an unprotected staging file")
+        }
+        expect(prepare() && calls == ["Weft Safe Storage create"], "a fresh signed profile never queries Cra")
+        if staged {
+            let file = try Data(contentsOf: CredentialImport.pendingFile)
+            let saved = try JSONDecoder().decode(CredentialImport.Pending.self, from: file)
+            expect(saved.service == SafeStorage.service && saved.logins.first?.encrypted == after &&
+                   saved.logins.first?.l.password == "", "protected file contains only the newly encrypted value")
+            expect(CredentialImport.reencryptPending(from: oldKey, to: newKey), "the staged file can be retried")
+            expect((try? Data(contentsOf: CredentialImport.pendingFile)) == file, "a retry preserves the staged file")
+            try fm.removeItem(at: CredentialImport.pendingFile)
+        }
+        try fm.removeItem(at: root)
     }
 
     // promise: #131

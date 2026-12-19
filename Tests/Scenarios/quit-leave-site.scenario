@@ -1,4 +1,5 @@
 # promise: #944
+# covers: Sources/Weft/UI/Windows/PageDialogs.swift
 # Quitting with a page that wants to keep the user (unsaved work, after a click in it) asks "Leave site?" for it,
 # as Chrome's ⌘Q does (its BrowserCloseManager, which Weft's quit runs), and Arc 1.174 has its own question for it
 # (ADK's confirmBeforeUnloadForTermination). Cancel stops the quit: Weft keeps running, the page as it was, and the

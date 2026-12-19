@@ -55,8 +55,6 @@ APP="$STAGE/weft.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
 cp "$BIN/Weft" "$APP/Contents/MacOS/$EXE"
-# An existing MCP client can connect before the user next updates its settings.
-if [ "$EXE" = Weft ]; then ln -s Weft "$APP/Contents/MacOS/Cra"; fi
 cp "$BIN/WeftPluginHost" "$APP/Contents/MacOS/WeftPluginHost"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
 # WEFT_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
@@ -101,13 +99,6 @@ cp "$ICON_OUT/segments-glass.png" "$APP/Contents/Resources/app-icons/segments-gl
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
-if [ "$FW_NAME" = "Cra Framework" ]; then
-  # These names are looked up inside the signed upstream binary.
-  /usr/libexec/PlistBuddy -c 'Set :NSPrincipalClass CraApplication' "$APP/Contents/Info.plist"
-  if [ -n "${WEFT_GOOGLE_API_KEY:-}" ]; then
-    /usr/libexec/PlistBuddy -c "Copy :WeftGoogleAPIKey :CraGoogleAPIKey" "$APP/Contents/Info.plist"
-  fi
-fi
 embed_engine_framework "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$APP/Contents"
 
 # Sparkle's XPC services are only for sandboxed apps; Weft uses Autoupdate and Updater.app.

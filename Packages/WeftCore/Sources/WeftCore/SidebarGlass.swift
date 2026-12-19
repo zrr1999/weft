@@ -26,10 +26,10 @@ public enum SidebarGlass {
     public static let darkReduced = SidebarBackdrop(source: .none, dim: 1, liftTop: 0.12, liftBottom: 0.12)
     public static let lightReduced = SidebarBackdrop(source: .none, dim: 1, liftTop: 0.9, liftBottom: 0.9)
 
-    /// What the docked sidebar's backdrop layer draws (ShellView). In full screen nothing is behind
+    /// The docked sidebar's tint. In full screen nothing is behind
     /// the window, so the desktop tint stands in for the capture, as in SidebarBackdrop.resolve.
     public static func backdrop(dark isDark: Bool, fullscreen: Bool, reduceTransparency: Bool,
-                                tintAvailable: Bool) -> SidebarBackdrop {
+                                tintAvailable: Bool = true) -> SidebarBackdrop {
         if reduceTransparency { return isDark ? darkReduced : lightReduced }
         var b = isDark ? dark : light
         if fullscreen && tintAvailable { b.source = .desktopTint }

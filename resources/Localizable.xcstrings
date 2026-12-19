@@ -1002,6 +1002,50 @@
         }
       }
     },
+    "%lld bookmarks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个书签"
+          }
+        }
+      }
+    },
+    "%lld cookies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个 Cookie"
+          }
+        }
+      }
+    },
+    "%lld extensions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个扩展"
+          }
+        }
+      }
+    },
+    "%lld favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个收藏项"
+          }
+        }
+      }
+    },
     "%lld hours" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1157,6 +1201,17 @@
         }
       }
     },
+    "%lld passwords" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 条密码"
+          }
+        }
+      }
+    },
     "%lld pauses of a quarter second or more since launch." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1243,12 +1298,13 @@
         }
       }
     },
-    "%lld visits, %lld bookmarks" : {
+    "%lld visits" : {
+      "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 条访问记录，%lld 个书签"
+            "value" : "%lld 条访问记录"
           }
         }
       }
@@ -1439,6 +1495,50 @@
         }
       }
     },
+    "1 bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个书签"
+          }
+        }
+      }
+    },
+    "1 cookie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个 Cookie"
+          }
+        }
+      }
+    },
+    "1 extension" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个扩展"
+          }
+        }
+      }
+    },
+    "1 favorite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个收藏项"
+          }
+        }
+      }
+    },
     "1 day" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1489,6 +1589,17 @@
         }
       }
     },
+    "1 password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条密码"
+          }
+        }
+      }
+    },
     "1 rule" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1517,6 +1628,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 个标签页"
+          }
+        }
+      }
+    },
+    "1 visit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条访问记录"
           }
         }
       }
@@ -4101,13 +4223,13 @@
         }
       }
     },
-    "Bring tabs, spaces and extensions over from Arc or Dia." : {
+    "Bring tabs, spaces and extensions over from another browser." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 Arc 或 Dia 导入标签页、空间和扩展。"
+            "value" : "从其他浏览器导入标签页、空间和扩展。"
           }
         }
       }
@@ -4245,6 +4367,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面繁忙（长任务）"
+          }
+        }
+      }
+    },
+    "Choose what to copy from Cra. Weft keeps its own data and leaves Cra unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要从 Cra 复制的内容。Weft 会独立保存数据，Cra 中的原始资料保持不变。"
           }
         }
       }
@@ -10108,6 +10241,17 @@
         }
       }
     },
+    "If you used an earlier version of Weft, choose Cra to copy your spaces and tabs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你用过旧版 Weft，可选择 Cra 来复制原有的空间和标签页。"
+          }
+        }
+      }
+    },
     "Image" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10183,13 +10327,13 @@
         }
       }
     },
-    "Import from Arc or Dia…" : {
+    "Import from Another Browser…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 Arc 或 Dia 导入…"
+            "value" : "从其他浏览器导入…"
           }
         }
       }
@@ -13158,6 +13302,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建文档"
+          }
+        }
+      }
+    },
+    "Quit other copies of Weft, unlock your login keychain, and try again. Allow access to the previous key if macOS asks during the upgrade." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请退出其他正在运行的 Weft，解锁登录钥匙串后重试。升级时如果 macOS 提示访问原有密钥，请允许访问。"
+          }
+        }
+      }
+    },
+    "Some items were skipped. Click a count to see why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有些项目未导入。点按带箭头的数量即可查看原因。"
           }
         }
       }
@@ -20541,6 +20707,17 @@
         }
       }
     },
+    "The Weft data folder points to Cra. Choose a separate folder for Weft, then import from Cra in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weft 的数据文件夹指向了 Cra。请为 Weft 选择独立的文件夹，然后在设置中从 Cra 导入。"
+          }
+        }
+      }
+    },
     "TIP" : {
       "localizations" : {
         "zh-Hans" : {
@@ -22687,6 +22864,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新"
+          }
+        }
+      }
+    },
+    "Weft and Cra need separate data folders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weft 和 Cra 需要各自独立的数据文件夹"
+          }
+        }
+      }
+    },
+    "Weft could not unlock this profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weft 无法解锁此个人资料"
           }
         }
       }

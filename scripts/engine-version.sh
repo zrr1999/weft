@@ -1,14 +1,22 @@
-# One selection for the downloader, source build, publisher and security check.
-pin=$(<"$(dirname "${BASH_SOURCE[0]}")/../engine/chromium/RELEASE")
+# NEXT describes the source tree until its framework is published. Only the
+# source build, patch check and publisher opt in. App builds always use RELEASE.
+engine_dir="$(dirname "${BASH_SOURCE[0]}")/../engine/chromium"
+pin_file=RELEASE
+if [[ ${1:-} == --source && -f "$engine_dir/NEXT" ]]; then
+  pin_file=NEXT
+fi
+pin=$(<"$engine_dir/$pin_file")
 version_pattern='[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
 tag_pattern="^engine-($version_pattern)-([0-9]+)$"
+# Both the download and the source build use the Weft bridge ABI.
+ENGINE_REPO=${ENGINE_REPO:-zrr1999/weft}
+pin=${pin#zrr1999/weft@}
 if [[ ! $pin =~ $tag_pattern ]]; then
-  echo "Invalid engine/chromium/RELEASE: $pin" >&2
+  echo "Invalid engine/chromium/$pin_file: $pin" >&2
   exit 1
 fi
 pinned_version=${BASH_REMATCH[1]}
 revision=${BASH_REMATCH[2]}
-ENGINE_REPO=${ENGINE_REPO:-VictorKildahl/cra}
 ENGINE_RELEASE=${ENGINE_RELEASE:-engine-${ENGINE_VERSION:-$pinned_version}-$revision}
 if [[ -n ${ENGINE_VERSION:-} && ! $ENGINE_VERSION =~ ^$version_pattern$ ]]; then
   echo "Expected a four-part Chromium tag in ENGINE_VERSION, got $ENGINE_VERSION" >&2

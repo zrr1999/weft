@@ -1,5 +1,4 @@
 // Swift's Objective-C interface to the Chromium bridge in engine/chromium/weft/bridge.mm.
-// The prebuilt framework exports the original Cra runtime names.
 // Everything here runs on the main thread.
 #import <Cocoa/Cocoa.h>
 
@@ -11,14 +10,6 @@
 #endif
 
 NS_ASSUME_NONNULL_BEGIN
-
-// The pinned framework exports these Objective-C runtime names. The Swift and source-built
-// interfaces use the same Weft types on both engines.
-#ifdef WEFT_UPSTREAM_ENGINE
-#define WEFT_RUNTIME_NAME(name) __attribute__((objc_runtime_name(name)))
-#else
-#define WEFT_RUNTIME_NAME(name)
-#endif
 
 @class WeftBrowser;
 
@@ -82,7 +73,7 @@ typedef NS_ENUM(NSInteger, WeftMediaSessionState) {
     WeftMediaSessionStateSuspended = 3,
 };
 
-WEFT_EXPORT WEFT_RUNTIME_NAME("CraDownloadInfo") @interface WeftDownloadInfo : NSObject
+WEFT_EXPORT @interface WeftDownloadInfo : NSObject
 @property (nonatomic) uint32_t identifier;
 @property (nonatomic, copy) NSString *url;
 @property (nonatomic, copy) NSString *fullPath;
@@ -96,7 +87,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraDownloadInfo") @interface WeftDownloadInfo : N
 @end
 
 /// The connection of the page on screen (Chromium's SSL status of the visible navigation entry).
-WEFT_EXPORT WEFT_RUNTIME_NAME("CraSSLStatus") @interface WeftSSLStatus : NSObject
+WEFT_EXPORT @interface WeftSSLStatus : NSObject
 /// The page came over a connection with a certificate (https, whatever the certificate's errors).
 @property (nonatomic) BOOL secureConnection;
 /// net::CertStatus bits: the certificate's errors and notes.
@@ -107,7 +98,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraSSLStatus") @interface WeftSSLStatus : NSObjec
 @property (nonatomic, copy) NSArray<NSData *> *certificates;
 @end
 
-WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
+@protocol WeftBrowserDelegate <NSObject>
 - (void)browser:(WeftBrowser *)browser didChangeTitle:(NSString *)title;
 - (void)browser:(WeftBrowser *)browser didChangeURL:(NSString *)url;
 - (void)browser:(WeftBrowser *)browser didChangeLoading:(BOOL)loading canGoBack:(BOOL)canGoBack canGoForward:(BOOL)canGoForward;
@@ -261,7 +252,7 @@ WEFT_RUNTIME_NAME("CraBrowserDelegate") @protocol WeftBrowserDelegate <NSObject>
 - (void)browserDevToolsWantsKeys:(WeftBrowser *)browser;
 @end
 
-WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
+WEFT_EXPORT @interface WeftBrowser : NSObject
 @property (nonatomic, weak, nullable) id<WeftBrowserDelegate> delegate;
 /// The page's view in Weft's window. Chromium follows its size.
 @property (nonatomic, readonly) NSView *containerView;
@@ -479,11 +470,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 /// Chrome DevTools Protocol call on this browser's own session (no DevTools window).
 /// `params` is a JSON object string; the completion gets the result JSON or an error.
 - (void)sendDevToolsMethod:(NSString *)method params:(NSString *)params
-                completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion
-#ifdef WEFT_UPSTREAM_ENGINE
-    NS_REFINED_FOR_SWIFT
-#endif
-    ;
+                completion:(void (^)(NSString * _Nullable result, NSString * _Nullable error))completion;
 /// The page on screen's connection; nil before anything has committed.
 - (nullable WeftSSLStatus *)sslStatus;
 - (void)notifyMoveOrResizeStarted;
@@ -491,15 +478,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraBrowser") @interface WeftBrowser : NSObject
 - (void)close;
 @end
 
-#ifdef WEFT_UPSTREAM_ENGINE
-@interface WeftBrowser (UpstreamProtocol)
-- (void)sendWeftDevToolsMethod:(NSString *)method params:(NSString *)params
-                    completion:(void (^)(NSString * _Nullable, NSString * _Nullable))completion
-    NS_SWIFT_NAME(sendDevToolsMethod(_:params:completion:));
-@end
-#endif
-
-WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObject
+WEFT_EXPORT @interface WeftCEFRuntime : NSObject
 /// The "Open Link in New Tab" item at the top of a page's context menu: its title and whether it
 /// opens its tab in the background. Read when a menu opens.
 + (void)setLinkMenuTitle:(NSString *)title opensInBackground:(BOOL)background;
@@ -762,7 +741,7 @@ WEFT_EXPORT WEFT_RUNTIME_NAME("CraCEFRuntime") @interface WeftCEFRuntime : NSObj
 
 /// Chromium's NSApplication subclass. Set as
 /// NSPrincipalClass and created with +sharedApplication before anything else.
-WEFT_EXPORT WEFT_RUNTIME_NAME("CraApplication") @interface WeftApplication : WEFT_APPLICATION_SUPERCLASS
+WEFT_EXPORT @interface WeftApplication : WEFT_APPLICATION_SUPERCLASS
 /// How many requests to bring Weft to the front, made while it was in the background, went
 /// through (a background test copy counts them, then refuses them all).
 @property (class, readonly) NSInteger backgroundActivations;
