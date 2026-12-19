@@ -2,7 +2,7 @@ name: Policy - Fix
 
 on:
   # The pinned action reads PR metadata and default-branch TOML through the GitHub API.
-  workflow_run: # zizmor: ignore[dangerous-triggers] # jactionlint ignore=dangerous-triggers
+  workflow_run: # zizmor: ignore[dangerous-triggers] # arbitre ignore=dangerous-triggers
     workflows: ["Policy - Check"]
     types: [completed]
 
