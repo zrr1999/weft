@@ -20,6 +20,16 @@ struct InternalURLRaiseTests {
         #expect(!InternalURLRaise.raises(host: "open", little: true, background: false, littleWindowIsKey: false))
     }
 
+    /// New Window restores a window put away in the menu bar. Raising it first made
+    /// the command see a visible window and open a second one.
+    @Test(arguments: [false, true])
+    func newWindowChoosesTheWindowItself(littleWindowIsKey: Bool) {
+        #expect(!InternalURLRaise.raises(host: "action", action: "newWindow", little: false,
+                                         background: false, littleWindowIsKey: littleWindowIsKey))
+        #expect(InternalURLRaise.raises(host: "action", action: "newTab", little: false,
+                                        background: false, littleWindowIsKey: littleWindowIsKey) == !littleWindowIsKey)
+    }
+
     /// An action goes to the key Little Window when there is one; otherwise the browser window
     /// comes forward to take it, as do the command bar and dismiss.
     @Test func actionsAndTheCommandBarBringTheBrowserWindowForward() {

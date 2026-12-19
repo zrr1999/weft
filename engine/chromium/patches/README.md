@@ -42,7 +42,7 @@ series entry and row together. Run the relevant regression on a framework built 
 | `extension-side-panels.patch` | Cra | Expose hosted panels as side panels to extension APIs. | Messaging and view-type tests recognize a panel without a fabricated tab. |
 | `extensions-action-updates.patch` | Cra | Send new extension icons and badge state to the toolbar. | An observer provides per-tab action updates including high-resolution icons. |
 | `extensions-manifest-v2.patch` | Cra | Keep existing Manifest V2 installations usable. | The supported extension set has migrated or the engine loads V2 without intervention. |
-| `keychain-service-name.patch` | Cra | Read existing cookies and logins with Cra Safe Storage. | Both builds select the same service natively and a signed upgrade decrypts old profiles. |
+| `keychain-service-name.patch` | Cra | Use Weft Safe Storage for Weft profiles, independent of Cra. | Chromium supports selecting the app’s service at runtime and upgrades can still decrypt Weft profiles. |
 | `page-live-connections.patch` | Cra | Exclude active WebSocket and WebTransport pages from freezing. | The lifecycle manager protects both connection types and exposes their live state. |
 | `safe-browsing-update-interval.patch` | Cra | Space successful list refreshes to fit the shared key quota. | The update service can sustain the normal refresh cadence across all clients. |
 | `settings-no-on-startup.patch` | Cra | Hide Chrome startup controls that conflict with Weft session restore. | The embedded settings surface omits those controls by configuration. |
@@ -57,7 +57,7 @@ series entry and row together. Run the relevant regression on a framework built 
 | `weft-shown-pages-tabs-discard.patch` | Cra | Protect visible tabs from extension discard requests. | Discard checks visibility in every Weft window, including split and Little windows. |
 | `extension-popup-no-popout-wait.patch` | Cra | Skip waiting for a hidden toolbar animation. | Action popups open promptly when there is no visible toolbar. |
 | `translate-ui.patch` | Cra | Send translation state to Weft's toolbar and popover. | The public translation delegate provides all stages and suppresses Chrome's bubble. |
-| `weft-prefs.patch` | Cra | Register the profile preferences consumed by the engine layer. | Every dependent preference is registered by the embedder through a supported hook. |
+| `weft-prefs.patch` | Cra | Register the fingerprinting protection preference set by Weft on profile load. | Every dependent preference is registered by the embedder through a supported hook. |
 | `weft-keys.patch` | Cra | Route reserved and unhandled shortcuts to the app menu. | The keyboard delegate delivers both paths without running Chrome shortcuts. |
 | `weft-downloads.patch` | Cra | Let the app choose a download destination. | The download delegate can present a save panel on the visible window. |
 | `weft-permissions.patch` | Cra | Present permission requests in Weft. | An embedder prompt factory owns the full request and response lifecycle. |

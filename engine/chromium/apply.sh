@@ -13,8 +13,6 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$SRC/chrome/app/chrome_main.cc" ] || { echo "not a Chromium src: $SRC" >&2; exit 1; }
 
 rsync -a --delete --exclude=/bridge.mm "$HERE/weft/" "$SRC/weft/"
-# Compile the source fingerprint into Chromium itself, before it can enter the engine cache.
-(cd "$HERE/../.." && python3 -I engine/chromium/bridge-source.py --write "$SRC/weft/bridge.mm")
 # The bridge implements the app's header (Sources/WeftCEF/include/WeftCEF.h).
 cp "$HERE/../../Sources/WeftCEF/include/WeftCEF.h" "$SRC/weft/WeftCEF.h"
 cp "$HERE/../../Sources/WeftCEF/WeftContentBlocker.h" "$SRC/weft/WeftContentBlocker.h"
@@ -39,3 +37,7 @@ python3 -I "$HERE/apply-patches.py" "$SRC"
 # Chrome code that CHECKs it found a UI element crashes Weft, whose pages belong to a hidden Browser
 # (crash-clear-browsing-data-cancel): a new Chrome that adds one stops here until it gets a patch.
 python3 "$HERE/check-element-checks.py" "$SRC" || exit 1
+
+# Stamp only a successfully patched tree. Read the checkout's version, not the requested tag.
+version="$(cut -d= -f2 "$SRC/chrome/VERSION" | paste -sd. -)"
+(cd "$HERE/../.." && python3 -I engine/chromium/bridge-source.py --write "$SRC/weft/bridge.mm" --engine-version "$version")

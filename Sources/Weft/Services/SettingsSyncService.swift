@@ -84,8 +84,8 @@ final class SettingsSyncService {
     /// (`SettingsSync.deviceSeed`), which is the same after a reinstall, differs on a Mac Migration Assistant set
     /// up from this one, and differs between two users of one Mac, who each sync their own Weft.
     let deviceID: String
-    /// What an older Weft named this Mac, the hardware alone: its last bundle in the folder is still this Mac's own.
-    let legacyDeviceID: String?
+    /// Only an exact match with this installation's last write counts as its own legacy bundle.
+    private let legacyDeviceIDs: Set<String>
     /// Whether iCloud (or a provider's File Provider) has a file on disk. Since macOS 14 a file
     /// it has not downloaded keeps its name and reading it waits for the download, so a look
     /// asks for it and comes back instead of reading it on the main thread.
@@ -129,7 +129,10 @@ final class SettingsSyncService {
         self.device = device ?? testDevice ?? Host.current().localizedName ?? "Mac"
         let machine = hardware ?? (deviceID ?? testDevice == nil ? (Self.hardwareUUID(), getuid()) : nil)
         self.deviceID = deviceID ?? testDevice ?? machine.map { Self.deviceID(seed: SettingsSync.deviceSeed(hardwareUUID: $0.uuid, user: $0.user)) } ?? ""
-        legacyDeviceID = machine.map { Self.deviceID(seed: SettingsSync.legacyDeviceSeed(hardwareUUID: $0.uuid)) }
+        legacyDeviceIDs = machine.map { machine in
+            [Self.deviceID(seed: SettingsSync.legacyDeviceSeed(hardwareUUID: machine.uuid)),
+             Self.deviceID(seed: SettingsSync.legacyDeviceSeed(hardwareUUID: machine.uuid, user: machine.user))]
+        } ?? []
         state = stateFile.load(or: { State() })
         location = state.location
         if case .folder(let path)? = state.location { folder = SettingsSync.bundleFolder(in: URL(fileURLWithPath: path, isDirectory: true)) }
@@ -235,7 +238,7 @@ final class SettingsSyncService {
 
     /// Whether a manifest in the folder is this Mac's own write (SettingsSync.isOwn).
     private func isOwn(_ manifest: SyncManifest) -> Bool {
-        SettingsSync.isOwn(manifest, deviceID: deviceID, legacyDeviceID: legacyDeviceID, lastWritten: state.lastWritten)
+        SettingsSync.isOwn(manifest, deviceID: deviceID, legacyDeviceIDs: legacyDeviceIDs, lastWritten: state.lastWritten)
     }
 
     private static func bundleFolder(inContainer container: URL) -> URL {

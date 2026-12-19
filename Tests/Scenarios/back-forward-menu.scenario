@@ -3,6 +3,7 @@
 # straight to its page; a right-click on the button closes the menu.
 # promise: #416
 # covers: Sources/Weft/UI/Windows/MainWindowController.swift
+# covers: scripts/scenario.sh
 budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}

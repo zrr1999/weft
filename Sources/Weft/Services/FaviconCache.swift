@@ -185,10 +185,7 @@ final class FaviconCache {
         }
     }
 
-    static func fileName(_ key: String) -> String {
-        let safe = key.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? String($0) : "_" }.joined()
-        return safe + ".png"
-    }
+    static let fileName = FaviconKey.fileName
 
     /// The most pixels a side of an icon file may claim: a small file can claim 40000 and cost a GB.
     nonisolated static let largestSource = 1024

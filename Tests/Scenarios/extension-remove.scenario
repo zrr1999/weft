@@ -2,6 +2,7 @@
 # dialog the (never shown) window that holds Weft's pages, so Remove did nothing at all, for every extension
 # (GitHub #484). The dialog must show over Weft's window, and its Remove must remove the extension.
 # promise: #484
+# covers: scripts/iconservices-diagnostic.py
 budget rss=600
 weft://debug?installExtension=${FIXTURES}/Extension
 relaunch

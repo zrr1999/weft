@@ -33,9 +33,6 @@ bootstrap() {
   $PB -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
   echo -n "APPL????" > "$APP/Contents/PkgInfo"
   [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-  if [ "$FW_NAME" = "Cra Framework" ]; then
-    $PB -c "Set :NSPrincipalClass CraApplication" "$APP/Contents/Info.plist" || return 1
-  fi
   local fw="$APP/Contents/Frameworks/$FW_NAME.framework"
   ditto "$WEFT_ENGINE_FRAMEWORKS/$FW_NAME.framework" "$fw" || return 1
   codesign --force --sign - "$fw" || return 1
@@ -76,7 +73,6 @@ build() {
     return 1
   fi
   local source_stamp="$WEFT_ENGINE_FRAMEWORKS/.weft-source"
-  if [ ! -f "$source_stamp" ]; then source_stamp="$WEFT_ENGINE_FRAMEWORKS/.cra-source"; fi
   if [ -n "${WEFT_ENGINE_OUT:-}" ] || \
      [ ! -f "$APP/Contents/Frameworks/$FW_NAME.framework/$FW_NAME" ] || \
      [ ! -d "$APP/Contents/Frameworks/Sparkle.framework" ] || \

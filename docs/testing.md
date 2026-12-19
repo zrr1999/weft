@@ -55,8 +55,8 @@ Commands for each piece are in [development.md](development.md#tests).
 | L0 static | `scripts/lint.py`: the bug classes below as rules | `scripts/test.sh` | every PR |
 | L1 unit | `Packages/WeftCore`: pure types, `swift test` | `scripts/test.sh` | every PR |
 | L2 contract | production files compiled against fakes: browser manager, store and importers on a manual clock, policies | `scripts/test-*.sh` | every PR |
-| L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `scripts/scenario.sh snapshots` | release, nightly |
-| L4 scenario | the real app driven through a journey | `scripts/scenario.sh` | changed and associated journeys on PRs, all nightly |
+| L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `scripts/scenario.sh snapshots` | CD - Release, CE - Browser Regression |
+| L4 scenario | the real app driven through a journey | `scripts/scenario.sh` | changed and associated journeys on PRs, all in CE - Browser Regression |
 | L5 human | the sidebar blur, fullscreen Spaces, GPU, real sites | the PR description | each PR, release |
 
 L0–L2 need no CEF and finish in about 20 seconds. L3 lives in the running app because Weft's
@@ -124,7 +124,7 @@ one. Every launch checks the sidebar and logs a fault for each broken link.
     scripts/scenario.sh fifty-tabs      # one
     python3 -I scripts/pr-scenarios.py --base origin/main    # changed and associated scenarios
     scripts/scenario.sh all             # every one, about 6 minutes
-    WEFT_SCENARIO_SHARD=2/4 scripts/scenario.sh all   # every 4th from the 2nd (Nightly runs 4 per backdrop)
+    WEFT_SCENARIO_SHARD=2/4 scripts/scenario.sh all   # every 4th from the 2nd (four regression shards)
     scripts/scenario.sh web-features    # what pages ask the browser for: a release's gate
 
 A scenario (`Tests/Scenarios/*.scenario`) is a list of `weft://` commands plus a few
@@ -136,10 +136,10 @@ is a text file; the invariants come for free.
 
 The PR build runs new, edited and renamed standalone scenarios on a virtual Retina display,
 including all their cases. Each must pass. A skip, a missing result or a snapshot difference
-fails the build. The Debug build reports performance budgets. To run the same check locally,
-build the app first and stage any new files so Git includes them in the diff. A migration
-that needs an archived CEF app must use `scripts/engine-migration.sh` and cannot count as a
-standalone test.
+fails the build. The PR uses an ad-hoc signed Release build and reports performance budgets.
+To run the same check locally, build the app and stage any new files so Git includes them
+in the diff. A migration that needs an archived CEF app must use
+`scripts/engine-migration.sh` and cannot count as a standalone test.
 
 `web-features` runs the scenarios `Tests/web-features.tsv` names: every way a page reaches its browser (file
 pickers, print, dialogs, permission prompts, device choosers, full screen, sharing, payments, passkeys), each
@@ -163,9 +163,19 @@ So do `pip-window-covered` and `pip-window-minimised`: a background copy reports
 visible, so automatic Picture in Picture of a window out of sight only runs on screen. They cover
 the window with `weft://debug?coverWindow=` and play `sound-video.html`, the fixture that makes sound
 (#117, #533).
-`WEFT_FLAGS=backdrop=material` runs any scenario on the sidebar's `NSVisualEffectView` path
-instead of the private `CABackdropLayer` one (`FeatureFlags`); nightly runs both, so a macOS
-that breaks the private path fails a run instead of shipping.
+
+Scenarios marked `# needs: foreground` start Weft in front with `WEFT_SCENARIO_SCREEN=1`.
+Even a virtual display shares focus with other apps on the Mac. Native minimization,
+the active material in `theme-gradient-see-through` and the handoff to Finder in
+`theme-inactive-ground` and `little-window-back-inactive` need an active window.
+The release gate rejects a skipped web feature.
+
+Scenarios marked `# needs: transparency` start with Reduce Transparency off in the test
+process. Some hosted Macs have it on. The `sidebar-glass` and `player-island-narrow`
+scenarios then switch it on and off with `weft://debug?reduceTransparency=on` and
+`weft://debug?reduceTransparency=off`. They check that the material and player overlay
+both update without a theme change. The override affects Weft's choice of material in
+the scripted copy only. AppKit still composites it according to the Mac's own settings.
 
 ## Component snapshots
 
@@ -215,15 +225,17 @@ names the seed and the draw.
 
 `scripts/fuzz.sh` is separate. A mutated importer fixture only has to parse without crashing.
 
-## Nightly
+## Browser regression checks (CE)
 
-`.github/workflows/ce-nightly.yml`: every scenario on both backdrop paths, the harnesses under
-AddressSanitizer, ThreadSanitizer and UBSan (`WEFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
-(`scripts/fuzz.sh`), and on Mondays mutation testing. Xcode's toolchain has no libFuzzer on
-macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leaves its input
-in `build/fuzz/crash-input`. The bug properties above are not part of that job; raise
-`WEFT_PROPERTY_ROUNDS` to run them for the night.
+[CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) runs every scenario
+daily. It also runs the harnesses under AddressSanitizer, ThreadSanitizer and UBSan
+(`WEFT_TEST_SWIFTC_FLAGS`) and feeds 400 000 mutated inputs to the parsers (`scripts/fuzz.sh`).
+On Mondays a separate run checks mutations of the pure code.
 
-On GitHub’s runners the nightly sets `WEFT_BUDGETS=report`. Memory budget and snapshot
+Xcode's toolchain has no libFuzzer on macOS, so the fuzzer mutates the fixtures itself
+with a fixed seed. A crash leaves its input in `build/fuzz/crash-input`. To run the bug
+properties above overnight, raise `WEFT_PROPERTY_ROUNDS` separately.
+
+On GitHub’s runners the regression suite sets `WEFT_BUDGETS=report`. Memory budget and snapshot
 differences appear in the job summary. A failed action, fault, crash, leaked helper or unclean
 quit fails the job. The release snapshot gate also requires a matching image.
