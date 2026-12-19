@@ -34,6 +34,7 @@
 #   budget rss=<MB>             memory limit for the browser process
 #   helpers baseline | helpers settle [slack]
 #   renderers <max>             at most that many renderer processes (within 5 s)
+#   mcp-display-sleep           check the test browser's power assertions with two live MCP clients
 #   relaunch [<weft:// command>] weft://debug?relaunch=1 (or that command, which restarts Weft), then follow the new
 #                               process
 #   expect-log <regex>          a line Weft logged (weft.log, the engine's chromium.log or stdout), ${WS}'s "ws open" /
@@ -644,6 +645,8 @@ while IFS= read -r raw || [ -n "$raw" ]; do
     weft://*) send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
+    mcp-display-sleep)
+      python3 -I Tests/mcp_display_sleep.py "$DATA/mcp.sock" "$PID" || problem "MCP display sleep" ;;
     repeat)
       n="$2"; shift 2; tmpl="$*"
       for i in $(seq 1 "$n"); do send "${tmpl//\$\{i\}/$i}"; sleep "$PACE"; done ;;
