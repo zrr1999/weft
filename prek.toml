@@ -1,4 +1,48 @@
-default_install_hook_types = ["commit-msg"]
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files", stages = ["pre-commit"] },
+  { id = "check-case-conflict", stages = ["pre-commit"] },
+  { id = "check-executables-have-shebangs", stages = ["pre-commit"] },
+  { id = "check-json", stages = ["pre-commit"] },
+  { id = "check-merge-conflict", stages = ["pre-commit"] },
+  { id = "check-toml", stages = ["pre-commit"] },
+  { id = "check-yaml", stages = ["pre-commit"] },
+  { id = "detect-private-key", stages = ["pre-commit"] },
+  { id = "mixed-line-ending", args = ["--fix=no"], stages = ["pre-commit"] },
+]
+
+[[repos]]
+repo = "https://github.com/tombi-toml/tombi-pre-commit"
+rev = "v1.9.0"
+hooks = [
+  { id = "tombi-format", args = ["--check"], stages = ["pre-commit"] },
+  { id = "tombi-lint", args = ["--error-on-warnings"], stages = ["pre-commit"] },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "jactionlint",
+    name = "GitHub Actions correctness and security",
+    entry = "jactionlint --no-online --shellcheck=shellcheck",
+    language = "python",
+    additional_dependencies = ["jactionlint==2.4.0", "shellcheck-py==0.11.0.1"],
+    pass_filenames = false,
+    files = '^(\.github/|(.*/)?action\.ya?ml$|prek\.toml$)',
+    stages = ["pre-commit"],
+  },
+]
+
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "v1.31.1"
+hooks = [
+  { id = "zizmor", args = ["--offline", "--strict-collection", "--min-severity", "medium"], files = "^\\.github/(?:workflows/.*\\.ya?ml|actions/.*/action\\.ya?ml)$", stages = ["pre-commit"] },
+]
 
 [[repos]]
 repo = "https://github.com/zendev-lab/zendev"
