@@ -21,17 +21,17 @@ Requirements: macOS 14+ on Apple silicon, Xcode 16+, about 1 GB of disk for the 
 build products. The macOS app runs natively on Apple silicon.
 
 Weft runs on Chrome's own framework with a thin layer of Weft's code built into it: the engine
-([chromium-engine.md](chromium-engine.md)). `scripts/fetch-engine.sh` reads the upstream Cra release tag from
+([chromium-engine.md](chromium-engine.md)). `scripts/fetch-engine.sh` reads the published framework pin from
 `engine/chromium/RELEASE` and downloads the framework into `vendor/engine` (not committed).
-`scripts/build-chromium.sh` builds it from a Chrome stable tag (~45 GB, 2–4 h) with the layer and the
+`scripts/build-chromium.sh` uses [the source pin](release.md#the-chromium-engine) to build it (~45 GB, 2–4 h) with the layer and the
 Weft and ungoogled-chromium patches in `engine/chromium`. `apply.sh` rebuilds each affected file from
 Chrome's original copy, so it can also run on a previously patched tree.
 `WEFT_ENGINE_OUT=<out dir> scripts/build.sh` builds the app on such a local build. `scripts/check-engine-update.sh`
 says when the engine lacks a security fix Chrome stable has shipped (each CVE in Chrome's release posts, traced
 through Chromium's commits) or stable is newer; a release needs every fix.
 
-The Swift module `WeftCEF` exposes the Chromium bridge. Keep the Objective-C runtime names for the
-prebuilt Cra framework. Existing profiles use the same Chromium folder and `Cra Safe Storage` key.
+The Swift module `WeftCEF` exposes the Chromium bridge in `Weft Framework.framework`.
+The packaged helpers, bridge symbols and Keychain service must match the selected Weft engine.
 
 ## Interface localization
 
@@ -417,13 +417,29 @@ test-bundle data and stale LaunchServices registrations. Run it without the flag
 the listed leftovers. The cleanup protects the installed browser, WeftClip, running apps,
 open files and recent changes.
 
-New installations use `~/Library/Application Support/Weft` (`WeftDev` for the dev bundle).
-When only the old `Cra` or `CraDev` directory exists, the browser continues to use it in place.
-The iPhone sandbox and an existing sync folder follow the same rule. `WEFT_DATA_DIR` selects an
-explicit Mac profile and takes precedence over the previous `CRA_DATA_DIR` override.
-Existing encrypted Chromium profiles and WebKit stores keep their Keychain service and storage IDs.
-A client configured with the old MCP executable can still connect. Updating its entry in Settings
-renames it to `weft` and preserves its options when the bundle path and socket both match.
+### Separate data folders and importing from Cra
+
+The Mac app uses `~/Library/Application Support/Weft` (`WeftDev` for the dev bundle).
+Only `WEFT_DATA_DIR` overrides the destination. A link into Cra's data or Chromium profile
+stops startup before the store opens. Pick a separate Weft folder for sync as well.
+
+On iPhone, the Application Support directory is inside Weft's private app container.
+Only there, an earlier Weft folder called `Cra` moves to `Weft` if the new folder is absent.
+This preserves tabs, history and snapshots together. Other apps' containers are never opened.
+
+Earlier versions could run directly in `~/Library/Application Support/Cra`. Choose **Cra** on
+first launch or in **weft → Import from Another Browser…** to copy selected data. The picker
+checks for the directory before selection. It reads snapshots only after selection and leaves the
+source files, recovery copies and running browser lock alone. To test with disposable data, set
+`WEFT_CRA_DIR` to the source fixture and `WEFT_DATA_DIR` to a separate empty directory, or run
+`scripts/scenario.sh cra-import`. Passwords and cookies require a separate choice in the picker.
+Imported extensions go through the extension picker. Sync paths and permission grants stay local.
+
+A signed upgrade of an existing **Weft** directory may need one-time access to the old
+Keychain item. See [the upgrade procedure](chromium-engine.md#profile-encryption).
+WebKit data stores keep their existing identifiers within each Weft directory. For tools that
+still launch `Contents/MacOS/Cra`, reconnect Weft in Settings. The MCP setup only adopts an
+old entry when its executable and socket belong to this copy.
 
 ## Scripting hooks
 
@@ -434,6 +450,7 @@ Weft registers the `weft://` scheme so it can be driven from a shell:
     open "weft://open?url=https://example.com&background=1"   # a tab behind; Weft stays where it is
     open "weft://open?url=https://example.com&little=1"   # in a Little Window
     open "weft://open?url=https://example.com&space=<space id>"   # in that space (its id in sidebar.json)
+    open "weft://import?source=cra&browsingData=0"   # sidebar, archive and settings only
     open "weft://import?source=arc&archive=1&settings=1"  # headless import; also freezes that day's Arc sidebar
     open "weft://action/restoreArcSidebar"              # newest frozen Arc sidebar, as new spaces
     open "weft://action/restoreArcSidebar:2026-12-06"   # that day's freeze (…-2 for a later import the same day)

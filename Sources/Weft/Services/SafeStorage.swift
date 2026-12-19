@@ -2,67 +2,83 @@ import Foundation
 import Security
 import SQLite3
 
-/// Chromium encrypts cookies, saved passwords, card numbers and search engine hashes
-/// ("v10" values, see ChromiumCrypto) with a key derived from the secret in the login
-/// Keychain item "Cra Safe Storage" (account "Chromium"). Stock Chromium calls it
-/// "Chromium Safe Storage". The engine selects the existing profile's service in
-/// engine/chromium/patches/keychain-service-name.patch.
-///
-/// Weft used to start Chromium with --use-mock-keychain, whose secret is the public
-/// constant "mock_password": anyone who could read the profile could decrypt it. The
-/// first launch of a signed Weft re-encrypts such a profile with the Keychain secret
-/// before Chromium opens it. Unsigned dev builds keep the mock keychain on profiles that
-/// never used the Keychain: macOS ties the item to the app's signature, which changes
-/// with every ad-hoc rebuild, and would ask for the login password each time.
+/// Chromium's macOS v10 provider uses this service and account (keychain-service-name.patch).
+/// Only older Weft data folders with the old marker need to read the previous item.
 enum SafeStorage {
-    // Persisted encryption identity, also built into the upstream framework.
-    static let service = "Cra Safe Storage"
-    /// Chromium's default, left alone: the 156 framework builds it from instruction
-    /// immediates rather than a string the patch could change.
+    static let service = "Weft Safe Storage"
+    static let legacyService = "Cra Safe Storage"
     static let account = "Chromium"
-
-    /// Whether Chromium reads the Keychain item (false: --use-mock-keychain).
     private(set) static var usesKeychain = false
-    /// The key Weft's profile is encrypted with, for the importer. nil when the Keychain
-    /// did not hand out the secret.
     private(set) static var key: Data?
 
-    private static let mockKey = ChromiumCrypto.key(fromSecret: "mock_password")
-    /// Present once the profile is encrypted with the Keychain secret.
-    private static var marker: URL { AppPaths.chromiumCache.appendingPathComponent("Cra Safe Storage") }
-    private static let metaKey = "cra_safe_storage"
-    private static let databases = ["Cookies", "Extension Cookies", "Safe Browsing Cookies", "Login Data",
-                                    "Login Data For Account", "Web Data", "Account Web Data"]
+    static let developmentSecret = "mock_password"
+    private static let mockKey = ChromiumCrypto.key(fromSecret: developmentSecret)
+    private static let metaKey = "weft_safe_storage"
+    private static let databases = ["Cookies", "Network/Cookies", "Extension Cookies", "Safe Browsing Cookies",
+                                    "Login Data", "Login Data For Account", "Web Data", "Account Web Data"]
 
-    /// Called from main.swift before Chromium starts. Only migrates when `profileIsFree`
-    /// (no other Weft has the databases open).
-    static func prepare(profileIsFree: Bool) {
-        if FileManager.default.fileExists(atPath: marker.path) {
-            usesKeychain = true
-            key = keychainSecret().map(ChromiumCrypto.key(fromSecret:))
-            if key == nil { NSLog("Weft: no secret from the \(service) Keychain item") }
-            return
+    /// Run before opening Chromium. Never create an item for an already encrypted profile.
+    static func prepare(profileIsFree: Bool, signed: Bool = isSignedByTeam,
+                        matchingEngine: @autoclosure () -> Bool = frameworkUsesWeftItem,
+                        secret: (String, Bool) -> String? = keychainSecret) -> Bool {
+        let root = AppPaths.chromiumCache
+        let marker = root.appendingPathComponent(service)
+        let legacy = root.appendingPathComponent(legacyService)
+        let pending = marker.appendingPathExtension("pending")
+        let fm = FileManager.default
+        let plan = ProfileEncryption.plan(weft: fm.fileExists(atPath: marker.path),
+                                          legacy: fm.fileExists(atPath: legacy.path),
+                                          pending: fm.fileExists(atPath: pending.path),
+                                          signed: signed, matchingEngine: matchingEngine(), profileIsFree: profileIsFree)
+        key = nil
+        usesKeychain = false
+        switch plan {
+        case .unavailable:
+            return false
+        case .development:
+            // Ad-hoc signatures change on every rebuild. Only unmarked dev profiles use the mock provider.
+            key = mockKey
+            return true
+        case .keychain:
+            guard let existing = secret(service, false) else { return false }
+            key = ChromiumCrypto.key(fromSecret: existing)
+        case .migrate(let fromLegacyItem, let createIfMissing):
+            let oldKey: Data
+            if fromLegacyItem {
+                guard let previous = secret(legacyService, false) else { return false }
+                oldKey = ChromiumCrypto.key(fromSecret: previous)
+            } else {
+                oldKey = mockKey
+            }
+            guard let current = secret(service, createIfMissing) else { return false }
+            let newKey = ChromiumCrypto.key(fromSecret: current)
+            do {
+                try fm.createDirectory(at: root, withIntermediateDirectories: true)
+                try Data().write(to: pending, options: .atomic)
+                guard migrate(from: oldKey, to: newKey) else { return false }
+                try fm.moveItem(at: pending, to: marker)
+                // Only the old marker inside Weft. Never remove the previous Keychain item.
+                if fromLegacyItem { try? fm.removeItem(at: legacy) }
+            } catch {
+                NSLog("Weft: could not finish the profile encryption upgrade")
+                return false
+            }
+            key = newKey
         }
-        key = mockKey
-        guard profileIsFree, isSignedByTeam, frameworkUsesWeftItem, let secret = keychainSecret() else { return }
-        let newKey = ChromiumCrypto.key(fromSecret: secret)
-        guard migrate(to: newKey) else { return }
-        try? FileManager.default.createDirectory(at: AppPaths.chromiumCache, withIntermediateDirectories: true)
-        guard FileManager.default.createFile(atPath: marker.path, contents: Data()) else { return }
         usesKeychain = true
-        key = newKey
+        return true
     }
 
     /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
     /// there is none yet. Weft creates it, so macOS lets Weft read it without asking.
-    private static func keychainSecret() -> String? {
+    private static func keychainSecret(_ service: String, create: Bool) -> String? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
-        guard status == errSecItemNotFound else {
+        guard status == errSecItemNotFound, create, service == self.service else {
             NSLog("Weft: reading the \(service) Keychain item failed (\(status))")
             return nil
         }
@@ -70,7 +86,7 @@ enum SafeStorage {
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
         let secret = Data(bytes).base64EncodedString()
         let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                   kSecAttrAccount as String: account, kSecAttrLabel as String: "Weft Safe Storage",
+                                   kSecAttrAccount as String: account, kSecAttrLabel as String: service,
                                    kSecValueData as String: Data(secret.utf8)]
         let added = SecItemAdd(item as CFDictionary, nil)
         guard added == errSecSuccess else {
@@ -103,72 +119,69 @@ enum SafeStorage {
         return found
     }
 
-    /// Re-encrypts every mock-keychain value in every profile and the import's staged
-    /// rows. All databases commit together or none does. Each one notes it in its meta
-    /// table in the same transaction, so a later run never encrypts a value twice (a
-    /// wrong key "decrypts" about once in 256, which tells nothing).
-    private static func migrate(to newKey: Data) -> Bool {
+    /// A database records its own successful upgrade in the same transaction as its rows.
+    /// A retry after a partial commit must never decrypt a migrated row with the old key.
+    private static func migrate(from oldKey: Data, to newKey: Data) -> Bool {
         let fm = FileManager.default
         let root = AppPaths.chromiumCache
-        let profiles = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0 == "Default" || $0.hasPrefix("Profile ") }
+        guard let folders = try? fm.contentsOfDirectory(atPath: root.path) else { return false }
         var open: [OpaquePointer] = []
-        defer { open.forEach { sqlite3_close($0) } }
-        var count = 0
-        for profile in profiles {
+        defer { open.forEach { sqlite3_close($0) } } // SQLite rolls back uncommitted transactions.
+        for profile in folders where profile == "Default" || profile.hasPrefix("Profile ") {
             for name in databases {
-                let path = root.appendingPathComponent(profile).appendingPathComponent(name).path
-                guard fm.fileExists(atPath: path) else { continue }
-                var db: OpaquePointer?
-                guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db else {
-                    sqlite3_close(db)
-                    NSLog("Weft: could not open \(profile)/\(name) to re-encrypt it")
+                let file = root.appendingPathComponent(profile).appendingPathComponent(name)
+                guard fm.fileExists(atPath: file.path) else { continue }
+                // Do not follow a linked database out of Weft into another browser's profile.
+                guard DataFolderPath.resolved(file).path.hasPrefix(DataFolderPath.resolved(root).path + "/") else { return false }
+                var handle: OpaquePointer?
+                guard sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db = handle else {
+                    sqlite3_close(handle)
                     return false
-                }
-                sqlite3_busy_timeout(db, 500)
-                let hasMeta = !SQLite.rows(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").isEmpty
-                if hasMeta, !SQLite.rows(db, "SELECT 1 FROM meta WHERE key = '\(metaKey)'").isEmpty {
-                    sqlite3_close(db)
-                    continue
                 }
                 open.append(db)
+                sqlite3_busy_timeout(db, 500)
                 guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK,
-                      let n = reencrypt(db, from: mockKey, to: newKey),
-                      !hasMeta || sqlite3_exec(db, "INSERT INTO meta (key, value) VALUES ('\(metaKey)', 'keychain')", nil, nil, nil) == SQLITE_OK else {
-                    NSLog("Weft: could not re-encrypt \(profile)/\(name)")
-                    open.forEach { sqlite3_exec($0, "ROLLBACK", nil, nil, nil) }
+                      let meta = SQLite.checkedRows(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'") else { return false }
+                if !meta.isEmpty {
+                    guard let migrated = SQLite.checkedRows(db, "SELECT 1 FROM meta WHERE key = '\(metaKey)'") else { return false }
+                    if !migrated.isEmpty { continue }
+                }
+                guard let count = reencrypt(db, from: oldKey, to: newKey) else { return false }
+                if !meta.isEmpty {
+                    let sql = "INSERT INTO meta (key, value) VALUES ('\(metaKey)', 'keychain')"
+                    guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { return false }
+                } else if count > 0 {
+                    // An empty SQLite file is fine. Without Chromium's meta table we cannot mark a changed database.
                     return false
                 }
-                count += n
             }
         }
-        guard CredentialImport.reencryptPending(from: mockKey, to: newKey) else {
-            open.forEach { sqlite3_exec($0, "ROLLBACK", nil, nil, nil) }
-            return false
-        }
-        for db in open where sqlite3_exec(db, "COMMIT", nil, nil, nil) != SQLITE_OK {
-            NSLog("Weft: committing re-encrypted values failed: \(String(cString: sqlite3_errmsg(db)))")
-            return false
-        }
-        NSLog("Weft: moved \(count) encrypted values to the \(service) Keychain item")
-        return true
+        guard CredentialImport.reencryptPending(from: oldKey, to: newKey) else { return false }
+        return open.allSatisfy { sqlite3_exec($0, "COMMIT", nil, nil, nil) == SQLITE_OK }
     }
 
-    /// Every BLOB that decrypts with `old`, in every table. Returns the number changed.
+    /// Query only tables with rowids. Chromium stores no v10 values in WITHOUT ROWID tables.
     private static func reencrypt(_ db: OpaquePointer, from old: Data, to new: Data) -> Int? {
         var changed = 0
-        let tables = SQLite.rows(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-            .compactMap { $0["name"] as? String }
-        for table in tables {
-            let columns = SQLite.rows(db, "SELECT name FROM pragma_table_info('\(table)')").compactMap { $0["name"] as? String }
-            for column in columns {
-                // WITHOUT ROWID tables have no rowid; Chromium keeps no encrypted values in those.
-                let rows = SQLite.rows(db, "SELECT rowid AS r, \"\(column)\" AS v FROM \"\(table)\" WHERE typeof(\"\(column)\") = 'blob' AND substr(\"\(column)\", 1, 3) = X'763130'")
+        let query = "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND wr = 0 AND name NOT LIKE 'sqlite_%'"
+        guard let tables = SQLite.checkedRows(db, query) else { return nil }
+        for entry in tables {
+            guard let table = entry["name"] as? String else { return nil }
+            let quoted = table.replacingOccurrences(of: "'", with: "''")
+            guard let columns = SQLite.checkedRows(db, "SELECT name FROM pragma_table_info('\(quoted)')") else { return nil }
+            let name = table.replacingOccurrences(of: "\"", with: "\"\"")
+            for field in columns {
+                guard let column = (field["name"] as? String)?.replacingOccurrences(of: "\"", with: "\"\"") else { return nil }
+                let sql = "SELECT rowid AS r, \"\(column)\" AS v FROM \"\(name)\" WHERE typeof(\"\(column)\") = 'blob' AND substr(\"\(column)\", 1, 3) = X'763130'"
+                guard let rows = SQLite.checkedRows(db, sql) else { return nil }
                 for row in rows {
                     guard let rowid = row["r"] as? Int64, let blob = row["v"] as? Data,
-                          let plain = ChromiumCrypto.decrypt(blob, key: old) else { continue }
+                          let plain = ChromiumCrypto.decrypt(blob, key: old) else { return nil }
+                    let replacement = ChromiumCrypto.encrypt(plain, key: new)
+                    guard replacement.count > 3 else { return nil }
                     var stmt: OpaquePointer?
-                    guard sqlite3_prepare_v2(db, "UPDATE \"\(table)\" SET \"\(column)\" = ? WHERE rowid = ?", -1, &stmt, nil) == SQLITE_OK else { return nil }
-                    SQLite.bind(stmt, [ChromiumCrypto.encrypt(plain, key: new), rowid])
+                    guard sqlite3_prepare_v2(db, "UPDATE \"\(name)\" SET \"\(column)\" = ? WHERE rowid = ?", -1, &stmt, nil) == SQLITE_OK else { return nil }
+                    SQLite.bind(stmt, [replacement, rowid])
                     let done = sqlite3_step(stmt) == SQLITE_DONE
                     sqlite3_finalize(stmt)
                     guard done else { return nil }

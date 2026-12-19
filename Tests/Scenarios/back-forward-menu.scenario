@@ -2,6 +2,7 @@
 # hung under the button with its tail on the button's centre, the nearest page first. A row goes
 # straight to its page; a right-click on the button closes the menu.
 # promise: #416
+# covers: scripts/scenario.sh
 budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}

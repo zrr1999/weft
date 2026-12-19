@@ -192,13 +192,29 @@ class OtherBranch(unittest.TestCase):
 
 
 class EngineBackports(unittest.TestCase):
+    def test_weft_backports_are_frozen_for_the_published_repo_and_tag(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(es, "ROOT", Path(folder)), \
+                patch.dict(os.environ, {}, clear=True):
+            source = "zrr1999/weft@engine-159.0.8154.108-1"
+            record = Path(folder) / "engine/chromium/BACKPORTS.json"
+            record.parent.mkdir(parents=True)
+            self.assertEqual(es.engine_backports(source), {})
+            fixes = {"111": "tested.patch"}
+            record.write_text(json.dumps({"source": source, "backports": fixes}))
+            self.assertEqual(es.engine_backports(source), fixes)
+            self.assertEqual(es.engine_backports("zrr1999/weft@engine-159.0.8154.108-2"), {})
+            self.assertEqual(es.engine_backports(source.replace("zrr1999", "other")), {})
+            self.assertEqual(es.engine_backports("custom"), {})
+
     def test_only_the_reviewed_cra_asset_gets_its_security_fixes(self):
         tag = "engine-159.0.8154.74-1"
-        with patch.dict(os.environ, {"ENGINE_RELEASE": tag}, clear=True):
+        with patch.dict(os.environ, {"ENGINE_REPO": "VictorKildahl/cra", "ENGINE_RELEASE": tag}, clear=True):
             engine, source = es.selected_engine()
             self.assertEqual(engine, (159, 0, 8154, 74))
+            self.assertEqual(source, f"VictorKildahl/cra@{tag}")
             self.assertEqual(es.engine_backports(source)["571871625"], "blink-xr-camera-update-uaf.patch")
-            for change in ({"ENGINE_REPO": "fork/cra"}, {"ENGINE_RELEASE": "engine-159.0.8154.74-2"},
+            for change in ({"ENGINE_REPO": "fork/cra"}, {"ENGINE_REPO": "zrr1999/weft"},
+                           {"ENGINE_RELEASE": "engine-159.0.8154.74-2"},
                            {"ENGINE_RELEASE": "engine-159.0.8154.75-1"},
                            {"ENGINE_VERSION": "159.0.8154.74", "ENGINE_URL": "https://example.invalid/engine"},
                            {"ENGINE_VERSION": "159.0.8154.74", "WEFT_ENGINE_OUT": "/tmp/local"}):

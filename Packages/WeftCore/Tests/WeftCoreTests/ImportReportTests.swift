@@ -6,6 +6,29 @@ struct ImportReportTests {
         ImportSkip(title: "Settings", url: url, reason: .notAWebPage, kind: kind)
     }
 
+    @Test func importPickerAndReportUseTheSameCounts() {
+        let counts: [(ImportSummary.Item, String)] = [
+            (.tab, "tab"), (.space, "space"), (.favorite, "favorite"),
+            (.password, "password"), (.cookie, "cookie"), (.extension, "extension"),
+        ]
+        for (item, noun) in counts {
+            #expect(ImportSummary.count(1, item) == "1 \(noun)")
+            #expect(ImportSummary.count(2, item) == "2 \(noun)s")
+        }
+        #expect(ImportSummary.browsingData(visits: 0, bookmarks: 0) == "Nothing to import")
+        #expect(ImportSummary.browsingData(visits: 1, bookmarks: 0) == "1 visit")
+        #expect(ImportSummary.browsingData(visits: 0, bookmarks: 1) == "1 bookmark")
+        #expect(ImportSummary.browsingData(visits: 2, bookmarks: 3) == "2 visits · 3 bookmarks")
+    }
+
+    @Test func partialCraImportPointsToTheSkippedItems() {
+        let whole = ImportReport(.archive, copied: 1)
+        let partial = ImportReport(.tabs, copied: 4, skipped: [Self.page("cra://debug")])
+        #expect(ImportSummary.completion(failed: false, reports: [whole]) == "Everything is in place.")
+        #expect(ImportSummary.completion(failed: false, reports: [whole, partial]) == "Some items were skipped. Click a count to see why.")
+        #expect(ImportSummary.completion(failed: true, reports: [partial]) == "Some import steps failed:")
+    }
+
     /// After an import each tile says how much came over of everything the source had of its
     /// kind, so a tab left out shows as one short of the total.
     @Test func allCopiedReadsTheWholeTotal() {

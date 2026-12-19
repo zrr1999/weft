@@ -36,6 +36,7 @@ struct DiagnosticsRedactionTests {
     @Test(arguments: [
         ("Weft-2026-11-01-120000.ips", true),
         ("Weft Helper (Renderer)-2026-11-01-120000.ips", true),
+        ("Cra Helper (Renderer)-2026-11-01-120000.ips", false),
         ("Craft-2026-11-01-120000.ips", false),
         ("WeftClip-2026-11-01-120000.ips", false),
         ("Safari-2026-11-01-120000.ips", false),

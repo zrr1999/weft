@@ -63,6 +63,13 @@ struct ImportedCredentials {
     var cookies: [ImportedCookie] = []
     var logins: [ImportedLogin] = []
     var isEmpty: Bool { cookies.isEmpty && logins.isEmpty }
+
+    /// Unlock precedes space selection. A named profile may still have passwords
+    /// or cookies to import when none of its spaces was selected.
+    func profilesWithData(in profiles: [ChromiumProfile]) -> [ChromiumProfile] {
+        let folders = Set(cookies.compactMap(\.sourceProfile) + logins.compactMap(\.sourceProfile))
+        return profiles.filter { $0.id != "Default" && folders.contains($0.id) }
+    }
 }
 
 enum CredentialImportError: LocalizedError {
@@ -187,11 +194,19 @@ final class SQLiteSnapshot {
 
 enum SQLite {
     static func rows(_ db: OpaquePointer?, _ sql: String) -> [[String: Any]] {
+        checkedRows(db, sql) ?? []
+    }
+
+    /// A migration must distinguish a failed read from an empty result.
+    static func checkedRows(_ db: OpaquePointer?, _ sql: String) -> [[String: Any]]? {
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
         var out: [[String: Any]] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        while true {
+            let status = sqlite3_step(stmt)
+            if status == SQLITE_DONE { return out }
+            guard status == SQLITE_ROW else { return nil }
             var row: [String: Any] = [:]
             for i in 0..<sqlite3_column_count(stmt) {
                 let name = String(cString: sqlite3_column_name(stmt, i))
@@ -207,7 +222,6 @@ enum SQLite {
             }
             out.append(row)
         }
-        return out
     }
 
     /// Binds Int64, Int, Bool, Double, String and Data; anything else is NULL.
@@ -233,12 +247,30 @@ enum SQLite {
 enum CredentialImport {
     /// Staged rows, already encrypted for Weft's profile (SafeStorage.key), so the
     /// file is no easier to read than the databases it feeds.
-    private struct Pending: Codable {
+    struct Pending: Codable {
         /// `profile`: the Weft profile folder it goes to; nil (files from before #131) is Default.
         struct Cookie: Codable { var c: ImportedCookie; var encrypted: Data; var profile: String? }
         struct Login: Codable { var l: ImportedLogin; var encrypted: Data; var profile: String? }
+        var service: String?
         var cookies: [Cookie] = []
         var logins: [Login] = []
+
+        mutating func reencrypt(from old: Data, to new: Data) -> Bool {
+            if service == SafeStorage.service { return true }
+            func replace(_ blob: inout Data) -> Bool {
+                guard let plain = ChromiumCrypto.decrypt(blob, key: old) else { return false }
+                blob = ChromiumCrypto.encrypt(plain, key: new)
+                return blob.count > 3
+            }
+            for i in cookies.indices {
+                guard replace(&cookies[i].encrypted) else { return false }
+            }
+            for i in logins.indices {
+                guard replace(&logins[i].encrypted) else { return false }
+            }
+            service = SafeStorage.service
+            return true
+        }
     }
 
     static var pendingFile: URL { AppPaths.file("pending-credentials.json") }
@@ -250,7 +282,13 @@ enum CredentialImport {
     static func stage(_ creds: ImportedCredentials, profiles: ImportProfileMap = ImportProfileMap()) -> Bool {
         guard !creds.isEmpty else { return true }
         guard let key = SafeStorage.key else { return false }
-        var pending = (try? Data(contentsOf: pendingFile)).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) } ?? Pending()
+        var pending = Pending()
+        if hasPending {
+            guard let data = try? Data(contentsOf: pendingFile),
+                  let saved = try? JSONDecoder().decode(Pending.self, from: data) else { return false }
+            pending = saved
+        }
+        pending.service = SafeStorage.usesKeychain ? SafeStorage.service : nil
         for var c in creds.cookies {
             let encrypted = ChromiumCrypto.encrypt(Data(c.value.utf8), key: key)
             c.value = ""
@@ -275,21 +313,14 @@ enum CredentialImport {
         }
     }
 
-    /// Rows staged before the profile moved to the Keychain secret (SafeStorage). Rows
-    /// that don't decrypt with `old` (already moved by a run that failed later) stay.
+    /// Persist the destination with the ciphertext. A partial SQLite commit can
+    /// require a retry even after this file's atomic replacement has succeeded.
     static func reencryptPending(from old: Data, to new: Data) -> Bool {
-        guard let data = try? Data(contentsOf: pendingFile) else { return true }
-        guard var pending = try? JSONDecoder().decode(Pending.self, from: data) else { return false }
-        for i in pending.cookies.indices {
-            if let plain = ChromiumCrypto.decrypt(pending.cookies[i].encrypted, key: old) {
-                pending.cookies[i].encrypted = ChromiumCrypto.encrypt(plain, key: new)
-            }
-        }
-        for i in pending.logins.indices {
-            if let plain = ChromiumCrypto.decrypt(pending.logins[i].encrypted, key: old) {
-                pending.logins[i].encrypted = ChromiumCrypto.encrypt(plain, key: new)
-            }
-        }
+        guard hasPending else { return true }
+        guard let data = try? Data(contentsOf: pendingFile),
+              var pending = try? JSONDecoder().decode(Pending.self, from: data) else { return false }
+        if pending.service == SafeStorage.service { return true }
+        guard pending.reencrypt(from: old, to: new) else { return false }
         return write(pending)
     }
 

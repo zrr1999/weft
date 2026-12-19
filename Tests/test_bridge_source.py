@@ -41,14 +41,11 @@ class BridgeSourceTests(unittest.TestCase):
             run("git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
                 "-c", "commit.gpgSign=false", "commit", "-qm", "base")
             link(bridge)
-            self.assertEqual(check("--base", "HEAD"), 0)
+            self.assertNotEqual(check("--base", "HEAD"), 0)
             binary = binary.rename(root / "Weft Framework")
             self.assertNotEqual(check("--base", "HEAD"), 0)
             self.assertNotEqual(check(), 0)
             bridge.write_text("int sendKey() { return 1; }\n")
-            binary = binary.rename(root / "Cra Framework")
-            self.assertNotEqual(check("--base", "HEAD"), 0)
-            binary = binary.rename(root / "Weft Framework")
             run(sys.executable, "-I", CHECK, "--write", source)
             link(source)
             self.assertEqual(check("--base", "HEAD"), 0)
@@ -59,6 +56,38 @@ class BridgeSourceTests(unittest.TestCase):
             self.assertNotEqual(check("--base", "HEAD"), 0)
             link(source)
             self.assertEqual(check(), 0)
+
+            # A sync can leave an older framework in out/. The publisher must
+            # verify the version and patch set linked into that binary too.
+            patches = root / "engine/chromium/patches"
+            patches.mkdir()
+            (patches / "series").write_text("# patches\nbackport.patch\n")
+            backport = patches / "backport.patch"
+            backport.write_text("first\n")
+            version = ("--engine-version", "159.0.8154.108")
+            self.assertNotEqual(check(*version), 0)
+            run(sys.executable, "-I", CHECK, "--write", source, *version)
+            stamped = source.read_text()
+
+            # A matching source stamp alone cannot prove Chromium linked the
+            # new Keychain object. A stale object would open Cra's credentials.
+            def with_service(name):
+                source.write_text(stamped + f'__attribute__((used)) static const char service[] = "{name}";\n')
+                link(source)
+
+            with_service("Cra Safe Storage")
+            self.assertNotEqual(check(*version), 0)
+            with_service("Chromium Safe Storage")
+            self.assertNotEqual(check(*version), 0)
+            with_service("Weft Safe Storage")
+            self.assertEqual(check(*version), 0)
+            self.assertNotEqual(check("--engine-version", "159.0.8154.74"), 0)
+            backport.write_text("updated\n")
+            self.assertNotEqual(check(*version), 0)
+            self.assertEqual(check(), 0)  # The bridge itself has not changed.
+            backport.write_text("first\n")
+            (patches / "series").write_text("")
+            self.assertNotEqual(check(*version), 0)
 
 
 if __name__ == "__main__":

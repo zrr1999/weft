@@ -1,4 +1,5 @@
 # promise: #208
+# covers: scripts/scenario.sh
 # A middle click on a page never closes a tab, a split pane's page included; on a sidebar tab row it closes
 # that tab, as in Arc and Chrome. It closed a tab from inside a split view (#208): the one the pointer had
 # last rested on in the sidebar.

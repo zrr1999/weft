@@ -1,5 +1,6 @@
 # promise: #480
 # A page that cancels ⌘H cannot stop Weft from hiding its window.
+# covers: Sources/Weft/Services/Diagnostics.swift
 budget rss=700 stalls50=15
 home
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}

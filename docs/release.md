@@ -47,6 +47,26 @@ On Apple silicon with macOS 14 or later, open `weft.dmg` from the fork's GitHub 
 and drag weft to Applications. The standalone installer downloads `weft.zip` from the
 same release and checks the architecture before replacing an installation.
 
+## What runs when
+
+Workflow filenames use the Actions name in lowercase, with words joined by hyphens.
+
+| Workflow | Trigger | Result |
+| --- | --- | --- |
+| [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | Workflows, patches, source rules and release tests |
+| [CI - Tests](../.github/workflows/ci-tests.yml) | Code PRs, merge queue, code pushes to main | WeftCore, harness coverage and iPhone simulator tests |
+| [CE - Engine Security](../.github/workflows/ce-engine-security.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
+| [CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
+| [CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
+| CD - Chromium Engine | Push to main with changed inputs and a new candidate | Build, verify and publish the framework |
+| [CD - Release](../.github/workflows/cd-release.yml) | PR or merge queue | Build the macOS app in Release configuration and test the bundle |
+| CD - Release | Daily schedule or version tag | Sign, notarize, verify, publish and update Sparkle |
+
+Both app builds use `scripts/build.sh release`. The PR uses an ad-hoc signature and has
+read access only. Signing credentials stay in the `release` environment on main. A manual
+dispatch with a version alone rehearses the signed build. It leaves GitHub Releases and
+the update feed unchanged. Policy workflows maintain PRs and issues separately.
+
 ## Cutting a release
 
 Run the manual checks in [release-checklist.md](release-checklist.md) for every area the
@@ -314,7 +334,7 @@ builds `vX.Y.Z-nightly.YYYYMMDD.RUN_ID`. Scheduled builds use the same signing, 
 iCloud and browser checks as Stable. Only after those checks does CD push a lightweight
 tag at the scheduled commit and publish a GitHub prerelease. A manually pushed SemVer
 prerelease also goes to Nightly. A manual rehearsal without a tag SHA publishes nothing.
-**CE - Nightly** continues to run the longer tests separately.
+**CE - Browser Regression** runs the longer tests separately.
 
 Each release carries its own update item. After publication, `scripts/sparkle_feed.py`
 keeps the latest item from each channel in a single `appcast.xml` on the orphan `updates`
@@ -333,34 +353,123 @@ Weft runs on Chrome's own framework with Weft's layer, patches and branding buil
 ([chromium-engine.md](chromium-engine.md)). `scripts/build-chromium.sh` builds it from a Chrome stable tag
 (`CHROMIUM_TAG`, Apple silicon; ~45 GB for the checkout, 2–4 h on the M2 Max, official build with
 ThinLTO and PGO, H.264/AAC), after `engine/chromium/apply.sh` puts the layer, the hooks, Weft's patches,
-ungoogled-chromium's and the branding in the tree. Publish the arm64 engine into a pre-release:
+ungoogled-chromium's and the branding in the tree.
 
-    scripts/publish-engine.sh                      # Apple silicon asset (engine-<version>-<n>)
+### Build and release responsibilities
 
-`engine/chromium/RELEASE` pins both the Chromium version and Cra's build number. Renovate proposes upstream Cra
-`engine-*` releases in a dedicated PR for manual review. To publish a Weft build, set the release tag in that file
-and set `ENGINE_REPO` to the fork in the build environment. If future releases come from that fork too,
-update the Cra repository in `.github/renovate.json`. A rebuild of the same Chromium version gets a new `-<n>` suffix.
+1. **Build on Apple silicon.** Keep the Chromium checkout, toolchain and incremental output on a
+   dedicated Mac. The [hosted macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+   has less disk space than the source tree alone needs. If Actions schedules this work on a
+   self-hosted Mac, run only trusted revisions there and keep the app signing credentials in CD.
+2. **Verify and publish the engine.** Test the framework selected by `NEXT` in an isolated app.
+   Publish the verified framework and its helpers as a versioned engine pre-release. Upload the archive,
+   backport record and receipt. Keep the Chromium build directory on the Mac.
+3. **Promote in a PR.** Review the published pin and backport record together. The existing
+   [app release workflow](../.github/workflows/cd-release.yml) downloads that framework, runs
+   the release checks, signs and notarizes the app. A source upgrade alone leaves CD on the
+   previous engine, which must still pass the security check.
+
+`engine/chromium/RELEASE` selects the published framework that the app, CI and release security check use.
+Use `zrr1999/weft@engine-<version>-<n>` for the arm64 build. An unqualified tag also selects Weft by default.
+During an upgrade, put the intended Weft pin in `engine/chromium/NEXT`. The Chromium builder, patch checks
+and engine publisher use it while the app can still download the last published framework. Increment
+the revision for every rebuild of the same Chrome version. The publisher refuses to replace an asset.
 
 An `ENGINE_RELEASE` override in the same format selects its own Chromium version. For an arbitrary tag,
 `ENGINE_URL` or a local `WEFT_ENGINE_OUT`, supply the actual four-part `ENGINE_VERSION` for the security check.
 
 The release build runs `scripts/check-engine-update.sh --check` and fetches the pinned
-arm64 engine before packaging. The hourly [engine check](../.github/workflows/ce-engine-updates.yml)
+arm64 engine before packaging. The hourly [engine check](../.github/workflows/ce-engine-security.yml)
 also compares the pin with Chrome stable and records the result in Actions. If this
 repository enables Issues, it opens or updates a tracking issue here. Set
 `WEFT_ALLOW_OLD_ENGINE=1` for an urgent release with an older engine and record the reason
 in the release notes.
 
-To move to a new Chrome stable: `CHROMIUM_TAG=<version> scripts/build-chromium.sh sync`, then `apply`; a patch
-that no longer applies is rebased in `engine/chromium/patches` (`apply.sh` names it), then `gen` and `build` for
-arm64, the scenarios on the new build (`scripts/scenario.sh web-features` first), `publish-engine.sh` and the new
-pin. `build-chromium.sh apply` and `publish-engine.sh` stop when the new Chrome has a page hook
-(`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
+### Engine CD
 
-The macOS build uses Chromium for every release. Test older profiles with
-`scripts/scenario.sh cef-profile-cookies` and verify the older Sparkle update path with
-`scripts/test-update-channels.sh`.
+[CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) compares the effective
+source pin (`NEXT` if present, otherwise `RELEASE`) and the committed build inputs
+on a PR and a push to main. A PR compares its merge tree with its first parent.
+A push compares the entire push with the previous main commit. An app change, a
+workflow edit or the promotion of the same candidate skips Chromium on both events.
+Stage a new `NEXT` for a source change, including a patch to the same version of Chrome.
+Without a candidate, a changed build input fails planning before it can consume a Mac.
+A direct change to `RELEASE` can instead reuse an existing Weft engine: planning verifies
+the published tag's build inputs, receipt and asset digests on both events, without
+requesting a build or publishing anything.
+The hourly security check runs independently.
+
+On a PR, `WEFT_ENGINE_PR_RUNNER_LABEL` selects an isolated, disposable Apple silicon
+Mac with Xcode and space to build Chromium. It compiles the sources without publishing
+or exporting an artifact. Keep the trusted main runner inaccessible to PRs at the
+runner provider or group. GitHub ignores case when comparing labels. The labels must
+be distinct. When a build is required, a missing label fails the job.
+
+On main, a staged candidate with a matching tag commit, build receipt and asset digests
+is already complete. A conflicting tag requires a new revision or recovery of the
+interrupted release. For a new candidate, `WEFT_ENGINE_RUNNER_LABEL` selects a
+dedicated Apple silicon Mac with Xcode, `jq` and an unlocked test desktop. Keep
+the Chromium tree outside the Actions checkout (default `~/chromium.noindex`,
+overridable with `CHROMIUM_ROOT`). The Mac rebuilds from trusted sources and
+runs the web feature, strict snapshot and CEF cookie migration checks with the default
+app settings and snapshot recording disabled. A separate GitHub-hosted job has
+permission to publish the archive, `BACKPORTS.json` and
+`engine-build.json`. It checks that main still stages the same candidate and build
+inputs. Documentation and module map edits leave an in-flight build valid. Verify
+the receipt against the tagged commit that produced it.
+
+Publication leaves `RELEASE`, `NEXT` and both app channels unchanged.
+Download the backport record from the published engine
+when preparing the promotion PR below. For an already-built candidate,
+use the local adoption procedure below instead of recompiling it merely to enable CD.
+
+### Build and test a candidate
+
+On an Apple silicon Mac with Xcode, choose a dedicated checkout on a volume with room for the
+sources, tools and build output. Set `CHROMIUM_ROOT` to an absolute path without spaces to place it
+outside the default `~/chromium.noindex`. Sync installs depot_tools there if `gclient` is unavailable.
+With `NEXT` set, use the same validation as CD. These scenarios need an unlocked
+desktop; release mode fails if any is skipped.
+
+    scripts/engine-cd.sh build "$PWD/build/engine-release"
+
+For an existing framework, use the actual commit that produced it. The local
+Git checkout must contain that commit; set `ORIGINAL_BUILD_COMMIT` to its SHA. Adoption checks that its engine inputs
+match the current candidate and checks the framework's compiled markers and
+version. It rebuilds the isolated Weft test app and runs the same scenarios,
+but does not recompile Chromium.
+
+    scripts/engine-cd.sh adopt "$ORIGINAL_BUILD_COMMIT" "$PWD/build/engine-release"
+
+Both commands produce the archive, the backport record and the receipt.
+
+If compilation was interrupted after generation, keep the same checkout and run
+`scripts/build-chromium.sh build` to reuse the completed work. After a bridge or patch change,
+run `apply` and `gen` again before `build`.
+
+Resolve patch conflicts against the selected Chrome sources before continuing. `build-chromium.sh apply`
+and `publish-engine.sh` stop when the new Chrome has a page hook
+(`WebContentsDelegate` method) that `Tests/web-features.tsv` doesn't map ([web-features.md](web-features.md)).
+The local publication check verifies both compiled fingerprints and checks this build's security fixes.
+
+### Publish and promote
+
+From the checkout that prepared the bundle, after pushing the tested candidate
+to main, publish the same three assets as CD (requires GitHub release access):
+
+    scripts/engine-cd.sh publish "$PWD/build/engine-release"
+
+Run `scripts/engine-cd.sh plan` from the candidate checkout afterwards. It should
+report that verified assets already exist for the candidate.
+Review the published framework and promote its pin and backport record together in the PR.
+
+    mv engine/chromium/NEXT engine/chromium/RELEASE
+    cp build/engine-release/BACKPORTS.json engine/chromium/
+    scripts/fetch-engine.sh
+    scripts/check-engine-update.sh --check
+
+The backport record applies only to the exact published repository and tag. Later patch edits cannot
+change that record. Run the app checks on the download and rehearse CD on main before tagging the app.
 
 ## Homebrew
 

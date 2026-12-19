@@ -11,10 +11,11 @@
 #   scripts/scenario.sh web-features      the web features' scenarios (Tests/web-features.tsv), a release's gate
 #   scripts/scenario.sh snapshots         every scenario that takes a snapshot, compared strictly on a 2x screen, a release's gate
 #
-# WEFT_APP (default build/weft.app) picks the build; WEFT_FLAGS (FeatureFlags) is passed on, so
-# WEFT_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
-# "requires screen" (they take over a Space) run only with WEFT_SCENARIO_SCREEN=1, as in CI.
-# WEFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
+# WEFT_APP (default build/weft.app) picks the build. WEFT_FLAGS is passed to the test app.
+# "requires screen" and "# needs: foreground" require WEFT_SCENARIO_SCREEN=1.
+# The latter launches Weft in front for native minimization and loss of focus.
+# "# needs: transparency" starts with Reduce Transparency off in the test copy only.
+# WEFT_BUDGETS=report (CE - Browser Regression) prints budgets and snapshot differences
 # without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
 # does (expect-log, faults, crashes, helpers, quitting) fails everywhere. WEFT_SNAPSHOTS=strict fails
 # on a snapshot that differs or couldn't be compared (a 1x display) even then: the snapshots gate.
@@ -132,8 +133,8 @@ POPUP_CONTEXT_EXTENSION_ID="$(cat "$FIXTURES/PopupContextExtension/ID")"
 COMMANDS_EXTENSION_ID="$(cat "$FIXTURES/CommandsExtension/ID")"
 
 if [ "${1:-}" = "all" ]; then
-  # WEFT_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list: one job
-  # ran out of Nightly's hour after 118 of 321, and the rest never ran.
+  # WEFT_SCENARIO_SHARD=k/n runs every n-th scenario from the k-th (1-based), so n jobs share the list.
+  # A single job once timed out after 118 of 321 scenarios.
   shard="${WEFT_SCENARIO_SHARD:-1/1}"
   k="${shard%/*}"; n="${shard#*/}"
   [[ "$k" =~ ^[0-9]+$ && "$n" =~ ^[0-9]+$ && "$k" -ge 1 && "$k" -le "$n" ]] || { echo "WEFT_SCENARIO_SHARD is k/n, 1 <= k <= n: $shard" >&2; exit 2; }
@@ -149,6 +150,11 @@ if [ "${1:-}" = "all" ]; then
   echo "Failed: ${failed[*]}"; exit 1
 fi
 
+# AppKit can ignore a minimize or a deactivate on an already inactive window.
+needs_foreground() {
+  grep -qx '# needs: foreground' "$1"
+}
+
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
 # a release's build. Run independent scenarios WEFT_LANES at a time (default 3), then the interactive and screen
 # ones individually (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
@@ -159,14 +165,21 @@ if [ "${1:-}" = "web-features" ]; then
   RESULTS="$(mktemp /tmp/weft-web-features.XXXXXX)"
   quiet=() exclusive=()
   for n in $names; do
-    # Focus, menu keys, pointer events and first-frame sampling share a WindowServer.
-    # Finish the other browsers before observing them, even for background windows.
+    # Focus, pointer events and first-frame sampling share a WindowServer. Opening
+    # other browsers can also resize the Dock and move the visible edge under a PiP.
     case "$n" in
       new-tab-link-shows|devtools-link-hover|download-actions|extension-popup-shown|\
-      find-bar-focus|middle-click-page|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing)
+      find-bar-focus|page-pre-frame-canvas|shortcut-priority|control-shortcut-routing|\
+      pip-document-window|library-swipe-out-still-pointer)
         exclusive+=("$n"); continue ;;
     esac
-    if grep -q '^requires screen' "Tests/Scenarios/$n.scenario"; then exclusive+=("$n"); else quiet+=("$n"); fi
+    # clickAt goes through AppKit's event queue and first-click handling, even
+    # for background windows. Keep other browsers off the display for the click.
+    if needs_foreground "Tests/Scenarios/$n.scenario" || grep -Eq '^requires screen|^weft://debug\?([^[:space:]]*&)?clickAt=' "Tests/Scenarios/$n.scenario"; then
+      exclusive+=("$n")
+    else
+      quiet+=("$n")
+    fi
   done
   run_one() { "$1" "$2" > "build/scenarios/$2.out" 2>&1; echo "$2 $?" >> "$3"; }
   export -f run_one
@@ -275,7 +288,7 @@ fi
 # The app's executable: Weft, or WeftEngine for an isolated test build.
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Weft)"
 [ -x "$EXE" ] || { echo "No Weft at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
-if grep -q '^requires screen' "$FILE" && [ "${WEFT_SCENARIO_SCREEN:-}" != "1" ]; then
+if [[ "${WEFT_SCENARIO_SCREEN:-}" != 1 ]] && { needs_foreground "$FILE" || grep -q '^requires screen' "$FILE"; }; then
   echo "$NAME: skipped (takes over the screen; WEFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
@@ -306,6 +319,9 @@ touch "$STARTED"
 # The scenario's own data files, environment and home folder.
 # The microphone indicator normally pulses. Exercise Reduce Motion separately, independent of the host.
 app_env=(env WEFT_TEST_RECORDING_REDUCE_MOTION=0)
+if needs_foreground "$FILE"; then
+  app_env+=(WEFT_TEST_BACKGROUND=0)
+fi
 while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
 while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
 if grep -q '^home$' "$FILE"; then
@@ -367,7 +383,7 @@ budget_problem() {
 # The fixture pages over http on a free port: a real host, no network.
 FIXED_PORT=$(sed -n 's/^port \([0-9]*\).*/\1/p' "$FILE" | head -1)
 # Not `python3 -m http.server`: it looks up 127.0.0.1's name before it says its port, and on a CI
-# runner that lookup outlasted the wait for every scenario after the first (nightly, 3–6 Nov).
+# runner that lookup outlasted the wait for every scenario after the first (3–6 Nov).
 python3 -I -u -c '
 import functools, http.server, os, socketserver, sys
 class Server(http.server.ThreadingHTTPServer):
@@ -565,7 +581,7 @@ fi
 # hold-fds: this shell holds 3 and 4 open while it starts Weft, so Weft inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
 WEFT_DATA_DIR="$APP_DATA" WEFT_COMMAND_FILE="$CMD" WEFT_TEST_BACKGROUND=1 WEFT_WEBKIT_HOSTS=localhost \
-  WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
+  WEFT_CRA_DIR="$DATA/no-cra" WEFT_ARC_DIR="$ARC_FIXTURE" WEFT_FLAGS="${WEFT_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
 grep -q '^hold-fds' "$FILE" && exec 3<&- 4<&-
@@ -607,6 +623,7 @@ ready() {
       # Automatic views such as the tab switcher were captured in Dark. Set the app alone
       # on each launch. A scenario can still switch to Light or System before a snapshot.
       if [ -n "${snapshot_dir:-}" ]; then send "weft://debug?systemAppearance=dark"; fi
+      if grep -qx '# needs: transparency' "$FILE"; then send "weft://debug?reduceTransparency=off"; fi
       return 0
     fi
     sleep 0.2
@@ -869,7 +886,7 @@ for f in $(find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$ST
   for p in "${PIDS[@]}"; do
     if grep -Eq "\"(pid|parentPid)\" *: *$p[^0-9]" "$f"; then
       cp "$f" "$OUT/"
-      if python3 -I scripts/iconservices-diagnostic.py "$f"; then
+      if python3 -I scripts/iconservices-diagnostic.py "$f" "${EXE##*/}"; then
         echo "  simulated IconServices diagnostic: $(basename "$f")"
       else
         problem "crash report $(basename "$f")"

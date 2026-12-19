@@ -1328,7 +1328,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // (WEFT_TEST_BACKGROUND) never comes to the front.
         let little = u.host == "open" && q("little") == "1"
         let background = u.host == "open" && q("background") == "1"
-        if InternalURLRaise.raises(host: u.host, little: little, background: background, littleWindowIsKey: keyLittleWindow != nil),
+        let action = String(u.path.dropFirst())
+        if InternalURLRaise.raises(host: u.host, action: action, little: little, background: background,
+                                   littleWindowIsKey: keyLittleWindow != nil),
            !HitchMonitor.background {
             main.showWindow(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -1339,7 +1341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if !(main.commandBar.isOpen && q("query") != nil) { main.openCommandBar(q("mode") == "edit" ? .editURL : .newTab) }
             if let text = q("query") { main.commandBar.setQuery(text) }
         case "action":
-            perform(String(u.path.dropFirst()))
+            perform(action)
         case "navigate":
             // Load a URL in the focused tab / split pane (scripting).
             if let url = q("url"), !AppLinks.isRetiredEaselURL(url) { main.loadInSelectedTab(url) }
@@ -1389,7 +1391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
         case "import":
             // Headless import (scripting): weft://import?source=arc&archive=1&settings=1, source any
-            // ImportSource id that reads from disk (arc, dia, yab, ardia, phi, crest, chrome, zen…), or
+            // ImportSource id that reads from disk (cra, arc, dia, yab, ardia, phi, crest, chrome, zen…), or
             // source=bookmarks-file&file=<path> for a bookmarks .html file (#928).
             let source = ImportSource.allCases.first { $0.id == (q("source") ?? "arc") }
             let plan: ImportPlan?
@@ -1404,19 +1406,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let plan {
                 let r = store.apply(plan, includeArchive: q("archive") != "0", includeSettings: q("settings") != "0")
                 favicons.reset()
-                NSLog("Weft: imported %d spaces, %d tabs, %d folders, %d archived, %d of %d tabs copied", r.spaces, r.tabs, r.folders, r.archived,
-                      r.report[.tabs].copied, r.report[.tabs].total)
-                if let source, source.kind == .arc, q("browsingData") != "0" {
+                r.logCounts()
+                if let source, source.kind.offersBrowsingData, q("browsingData") != "0" {
                     let folder = source.dataDir, sources = r.historySources, inbox = AppPaths.file(ArcProfileImport.inboxName)
                     Task.detached(priority: .userInitiated) {
                         do {
                             let counts = try ArcProfileImport.stage(userData: folder, sources: sources, in: inbox)
-                            WeftLog.note("Arc profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
-                        } catch { WeftLog.note("Arc profile import could not be staged") }
+                            WeftLog.note("\(source.name) profile import staged \(counts.visits) visits and \(counts.bookmarks) bookmarks")
+                        } catch { WeftLog.note("\(source.name) profile import could not be staged") }
                     }
                 }
                 // What was typed in the browser comes with its spaces, as in the import window (#809).
-                if let source, source.kind.keepsChromiumHistory, source.kind != .arc || q("browsingData") != "0" {
+                if let source, source.kind.keepsChromiumHistory, !source.kind.offersBrowsingData || q("browsingData") != "0" {
                     store.importTypedHistory(userData: source.dataDir, sources: r.historySources) { NSLog("Weft: imported %d typed addresses", $0) }
                 }
             }
@@ -1617,6 +1618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let g = dict["clickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
                let w = dict["target"] == "little" ? littleWindows.last?.window
                     : dict["target"] == "floating" ? main.floatingSidebar?.panelWindow
+                    : dict["target"] == "import" ? main.importWindow?.window
                     : dict["target"] == "historyMenu" ? main.backForwardMenu.content?.window : main.window {
                 let point = NSPoint(x: g[0], y: w.frame.height - g[1])
                 if let b = dict["button"], let button = ["back": MouseButtonSpaceSwitch.back, "forward": MouseButtonSpaceSwitch.forward][b] {
@@ -1697,14 +1699,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let raw = dict["flags"].flatMap(UInt64.init) { TestGesture.flagsChanged(CGEventFlags(rawValue: raw)); return }
             // activate=1: Weft to the front with its window key, for a screen scenario that types (#424).
             if dict["activate"] == "1" { main.showWindow(nil); NSApp.activate(ignoringOtherApps: true); main.window?.makeKey(); return }
-            // deactivate=1: Weft goes behind as when the user picks another app (Finder), its windows still on
-            // screen (#511). NSApp.deactivate() alone sometimes left Weft the active app with no key window.
-            if dict["deactivate"] == "1" {
-                if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
+            // A foreground test hands activation to Finder (#511, #876). Calling deactivate() alone
+            // can leave Weft active with a key window. Background tests keep the user's app in front.
+            if let label = dict["deactivate"] {
+                if label == "1" || !HitchMonitor.background,
+                   let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
                     NSApp.yieldActivation(to: finder)
                     finder.activate(from: .current, options: [])
                 } else {
                     NSApp.deactivate()
+                }
+                guard label != "1" else { return }
+                // With nothing key, actions can still find the front Little Window (#495).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self else { return }
+                    WeftLog.note("deactivated \(label): active=\(NSApp.isActive ? 1 : 0) key=\(NSApp.keyWindow == nil ? 0 : 1) little=\(self.keyLittleWindow == nil ? 0 : 1)")
                 }
                 return
             }
@@ -1996,6 +2005,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 return
             }
             // Scenario hooks (scripts/scenario.sh): what a journey needs without a pointer.
+            if let id = dict["shortcutInfo"], let action = bindings.action(id) {
+                WeftLog.note("shortcut \(id): \(action.name) — \(ShortcutDescriptions.text(for: action))")
+                return
+            }
             if dict["checkStore"] != nil { logSidebarProblems(); return }
             // releaseFrames: hidden tabs' page windows release Chromium's evicted frames now (#195).
             if dict["releaseFrames"] != nil { for w in mainWindows { w.releaseHiddenFrames(now: composition.clock.now) }; return }
@@ -2341,6 +2354,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 NSApp.appearance = v == "system" ? nil : NSAppearance(named: v == "dark" ? .darkAqua : .aqua)
                 return
             }
+            // Exercise both accessibility states in a scripted copy without changing macOS settings.
+            if let v = dict["reduceTransparency"], ProcessInfo.processInfo.environment["WEFT_COMMAND_FILE"] != nil {
+                SystemAppearance.shared.testReduceTransparency = v == "system" ? nil : v == "on"
+                return
+            }
             // externalURL=<url>: a link as another app hands it over (Air Traffic Control, #258);
             // the installed Weft would get one sent with `open`.
             if let url = dict["externalURL"] { openExternalURL(url); return }
@@ -2537,18 +2555,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let step = dict["littleCard"] { littleWindows.last?.debugCardStep(step); return }
             // littleToolbar=<command>: the newest Little Window's floating toolbar, see debugToolbar (#435).
             if let command = dict["littleToolbar"] { littleWindows.last?.debugToolbar(command); return }
-            // deactivate=<label> (any but 1, which hands activation to Finder above): Weft stops being the
-            // active app without bringing another one forward, so nothing of Weft's is key; then logs whether
-            // the actions (⌘[, ⌘W…) still find the Little Window in front (keyLittleWindow's front-window
-            // path, #495).
-            if let label = dict["deactivate"] {
-                NSApp.deactivate()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    guard let self else { return }
-                    WeftLog.note("deactivated \(label): active=\(NSApp.isActive ? 1 : 0) key=\(NSApp.keyWindow == nil ? 0 : 1) little=\(self.keyLittleWindow == nil ? 0 : 1)")
-                }
-                return
-            }
             // littleBarSwipe=<label>&fingers=right|left[&points=n]: a two-finger swipe over the newest
             // Little Window's address bar (#495).
             if let label = dict["littleBarSwipe"] {
@@ -2739,14 +2745,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 for (i, m) in mainWindows.enumerated() {
                     guard let w = m.window else { continue }
                     WeftLog.note("window state \(label): main\(i) fullscreen=\(flag(w.styleMask.contains(.fullScreen))) "
-                        + "visible=\(flag(w.isVisible)) onSpace=\(flag(w.isOnActiveSpace)) "
+                        + "visible=\(flag(Diagnostics.visibleInWorkspace(w))) onSpace=\(flag(w.isOnActiveSpace)) "
                         + "layout=\(flag(m.shell.windowFullscreen)) sidebarUI=\(flag(m.sidebarUI.windowFullscreen)) "
                         + "lightsHidden=\(flag((w as? WeftWindow)?.trafficLightsHidden ?? false)) lights=\(lights(w)) "
                         + "movable=\(flag(w.isMovable)) backgroundMovable=\(flag(w.isMovableByWindowBackground)) "
                         + "lightsIn=\(lightsPlace(w)) card=\(m.shell.cardReadout) sidebar=\(m.shell.sidebarReadout) "
                         + "floating=\(m.floatingSidebar?.edgeReadout ?? "-") shadow=\(m.floatingSidebar?.shadowReadout ?? "-") "
                         + "onTop=\(flag(m.staysOnTop)) sheet=\(flag(w.attachedSheet != nil)) \(m.shell.loadingReadout) \(m.pageCornerReadout) "
-                        + "frameAdjust=\(WeftWindow.frameAdjustment)")
+                        + "appKitVisible=\(flag(w.isVisible)) miniaturized=\(flag(w.isMiniaturized)) frameAdjust=\(WeftWindow.frameAdjustment)")
                 }
                 for (i, l) in littleWindows.enumerated() where !l.isPeek {
                     guard let w = l.window else { continue }
@@ -2783,13 +2789,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     let drawn = m.window?.contentView.flatMap(sidebar(in:)).map { side($0.palette.isDark) } ?? "-"
                     // material: the one-colour sidebar's material, Arc's light or dark one (#455); "-" for other themes;
                     // glass-dark or glass-light with Settings ▸ Tabs ▸ Translucent sidebar (#366), for every theme.
-                    let material = m.shell.glass ? "glass-" + side(!m.shell.solidLightMaterial)
-                        : m.shell.solidBackdrop ? (m.shell.solidDarkGradient && !m.shell.solidLightMaterial ? "dark-gradient" : side(!m.shell.solidLightMaterial)) : "-"
-                    // seeThrough: the window shows the blurred desktop under the sidebar, through the material
-                    // (dark vibrant) or the backdrop layer (light vibrant, one colour), not an opaque fill (#643).
-                    // ground: the backdrop layer's flat grey (0–255) while it draws no capture, an inactive window's (#876);
-                    // "blur:<b>/<w>" while it blurs, the material over a black and a white backdrop (#876); "tint" in
-                    // full screen, "-" off the layer path.
+                    let material: String
+                    if let p = m.shell.palette, p.solid {
+                        let shade = side(!p.lightMaterial)
+                        material = p.glass ? "glass-" + shade : p.darkGradient && !p.lightMaterial ? "dark-gradient" : shade
+                    } else {
+                        material = "-"
+                    }
+                    // Report the applied overlay over black and white. AppKit supplies the material below it.
                     let ground = m.shell.drawnBackdrop.map { b -> String in
                         switch b.source {
                         case .none: return String(format: "%.0f", 255 * b.liftTop)
@@ -2800,7 +2807,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     NSLog("Weft theme shown %@: space=%@ follows=%d theme=%@ shell=%@ sidebar=%@ library=%@ material=%@ seeThrough=%d vibrant=%d intensity=%.2f active=%d ground=%@",
                           label, space.title, space.theme.followsSystem ? 1 : 0,
                           side(space.theme.shown.isDark), side(m.shell.isDarkTheme), drawn, m.sidebarUI.libraryPage.map { "\($0)" } ?? "-", material,
-                          m.window?.isOpaque == false && !(m.shell.vibrancy.isHidden && m.shell.backdropHost.isHidden) ? 1 : 0,
+                          m.window?.isOpaque == false && !m.shell.vibrancy.isHidden ? 1 : 0,
                           space.theme.shown.vibrant ? 1 : 0, space.theme.shown.intensity, m.shell.windowActive ? 1 : 0, ground)
                 }
                 return
@@ -4399,7 +4406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             WeftTuning.shared.apply(dict)
             main.refresh()
-            main.shell.refreshLift()
+            main.shell.refreshBackdrop()
             if let w = main.window {
                 let v = main.shell.vibrancy
                 NSLog("Weft debug: opaque=%d bg=%@ key=%d main=%d vibHidden=%d state=%ld material=%ld blend=%ld appearance=%@ shellLayerOpaque=%d contentViewIsShell=%d",
