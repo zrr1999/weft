@@ -236,8 +236,8 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
     var nowPlaying: NowPlaying?
     /// The island player's next read of what its cards play (scheduleMediaPoll).
     private var mediaPoll: ScheduledWork?
-    /// A tab's page closed (the tab closed or went to sleep), with what Chromium kept for it.
-    var pageClosed: (UUID) -> Void = { _ in }
+    /// A tab lost its page. Only a live transfer to a different tab has a new owner.
+    var pageLeftTab: (UUID, UUID?) -> Void = { _, _ in }
     private var byBrowser: [ObjectIdentifier: UUID] = [:]
     /// Pages' permission requests that haven't asked yet: their tab is behind, or another
     /// request's card is up (PermissionAsk, #286).
@@ -329,7 +329,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
             rt.browser.delegate = self
             add(rt)
             if inRightProfile(rt) { log(tabID, "moves its page in from another window"); return rt }
-            release(tabID)?.browser.close()
+            retirePage(tabID)?.browser.close()
         }
         log(tabID, "opens a page for \(site(tab.url, tabID))")
         if sleptTabs.remove(tabID) != nil { Perf.begin(.tabWake, tabID.uuidString) }
@@ -735,15 +735,22 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
     /// asks again, as it takes it).
     func browserStartsHidden(_ browser: WeftBrowser) -> Bool { makingBehind != nil }
 
-    func unload(_ tabID: UUID) {
-        // CEF closes asynchronously. Retire ownership first so reopening the tab
-        // creates a new browser, and late callbacks cannot mutate its replacement.
-        guard let rt = release(tabID) else { return }
+    /// A closed page leaves no pending loads, redirects or extension actions on a reused tab.
+    /// Moving a live page to another window only releases ownership and keeps those actions.
+    private func retirePage(_ tabID: UUID) -> TabRuntime? {
+        guard let rt = release(tabID) else { return nil }
         redirectStates[tabID] = nil
         log(tabID, "closes its page")
         Perf.cancel(.pageLoad, tabID.uuidString)
         Perf.cancel(.tabWake, tabID.uuidString)
-        pageClosed(tabID)
+        pageLeftTab(tabID, nil)
+        return rt
+    }
+
+    func unload(_ tabID: UUID) {
+        // Retire ownership before requesting the asynchronous close. A late callback can't
+        // then remove a replacement that has already opened in the same tab.
+        guard let rt = retirePage(tabID) else { return }
         rt.browser.containerView.isHidden = true
         closingBrowsers[ObjectIdentifier(rt.browser)] = rt.browser
         rt.browser.close()
@@ -1097,7 +1104,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
             redirectStates[id] = nil
         }
         for (id, rt) in runtimes where store.item(id)?.isTab == true && !inRightProfile(rt) {
-            release(id)?.browser.close()
+            retirePage(id)?.browser.close()
         }
     }
 
@@ -1240,6 +1247,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
         redirectStates[tabID] = nil
         sleptTabs.insert(tabID)
         Perf.count(.tabSlept, TabSleepPolicy.Reason.splitCopy.rawValue)
+        pageLeftTab(tabID, copyID)
         log(tabID, "hands its page to its split copy")
         adopt(rt.browser, for: copyID, from: "its pinned tab's")
         delegate?.browserManagerDidUpdate(tabID)
@@ -2929,8 +2937,7 @@ final class BrowserManager: NSObject, @preconcurrency WeftBrowserDelegate, WebKi
 
     func browserDidClose(_ browser: WeftBrowser) {
         closingBrowsers[ObjectIdentifier(browser)] = nil
-        guard let id = tabID(of: browser) else { return }
-        _ = release(id)
+        guard let id = tabID(of: browser), retirePage(id) != nil else { return }
         delegate?.browserManagerDidUpdate(id)
         delegate?.browserManagerPageWindowsChanged(focus: false)
         // Its tab was being closed and the page let it (#944): whoever asked closes the tab.

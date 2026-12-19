@@ -294,11 +294,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         let t0 = DispatchTime.now().uptimeNanoseconds
         var built: Built?
         if update == .structure {
-            built = withObservationTracking {
+            built = observeNextChange(for: self) {
                 store.items.withListStructure { build() }
-            } onChange: { [weak self] in
-                Task { @MainActor in self?.scheduleSync() }
-            }
+            } onChange: { $0.scheduleSync() }
         }
         let t1 = DispatchTime.now().uptimeNanoseconds
         if let built { apply(built) }

@@ -17,22 +17,26 @@ TOOLS = {"tabs_list", "tabs_search", "tab_open", "tab_show", "tab_close", "page_
 
 async def main():
     config = json.loads(Path(sys.argv[1]).read_text())["mcpServers"]["weft"]
+    # SDK 2 takes seconds as a float and exposes snake_case attributes. The wire names are stable.
+    version = importlib.metadata.version("mcp")
+    timeout = timedelta(seconds=125) if version.startswith("1.") else 125.0
     async with stdio_client(StdioServerParameters(**config)) as streams:
-        async with ClientSession(*streams, read_timeout_seconds=timedelta(seconds=125)) as client:
-            initialized = await client.initialize()
-            print("PASS SDK", importlib.metadata.version("mcp"), "handshake", initialized.protocolVersion, flush=True)
+        async with ClientSession(*streams, read_timeout_seconds=timeout) as client:
+            initialized = (await client.initialize()).model_dump(by_alias=True)
+            print("PASS SDK", version, "handshake", initialized["protocolVersion"], flush=True)
             tools = await client.list_tools()
             assert TOOLS <= {tool.name for tool in tools.tools}, TOOLS - {tool.name for tool in tools.tools}
             used = set()
 
             async def call(name, arguments=None):
-                result = await client.call_tool(name, arguments or {})
-                assert not result.isError, result
+                result = (await client.call_tool(name, arguments or {})).model_dump(by_alias=True)
+                assert not result["isError"], result
                 used.add(name)
+                content = result["content"][0]
                 if name == "page_screenshot":
-                    assert result.content[0].type == "image" and result.content[0].mimeType == "image/jpeg"
+                    assert content["type"] == "image" and content["mimeType"] == "image/jpeg"
                     return result
-                return json.loads(result.content[0].text)
+                return json.loads(content["text"])
 
             tabs = await call("tabs_list")
             existing = next(t for t in tabs if urlsplit(t["url"]).hostname == "127.0.0.1")

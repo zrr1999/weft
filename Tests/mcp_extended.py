@@ -3,38 +3,25 @@
 import argparse
 import http.server
 import json
-import os
 from pathlib import Path
-import plistlib
 import re
 import select
-import socket
-import subprocess
-import tempfile
-import threading
+import sys
 import time
 import uuid
 from urllib.parse import quote
 
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_fixture import Browser, MCPClient, eventually, evaluate, tabs, value
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--app", default="build/WeftDev.app")
-parser.add_argument("--pause-before-input", action="store_true", help="Wait for a start-input file after focusing the test window.")
-parser.add_argument("--hold", action="store_true", help="Keep the isolated instance for a real MCP client; Ctrl-C cleans up.")
 parser.add_argument("--with-pip", action="store_true", help="Also check Document PiP, which floats a window over the screen.")
 options = parser.parse_args()
-app = Path(options.app).resolve()
-with (app / "Contents/Info.plist").open("rb") as file:
-    executable = app / "Contents/MacOS" / plistlib.load(file)["CFBundleExecutable"]
-folder = Path(tempfile.mkdtemp(prefix="weft-mcp-integration-", dir="/tmp"))
-profile = folder / "data"
-profile.mkdir()
-(profile / "settings.json").write_text(json.dumps({"hasSeenImportPrompt": True, "toolbarDefaultMigrated": True}))
-commands = folder / "commands"
-commands.touch()
-socket_path = profile / "mcp.sock"
-log = (folder / "browser.log").open("ab")
-process = None
-clients = []
+browser = Browser(options.app)
+folder = browser.folder
+profile = browser.profile
 checks = []
 seen_paths = set()
 
@@ -42,15 +29,6 @@ def check(name, condition):
     assert condition, name
     checks.append(name)
     print("PASS " + name, flush=True)
-
-def eventually(predicate, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        result = predicate()
-        if result:
-            return result
-        time.sleep(.1)
-    raise AssertionError("Condition timed out")
 
 uploaded = {}
 download_cookies = []
@@ -98,86 +76,8 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.end_headers(); self.wfile.write(b'Received '+str(len(body)).encode()+b' bytes')
     def log_message(self, *args): pass
 
-http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
-threading.Thread(target=http.serve_forever, daemon=True).start()
+http = browser.serve(Fixture)
 url = "http://127.0.0.1:" + str(http.server_port)
-
-def command(value):
-    with commands.open("a") as file:
-        file.write(value + "\n")
-
-def launch(enabled):
-    global process
-    environment = dict(os.environ, WEFT_DATA_DIR=str(profile), WEFT_COMMAND_FILE=str(commands), WEFT_TEST_BACKGROUND="1")
-    process = subprocess.Popen([str(executable), "-mcpEnabled", "YES" if enabled else "NO", "-mcpApprovesAgents", "YES", "-mcpAllowsScripts", "YES"],
-                               env=environment, stdout=log, stderr=log)
-    marker = ("pid " + str(process.pid) + " reads commands from WEFT_COMMAND_FILE").encode()
-    eventually(lambda: marker in (folder / "browser.log").read_bytes())
-    if enabled:
-        def listening():
-            try:
-                with socket.socket(socket.AF_UNIX) as probe:
-                    probe.connect(str(socket_path))
-                return True
-            except OSError:
-                return False
-        eventually(listening)
-    else:
-        check("disabled server has no socket", not socket_path.exists())
-
-def quit_browser():
-    if process is not None and process.poll() is None:
-        command("weft://debug?quit=1")
-        try:
-            process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            raise AssertionError("Browser did not quit cleanly")
-
-class Client:
-    def __init__(self):
-        self.proc = subprocess.Popen([str(executable), "--mcp", str(socket_path)],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.next_id = 0
-        clients.append(self)
-        result = self.call("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                         "clientInfo": {"name": "weft-integration", "version": "1"}})
-        assert "result" in result, result
-        self.proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-        self.proc.stdin.flush()
-    def call(self, method, params=None):
-        self.next_id += 1
-        request = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
-        if params is not None:
-            request["params"] = params
-        self.proc.stdin.write(json.dumps(request).encode() + b"\n")
-        self.proc.stdin.flush()
-        assert select.select([self.proc.stdout], [], [], 125)[0], "MCP response timeout"
-        line = self.proc.stdout.readline()
-        if not line:
-            raise EOFError("MCP connection closed")
-        response = json.loads(line)
-        assert response["id"] == self.next_id
-        return response
-    def tool(self, name, arguments=None):
-        return self.call("tools/call", {"name": name, "arguments": arguments or {}})
-    def close(self):
-        if self.proc.poll() is None:
-            self.proc.stdin.close()
-            self.proc.wait(timeout=5)
-
-def value(response):
-    assert not response.get("error"), response
-    result = response["result"]
-    assert not result.get("isError"), result
-    return json.loads(result["content"][0]["text"])
-
-def tabs(client):
-    return value(client.tool("tabs_list"))
-
-def evaluate(client, tab, expression):
-    return client.tool("page_evaluate", {"tabId": tab, "expression": expression})
 
 def js(client, tab, expression):
     return value(evaluate(client, tab, expression))["result"].get("value")
@@ -197,9 +97,9 @@ def terminal(client, tab, identifier):
 
 def live_count():
     offset=(folder/'browser.log').stat().st_size
-    command('weft://debug?windows=1')
+    browser.command('weft://debug?windows=1')
     def count():
-        entries=re.findall(r'Weft windows: liveBrowsers=(\d+)',(folder/'browser.log').read_text(errors='replace')[offset:])
+        entries=re.findall(rb'Weft windows: liveBrowsers=(\d+)',(folder/'browser.log').read_bytes()[offset:])
         return int(entries[-1]) if entries else None
     return eventually(count)
 
@@ -214,10 +114,11 @@ try:
     preferences.parent.mkdir(parents=True,exist_ok=True)
     permission_history={'Notifications':{'ignore_count':2},'Geolocation':{'dismiss_count':1}}
     preferences.write_text(json.dumps({'profile':{'content_settings':{'exceptions':{'permission_autoblocking_data':{url+',*':{'setting':permission_history}}}}}}))
-    launch(True)
+    # live_count must not include a delayed spare page between the baseline and the windowless tab.
+    browser.launch(WEFT_SPARE_PAGES="0")
     check('restart removes orphan uploads but keeps completed exports',not orphan.exists() and (retained/'download').read_text()=='keep')
-    client=Client()
-    command('weft://open?url='+quote(url+'/normal',safe=''))
+    client=MCPClient(browser)
+    browser.command('weft://open?url='+quote(url+'/normal',safe=''))
     normal=eventually(lambda: next((t['id'] for t in tabs(client) if t['url']==url+'/normal'),None))
     ready(client,normal)
     baseline=live_count()
@@ -234,7 +135,7 @@ try:
     check('windowless screenshot',screenshot['result']['content'][0]['type']=='image')
     import base64
     (folder/'agent.jpg').write_bytes(base64.b64decode(screenshot['result']['content'][0]['data']))
-    second=Client()
+    second=MCPClient(browser)
     check('agent tabs are connection-private',agent not in [t['id'] for t in tabs(second)])
     fail('other client cannot read agent tab',second.tool('page_read',{'tabId':agent}))
     fail('background tab cannot unexpectedly appear',client.tool('tab_show',{'tabId':agent}))
@@ -285,7 +186,7 @@ try:
     # Wait for actual off-main staging, then cancel before Chromium selection.
     large=folder/'staging-cancel.bin'
     with large.open('wb') as output_file: output_file.truncate(16*1024*1024)
-    for attempt in range(17):
+    for _ in range(17):
         before=set((profile/'mcp-transfers').glob('upload-*'))
         client.next_id+=1;request_id=client.next_id
         request={'jsonrpc':'2.0','id':request_id,'method':'tools/call','params':{'name':'page_upload','arguments':{'tabId':agent,'selector':'#upload','paths':[str(large)]*4}}}
@@ -299,7 +200,7 @@ try:
         assert select.select([client.proc.stdout],[],[],15)[0]
         response=json.loads(client.proc.stdout.readline())
         assert response['id']==request_id and response['result'].get('isError'),response
-        eventually(lambda:set((profile/'mcp-transfers').glob('upload-*'))==before)
+        eventually(lambda before=before: set((profile/'mcp-transfers').glob('upload-*')) == before)
     check('17 cancellations during real staging release files and quota',True)
     value(client.tool('page_upload',{'tabId':agent,'selector':'#hidden-upload','paths':[str(files[0])]}))
     check('hidden file input uses native selection',js(client,agent,'document.querySelector("#hidden-upload").files[0].name')=='sample.txt')
@@ -395,7 +296,7 @@ try:
     check('notification permission initially unset',js(client,normal,'Notification.permission')=='default')
     for attempt in range(6):
         value(client.tool('page_click',{'tabId':agent,'selector':'#permission'}))
-        eventually(lambda:js(client,agent,'window.permissionRequests')==attempt+1)
+        eventually(lambda attempt=attempt: js(client,agent,'window.permissionRequests') == attempt+1)
         check('agent prompt '+str(attempt+1)+' ignored without a profile embargo',js(client,agent,'document.querySelector("#permission-result").textContent')=='default' and js(client,normal,'Notification.permission')=='default')
     agent_staged=set((profile/'mcp-transfers').glob('*/*/*'))
     # Verify ordinary visible tabs support the same native file/drag tools.
@@ -469,7 +370,7 @@ try:
     client.close()
     eventually(lambda:live_count()==baseline)
     check('disconnect cleans up connection-owned agents',True)
-    timeout_client=Client()
+    timeout_client=MCPClient(browser)
     waiting=value(timeout_client.tool('tab_open',{'url':url+'/agent','windowless':True}))['tabId'];ready(timeout_client,waiting)
     stalled=value(timeout_client.tool('page_download',{'tabId':waiting,'url':url+'/download/no-headers'}))
     def timed_out():
@@ -486,12 +387,11 @@ try:
     check('new agent can download after a stalled request',terminal(timeout_client,replacement,retry['downloadId'])['status']=='completed')
     timeout_client.close()
     eventually(lambda:live_count()==baseline)
-    quit_browser()
+    browser.quit()
     saved=json.loads(preferences.read_text())['profile']['content_settings']['exceptions']['permission_autoblocking_data'][url+',*']['setting']
     check('agent prompts preserve existing user permission history on disk',saved==permission_history)
     print('ALL',len(checks),'CHECKS PASSED',flush=True)
 finally:
     (folder/'results.json').write_text(json.dumps({'checks':checks},indent=2))
-    for client in clients: client.close()
-    quit_browser();http.shutdown()
+    browser.close()
     print('ARTIFACT',folder,flush=True)
