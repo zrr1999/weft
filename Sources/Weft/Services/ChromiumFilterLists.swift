@@ -50,10 +50,10 @@ enum ChromiumFilterLists {
                           let params = try? JSONSerialization.data(withJSONObject: [
                             "path": source.path, "enableInIncognito": true
                           ]) else { return }
-                    WeftCEFRuntime.sendBrowserDevToolsMethod("Extensions.loadUnpacked", params: String(decoding: params, as: UTF8.self)) { result, error in
-                        if error == nil, result?.contains(extensionID) == true {
-                            try? Data().write(to: marker, options: .atomic)
-                        }
+                    let (result, error) = await WeftCEFRuntime.sendBrowserDevToolsMethod(
+                        "Extensions.loadUnpacked", params: String(decoding: params, as: UTF8.self))
+                    if error == nil, result?.contains(extensionID) == true {
+                        try? Data().write(to: marker, options: .atomic)
                     }
                     return
                 }

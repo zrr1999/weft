@@ -92,12 +92,13 @@ final class AgentFaceLayer: CALayer {
     }
 
     private func scheduleBlink() {
-        blinking = Timer.scheduledTimer(withTimeInterval: .random(in: 2.5...5), repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.blinking != nil else { return }
-                self.blink()
-                self.scheduleBlink()
-            }
+        let fire: @MainActor () -> Void = { [weak self] in
+            guard let self, self.blinking != nil else { return }
+            self.blink()
+            self.scheduleBlink()
+        }
+        blinking = Timer.scheduledTimer(withTimeInterval: .random(in: 2.5...5), repeats: false) { _ in
+            MainActor.assumeIsolated { fire() }
         }
     }
 

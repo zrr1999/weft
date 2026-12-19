@@ -215,7 +215,7 @@ struct SidebarBugPropertyTests {
             #expect(item(kept.id, in: both)?.parentID == sample.today, "\(note)")
             #expect(item(arrival.id, in: both) != nil && item(fromThere.id, in: both) != nil, "\(note)")
 
-            var table = thinSplits(&rng)
+            let table = thinSplits(&rng)
             let parent = table.parent
             let before = table.items
             var items = table.items

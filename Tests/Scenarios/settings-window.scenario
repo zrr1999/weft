@@ -2,6 +2,9 @@
 # of tabs in Arc's order, and it opens on the first tab every time it is opened, not on the one used last. Weft's
 # sidebar list of eleven panes (Dia's window) is gone; the old pane names, which scenarios and the command bar's
 # "Search Settings…" use, open the tab that holds them now.
+# covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/AppIconManager.swift
+# covers: Sources/Weft/UI/Settings/ShortcutsPane.swift
 budget rss=600 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 weft://open?url=${PAGE}?n=kept
@@ -24,6 +27,17 @@ weft://debug?settingsPane=plugins
 wait 1
 weft://debug?windowState=plugins
 expect-log window state plugins: settings visible=1 front=1 tab=extensions size=684x650
+weft://debug?shortcutSettings=item2
+expect-log shortcut item2: Switch to the 2\. item in the sidebar\. A split counts as one\.$
+weft://debug?shortcutSettings=space3
+expect-log shortcut space3: Switch to the 3\. space\.$
+weft://debug?shortcutSettings=moveTabToSpace4
+expect-log shortcut moveTabToSpace4: Move the current tab, or a Little Window's page, to the 4\. space and switch to it\.$
+weft://debug?windowState=shortcuts
+expect-log window state shortcuts: settings visible=1 front=1 tab=shortcuts size=684x650
+weft://debug?settingsPane=icon
+weft://debug?windowState=icon
+expect-log window state icon: settings visible=1 front=1 tab=icon size=684x650
 weft://debug?settingsPane=performance
 wait 1
 weft://debug?windowState=performance

@@ -1,3 +1,4 @@
+# covers: Sources/Weft/UI/PictureInPicture/PictureInPictureAccessibility.swift
 # Arc's Picture in Picture came along when AeroSpace showed another workspace; Weft's stayed behind on the one it
 # opened on (live, 29 Nov 2026). AeroSpace keeps a window whose accessibility subrole is AXStandardWindow, AXDialog or
 # AXFloatingWindow in its workspace and hides it with it; anything else is a popup it leaves on screen everywhere

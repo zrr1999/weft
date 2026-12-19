@@ -41,6 +41,9 @@ enum AskOnPageServiceTests {
         await aRefusedAnswerIsAskedAgainInPlainText()
         await aStreamedAnswerReachesTheCardTenTimesASecond()
         await anEchoedRequestIsAskedAgain()
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) { localModelContract() }
+        #endif
         try await schemaAndCompleteness()
         print("Ask on Page service: \(checks) checks passed (controlled provider)")
     }
@@ -324,6 +327,29 @@ enum AskOnPageServiceTests {
                && service.current?.answer?.isComplete == false, "an interrupted typed stream cannot enable evidence or enter history")
         service.clear()
     }
+
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private static func localModelContract() {
+        let options = AskOnPageLocalModel.options
+        expect(options.maximumResponseTokens == AskOnPagePrompt.maximumResponseTokens, "the measured response budget reaches generation")
+        #if compiler(>=6.4)
+        expect(options.samplingMode == .greedy, "answers use greedy sampling")
+        #else
+        expect(options.sampling == .greedy, "answers use greedy sampling")
+        #endif
+        let errors = nonOverflowModelErrors() + [modelOverflow("private prompt")]
+        let before = WeftLog.notes.count
+        expect(errors.map(AskOnPageLocalModel.failure) == [
+            .refused, .generationFailed, .generationFailed, .unavailable, .generationFailed,
+            .generationFailed, .generationFailed, .refused, .contextOverflow,
+        ], "only a refusal, guardrail or context overflow can trigger a retry")
+        expect(WeftLog.notes.last == "Ask on Page: the model failed: context window",
+               "diagnostics report the kind without the SDK error's prompt")
+        expect(AskOnPageLocalModel.failure(CancellationError()) == nil && WeftLog.notes.count == before + errors.count,
+               "cancellation is not reported as a model failure")
+    }
+    #endif
 
     private static func schemaAndCompleteness() async throws {
         #if canImport(FoundationModels)

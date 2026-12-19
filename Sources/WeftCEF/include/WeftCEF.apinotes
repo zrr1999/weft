@@ -1,0 +1,40 @@
+---
+# The bridge calls these completions on the main thread. Describe that contract
+# to Swift here so both engines keep the exact header they were built with.
+# Keep the block types in sync with WeftCEF.h, including the upstream adapter.
+Name: WeftCEF
+Classes:
+- Name: WeftBrowser
+  Methods:
+  - Selector: "evaluateInIsolatedWorld:params:completion:"
+    MethodKind: Instance
+    Parameters:
+    - Position: 2
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSString * _Nullable, NSString * _Nullable)'
+  - Selector: "evaluateInIsolatedWorld:params:ifCurrent:completion:"
+    MethodKind: Instance
+    Parameters:
+    - Position: 3
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSString * _Nullable, NSString * _Nullable)'
+  - Selector: "sendDevToolsMethod:params:completion:"
+    MethodKind: Instance
+    Parameters:
+    - Position: 2
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSString * _Nullable, NSString * _Nullable)'
+  - Selector: "sendWeftDevToolsMethod:params:completion:"
+    MethodKind: Instance
+    Parameters:
+    - Position: 2
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSString * _Nullable, NSString * _Nullable)'
+- Name: WeftCEFRuntime
+  Methods:
+  - Selector: "fetchURL:headers:profilePath:completion:"
+    MethodKind: Class
+    Parameters:
+    - Position: 3
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSInteger, NSString * _Nonnull, NSString * _Nonnull, NSString * _Nonnull)'
+  - Selector: "fetchPluginURL:headers:profilePath:completion:"
+    MethodKind: Class
+    Parameters:
+    - Position: 3
+      Type: '__attribute__((swift_attr("@MainActor"))) void (^ _Nonnull)(NSInteger, NSString * _Nonnull, NSString * _Nonnull, NSString * _Nonnull)'

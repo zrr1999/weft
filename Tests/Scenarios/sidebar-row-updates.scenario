@@ -1,5 +1,7 @@
 # Two local pages above 5,000 unloaded tabs. Count the rows flattened,
 # laid out and modelled in the real list, independently of how fast the machine is.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarRowViews.swift
+# covers: Sources/Weft/UI/Windows/AgentFace.swift
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "autoArchiveEnabled": false}
 weft://open?url=${PAGE}?n=local-one
 expect-log loaded 127\.0\.0\.1

@@ -10,7 +10,8 @@ xcrun swiftc -swift-version 5 -emit-module -emit-object -parse-as-library -modul
   Tests/LinkSummarySupport/WeftCEF.swift -emit-module-path "$TEST_DIR/WeftCEF.swiftmodule" -o "$TEST_DIR/WeftCEF.o"
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} -I "$TEST_DIR" \
   "$C/LinkSummary.swift" "$C/LinkSummaryCard.swift" "$C/LinkSummaryShareBitmap.swift" "$C/ThemeTones.swift" "$C/SpaceTheme.swift" "$C/SpaceThemeVariants.swift" \
-  "$TEST_DIR/SiteKey.swift" "$TEST_DIR/WeftCEF.o" Sources/Weft/Services/Scheduler.swift Tests/Support/ManualScheduler.swift \
+  "$TEST_DIR/SiteKey.swift" "$TEST_DIR/WeftCEF.o" Sources/Weft/Services/Scheduler.swift Tests/Support/ManualScheduler.swift Tests/Support/ModelErrors.swift \
+  Sources/Weft/Services/ModelGeneration.swift \
   Sources/Weft/Services/LinkSummaryFetch.swift Sources/Weft/Services/LinkSummaryImageFetch.swift Sources/Weft/Services/LinkSummaryService.swift Sources/Weft/UI/LinkSummaryPreview.swift Sources/Weft/UI/LinkSummaryShareImage.swift \
   Tests/LinkSummarySupport/ModelAvailability.swift Tests/LinkSummaryFetchTests.swift Tests/LinkSummaryServiceTests.swift -o "$TEST_DIR/link-summary-service-tests"
 "$TEST_DIR/link-summary-service-tests"

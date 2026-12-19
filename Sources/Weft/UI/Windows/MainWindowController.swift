@@ -2517,7 +2517,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func browserManagerDevToolsChanged() {
         BoostEditorController.shared.devToolsChanged()
-        guard let window else { return }
+        guard window != nil else { return }
         let visible = browsers.visibleDevToolsWindow
         let shown = browsers.visibleDevToolsWindows
         for (_, view) in browsers.devToolsViews {
@@ -3224,7 +3224,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let id = tab ?? browsers.visibleTabID, let b = peek ?? browsers.runtime(for: id)?.browser else { return }
         let forPeek = peek != nil
         ArcTooltipController.shared.dismiss()
-        b.sendDevToolsMethod("Page.getNavigationHistory", params: "{}") { [weak self, weak anchor] result, _ in
+        b.sendDevToolsMethod("Page.getNavigationHistory", params: "{}") { [weak self, weak anchor, weak b] result, _ in
             MainActor.assumeIsolated {
                 guard let self, let anchor, let parent = anchor.window, let result else { return }
                 let rows = BackForwardMenu.rows(history: result, direction: direction)

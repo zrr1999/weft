@@ -122,7 +122,7 @@ struct ItemTableTests {
     @Test func observeAndNotify() {
         let table = ItemTable()
         let id = UUID(), fired = Fired()
-        _ = withObservationTracking { table.observe(id) } onChange: { fired.value = true }
+        withObservationTracking { table.observe(id) } onChange: { fired.value = true }
         table.notify(UUID())
         #expect(!fired.value)
         table.notify(id)

@@ -197,6 +197,7 @@ struct FilterListTests {
     #if canImport(WebKit)
     /// The rule list the iPhone builds for Block Ads, Weft's ad domains with the filters, compiles in
     /// WebKit's own compiler and stays under its 150,000 rules a list; so do the converter's forms.
+    @MainActor
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/570")) func blockAdsListCompilesInWebKit() async throws {
         let domains = MobileBlocklist(text: try Self.repoFile("resources/blocklist/domains.txt")).domains(of: .ads)
         let ads = MobileBlocklist.adsRulesJSON(domains: domains, filters: try Self.bundled())

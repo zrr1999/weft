@@ -25,9 +25,15 @@ if [ "${1:-}" = --strip ]; then
   shift
   for f in "$@"; do
     [ -f "$f" ] || continue
+    edits=()
     while IFS= read -r rpath; do
-      [ -n "$rpath" ] && install_name_tool -delete_rpath "$rpath" "$f"
-    done < <(paths "$f" rpaths | grep -E '\.xctoolchain|/Xcode[^/]*\.app/|/PackageFrameworks/?$' || true)
+      edits+=(-delete_rpath "$rpath")
+    done < <(paths "$f" rpaths | grep -E '\.xctoolchain|/Xcode[^/]*\.app/|/PackageFrameworks/?$' | sort -u)
+    [ "${#edits[@]}" -gt 0 ] || continue
+    # The linker signs arm64 outputs. Remove that signature on the staged copy before
+    # editing load commands; build.sh signs the finished bundle from the inside out.
+    if codesign -d "$f" 2>/dev/null; then codesign --remove-signature "$f"; fi
+    install_name_tool "${edits[@]}" "$f"
   done
   exit 0
 fi
