@@ -24,11 +24,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Check GitHub workflows
-        run: |
-          python3 -m venv "$RUNNER_TEMP/workflow-lint"
-          "$RUNNER_TEMP/workflow-lint/bin/pip" install --only-binary=:all: jactionlint==2.4.0
-          "$RUNNER_TEMP/workflow-lint/bin/jactionlint" --no-online .github/workflows/*.yml
+      - name: Lint GitHub Actions workflows
+        uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
+        with:
+          online: "false"
       - name: Apply the series and hooks to the pinned Chromium sources
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
