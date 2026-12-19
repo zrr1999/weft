@@ -209,6 +209,53 @@ class EngineReleaseTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("NEXT", result.stderr)
 
+    def test_direct_promotion_reuses_only_a_verified_published_engine(self):
+        for name in ("build-chromium.sh", "build.sh", "scenario.sh"):
+            tool = self.root / "scripts" / name
+            tool.unlink(missing_ok=True)
+            tool.symlink_to(shutil.which("true"))
+        self.prepare_publisher().write_text("159.0.8154.45")
+        bundle = self.root / "bundle"
+        result = self.run_script("engine-cd.sh", "build", bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        receipt = json.loads((bundle / "engine-build.json").read_text())
+        self.git("tag", receipt["tag"])
+        candidate = self.pin.with_name("NEXT")
+        pin = candidate.read_text()
+        candidate.unlink()
+        self.git("commit", "-qam", "main without a staged engine")
+        base = self.git("rev-parse", "HEAD")
+        self.pin.write_text(pin)
+        self.git("commit", "-qam", "promote the published engine directly")
+        output = self.root / "outputs"
+        self.env.update(GITHUB_OUTPUT=str(output))
+        release = self.root / "release.json"
+        row = {"prerelease": True, "draft": False, "assets": [
+            {"name": "weft_framework_arm64.tar.xz", "state": "uploaded", "digest": receipt["archive"]},
+            {"name": "BACKPORTS.json", "state": "uploaded", "digest": receipt["backports"]},
+        ]}
+        for event in ("pull_request", "push"):
+            with self.subTest(event=event):
+                release.write_text(json.dumps(row))
+                result = self.run_script("engine-cd.sh", "plan", base, GITHUB_EVENT_NAME=event)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("already has verified assets", result.stdout)
+                self.assertFalse(output.exists())
+                release.write_text(json.dumps(row | {"assets": row["assets"][:1]}))
+                result = self.run_script("engine-cd.sh", "plan", base, GITHUB_EVENT_NAME=event)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("matching verified assets", result.stderr)
+                self.assertFalse(output.exists())
+
+        release.write_text(json.dumps(row))
+        (self.pin.parent / "patches/backport.patch").write_text("different source")
+        self.git("commit", "-qam", "change actual engine inputs")
+        result = self.run_script("engine-cd.sh", "plan", base, GITHUB_EVENT_NAME="push")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("matching verified assets", result.stderr)
+        self.assertFalse(output.exists())
+        self.assertNotIn("release create", (self.root / "calls").read_text())
+
     def test_engine_changes_need_a_real_build_on_the_right_runner(self):
         self.prepare_publisher()
         output = self.root / "outputs"

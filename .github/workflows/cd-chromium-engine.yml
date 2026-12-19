@@ -31,7 +31,8 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
           WEFT_ENGINE_PR_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
           WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          # Direct promotion checks release metadata on PRs too, with contents: read.
+          GH_TOKEN: ${{ github.token }}
         run: scripts/engine-cd.sh plan "$BASE"
 
   pr-build:
