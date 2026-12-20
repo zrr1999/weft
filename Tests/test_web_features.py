@@ -3,6 +3,8 @@
 copy of the layout and a made-up Chromium header."""
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -92,6 +94,21 @@ class WebFeaturesTests(unittest.TestCase):
     def test_a_row_twice_fails(self):
         root, src = self.layout(tsv=MAP + "delegate\tRunFileChooser\tscenarios upload-picker\tagain\n")
         self.assertIn("also on line 2", web_features.check(root, src)[0])
+
+    def test_failure_summary_keeps_keychain_status_and_fault_site_without_log_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "page-console"
+            folder.mkdir()
+            cmd = [sys.executable, "-I", SCRIPT, "--failure-details", folder]
+            self.assertEqual(subprocess.check_output(cmd), b"")
+            (folder / "stdout.log").write_bytes(
+                b"private browser output \xff\n"
+                b"weft[12:10] Weft: reading the Weft Safe Storage Keychain item failed (-25308)\n")
+            (folder / "faults.txt").write_text(
+                "12:34 fault: Cannot read /private/user/profile (Weft/SidebarStore.swift:42)\n")
+            self.assertEqual(subprocess.check_output(cmd, text=True),
+                             "page-console: reading the Weft Safe Storage Keychain item failed (-25308)\n"
+                             "page-console: fault at SidebarStore.swift:42\n")
 
     def test_the_scenario_list_has_each_scenario_once(self):
         root, _ = self.layout(tsv=MAP + "feature\tfolder upload\tscenarios upload-picker\twebkitdirectory\n")

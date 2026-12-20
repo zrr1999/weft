@@ -3,6 +3,7 @@ import Compression
 import CryptoKit
 import Foundation
 import Observation
+import Security
 import SQLite3
 
 /// The production store and the Arc importer, booted through AppComposition with a manual
@@ -29,6 +30,7 @@ enum StoreTests {
         setenv("WEFT_CREST_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Crest").path, 1)
 
         expect(SafeStorage.service == "Weft Safe Storage", "the app and its engine must not share Cra Safe Storage")
+        concurrentKeychainCreation()
         try storageUpgrade()
         let cra = data.appendingPathComponent("Cra", isDirectory: true)
         try FileManager.default.copyItem(at: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Cra"), to: cra)
@@ -638,6 +640,35 @@ enum StoreTests {
         expect(store.profiles.count == 1 && work.profileID == client?.id && map.folders == ["Default": "Default", "Profile 2": client!.directoryName],
                "Work goes on a Client profile, Home stays on Default")
         expect(store.arcProfileMoves(plan).isEmpty, "a second rebuild finds nothing to move")
+    }
+
+    /// The first signed launches can all see an empty Keychain. The other process
+    /// installs its secret between our lookup and add, even with separate data folders.
+    private static func concurrentKeychainCreation() {
+        func attempt(addStatus: OSStatus, rereadStatus: OSStatus) -> String? {
+            var reads = 0
+            var adds = 0
+            let secret = SafeStorage.keychainSecret(SafeStorage.service, create: true, read: { _, value in
+                reads += 1
+                guard reads == 2 else { return errSecItemNotFound }
+                if rereadStatus == errSecSuccess { value?.pointee = Data("other-process".utf8) as CFData }
+                return rereadStatus
+            }, add: { _, _ in
+                adds += 1
+                return addStatus
+            })
+            expect(adds == 1 && reads == (addStatus == errSecDuplicateItem ? 2 : 1),
+                   "only a competing add permits one read-only retry")
+            return secret
+        }
+        expect(attempt(addStatus: errSecDuplicateItem, rereadStatus: errSecSuccess) == "other-process",
+               "all signed launches use the secret that was actually stored")
+        expect(attempt(addStatus: errSecDuplicateItem, rereadStatus: errSecItemNotFound) == nil,
+               "never replace a missing item after a concurrent add")
+        expect(attempt(addStatus: errSecDuplicateItem, rereadStatus: errSecAuthFailed) == nil,
+               "a denied retry must not use our discarded secret")
+        expect(attempt(addStatus: errSecAuthFailed, rereadStatus: errSecSuccess) == nil,
+               "a failed write is not a concurrent add")
     }
 
     /// Uses only test secrets. No Keychain lookup or live profile enters this harness.

@@ -155,6 +155,10 @@ needs_foreground() {
   grep -qx '# needs: foreground' "$1"
 }
 
+scenario_output() {
+  echo "$ROOT/build/scenarios/$1${WEFT_FLAGS:+-${WEFT_FLAGS//[^a-z]/}}"
+}
+
 # web-features: every scenario Tests/web-features.tsv names (docs/web-features.md), what scripts/release.sh runs on
 # a release's build. Run independent scenarios WEFT_LANES at a time (default 3), then the interactive and screen
 # ones individually (WEFT_SCENARIO_SCREEN=1). build/scenarios/web-features.txt says how it went, with the engine.
@@ -206,6 +210,9 @@ if [ "${1:-}" = "web-features" ]; then
     echo "passed ${#passed[@]}, skipped ${#skipped[@]}, failed ${#failed[@]}"
     [ ${#failed[@]} -eq 0 ] || echo "failed: ${failed[*]}"
     [ ${#skipped[@]} -eq 0 ] || echo "skipped: ${skipped[*]}"
+    for n in ${failed[@]+"${failed[@]}"}; do
+      python3 -I scripts/web-features.py --failure-details "$(scenario_output "$n")"
+    done
     echo "result: $result"
   } > "$REPORT"
   cat "$REPORT"
@@ -292,7 +299,7 @@ if [[ "${WEFT_SCENARIO_SCREEN:-}" != 1 ]] && { needs_foreground "$FILE" || grep 
   echo "$NAME: skipped (takes over the screen; WEFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
-OUT="$ROOT/build/scenarios/$NAME${WEFT_FLAGS:+-${WEFT_FLAGS//[^a-z]/}}"
+OUT=$(scenario_output "$NAME")
 rm -rf "$OUT" && mkdir -p "$OUT"
 if [ -n "$case_values" ]; then
   sed -e '/^cases /d' -e "s/@case@/$2/g" "$FILE" > "$OUT/input.scenario" || exit 2
