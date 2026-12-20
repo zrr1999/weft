@@ -39,6 +39,7 @@
 #                               process
 #   expect-log <regex>          a line Weft logged (weft.log, the engine's chromium.log or stdout), ${WS}'s "ws open" /
 #                               "ws closed", or a request the fixture server answered ("GET /page.html?n=1 HTTP/1.1")
+#                               "loaded …" after weft://open matches only since that open
 #   reject-log <regex>          no such line logged so far
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
 #                               Tests/Snapshots/<name>.png (WEFT_SNAPSHOT_RECORD=1 records it)
@@ -550,6 +551,9 @@ expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\
 app_args=(-ApplePersistenceIgnoreState YES)
 # Existing scenarios assert English menu titles and snapshots on any host.
 if ! grep -qx 'arg -AppleLanguages' "$FILE"; then app_args+=(-AppleLanguages '(en)'); fi
+# Simulated page swipes need AppKit's two-finger navigation even on a Mac set to three
+# fingers or no page swipes. Override it in the test process only, like AppleLanguages.
+if ! grep -qx 'arg -AppleEnableSwipeNavigateWithScrolls' "$FILE"; then app_args+=(-AppleEnableSwipeNavigateWithScrolls YES); fi
 if grep -q '^snapshot ' "$FILE"; then
   # Match the reference thumbnails even when a mouse makes macOS always show scrollbars.
   app_args+=(-AppleShowScrollBars WhenScrolling)
@@ -633,16 +637,22 @@ sleep 2
 PACE=0.2
 RSS_BUDGET=1500
 BASELINE=""
+open_offset=""
 
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
-  line="$(scenario_line "$raw")" || continue
-  line="$(expand "$line")"
+  scenario_line "$raw" || continue
+  line="$REPLY"
+  if [[ "$line" == *'${'* ]]; then line="$(expand "$line")"; fi
   [ -z "$line" ] && continue
   alive || { problem "Weft exited during: $line"; break; }
   set -f; set -- $line; set +f
   case "$1" in
-    weft://*) send "$line"; sleep "$PACE" ;;
+    weft://*)
+      if [[ "$1" == weft://open\?* ]]; then
+        open_offset=$(wc -c < "$LOG") || { problem "cannot mark the log before opening a page"; continue; }
+      fi
+      send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
     mcp-display-sleep)
@@ -668,6 +678,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       echo "  renderers: $now (at most $2)"
       [ "$now" -le "$2" ] || problem "renderer processes: $now, at most $2" ;;
     relaunch)
+      open_offset=""  # The new process rotates weft.log.
       count_faults
       old="$PID"; send "${2:-weft://debug?relaunch=1}"
       PID=""
@@ -697,8 +708,10 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "$actual" = "$3" ] || problem "download $2 has $actual bytes, expected $3" ;;
     expect-log)
       shift; re="$*"; found=""
-      # chromium.log has the engine's own LOG lines (bridge hooks and patches; the app's go to stdout.log).
-      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/weft*.log "$DATA/chromium.log" "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
+      for _ in $(seq 1 150); do
+        scenario_log_matches "$re" "$DATA" "$OUT" "$open_offset" && { found=1; break; }
+        sleep 0.2
+      done
       [ -n "$found" ] || problem "no log line matching: $re" ;;
     reject-log)
       shift; re="$*"
@@ -763,13 +776,14 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       [ "${2:-}" = row ] && [ "${4:-}" = "move" ] && count=0
       [ -x "$OUT/click" ] || clang -fobjc-arc -framework AppKit "$ROOT/scripts/hid-click/click.m" -o "$OUT/click" 2>"$OUT/click-build.log"
       [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }
-      seen=$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")
+      seen=$(awk -v mark="$mark " 'index($0, mark) { n++ } END { print n+0 }' "$DATA"/weft*.log) ||
+        { problem "click $2: cannot read the log"; continue; }
       send "weft://debug?$ask"
-      xy=""
-      for _ in $(seq 1 50); do
-        [ "$(cat "$DATA"/weft*.log 2>/dev/null | grep -c "$mark")" -gt "$seen" ] && \
-          { xy=$(cat "$DATA"/weft*.log | grep "$mark" | tail -1 | sed "s/.*$mark //"); break; }
-        sleep 0.2
+      # A fast reply must leave time for a real click inside the first 0.6 s (#807).
+      # Poll every 20 ms for the first 200 ms, then keep the original ten-second budget.
+      for ((attempt = 0; attempt < 59; attempt++)); do
+        xy=$(scenario_click_point "$mark" "$seen" "$DATA"/weft*.log) && break
+        if ((attempt < 10)); then sleep 0.02; else sleep 0.2; fi
       done
       case "$xy" in
         [0-9]*" "[0-9]*) out=$("$OUT/click" "$PID" $xy $count) || problem "click $2: $out"; echo "  $out" ;;

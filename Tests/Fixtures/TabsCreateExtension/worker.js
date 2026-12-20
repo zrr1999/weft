@@ -7,19 +7,32 @@ chrome.action.onClicked.addListener(async (tab) => {
   const origin = new URL(tab.url).origin;
   let created = 0;
   const count = () => { created += 1; };
+  // A fast tab can finish before tabs.create returns its id. Watch both events from
+  // the start, and count only a complete update for that exact tab as a load.
+  const completed = new Set();
+  let check, opened, loaded;
+  const done = (id, info) => {
+    if (info.status !== 'complete') return;
+    completed.add(id);
+    check?.();
+  };
   chrome.tabs.onCreated.addListener(count);
-  const opened = await chrome.tabs.create({ url: origin + '/page.html?n=opened' });
-  const loaded = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), 5000);
-    const done = (id, info) => {
-      if (id !== opened.id || info.status !== 'complete') return;
-      clearTimeout(timer);
-      chrome.tabs.onUpdated.removeListener(done);
-      resolve(true);
-    };
-    chrome.tabs.onUpdated.addListener(done);
-  });
-  chrome.tabs.onCreated.removeListener(count);
+  chrome.tabs.onUpdated.addListener(done);
+  try {
+    opened = await chrome.tabs.create({ url: origin + '/page.html?n=opened' });
+    loaded = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 5000);
+      check = () => {
+        if (!completed.has(opened.id)) return;
+        clearTimeout(timer);
+        resolve(true);
+      };
+      check();
+    });
+  } finally {
+    chrome.tabs.onCreated.removeListener(count);
+    chrome.tabs.onUpdated.removeListener(done);
+  }
   const found = await chrome.tabs.get(opened.id).then(() => 'found', () => 'missing');
   await chrome.tabs.create({ url: `${origin}/page.html?n=answer-loaded-${loaded}-get-${found}-created-${created}` });
 });
@@ -38,6 +51,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   } else if (message === 'popup-fullscreen') {
     action = chrome.windows.getAll({ windowTypes: ['popup'] }).then((windows) =>
       Promise.all(windows.map((window) => chrome.windows.update(window.id, { state: 'fullscreen' }))));
+  } else if (message === 'page-badge' || message === 'page-badge-changed') {
+    action = chrome.action.setBadgeText({ tabId: sender.tab.id, text: message === 'page-badge' ? '7' : '8' });
   } else if (message === 'badge') {
     // GitHub #106: what an extension sets on its toolbar action reaches Weft's button.
     action = Promise.all([chrome.action.setBadgeText({ text: '7' }), chrome.action.setTitle({ title: 'Seven' })]);

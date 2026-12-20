@@ -223,7 +223,7 @@ final class SidebarView: NSView {
 
     private func observe() {
         var bannerHeight: CGFloat = 0
-        let (space, library, trayOpen, recentCount) = withObservationTracking {
+        let (space, library, trayOpen, recentCount) = observeNextChange(for: self) {
             let space = store.focusedSpace(window: ui.windowID)
             _ = SystemAppearance.shared.isDark
             _ = SystemAppearance.shared.reduceTransparency
@@ -232,9 +232,7 @@ final class SidebarView: NSView {
             _ = SidebarGlassSetting.shared.isOn
             bannerHeight = UpdateBannerView.preferredHeight
             return (space, ui.libraryPage, ui.downloadsListOpen, DownloadHistory.shared.recent(incognito: ui.isIncognito).count)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         let playerLook = (tint: store.settings.nowPlayingTint, glass: SidebarGlassSetting.shared.isOn)
         player.setStyle(store.settings.nowPlayingStyle)
         let paletteChanged = lastSpaceID == nil || space.theme.shown != shownTheme || space.id != lastSpaceID
@@ -682,7 +680,6 @@ final class SidebarTopBarView: NSView {
         b.action()
         return true
     }
-    private var syncQueued = false
 
     var preferredHeight: CGFloat { WeftMetrics.titleAreaHeight + (compact ? 2 + pill.height + 8 : 0) }
 
@@ -722,14 +719,7 @@ final class SidebarTopBarView: NSView {
     }
 
     private func sync() {
-        syncQueued = false
-        withObservationTracking { apply() } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, !self.syncQueued else { return }
-                self.syncQueued = true
-                self.sync()
-            }
-        }
+        observeNextChange(for: self) { apply() } onChange: { $0.sync() }
     }
 
     private func button(_ key: String, symbol: String, help: String, size: CGFloat, height: CGFloat, iconSize: CGFloat,
@@ -1060,7 +1050,6 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     /// The address field while it is edited in place (#344), and the tab it edits.
     private var field: NSTextField?
     private(set) var editingTab: UUID?
-    private var savedSelectionAttributes: [NSAttributedString.Key: Any]?
     private var resignObserver: NSObjectProtocol?
     /// Return in the field, with what was typed.
     var onCommit: (String) -> Void = { _ in }
@@ -1279,14 +1268,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     /// developer bar's address does (ToolbarURLButton.beginEditing). The buttons step aside.
     func beginEditing() {
         guard field == nil, let window else { return }
-        let f = NSTextField(string: url)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = label.font
-        f.textColor = colors.textPrimary
-        f.cell?.isScrollable = true
-        f.cell?.wraps = false
+        let f = InlineTextField(url, font: label.font, ink: colors.textPrimary)
         f.delegate = self
         f.setAccessibilityLabel(String(localized: "Address"))
         field = f
@@ -1298,15 +1280,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         layoutSubtreeIfNeeded()
         f.frame = label.frame
         addSubview(f)
-        window.makeKey()
-        window.makeFirstResponder(f)
-        if let editor = f.currentEditor() as? NSTextView {
-            // The window's field editor is shared: put its selection colours back afterwards.
-            savedSelectionAttributes = editor.selectedTextAttributes
-            editor.selectedTextAttributes = [.backgroundColor: colors.textPrimary.withAlphaComponent(0.2), .foregroundColor: colors.textPrimary]
-            editor.insertionPointColor = colors.textPrimary
-            editor.selectAll(nil)
-        }
+        f.focus()
+        f.currentEditor()?.selectAll(nil)
         // A click into the page (its own window) ends the edit, like a click elsewhere in the sidebar.
         resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endEditing(commit: false) }
@@ -1320,8 +1295,6 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         let text = f.stringValue
-        if let editor = f.currentEditor() as? NSTextView, let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
-        savedSelectionAttributes = nil
         if f.currentEditor() != nil { f.window?.makeFirstResponder(nil) }
         f.removeFromSuperview()
         label.isHidden = false
@@ -1463,7 +1436,6 @@ final class SpaceDockView: NSView {
     private var colors = SidebarColors()
     private var hovered: UUID? { didSet { if hovered != oldValue { hoverChanged() } } }
     private var reorder: (id: UUID, from: Int, to: Int, start: NSPoint, moved: Bool)?
-    private var syncQueued = false
     /// The new space's item while Arc's Create a Space page is up; not a space of the store's.
     private static let pendingID = UUID()
     private var creating = false
@@ -1540,10 +1512,9 @@ final class SpaceDockView: NSView {
     }
 
     private func sync() {
-        syncQueued = false
         var spaces: [Space] = []
         var pending: SpaceCreationDraft?
-        withObservationTracking {
+        observeNextChange(for: self) {
             colors = SidebarColors(store.focusedSpace(window: ui.windowID).theme.palette)
             incognito = store.window(ui.windowID).isIncognito
             let f = store.focusedSpaceID(window: ui.windowID)
@@ -1553,13 +1524,7 @@ final class SpaceDockView: NSView {
             // keeps the + in a Blank Window).
             spaces = store.isStandalone(window: ui.windowID) || store.hidesSpaceIcons(f) ? [] : store.orderedSpaces
             pending = ui.spaceCreation
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, !self.syncQueued else { return }
-                self.syncQueued = true
-                self.sync()
-            }
-        }
+        } onChange: { $0.sync() }
         library.colors = colors
         plus.colors = colors
         // Arc's dock while a space is being made: no Library or "+" button, and one more item at
@@ -2110,9 +2075,7 @@ final class LibraryButtonView: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     private func observe() {
-        let (download, active) = withObservationTracking { (ui.recentDownload, ui.appActive) } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        let (download, active) = observeNextChange(for: self) { (ui.recentDownload, ui.appActive) } onChange: { $0.observe() }
         guard let download else { bin.isHidden = true; shownDownload = nil; return }
         bin.isHidden = false
         binImage.contents = download.image
