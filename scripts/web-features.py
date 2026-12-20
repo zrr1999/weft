@@ -15,6 +15,7 @@ docs/release-checklist.md, or says why a page can't reach it on a Mac.
                                            method is in the map, and the map has none Chrome dropped
                                            (scripts/build-chromium.sh and scripts/publish-engine.sh, so a new
                                            Chrome's new page hook stops the engine until someone decides its test)
+  scripts/web-features.py --failure-details DIR   safe diagnostics for a failed scenario in a release report
   scripts/web-features.py --scenarios      the scenarios, one per line (scripts/scenario.sh web-features): the
                                            map's, then Tests/release-gate.tsv's (what a release once shipped
                                            broken outside the map: DevTools, profiles, a page's new tab…)
@@ -141,7 +142,27 @@ def all_scenarios(root):
     return names
 
 
+def failure_details(folder):
+    """Only the release summary survives CI. Never copy profile paths or arbitrary log messages into it."""
+    for name, pattern, label in (
+        ("stdout.log", r"Weft: ((?:reading|creating) the (?:Weft|Cra) Safe Storage Keychain item failed \(-?[0-9]+\)"
+                       r"|could not finish the profile encryption upgrade)$", ""),
+        ("faults.txt", r" fault: .* \((?:\w+/)?([A-Za-z0-9_+.-]+\.swift:[0-9]+)\)$", "fault at "),
+    ):
+        try:
+            with (folder / name).open(errors="replace") as lines:
+                for line in lines:
+                    if match := re.search(pattern, line):
+                        print(f"{folder.name}: {label}{match[1]}")
+                        break
+        except OSError:
+            continue
+
+
 def main(argv):
+    if argv[1:2] == ["--failure-details"] and len(argv) == 3:
+        failure_details(Path(argv[2]))
+        return 0
     if argv[1:2] == ["--scenarios"]:
         print("\n".join(all_scenarios(ROOT)))
         return 0

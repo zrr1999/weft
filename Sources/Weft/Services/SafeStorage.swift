@@ -20,7 +20,7 @@ enum SafeStorage {
     /// Run before opening Chromium. Never create an item for an already encrypted profile.
     static func prepare(profileIsFree: Bool, signed: Bool = isSignedByTeam,
                         matchingEngine: @autoclosure () -> Bool = frameworkUsesWeftItem,
-                        secret: (String, Bool) -> String? = keychainSecret) -> Bool {
+                        secret: (String, Bool) -> String? = { keychainSecret($0, create: $1) }) -> Bool {
         let root = AppPaths.chromiumCache
         let marker = root.appendingPathComponent(service)
         let legacy = root.appendingPathComponent(legacyService)
@@ -69,14 +69,17 @@ enum SafeStorage {
         return true
     }
 
+    typealias ItemOperation = (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
+
     /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
     /// there is none yet. Weft creates it, so macOS lets Weft read it without asking.
-    private static func keychainSecret(_ service: String, create: Bool) -> String? {
+    static func keychainSecret(_ service: String, create: Bool,
+                               read: ItemOperation = SecItemCopyMatching, add: ItemOperation = SecItemAdd) -> String? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = read(query as CFDictionary, &result)
         if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
         guard status == errSecItemNotFound, create, service == self.service else {
             NSLog("Weft: reading the \(service) Keychain item failed (\(status))")
@@ -88,7 +91,12 @@ enum SafeStorage {
         let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                    kSecAttrAccount as String: account, kSecAttrLabel as String: service,
                                    kSecValueData as String: Data(secret.utf8)]
-        let added = SecItemAdd(item as CFDictionary, nil)
+        let added = add(item as CFDictionary, nil)
+        if added == errSecDuplicateItem {
+            // Another signed launch created the shared item after our lookup.
+            // Discard our candidate. Read once, without permission to create a replacement.
+            return keychainSecret(service, create: false, read: read, add: add)
+        }
         guard added == errSecSuccess else {
             NSLog("Weft: creating the \(service) Keychain item failed (\(added))")
             return nil
