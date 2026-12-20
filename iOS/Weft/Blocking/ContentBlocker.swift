@@ -139,7 +139,7 @@ final class ContentBlocker {
         addedKey = key
         let chunks = MobileBlocklist.customChunks(domains)
         let domainIdentifiers = chunks.indices.map { "weft-\(MobileBlocklist.customRuleListName($0))-\(domainKey)" }
-        store.getAvailableContentRuleListIdentifiers { available in
+        store.getAvailableContentRuleListIdentifiers { [weak self] available in
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.addedKey == key else { return }
                 let available = available ?? []
@@ -209,7 +209,7 @@ final class ContentBlocker {
                     self.added = MobileBlocklist(text: domains.joined(separator: "\n"))
                     self.readiness.addedListsCompiled()
                     self.releaseWaiting()
-                    store.getAvailableContentRuleListIdentifiers { names in
+                    store.getAvailableContentRuleListIdentifiers { [weak self] names in
                         DispatchQueue.main.async { [weak self] in
                             // A later call may be compiling lists of its own by now.
                             guard self?.addedKey == key else { return }

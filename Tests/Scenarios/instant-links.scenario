@@ -10,6 +10,7 @@
 # positive, a language it doesn't speak) falls back to searching the phrase as typed, where Arc shows the
 # error. With the setting off Shift-Return is a plain Return. The model is Weft's test model, the
 # search is the fixture page shaped like Google's results (WEFT_INSTANT_LINKS_SEARCH).
+# covers: Sources/Weft/Services/InstantLinksService.swift
 budget rss=900 stalls50=30 perfcpu=0.5
 pace 0.5
 port 8765

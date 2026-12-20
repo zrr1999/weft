@@ -295,9 +295,9 @@ import Foundation
         let service = TidyTabsService(generate: { try await generator.next($0) }, modelAvailable: { true })
         let task = service.tidy(sid, store: store!)
         await generator.waitFor(1)
-        weak var weakStore = store
+        let storeReleased = { [weak store] in store == nil }
         store = nil
-        expect(weakStore == nil, "pending generation does not retain its store owner")
+        expect(storeReleased(), "pending generation does not retain its store owner")
         generator.success(1, proposals: [.init(name: "Gone", tabs: [0])])
         await task?.value
         expect(clock.pendingCount == 0, "an ownerless result cannot schedule a presentation or retain a delay")
@@ -309,10 +309,10 @@ import Foundation
         var transient: TidyTabsService? = TidyTabsService(generate: { try await generator.next($0) }, modelAvailable: { true })
         let pending = transient!.tidy(keptSID, store: keptStore)
         await generator.waitFor(2)
-        weak var weakService = transient
+        let serviceReleased = { [weak transient] in transient == nil }
         transient = nil
         await idle(keptStore, sid: keptSID)
-        expect(weakService == nil && pending?.isCancelled == true && keptStore.canTidy(keptSID),
+        expect(serviceReleased() && pending?.isCancelled == true && keptStore.canTidy(keptSID),
                "service teardown releases itself, cancels work and clears the real store's animation")
         generator.success(2, proposals: [.init(name: "Gone", tabs: [0])])
         await pending?.value

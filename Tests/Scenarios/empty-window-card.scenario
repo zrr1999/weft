@@ -2,6 +2,7 @@
 # A window with no tab shows Arc's white card in the page card's inset, with the page card's shadow,
 # beside the docked sidebar and beside the hidden one held open over the window (WeftCore CardVeil
 # holds the veil for light and dark). A tab takes the card's place.
+# covers: Sources/Weft/UI/SplitView/PaneCardView.swift
 budget rss=700 stalls50=10
 weft://debug?windowSize=1280x800
 weft://open?url=${PAGE}?n=card

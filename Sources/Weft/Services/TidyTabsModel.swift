@@ -61,10 +61,9 @@ enum TidyTabsModel {
                 try Task.checkCancellation()
                 let session = LanguageModelSession(model: model, instructions: TidyTabs.instructions)
                 let answer = try await session.respond(to: request.prompt, generating: TidyAnswer.self,
-                                                       options: GenerationOptions(sampling: .greedy,
-                                                                                  maximumResponseTokens: request.responseTokens))
+                                                       options: .greedy(maximumResponseTokens: request.responseTokens))
                 return Answer(request: request, proposals: TidyTabs.proposals(answer.content.assignments.map { ($0.tab, $0.group) }))
-            } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
+            } catch where ModelFailure.classify(error) == .contextOverflow {
                 throw Failure.contextLimit(request)
             }
         }

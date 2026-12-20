@@ -30,15 +30,13 @@ final class LinkSummaryFetch {
             let live = Live()
             WeftCEFRuntime.fetchPluginURL(url.absoluteString, headers: ["Accept": "text/html,application/xhtml+xml"],
                                          profilePath: profile) { status, finalURL, mime, body in
-                MainActor.assumeIsolated {
-                    guard live.value else { return }
-                    live.value = false
-                    // A redirect comes back as its status with the Location already resolved.
-                    let redirect = (300..<400).contains(status)
-                    done(Response(status: status, url: redirect ? url.absoluteString : finalURL,
-                                  location: redirect ? finalURL : "", mime: mime, body: redirect ? "" : body,
-                                  receivedBytes: body.utf8.count))
-                }
+                guard live.value else { return }
+                live.value = false
+                // A redirect comes back as its status with the Location already resolved.
+                let redirect = (300..<400).contains(status)
+                done(Response(status: status, url: redirect ? url.absoluteString : finalURL,
+                              location: redirect ? finalURL : "", mime: mime, body: redirect ? "" : body,
+                              receivedBytes: body.utf8.count))
             }
             return { live.value = false }
         }

@@ -4,6 +4,7 @@
 # the wheel (`complimentary`: 180°, then 150° and 210°, in Display P3); a page-2 swatch is three
 # colours 40° either side (`analogous`). − puts the rest back where the wheel puts that many. Before,
 # every + went 40° on in sRGB and page 2 gave two colours.
+# covers: Sources/Weft/UI/Windows/MainWindowController+SpaceMenu.swift
 budget rss=700 stalls50=10
 weft://debug?windowSize=1280x900
 wait 1

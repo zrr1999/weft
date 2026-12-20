@@ -9,7 +9,11 @@ final class VoiceSearch {
         case denied, unavailable
     }
 
-    private let engine = AVAudioEngine()
+    // The system session is shared. Finish one search's deactivation before the next
+    // activation, without ever blocking the main thread. Only this queue touches activeSession.
+    private static let sessionQueue = DispatchQueue(label: "weft.voice.session")
+    private var activeSession: AVAudioSession?
+    private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private(set) var transcript = ""
@@ -30,50 +34,82 @@ final class VoiceSearch {
             }
             return
         }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.requiresOnDeviceRecognition = true
+        self.request = request
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             DispatchQueue.main.async {
-                guard status == .authorized else { self?.onFailure?(.denied); return }
-                AVAudioApplication.requestRecordPermission { granted in
+                guard let self, self.request === request else { return }
+                guard status == .authorized else { self.onFailure?(.denied); return }
+                AVAudioApplication.requestRecordPermission { [weak self] granted in
                     DispatchQueue.main.async {
-                        guard granted else { self?.onFailure?(.denied); return }
-                        self?.listen()
+                        guard let self, self.request === request else { return }
+                        guard granted else { self.onFailure?(.denied); return }
+                        self.listen(request)
                     }
                 }
             }
         }
     }
 
-    private func listen() {
+    private func listen(_ request: SFSpeechAudioBufferRecognitionRequest) {
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             onFailure?(.unavailable)
             return
         }
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = true
-        self.request = request
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
-            let input = engine.inputNode
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buffer, _ in
-                request.append(buffer)
-                guard let samples = buffer.floatChannelData?[0] else { return }
-                var sum: Float = 0
-                for index in 0..<Int(buffer.frameLength) { sum += samples[index] * samples[index] }
-                let level = min(1, sqrt(sum / Float(max(1, buffer.frameLength))) * 12)
-                DispatchQueue.main.async { self?.onLevel?(level) }
+        Self.sessionQueue.async {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+                try session.setActive(true)
+                self.activeSession = session
+                DispatchQueue.main.async {
+                    guard self.request === request else { return }
+                    self.record(request, with: recognizer)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    guard self.request === request else { return }
+                    self.onFailure?(.unavailable)
+                }
             }
+        }
+    }
+
+    private func record(_ request: SFSpeechAudioBufferRecognitionRequest, with recognizer: SFSpeechRecognizer) {
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            stop()
+            onFailure?(.unavailable)
+            return
+        }
+        self.engine = engine
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            request.append(buffer)
+            guard let samples = buffer.floatChannelData?[0] else { return }
+            var sum: Float = 0
+            for index in 0..<Int(buffer.frameLength) { sum += samples[index] * samples[index] }
+            let level = min(1, sqrt(sum / Float(max(1, buffer.frameLength))) * 12)
+            DispatchQueue.main.async {
+                guard self?.request === request else { return }
+                self?.onLevel?(level)
+            }
+        }
+        do {
             engine.prepare()
             try engine.start()
         } catch {
+            stop()
             onFailure?(.unavailable)
             return
         }
         task = recognizer.recognitionTask(with: request) { [weak self] result, _ in
             guard let result else { return }
             DispatchQueue.main.async {
+                guard self?.request === request else { return }
                 self?.transcript = result.bestTranscription.formattedString
                 self?.onTranscript?(result.bestTranscription.formattedString)
             }
@@ -85,15 +121,21 @@ final class VoiceSearch {
     func stop() -> String {
         cannedTimer?.invalidate()
         cannedTimer = nil
-        if engine.isRunning {
-            engine.stop()
+        if let engine {
+            if engine.isRunning { engine.stop() }
             engine.inputNode.removeTap(onBus: 0)
+            self.engine = nil
         }
-        request?.endAudio()
-        task?.finish()
-        request = nil
-        task = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if let request {
+            self.request = nil
+            request.endAudio()
+            task?.finish()
+            task = nil
+            Self.sessionQueue.async {
+                try? self.activeSession?.setActive(false, options: .notifyOthersOnDeactivation)
+                self.activeSession = nil
+            }
+        }
         return transcript.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

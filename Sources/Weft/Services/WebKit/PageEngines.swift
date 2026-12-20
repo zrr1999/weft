@@ -73,7 +73,7 @@ enum PageEngines {
 
     /// What the Site Control Center's card and the dimmed extension buttons call a page that moved
     /// to WebKit for one protected video of a mixed site (the rest of YouTube is Chromium's).
-    static let switchedVideoName = String(localized: "This video")
+    nonisolated static let switchedVideoName = String(localized: "This video")
 
     /// The page is in WebKit's own fullscreen window, which covers Weft's (Chromium's fullscreen
     /// is Weft's window going fullscreen).

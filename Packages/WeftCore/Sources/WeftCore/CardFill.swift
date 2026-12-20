@@ -1,4 +1,4 @@
-import Foundation
+import CoreGraphics
 
 /// Whether the page card fills the window: no margin around it, square corners, no shadow.
 ///
@@ -8,6 +8,18 @@ import Foundation
 /// 1x, full screen on a 1920 × 1080 display (10 Nov 2026, issue #315): sidebar shown, card at
 /// x 228–1910, y 10–1070; View ▸ Hide Sidebar, card at 0–1920 × 0–1080, square.
 public enum CardFill {
+    /// The page window rounds its own corners. Leave its fill a point inside each rounded
+    /// edge so only the gradient behind the card shows through the anti-aliased pixels.
+    public static func backgroundFrame(in area: CGRect, rounded: Bool, toolbarAbove: Bool) -> CGRect {
+        guard rounded else { return area }
+        var fill = area.insetBy(dx: 1, dy: 0)
+        // Before the pane gets its width, the inset can produce CGRect.null with an infinite origin.
+        guard !fill.isNull else { return .zero }
+        fill.origin.y += 1
+        fill.size.height = max(0, fill.height - (toolbarAbove ? 1 : 2))
+        return fill
+    }
+
     /// - Parameters:
     ///   - edgeToEdge: Settings ▸ "Pages fill the window edge to edge" (#24), which fills it always.
     ///   - fullScreen: the window is in macOS full screen (not a page's element full screen).

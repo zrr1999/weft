@@ -55,7 +55,7 @@ open class WeftBrowser {
     public var userInfo: Any?
     public private(set) var closeRequested = false
     public var onClose: (() -> Void)?
-    public var replies: [(method: String, completion: (String?, String?) -> Void)] = []
+    public var replies: [(method: String, completion: @MainActor (String?, String?) -> Void)] = []
 
     public init(frame: NSRect, url: String?, delegate: WeftBrowserDelegate?, incognito: Bool, profilePath: String?) {
         containerView = NSView(frame: frame)
@@ -129,7 +129,7 @@ open class WeftBrowser {
     /// The page's own protocol events (PageCloseAsk listens for its dialog's).
     public var devToolsEventHandler: ((String, String) -> Void)?
     public private(set) var lastParams = ""
-    public func sendDevToolsMethod(_ method: String, params: String, completion: @escaping (String?, String?) -> Void) {
+    public func sendDevToolsMethod(_ method: String, params: String, completion: @escaping @MainActor (String?, String?) -> Void) {
         lastParams = params
         replies.append((method, completion))
     }
@@ -145,14 +145,14 @@ open class WeftBrowser {
     /// Every isolated-world evaluation's params, in order.
     public private(set) var isolatedParams: [String] = []
     /// Recorded as "<world>:Runtime.evaluate".
-    public func evaluate(inIsolatedWorld world: String, params: String, completion: @escaping (String?, String?) -> Void) {
+    public func evaluate(inIsolatedWorld world: String, params: String, completion: @escaping @MainActor (String?, String?) -> Void) {
         lastIsolatedParams = params
         isolatedParams.append(params)
         replies.append(("\(world):Runtime.evaluate", completion))
     }
     public var guardedEvaluations: [() -> Bool] = []
     public func evaluate(inIsolatedWorld world: String, params: String, ifCurrent: @escaping () -> Bool,
-                         completion: @escaping (String?, String?) -> Void) {
+                         completion: @escaping @MainActor (String?, String?) -> Void) {
         guardedEvaluations.append { [weak self] in
             guard let self, ifCurrent() else { completion(nil, "retired evaluation"); return false }
             self.evaluate(inIsolatedWorld: world, params: params, completion: completion)

@@ -41,7 +41,11 @@ extension MainWindowController {
     /// Arc (offline Arc 1.171: StorableSidebar.json changed on Escape, not on the swatch press).
     /// It grows and fades in from where it was opened, the page behind it blurred under its card (#942): from the
     /// height of the click that opened it (`click`, a screen point; by default the pointer's, when a click opened it).
-    func showSpaceStyleEditor(space: Space, beside anchor: NSView? = nil, click: NSPoint? = StyleEditorPanel.clickPoint()) {
+    func showSpaceStyleEditor(space: Space, beside anchor: NSView? = nil) {
+        showSpaceStyleEditor(space: space, beside: anchor, click: StyleEditorPanel.clickPoint())
+    }
+
+    func showSpaceStyleEditor(space: Space, beside anchor: NSView? = nil, click: NSPoint?) {
         guard let window else { return }
         if let open = window.childWindows?.first(where: { $0 is StyleEditorPanel }) { open.close() }
         let store = self.store, id = space.id

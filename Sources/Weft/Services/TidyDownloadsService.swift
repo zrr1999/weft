@@ -254,7 +254,7 @@ final class TidyDownloadsService {
         if #available(macOS 26.0, *) {
             do {
                 let session = LanguageModelSession(instructions: TidyDownloads.instructions(for: request))
-                let r = try await session.respond(to: TidyDownloads.prompt(request), generating: TidyDownloadAnswer.self, options: GenerationOptions(sampling: .greedy))
+                let r = try await session.respond(to: TidyDownloads.prompt(request), generating: TidyDownloadAnswer.self, options: .greedy())
                 return r.content.newName
             } catch {
                 WeftLog.note("Tidy Downloads: the model failed")

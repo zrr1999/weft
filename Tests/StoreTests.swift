@@ -1642,9 +1642,11 @@ enum StoreTests {
     /// Icon files come from other browsers' stores and, for unit 2, from sites: a bitmap is shrunk
     /// without being decoded at the size it claims, so a 20000 px PNG of a few KB costs nothing.
     private static func iconFilesAreDecodedSmall() {
-        let start = Date()
-        let bomb = FaviconCache.png(hugePNG(side: 20000))
-        expect(Date().timeIntervalSince(start) < 1, "a PNG claiming 20000 px is handled at once, not decoded at that size")
+        // Generating the fixture compresses 50 MB. Only the decoder has a time budget.
+        let source = hugePNG(side: 20000)
+        let start = ContinuousClock.now
+        let bomb = FaviconCache.png(source)
+        expect(start.duration(to: .now) < .seconds(1), "a PNG claiming 20000 px is handled at once, not decoded at that size")
         expect(bomb.flatMap(NSBitmapImageRep.init(data:)).map { $0.pixelsWide <= 64 } ?? true, "and gives at most a 64 px icon")
 
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 256, pixelsHigh: 128, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,

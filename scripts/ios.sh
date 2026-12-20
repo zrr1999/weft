@@ -75,7 +75,7 @@ build() {
   local udid="$1"
   xcodebuild -project iOS/Weft.xcodeproj -scheme Weft -configuration Debug \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$DERIVED" build 2>&1 |
-    grep -E "error|warning: [^M]|BUILD (SUCCEEDED|FAILED)" || true
+    sed -nE '/error|warning:|BUILD (SUCCEEDED|FAILED)/p'
   [ -d "$APP" ] || { echo "build failed" >&2; exit 1; }
 }
 
@@ -115,7 +115,7 @@ case "$command" in
       python3 -I iOS/Tests/popup_server.py --port 0 --tls-port 0 \
         --tls-cert "$tls_dir/cert.pem" --tls-key "$tls_dir/key.pem" > "$server_log" 2>&1 &
       server=$!
-      trap 'kill "$server" 2>/dev/null || true; rm -rf "$tls_dir"' EXIT
+      trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; rm -rf "$tls_dir"' EXIT
       base=""
       deadline=$((SECONDS + 60))
       while (( SECONDS < deadline )); do
@@ -141,7 +141,7 @@ case "$command" in
       -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED" \
       -resultBundlePath "$DERIVED/test.xcresult" -parallel-testing-enabled NO \
       ${only[@]+"${only[@]}"} test 2>&1 |
-      grep -E "error|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)|BUILD FAILED" || test_status=${PIPESTATUS[0]}
+      sed -nE '/error|warning:|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)|BUILD FAILED/p' || test_status=$?
     # The screenshots the tests attached, as build/ios/test-screens/<name>.png.
     if [ -d "$DERIVED/test.xcresult" ]; then
       xcrun xcresulttool export attachments --path "$DERIVED/test.xcresult" --output-path "$DERIVED/test-screens" >/dev/null 2>&1 || true
