@@ -538,6 +538,26 @@ struct MobileSuggestionsTests {
 }
 
 struct MobileTabsTests {
+    @Test(arguments: [MobileBrowseForMe.tabAddress(query: "pizza ovens"), "cra-browse:pizza%20ovens"])
+    func pageChangesCannotReplaceABrowseAnswerWithItsPreviousPage(answer: String) {
+        let query = "pizza ovens"
+        let engine = "https://www.google.com/search?q=pizza+ovens"
+        var tab = MobileTab(url: answer, title: query, lastActive: Date())
+        tab.update(url: engine, title: "Late title", isBrowsing: true)
+        #expect(tab.url == answer)
+        #expect(tab.title == query)
+        tab.update(url: "about:blank", title: "About pizza ovens", isBrowsing: false)
+        #expect(tab.url == answer)
+        #expect(tab.title == "About pizza ovens")
+        #expect(MobileBrowseToggle.state(tabAddress: tab.url, pageURL: "about:blank", engine: .google)?.side == .browseForMe)
+        tab.update(url: engine, title: nil, isBrowsing: false)
+        #expect(tab.url == engine)
+        #expect(MobileBrowseToggle.state(tabAddress: tab.url, pageURL: engine, engine: .google)?.side == .engine)
+        tab.update(url: "", title: "Results", isBrowsing: false)
+        #expect(tab.url == engine)
+        #expect(tab.title == "Results")
+    }
+
     @Test func aBoardPreviouslyOpenedFromTheMacStaysOutOfPhoneTabsAndFavorites() throws {
         let board = MobileTab(url: "easel://\(UUID())", lastActive: .distantPast)
         let page = MobileTab(url: "https://example.org/easel:notes", lastActive: .distantPast)

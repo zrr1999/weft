@@ -2708,6 +2708,33 @@ final class SiteMatchTests: BrowserTestCase {
 }
 
 final class BrowseToggleTests: BrowserTestCase {
+    /// A page can still change its title while Browse for Me answers in the same tab.
+    /// Those callbacks belong to the previous document, not to the new question.
+    func testThePreviousPageCannotReplaceTheQuestionWhileTheAnswerIsMade() {
+        let page = Self.page("First") + "<script>setInterval(()=>document.title=Date.now(),250)</script>"
+        launch(["-WeftFakeModel", "YES", "-WeftFakeSuggestions", "YES", "-WeftOpenURL", page, "-WeftSearch", "NO"])
+        waitForPage("First")
+        app.buttons["bar-menu"].tap()
+        let host = app.staticTexts["menu-host"]
+        XCTAssertTrue(host.waitForExistence(timeout: 5))
+        host.tap()
+        let field = app.textFields["search-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText("pizza ovens")
+        let chip = app.buttons["browse-for-me"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        chip.tap()
+        waitForPage("About pizza ovens")
+        let browse = app.buttons["toggle-browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        XCTAssertTrue(browse.isSelected)
+        keep("browse-after-title-change")
+        app.buttons["bar-tabs"].tap()
+        XCTAssertTrue(app.buttons["tab-card-0"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab-card-1"].exists, "the current tab was used")
+    }
+
     /// A Browse for Me page has the switch with its own side on; the engine's side opens the
     /// search engine's results for the same query in the tab, and Browse for Me brings the page
     /// back without reading the sites again. Needs the network for the engine's results.
