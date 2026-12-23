@@ -27,7 +27,8 @@ wait 0.5
 weft://debug?spaceFooter=released
 weft://debug?toastShown=released
 expect-log toast shown released: yes 'Placed all tabs in “Work”'
-weft://debug?key=z,6,1048576
+# In a background window, send Command-Z to the focused page so Chromium returns the unhandled key.
+weft://debug?key=z,6,1048576&page=1
 wait 0.5
 weft://debug?spaceFooter=undoRelease
 weft://action/space2
@@ -62,7 +63,7 @@ weft://debug?dragAt=64,776&by=87,-200
 wait 0.4
 weft://debug?spaceFooter=returned
 weft://debug?browserWindows=local
-weft://debug?key=z,6,1048576
+weft://debug?key=z,6,1048576&page=1
 wait 0.5
 expect-log space footer returned: .*staged=0 icons=0
 expect-log browser windows local: kind=normal space=Work .*tabs=\[\S*n=two \S*n=one\] open=\S*n=two

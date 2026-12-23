@@ -32,4 +32,4 @@ expect-log space header back-on: header=shown icons=0$
 weft://debug?settingsPane=tabs
 wait 1
 weft://debug?windowState=spaceOptions
-expect-log window state spaceOptions: settings visible=1 front=1 tab=general
+expect-log window state spaceOptions: settings visible=1 .*tab=general

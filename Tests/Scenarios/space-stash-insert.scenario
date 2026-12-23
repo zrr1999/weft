@@ -32,7 +32,8 @@ wait 1.3
 expect-log stash insertion hovering: line=1 above=-3 below=3 motion=(120/105ms reduced=0|0/0ms reduced=1)
 weft://debug?spaceFooter=group
 weft://debug?browserWindows=group
-weft://debug?key=z,6,1048576
+# In a background window, send Command-Z to the focused page so Chromium returns the unhandled key.
+weft://debug?key=z,6,1048576&page=1
 wait 0.5
 weft://debug?spaceFooter=back
 weft://debug?browserWindows=back
@@ -81,7 +82,7 @@ weft://debug?browserWindows=localBefore
 weft://debug?dragAt=64,776&by=87,-476
 wait 0.5
 weft://debug?browserWindows=localMove
-weft://debug?key=z,6,1048576
+weft://debug?key=z,6,1048576&page=1
 wait 0.5
 weft://debug?browserWindows=localUndo
 weft://debug?spaceFooter=localUndo
