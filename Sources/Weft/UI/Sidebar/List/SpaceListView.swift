@@ -105,6 +105,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private var highlightPinned = false
     private var highlightToday = false
     private var dropLineSpec: SidebarListDrop.Line?
+    private var insertionTiming: (rows: TimeInterval, line: TimeInterval) = (0, 0)
     /// The place the drag was last offered, for its tick (#883).
     var reorderHaptics = SidebarReorderHaptics<SidebarListDrop.Target>()
     /// A tab rested on another tab's middle offers a split only after Arc's wait (#942).
@@ -137,6 +138,12 @@ final class SpaceListView: NSView, NSDraggingSource {
     let autoscroller = DragAutoscroller()
     let edgePager = SidebarEdgePager()
     private static let all = NSHashTable<SpaceListView>.weakObjects()
+
+    static func stashMarks(ui: SidebarUIState, space: UUID) -> (dashed: Int, checks: Int) {
+        let tabs = all.allObjects.filter { $0.ui === ui && $0.spaceID == space && $0.window != nil }
+            .flatMap { $0.views.values }.compactMap { $0 as? TabRowView }
+        return (tabs.filter { $0.stashRing != nil }.count, tabs.filter { $0.showsStashCheck }.count)
+    }
 
     /// A swipe slides the lists under a resting pointer: their hover ends until it settles.
     static func endHover(for ui: SidebarUIState) {
@@ -355,6 +362,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// Only materialized rows keep an input snapshot. A tab entering the viewport always
     /// reads current state, including changes made while it had no view.
     private struct RowInputs: Equatable {
+        var stashed = false, picking = false
         var revision = 0
         var panes: [Int] = []
         var selected = false, highlighted = false, editing = false, focusRing = false
@@ -383,7 +391,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let version: Int
         let open: UUID?
         let placeholder: Bool
-        let picks: Set<UUID>
+        let picks, stash: Set<UUID>
+        let picking: Bool
         let renaming, focus: UUID?
         let capturing, shared, shareInstead, agents, audible, refreshing: Set<UUID>
         let peeks: [UUID: SidebarUIState.PeekBadge]
@@ -392,7 +401,10 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     private var listState: ListState {
         ListState(version: store.items.version, open: store.openTabID(window: ui.windowID),
-                 placeholder: placeholderActive, picks: ui.multiSelection, renaming: ui.renamingID,
+                 placeholder: placeholderActive, picks: ui.multiSelection,
+                 stash: store.hidesSpaceHeader(spaceID) ? [] : Set(ui.tabShelf.ids),
+                 picking: ui.stashPicker != nil && store.focusedSpaceID(window: ui.windowID) == spaceID,
+                 renaming: ui.renamingID,
                  focus: ui.keyboardFocusID, capturing: ui.capturingTabIDs, shared: ui.sharedTabIDs,
                  shareInstead: ui.shareInsteadTabIDs, agents: ui.agentTabIDs, audible: ui.audibleTabIDs,
                  refreshing: LiveFolderManager.shared.refreshing, peeks: ui.peekBadges, effects: TidyTitlesService.shared.effects)
@@ -408,8 +420,11 @@ final class SpaceListView: NSView, NSDraggingSource {
         state.editing = context.renaming == id
         switch row.kind {
         case .tab:
+            state.stashed = context.stash.contains(id)
+            state.picking = context.picking && !state.editing
             state.selected = id == context.open
-            state.highlighted = context.picks.isEmpty ? state.selected && !context.placeholder : context.picks.contains(id)
+            state.highlighted = state.picking ? state.stashed
+                : context.picks.isEmpty ? state.selected && !context.placeholder : context.picks.contains(id)
             state.focusRing = context.focus == id
             state.capturing = context.capturing.contains(id)
             state.shared = context.shared.contains(id)
@@ -510,7 +525,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 renameText: item.title ?? title, subtitle: subtitle, pullRequestStatus: status,
                 icon: img, flipIcon: flip, liveIcon: liveIcon,
                 editing: state.editing, selected: state.selected,
-                highlighted: state.highlighted,
+                highlighted: state.highlighted, stashed: state.stashed, picking: state.picking,
                 capturing: state.capturing, shared: state.shared,
                 canShareInstead: state.shareInstead, agent: state.agent, audible: state.audible, muted: tab.muted, unread: item.isUnread,
                 navigatedAway: navigatedAway,
@@ -543,7 +558,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let palette = space.theme.palette
         let window = ui.windowID
         let drop = ui.listDrop
-        let picks = drop == nil ? [] : ui.multiSelection
+        let picks = drop?.stashGroup.map { Set($0) } ?? (drop == nil ? [] : ui.multiSelection)
         _ = store.settings
         _ = LiveFolderPluginStore.shared.entries
         _ = store.isIncognito(space: spaceID)
@@ -670,6 +685,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .into(let id): lands = isPinnedList(id) ? .pinned : .today
         case .split: lands = .today
         }
+        if let ids = drop.stashGroup {
+            return ids.contains { isPinnedList($0) != (lands == .pinned) } ? lands : nil
+        }
         return lands == (isPinnedList(drop.draggedID) ? .pinned : .today) ? nil : lands
     }
 
@@ -686,7 +704,13 @@ final class SpaceListView: NSView, NSDraggingSource {
         let recolor = newColors != colors
         colors = newColors
         // Only rows near the screen have views, so only theirs are compared, decorated and placed (#618).
-        let oldFrames = Dictionary(rows[nearRows.clamped(to: rows.indices)].map { ($0.key, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        let motion = TabShelf.InsertionMotion(entering: b.line?.fromShelf == true, leaving: dropLineSpec?.fromShelf == true,
+                                              reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        if b.line != dropLineSpec { insertionTiming = (0, 0) }
+        // Moving only the insertion line changes the nudge, not the row's layout frame.
+        func comparedFrame(_ row: Row) -> CGRect { motion == nil ? row.frame : placed(row) }
+        let oldFrames = Dictionary(rows[nearRows.clamped(to: rows.indices)].map { ($0.key, comparedFrame($0)) },
+                                   uniquingKeysWith: { a, _ in a })
         rows = b.rows
         rowIndex.removeAll(keepingCapacity: true)
         for i in rows.indices { rowIndex[rows[i].key] = i }
@@ -728,13 +752,14 @@ final class SpaceListView: NSView, NSDraggingSource {
             views[k] = nil
             gone.append(v)
         }
-        let moved = rows[near].contains { row in oldFrames[row.key].map { $0 != row.frame } ?? false }
-        let animate = synced && window != nil && ui.spaceSwipe == 0 && (!fresh.isEmpty || !gone.isEmpty || moved)
-        for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced) }
-        placeViews(animated: animate, fresh: fresh, gone: gone)
+        let moved = rows[near].contains { row in oldFrames[row.key].map { $0 != comparedFrame(row) } ?? false }
+        let canAnimate = synced && motion?.rows != 0 && window != nil && ui.spaceSwipe == 0
+        let animate = canAnimate && (!fresh.isEmpty || !gone.isEmpty || moved)
+        for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced && motion?.rows != 0) }
+        placeViews(animated: animate, fresh: fresh, gone: gone, motion: motion)
         updateFolderCards(animated: animate, recolor: recolor)
         materializedAt = scrollView.contentView.bounds.minY
-        updateDropChrome()
+        updateDropChrome(motion: motion)
         synced = true
         if let h = hovered, h.superview == nil || gone.contains(h) { hovered = nil }
         refreshHover()
@@ -915,7 +940,8 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     private func placed(_ row: Row) -> NSRect { row.frame.offsetBy(dx: 0, dy: row.decor.nudge) }
 
-    private func placeViews(animated: Bool, fresh: [SidebarRowView], gone: [SidebarRowView]) {
+    private func placeViews(animated: Bool, fresh: [SidebarRowView], gone: [SidebarRowView],
+                            motion: TabShelf.InsertionMotion? = nil) {
         let near = nearRows.clamped(to: rows.indices)
         guard animated else {
             for row in rows[near] { views[row.key]?.frame = placed(row) }
@@ -930,8 +956,9 @@ final class SpaceListView: NSView, NSDraggingSource {
             v.alphaValue = 0
         }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = SidebarListMetrics.duration
-            ctx.timingFunction = SidebarListMetrics.timing
+            ctx.duration = motion?.rows ?? SidebarListMetrics.duration
+            if dropLineSpec?.fromShelf == true { insertionTiming.rows = ctx.duration }
+            ctx.timingFunction = motion == nil ? SidebarListMetrics.timing : CAMediaTimingFunction(name: .easeOut)
             ctx.allowsImplicitAnimation = true
             for row in rows[near] {
                 guard let v = views[row.key] else { continue }
@@ -1023,10 +1050,11 @@ final class SpaceListView: NSView, NSDraggingSource {
         return (cards.isEmpty ? "none" : cards.joined(separator: " | ")) + " rows: " + (insets.isEmpty ? "none" : insets.joined(separator: ", "))
     }
 
-    private func updateDropChrome() {
+    private func updateDropChrome(motion: TabShelf.InsertionMotion?) {
         let fill = colors.hoverFill.cgColor
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.2)
+        CATransaction.setAnimationDuration(motion?.line ?? 0.2)
+        if motion != nil { CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut)) }
         pinnedHighlight.backgroundColor = fill
         todayHighlight.backgroundColor = fill
         pinnedHighlight.frame = pinnedFrame.insetBy(dx: -2, dy: 0)
@@ -1034,6 +1062,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         pinnedHighlight.opacity = highlightPinned ? 1 : 0
         todayHighlight.opacity = highlightToday ? 1 : 0
         if let line = dropLineSpec {
+            if line.fromShelf { insertionTiming.line = CATransaction.animationDuration() }
             dropLine.strokeColor = colors.textPrimary.withAlphaComponent(SidebarListMetrics.dropLineAlpha).cgColor
             let ring = SidebarListMetrics.dropRing
             let frame = NSRect(x: line.minX, y: line.y - ring / 2, width: max(ring, line.maxX - line.minX), height: ring)
@@ -1067,6 +1096,10 @@ final class SpaceListView: NSView, NSDraggingSource {
     // MARK: Scrolling
 
     @objc private func scrolled() {
+        // A local tray drag receives no new mouse event while the edge scrolls underneath it.
+        if let point = stashPointer, let ids = ui.listDrop?.stashGroup {
+            _ = offerStash(ids, at: point)
+        }
         if abs(scrollView.contentView.bounds.minY - materializedAt) > 120 { materialize() }
         if !scrolling {
             scrolling = true
@@ -1536,7 +1569,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         if let data = try? JSONEncoder().encode(SidebarDragItem(id: id)) { pb.setData(data, forType: .weftSidebarItem) }
         let item = NSDraggingItem(pasteboardWriter: pb)
         // The row follows the pointer at its own size, as in Arc (#942).
-        item.setDraggingFrame(row.bounds, unscaled: dragImage(of: row))
+        item.setDraggingFrame(row.bounds, unscaled: Self.dragImage(of: row, dark: colors.isDark))
         row.beginDraggingSession(with: [item], event: event, source: self)
         edgePager.start()
     }
@@ -1563,16 +1596,23 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
     }
 
-    /// The row as it looks at rest, on a rounded card.
-    private func dragImage(of row: SidebarRowView) -> NSImage {
+    /// One rounded card for rows lifted from the list or from the stash.
+    static func dragImage(of row: NSView, dark: Bool) -> NSImage {
         let size = row.bounds.size
         let rep = row.bitmapImageRepForCachingDisplay(in: row.bounds)
         if let rep { row.cacheDisplay(in: row.bounds, to: rep) }
-        let fill = colors.isDark ? NSColor(white: 0.18, alpha: 0.92) : NSColor(white: 1, alpha: 0.92)
+        return dragCard(size: size, dark: dark) { rect in
+            rep?.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        }
+    }
+
+    static func dragCard(size: CGSize, dark: Bool, content: @escaping (NSRect) -> Void) -> NSImage {
+        let fill = dark ? NSColor(white: 0.18, alpha: 0.92) : NSColor(white: 1, alpha: 0.92)
+        let radius = WeftMetrics.rowCorner
         return NSImage(size: size, flipped: false) { r in
             fill.setFill()
-            NSBezierPath(roundedRect: r, xRadius: WeftMetrics.rowCorner, yRadius: WeftMetrics.rowCorner).fill()
-            rep?.draw(in: r)
+            NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
+            content(r)
             return true
         }
     }
@@ -1654,6 +1694,16 @@ final class SpaceListView: NSView, NSDraggingSource {
         return "lead=\(fmt(todayFrame.minX + WeftMetrics.rowLeading - line.minX)) trail=\(fmt(todayFrame.maxX - line.maxX))"
     }
 
+    /// Land a lifted favicon via the same document coordinates used by AppKit.
+    static func debugStashDrop(_ shelf: TabShelfView, ui: SidebarUIState, space: UUID, before row: String) -> Bool {
+        guard let id = ui.draggingID,
+              let list = all.allObjects.first(where: { $0.ui === ui && $0.spaceID == space && $0.window != nil }),
+              let point = list.testDropPoint(row: row, onto: false) else { return false }
+        let drop = list.resolve(dragged: id, at: point, fromShelf: true)
+        list.offer(drop)
+        return shelf.dropOnList(list, drop: drop)
+    }
+
     func dragUpdated(_ info: NSDraggingInfo, entered: Bool) -> NSDragOperation {
         // A link has no row: it lands where a row would, between rows, in Pinned or at the end of Today.
         if draggedLink(info) != nil {
@@ -1671,7 +1721,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         autoscroller.update()
         if entered { reorderHaptics = .init(); splitHold = .init() }
         guard let id = ui.draggingID, store.item(id) != nil else { return [] }
-        let drop = resolve(dragged: id, at: document.convert(info.draggingLocation, from: nil))
+        let shelf = info.draggingSource as? TabShelfView
+        let drop = resolve(dragged: id, at: document.convert(info.draggingLocation, from: nil), fromShelf: shelf?.canDrop(in: ui) == true)
         offer(drop)
         // A closed folder stays closed under a drag: Arc 1.172 only highlights its row, however
         // long the tab hovers (2.5 s, offline copy, 9 Nov 2026, #266).
@@ -1686,7 +1737,34 @@ final class SpaceListView: NSView, NSDraggingSource {
         if reorderHaptics.offer(drop.target), store.settings.hapticFeedbackOnReorder { SidebarReorderTick.play() }
     }
 
+    /// Read the rendered insertion line and both row offsets during a held tray drag.
+    func debugStashInsertion(_ label: String) {
+        guard let drop = ui.listDrop, drop.stashGroup != nil else { return }
+        func nudge(_ id: UUID?) -> Int { Int(rows.first { $0.itemID == id }?.decor.nudge ?? 0) }
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let motion = "\(Int((insertionTiming.rows * 1000).rounded()))/\(Int((insertionTiming.line * 1000).rounded()))"
+        WeftLog.note("stash insertion \(label): line=\(Int(dropLine.opacity)) above=\(nudge(drop.rowAbove)) below=\(nudge(drop.rowBelow)) motion=\(motion)ms reduced=\(reduce ? 1 : 0)")
+    }
+
+    private var stashPointer: CGPoint?
+
+    /// The tray badge uses mouse events within this window. Feed them to the
+    /// same resolver, scroll driver, row animation and haptics as a tab drag.
+    func offerStash(_ ids: [UUID], at windowPoint: CGPoint, ending: Bool = false) -> SidebarListDrop? {
+        // Release the position that is actually on screen, even when the
+        // empty pinned placeholder has expanded under a stationary pointer.
+        if ending, stashPointer == windowPoint, let drop = ui.listDrop, drop.stashGroup == ids { return drop }
+        guard let id = ids.first else { return nil }
+        if stashPointer == nil { reorderHaptics = .init(); splitHold = .init() }
+        stashPointer = windowPoint
+        autoscroller.update()
+        let drop = resolve(dragged: id, at: document.convert(windowPoint, from: nil), stashGroup: ids)
+        offer(drop)
+        return drop
+    }
+
     func dragExited() {
+        stashPointer = nil
         autoscroller.stop()
         splitHold = .init()
         _ = reorderHaptics.offer(nil)
@@ -1701,7 +1779,18 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
         guard let id = ui.draggingID, store.item(id) != nil else { return false }
         let point = document.convert(info.draggingLocation, from: nil)
-        let drop = ui.listDrop ?? resolve(dragged: id, at: point)
+        if let shelf = info.draggingSource as? TabShelfView, shelf.canDrop(in: ui) {
+            return shelf.dropOnList(self, drop: ui.listDrop ?? resolve(dragged: id, at: point, fromShelf: true))
+        }
+        commitDrop(ui.listDrop ?? resolve(dragged: id, at: point), at: point)
+        return true
+    }
+
+    func commitDrop(_ drop: SidebarListDrop, at point: CGPoint? = nil) {
+        let id = drop.draggedID
+        let group = drop.stashGroup ?? ui.group(for: id, in: store)
+        stashPointer = nil
+        autoscroller.stop()
         ui.listDrop = nil
         reorderHaptics = .init()
         applyDrop(drop)
@@ -1709,11 +1798,11 @@ final class SpaceListView: NSView, NSDraggingSource {
         // leaves the window that showed it and opens here; this window comes forward, so its page
         // moves in at once.
         let before = store.selectedTabID(window: ui.windowID)
-        for t in ui.group(for: id, in: store) where store.item(t)?.isTab == true { store.tookTab(t, into: ui.windowID) }
+        for t in group where store.item(t)?.isTab == true { store.tookTab(t, into: ui.windowID) }
         if store.selectedTabID(window: ui.windowID) != before { window?.makeKeyAndOrderFront(nil) }
         // A click whose pointer slipped 3 pt became a drag; let go on its own row it is still a
         // click, so the tab opens (GitHub #7: "a single click on a tab sometimes did nothing").
-        if drop.target == nil, store.item(id)?.isTab == true, ui.multiSelection.count <= 1,
+        if let point, drop.target == nil, store.item(id)?.isTab == true, ui.multiSelection.count <= 1,
            rows.first(where: { $0.itemID == id })?.frame.contains(point) == true {
             ui.clearPicks(anchor: id)
             store.selectTab(id, window: ui.windowID)
@@ -1723,7 +1812,6 @@ final class SpaceListView: NSView, NSDraggingSource {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
         }
         ui.draggingID = nil
-        return true
     }
 
     /// A link let go on the list opens there as a new tab, behind the page you're on (Arc 1.172.1, #419).
@@ -1760,11 +1848,13 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// the dragged tab has rested there for SidebarSplitHold's wait (`now`, system uptime); until then the
     /// row's halves reorder, as in Arc (#942). AppKit sends draggingUpdated while the pointer rests, so the
     /// split shows without a move.
-    func resolve(dragged id: UUID, at p: CGPoint, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> SidebarListDrop {
+    func resolve(dragged id: UUID, at p: CGPoint, now: TimeInterval = ProcessInfo.processInfo.systemUptime,
+                 stashGroup: [UUID]? = nil, fromShelf: Bool = false) -> SidebarListDrop {
         guard let space = store.space(spaceID) else { return SidebarListDrop(draggedID: id) }
         let items = rows.filter { $0.itemID != nil }
-        let group = ui.group(for: id, in: store)
-        let isTab = store.item(id)?.isTab == true
+        let group = stashGroup ?? ui.group(for: id, in: store)
+        // A whole tray offers insertion or a folder, never a split with just its first tab.
+        let isTab = stashGroup == nil && store.item(id)?.isTab == true
         let combines = id != SidebarListDrop.link
         let half = WeftMetrics.rowSpacing / 2
         var target: SidebarListDrop.Target?
@@ -1777,7 +1867,10 @@ final class SpaceListView: NSView, NSDraggingSource {
             let middle = (0.25..<0.75).contains(f)
             let before = SidebarListDrop.Target.insert(parent: parent, index: r.index)
             let after = SidebarListDrop.Target.insert(parent: parent, index: r.index + 1)
-            if group.contains(rid) || isInside(rid, id) {
+            if fromShelf && rid == id {
+                // Both edges of the original row can finish a placement without reordering.
+                target = f < 0.5 ? before : after
+            } else if (stashGroup == nil && group.contains(rid)) || isInside(rid, id) {
                 target = nil
             } else if item.isFolder {
                 if f < 0.25 { target = before }
@@ -1814,7 +1907,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         if case .insert(let parent, let index)? = target {
             if parent == id || isInside(parent, id) {
                 target = nil
-            } else if group.count == 1, store.item(id)?.parentID == parent, let old = store.item(parent)?.children.firstIndex(of: id), index == old || index == old + 1 {
+            } else if !fromShelf, stashGroup == nil, group.count == 1, store.item(id)?.parentID == parent,
+                      let old = store.item(parent)?.children.firstIndex(of: id), index == old || index == old + 1 {
                 target = nil
             }
         }
@@ -1827,7 +1921,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         default: break
         }
 
-        var drop = SidebarListDrop(draggedID: id, target: target)
+        var drop = SidebarListDrop(draggedID: id, stashGroup: stashGroup, target: target)
         guard case .insert(let parent, let index)? = target else { return drop }
         let kids = store.item(parent)?.children ?? []
         var y: CGFloat?
@@ -1844,7 +1938,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let depth = items.first { $0.itemID == parent }.map { $0.depth + (store.item(parent)?.isTabGroup == true ? 0 : 1) } ?? 0
         // Arc: the ring's outer edge 2 pt before the favicon, the line's end 3 pt inside the row.
         drop.line = .init(y: y, minX: todayFrame.minX + WeftMetrics.rowLeading - SidebarListMetrics.dropLead + CGFloat(depth) * WeftMetrics.indent,
-                          maxX: todayFrame.maxX - SidebarListMetrics.dropTrail)
+                          maxX: todayFrame.maxX - SidebarListMetrics.dropTrail, fromShelf: fromShelf || stashGroup != nil)
         drop.rowAbove = items.last { $0.frame.maxY <= y + 1 }?.itemID
         drop.rowBelow = items.first { $0.frame.minY >= y - 1 }?.itemID
         return drop

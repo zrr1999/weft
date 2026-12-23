@@ -1,0 +1,70 @@
+# Toast, keyboard and menu each take one step from the same window history.
+# covers: Sources/Weft/App/AppDelegate.swift
+# covers: Sources/Weft/Services/SidebarStore.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController.swift
+# covers: Sources/Weft/UI/Windows/ShinyToast.swift
+# covers: Sources/Weft/UI/Sidebar/List/TabShelfView.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://open?url=${PAGE}?n=three
+wait 0.8
+weft://debug?spaceFooter=a&drop=0
+weft://debug?spaceFooter=b&drop=1
+weft://debug?spaceFooter=c&drop=2
+wait 0.4
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?toastShown=expanded
+weft://action/space2
+wait 0.8
+weft://debug?clickAt=64,776
+wait 0.4
+# Place two tabs individually. Undo should follow the shrinking drawer.
+weft://debug?clickAt=280,582
+wait 0.5
+weft://debug?toastShown=twoLeft
+weft://debug?clickAt=280,631
+wait 0.5
+weft://debug?toastShown=oneLeft
+weft://debug?browserWindows=moved
+weft://debug?toastButton=Undo
+wait 0.5
+weft://debug?spaceFooter=step1
+weft://debug?browserWindows=step1
+weft://debug?key=z,6,1048576
+wait 0.5
+weft://debug?spaceFooter=step2
+weft://debug?browserWindows=step2
+weft://debug?key=z,6,1048576
+wait 0.4
+weft://debug?spaceFooter=step3&run=Undo%20Stash%20Action
+wait 0.4
+weft://debug?spaceFooter=step4
+weft://debug?key=z,6,1048576
+wait 0.4
+weft://debug?spaceFooter=step5
+weft://action/space1
+wait 0.8
+weft://debug?browserWindows=source
+weft://debug?checkStore=1
+expect-log toast origin expanded: 22,256
+expect-log toast origin twoLeft: 22,207
+expect-log toast origin oneLeft: 22,121
+expect-log browser windows moved: kind=normal space=Design .*tabs=\[\S*n=two \S*n=three\]
+expect-log space footer step1: .*staged=2 .*Undo Stash Action
+expect-log stash state step1: marked=0 panel=1
+expect-log browser windows step1: kind=normal space=Design .*tabs=\[\S*n=three\]
+expect-log space footer step2: .*staged=3
+expect-log browser windows step2: kind=normal space=Design .*tabs=\[\]
+expect-log space footer step3: .*staged=2
+expect-log space footer step4: .*staged=1
+expect-log space footer step5: .*staged=0
+reject-log space footer step5: .*Undo Stash Action
+expect-log browser windows source: kind=normal space=Work .*tabs=\[\S*n=three \S*n=two \S*n=one\] open=\S*n=three

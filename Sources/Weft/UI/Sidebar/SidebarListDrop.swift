@@ -18,10 +18,13 @@ struct SidebarListDrop: Equatable {
         var y: CGFloat
         var minX: CGFloat
         var maxX: CGFloat
+        var fromShelf = false
     }
 
     /// The dragged row, or `link` for a link from a page or another app (#419).
     var draggedID: UUID
+    /// The tray can span several spaces. Its order is independent of sidebar picks.
+    var stashGroup: [UUID]?
     /// The stand-in for a dragged link, which has no row yet; no item has this id.
     static let link = UUID()
     var isLink: Bool { draggedID == Self.link }

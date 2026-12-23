@@ -3,6 +3,8 @@
 # masks (giladgd, #944). A space keeps those stand-ins' names (older Weft and the iPhone draw them), and the Mac draws
 # Arc's own Ionicons glyphs for them in the space dock, the picker and the space editor. A real SF Symbol stays one.
 budget rss=650 stalls50=12
+# The icon dock switches spaces when the header switcher is off.
+weft://debug?showSpaceHeader=off
 weft://debug?windowSize=1280x800
 wait 2
 weft://action/newSpace
@@ -34,6 +36,7 @@ wait 1
 weft://debug?spaceCreation=type:Star
 weft://debug?spaceCreation=symbol:star.fill
 weft://debug?spaceCreation=create
-wait 2
+expect-log space creation made "Star"
+wait 1
 weft://debug?spaceCreation=state
 expect-log space creation state: none dock=.*globe\.americas\.fill=planet@[0-9.]+ birthday\.cake\.fill=pizza@[0-9.]+ theatermasks\.fill=skull@

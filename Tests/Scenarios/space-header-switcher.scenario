@@ -1,0 +1,77 @@
+# Four spaces wrap into two rows below Favorites. Both rows stay in dock order through a switch.
+# covers: Sources/Weft/UI/Sidebar/List/SpaceColumnView.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceHeaderShortcut.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceSwitchButton.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpacePagerView.swift
+# covers: Sources/Weft/UI/Windows/MainWindowController+SpaceMenu.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://debug?spacesMenuChange=add&title=Research
+weft://debug?spacesMenuChange=add&title=Reading
+weft://open?url=${PAGE}?n=work
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://action/pinTab
+wait 1
+# Hold a quarter-page swipe. Only the two tab lists move, with no gap between them.
+weft://debug?spaceSwipeFraction=0.25
+weft://debug?snapshot=SpaceListView&out=/dev/null
+expect-log snapshot: SpaceListView at -82,260 size 328x
+weft://debug?snapshot=SpaceListView,1&out=/dev/null
+expect-log snapshot: SpaceListView,1 at 246,260 size 328x
+weft://debug?snapshot=FavoritesGridView&out=/dev/null
+expect-log snapshot: FavoritesGridView at 8,90 size 312x
+weft://debug?snapshot=SpaceHeaderView&out=/dev/null
+expect-log snapshot: SpaceHeaderView at 8,195 size 312x66
+weft://debug?spaceSwipeFraction=0
+wait 1
+weft://debug?hitAt=240,213
+expect-log hit at 240,213: SpaceHeaderShortcut < SpaceHeaderView
+weft://debug?hitAt=305,213
+expect-log hit at 305,213: SpaceHeaderShortcut < SpaceHeaderView
+weft://debug?clickAt=240,213
+wait 1
+weft://debug?browserWindows=second
+expect-log Weft browser windows second: kind=normal space=Design
+weft://debug?spaceMenu=active
+expect-log space menu active: .*Export “Design” into Folder
+weft://debug?spaceMenu=neighbor&shortcut=Research
+expect-log space menu neighbor: .*Rename Space….*Export “Research” into Folder.*Manage Spaces…
+weft://debug?hitAt=240,243
+expect-log hit at 240,243: SpaceHeaderShortcut < SpaceHeaderView
+weft://debug?clickAt=240,243
+wait 1
+weft://debug?clickAt=240,243
+wait 1
+weft://debug?browserWindows=overflow
+expect-log Weft browser windows overflow: kind=normal space=Reading .*pinnedCollapsed=1
+weft://debug?spacesMenuChange=moveLastFirst
+wait 1
+weft://debug?clickAt=240,213
+wait 1
+weft://debug?browserWindows=back
+expect-log Weft browser windows back: kind=normal space=Work .*open=\S*n=work
+weft://debug?spaceMenu=work
+expect-log space menu work: .*Rename Space….*Manage Spaces…
+weft://debug?dropOnSpaceName=1&shortcut=Design
+expect-log space shortcut drop: in Design=1
+weft://debug?browserWindows=moved
+expect-log Weft browser windows moved: kind=normal space=Work .*tabs=\[\] open=-
+
+# Editing expands to the original header width. Finishing brings back the shortcuts in both rows.
+weft://debug?clickAt=258,213&clicks=2
+expect-log space header double-click: rename, pinned tabs put back
+wait 0.5
+weft://debug?key=Q,12,0
+weft://debug?key=x,7,0
+weft://debug?key=%0D,36,0
+wait 1
+weft://debug?browserWindows=renamed
+expect-log Weft browser windows renamed: kind=normal space=Qx
+weft://debug?hitAt=55,213
+expect-log hit at 55,213: SpaceHeaderShortcut < SpaceHeaderView
+# Reading / Qx with an emoji / Design / Research. Both rows have leading icons and optically centred names.
+snapshot SpaceHeaderView space-header-mixed-widths
+weft://debug?checkStore=1

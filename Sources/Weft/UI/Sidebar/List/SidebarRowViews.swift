@@ -377,7 +377,16 @@ final class SidebarGlyphButton: NSView {
             // Turned about its own centre, so the layer sits on the glyph, not on the button.
             plusMark.bounds = CGRect(x: 0, y: 0, width: 14, height: 14)
             plusMark.position = centre
-            plusMark.path = SidebarPlusMark.path
+            if hitOutset > 0 {
+                let mark = CGMutablePath()
+                mark.move(to: CGPoint(x: 1.5, y: 7)); mark.addLine(to: CGPoint(x: 12.5, y: 7))
+                mark.move(to: CGPoint(x: 7, y: 1.5)); mark.addLine(to: CGPoint(x: 7, y: 12.5))
+                plusMark.path = mark
+                plusMark.lineWidth = 1.25
+            } else {
+                plusMark.path = SidebarPlusMark.path
+                plusMark.lineWidth = SidebarPlusMark.lineWidth
+            }
             plusMark.contentsScale = window?.backingScaleFactor ?? 2
         }
         guard let mark else { return }
@@ -398,12 +407,13 @@ final class SidebarGlyphButton: NSView {
     // Rows hide their buttons rather than remove them: a hidden one must not take the row's
     // clicks or run the action it had when it last showed (AppKit's hitTest skips hidden views).
     override func hitTest(_ point: NSPoint) -> NSView? {
-        !isHiddenOrHasHiddenAncestor && frame.insetBy(dx: -hitOutset, dy: 0).contains(point) ? self : nil
+        !isHiddenOrHasHiddenAncestor && frame.insetBy(dx: -hitOutset, dy: -verticalOutset).contains(point) ? self : nil
     }
 
     /// Clicks and hover reach this far past the drawn box, left and right (the sidebar header's 2 pt gaps, #818).
     var hitOutset: CGFloat = 0 { didSet { if hitOutset != oldValue { updateTrackingAreas() } } }
-    private var hitArea: NSRect { bounds.insetBy(dx: -hitOutset, dy: 0) }
+    private var verticalOutset: CGFloat { plusMark == nil ? 0 : hitOutset }
+    private var hitArea: NSRect { bounds.insetBy(dx: -hitOutset, dy: -verticalOutset) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -920,6 +930,7 @@ struct TabRowModel: Equatable {
     var editing: Bool
     var selected: Bool
     var highlighted: Bool
+    var stashed = false, picking = false
     var capturing: Bool
     /// A call shares the tab (TabSharing): Arc's yellow ring on the row.
     var shared: Bool = false
@@ -972,6 +983,9 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private var statusIcon: PullRequestStatusIcon?
     private var renameField: NSTextField?
     private var accessories: [NSView] = []
+    private(set) var stashRing: CAShapeLayer?
+    private lazy var stashCheck = NSImageView(frame: NSRect(x: 0, y: 0, width: Self.closeSize, height: Self.closeSize))
+    var showsStashCheck: Bool { model?.picking == true && stashCheck.superview != nil && !stashCheck.isHidden }
     private var focusRing: FocusRingLayer?
     /// Arc's ring round a tab a call shares (TabSharing): 2 pt systemYellow along the fill's edge.
     private var sharedRing: CALayer?
@@ -1023,6 +1037,14 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         return TidyTitleLayout(label: titleLabel, inset: SidebarText.inset)
     }
 
+    private func layoutStashRing() {
+        guard let ring = stashRing else { return }
+        ring.frame = fillRect
+        let radius = WeftMetrics.rowCorner - 0.75
+        ring.path = CGPath(roundedRect: ring.bounds.insetBy(dx: 0.75, dy: 0.75),
+                           cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
     func apply(_ m: TabRowModel) {
         guard m != model else { return }
         // A subtitle coming or going moves the title (developer mode on a live tab, GitHub #88).
@@ -1043,10 +1065,36 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         refreshIcon()
         slash.color = (colors.isDark ? NSColor.white : .black).withAlphaComponent(0.3)
         titleLabel.stringValue = m.title
-        titleLabel.textColor = colors.textPrimary
+        titleLabel.textColor = m.stashed && !m.highlighted ? colors.textSecondary : colors.textPrimary
         refreshSubtitle()
         setAccessibilityLabel(m.title)
-        setAccessibilityHelp(m.pullRequestStatus?.summary == nil ? nil : m.subtitle)
+        let help = m.pullRequestStatus?.summary == nil ? nil : m.subtitle
+        setAccessibilityRole(m.picking ? .checkBox : .button)
+        setAccessibilityValue(m.picking ? NSNumber(value: m.stashed) : nil)
+        if m.picking {
+            setAccessibilityHelp(m.stashed ? String(localized: "Remove from Stash") : String(localized: "Add to Stash"))
+            stashCheck.image = SidebarSymbols.image(m.stashed ? "checkmark.circle.fill" : "circle", size: 16, weight: .medium)
+            stashCheck.contentTintColor = m.stashed ? colors.textPrimary : colors.textSecondary
+        } else {
+            setAccessibilityHelp(m.stashed ? [String(localized: "Stashed"), help].compactMap { $0 }.joined(separator: " · ") : help)
+        }
+        if m.stashed && !m.shared && !m.focusRing && !(m.selected && m.developerMode) {
+            if stashRing == nil {
+                let ring = CAShapeLayer()
+                ring.fillColor = nil
+                ring.lineCap = .round
+                ring.lineDashPattern = [4, 3.5]
+                ring.zPosition = 8
+                ring.actions = ["position": NSNull(), "bounds": NSNull(), "path": NSNull(), "strokeColor": NSNull()]
+                layer?.addSublayer(ring)
+                stashRing = ring
+                layoutStashRing()
+            }
+            stashRing?.strokeColor = colors.textPrimary.withAlphaComponent(m.highlighted ? 0.46 : 0.33).cgColor
+        } else {
+            stashRing?.removeFromSuperlayer()
+            stashRing = nil
+        }
         if m.editing != (renameField != nil) { m.editing ? beginRename(m.renameText) : endRename() }
         // The keyboard's ring wins over developer mode's; they differ in tone and dash length.
         let ring: Bool? = m.focusRing ? false : (m.developerMode && m.selected ? true : nil)
@@ -1210,7 +1258,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
 
     override func hoverMoved(to point: NSPoint) { setOverIcon(canReset && iconRegion.contains(point)) }
 
-    private var canReset: Bool { model.map { $0.navigatedAway && !$0.editing } ?? false }
+    private var canReset: Bool { model.map { $0.navigatedAway && !$0.editing && !$0.picking } ?? false }
     /// Arc's icon region (TabCellView.BackgroundRegion.icon): the 36 pt square at the fill's left.
     private var iconRegion: NSRect {
         NSRect(x: fillLeading, y: 0, width: Self.iconRegionWidth, height: bounds.height)
@@ -1464,7 +1512,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             needsLayout = true
         }
         if showsCaptureDot { syncCapturePulse() }
-        let sound = (m.muted || m.audible) && !m.editing
+        let sound = (m.muted || m.audible) && !m.editing && !m.picking
         if sound {
             if soundButton.superview == nil { addSubview(soundButton) }
             soundButton.colors = colors
@@ -1486,14 +1534,16 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             unreadDot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(0.55).cgColor
             shown.append(unreadDot)
         }
-        showsShareInsteadButton = TabSharing.showsShareInstead(hovered: isHovered, editing: m.editing,
+        showsShareInsteadButton = TabSharing.showsShareInstead(hovered: isHovered && !m.picking, editing: m.editing,
                                                                canShareInstead: m.canShareInstead, shared: m.shared)
         if showsShareInsteadButton {
             shareInsteadButton.colors = colors
             shown.append(shareInsteadButton)
         }
         // Arc hides the button while the pointer is on the icon of a tab it can take back.
-        if isHovered && !m.editing && !overIcon {
+        if m.picking {
+            shown.append(stashCheck)
+        } else if isHovered && !m.editing && !overIcon {
             // SidebarClose: a minus keeps the tab pinned (it unloads and goes back to its page), an
             // ✕ archives it. Either acts on this row only, picked tabs or not; ⌘W takes them all.
             let button = SidebarClose.tab(pinned: m.pinned, current: m.selected, navigatedAway: m.navigatedAway, peeked: m.peeked)
@@ -1581,6 +1631,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             let fh = f.intrinsicContentSize.height
             f.frame = NSRect(x: x - SidebarText.inset, y: (h - fh) / 2, width: max(0, bounds.width - 6 - x + SidebarText.inset), height: fh)
         }
+        layoutStashRing()
         focusRing?.frame = fillRect
         sharedRing?.frame = fillRect
         refreshRegion()
@@ -1642,13 +1693,33 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
 
     // MARK: Events
 
-    override func dragItemID(at point: NSPoint) -> UUID? { model?.editing == true ? nil : model?.id }
+    override func dragItemID(at point: NSPoint) -> UUID? {
+        guard let model, !model.editing, !model.picking else { return nil }
+        return model.id
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        return model?.picking == true ? self : hit
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let m = model, m.picking, let picker = list?.ui.stashPicker else {
+            return super.accessibilityPerformPress()
+        }
+        picker.togglePick(m.id)
+        return true
+    }
 
     /// Arc switches tabs on the press (SidebarRowPress.selectsOnPress): a plain single press on the
     /// row, not on a pinned tab's icon away from home (that one goes back or separates on release).
     override func pressDown(_ event: NSEvent, at point: NSPoint) -> Bool {
-        guard let m = model, let list, !m.editing,
-              SidebarRowPress.selectsOnPress(pressRow, clickCount: event.clickCount,
+        guard let m = model, let list, !m.editing else { return false }
+        if let picker = list.ui.stashPicker {
+            if event.clickCount == 1 { picker.togglePick(m.id) }
+            return true
+        }
+        guard SidebarRowPress.selectsOnPress(pressRow, clickCount: event.clickCount,
                                              modified: !event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty),
               !(canReset && iconRegion.contains(point)) else { return false }
         list.ui.iconWentBack = nil
@@ -1699,7 +1770,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     var alwaysWaits: Bool { true }
     var idleDelay: TimeInterval { TabTooltip.delay }
     private var renameHint: (shows: Bool, hintItem: UUID?)? {
-        guard let m = model, let ui = list?.ui else { return nil }
+        guard let m = model, !m.picking, let ui = list?.ui else { return nil }
         return TabTooltip.renameHint(for: m.id, renamed: m.customTitle != false, windowHintItem: ui.renameHintItemID)
     }
     var subtitle: String? { renameHint?.shows == true ? TabTooltip.renameHintText : nil }

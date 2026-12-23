@@ -1,0 +1,128 @@
+# A site click (also in the popover) visits the original. Only the trailing
+# controls place a tab or return it to another space.
+# covers: Sources/Weft/UI/Sidebar/List/TabShelfIcon.swift
+# covers: Sources/Weft/UI/Sidebar/List/TabShelfPopover.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?spaceFooter=add&run=Add%20to%20Stash
+wait 0.5
+weft://debug?spaceFooter=single
+expect-log stash state single: marked=1 panel=0
+weft://debug?clickAt=103,776
+wait 0.5
+weft://debug?spaceFooter=afterClick
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?spaceFooter=open
+weft://debug?clickAt=280,717
+wait 0.5
+weft://debug?spaceFooter=back
+weft://debug?browserWindows=back
+weft://debug?toastShown=local
+expect-log toast shown local: yes 'Placed in “Work”'
+expect-log space footer afterClick: 1 Stashed staged=1 icons=1
+expect-log stash state afterClick: marked=1 panel=0
+expect-log stash state open: marked=1 panel=1
+expect-log stash state back: marked=0 panel=0
+expect-log browser windows back: kind=normal space=Work .*tabs=\[.*n=two .*n=one\] open=\S*n=two
+
+# Hover the trailing gutter, lift a row, then cancel without losing the panel.
+weft://debug?pickedMenu=2&label=group
+weft://debug?spaceFooter=group&drop=0
+wait 0.5
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?hitAt=297,631
+weft://debug?spaceFooter=lit&hoverAction=1
+snapshot SpaceDockView stash-tray
+snapshot TabShelfPopover stash-popover
+weft://debug?spaceFooter=lifted&lift=0
+wait 0.3
+# The transparent parts of a favicon must not cut a square hole in the card.
+snapshot TabShelfDragPreview stash-drag-card
+weft://debug?spaceFooter=cancelled&land=cancel
+wait 0.3
+expect-log hit at 297,631: TabShelfIcon .*TabShelfPopover
+expect-log stash feedback lifted: lifted=1
+expect-log snapshot: TabShelfDragPreview at 22,652 size 284x40
+expect-log stash feedback cancelled: lifted=0
+expect-log stash state cancelled: marked=2 panel=1
+
+# Follow the favicon to the original, then move one tab from Design.
+weft://action/space2
+wait 1
+weft://debug?clickAt=129,776
+wait 1
+weft://debug?spaceFooter=follow
+weft://debug?browserWindows=follow
+weft://action/space2
+wait 1
+weft://debug?clickAt=64,776
+wait 0.5
+# Only a foreign tab offers the secondary return. It leaves both spaces intact.
+weft://debug?clickAt=250,631
+wait 0.4
+weft://debug?spaceFooter=returned
+weft://debug?browserWindows=returned
+weft://debug?toastShown=returned
+weft://debug?toastButton=Undo
+wait 0.4
+weft://debug?spaceFooter=again
+expect-log space footer returned: .*staged=1 icons=1
+expect-log browser windows returned: kind=normal space=Design .*tabs=\[\]
+expect-log toast shown returned: yes 'Put back in “Work”'
+expect-log space footer again: .*staged=2 icons=2 .*Place All in This Space.*Put Back in “Work”
+weft://debug?clickAt=280,631
+wait 0.6
+weft://debug?spaceFooter=partial
+weft://debug?browserWindows=partial
+weft://debug?clickAt=104,717
+wait 1
+weft://debug?spaceFooter=preview
+weft://debug?browserWindows=preview
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?clickAt=164,508
+wait 0.4
+weft://debug?spaceFooter=outside
+expect-log stash state follow: marked=2 panel=0
+expect-log browser windows follow: kind=normal space=Work .*tabs=\[.*n=two .*n=one\] open=\S*n=one
+expect-log space footer partial: Place 1 Here staged=1 icons=1
+expect-log stash state partial: marked=0 panel=1
+expect-log browser windows partial: kind=normal space=Design .*tabs=\[\S*n=two\]
+expect-log stash state preview: marked=1 panel=0
+expect-log browser windows preview: kind=normal space=Work .*tabs=\[\S*n=one\] open=\S*n=one
+expect-log stash state outside: marked=1 panel=0
+
+# The original slot is a valid placement, even though no row moves. Undo re-stages it.
+weft://debug?spaceFooter=same&lift=0
+weft://debug?spaceFooter=slot&land=before%3An%3Done
+wait 0.4
+weft://debug?spaceFooter=placed
+weft://debug?toastShown=placed
+weft://debug?toastButton=Undo
+wait 0.4
+weft://debug?spaceFooter=undone
+expect-log space footer placed: .*staged=0 icons=0
+expect-log toast shown placed: yes 'Placed in “Work”'
+expect-log space footer undone: .*staged=1 icons=1
+
+# Drag the remaining favicon from the closed tray back to its own Space.
+weft://debug?spaceFooter=icon&lift=0
+weft://debug?spaceFooter=released&land=here
+wait 0.4
+weft://debug?spaceFooter=restored
+weft://debug?browserWindows=held
+weft://debug?toastShown=header
+expect-log toast shown header: yes 'Placed in “Work”'
+weft://debug?checkStore=1
+expect-log stash state restored: marked=0 panel=0
+expect-log space footer restored: .*staged=0 icons=0
+expect-log browser windows held: kind=normal space=Work .*tabs=\[\S*n=one\] open=\S*n=one

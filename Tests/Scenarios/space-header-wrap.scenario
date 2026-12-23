@@ -1,0 +1,25 @@
+# Even with thirteen rows of spaces, the list keeps room for tabs. Keyboard navigation
+# reveals the last row in the grid, and a click there switches to the adjacent space.
+budget rss=900 stalls50=30
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+seed windows.json {"sidebarWidth":180}
+weft://debug?windowSize=1100x600
+repeat 23 weft://debug?spacesMenuChange=add&title=Middle
+weft://debug?spacesMenuChange=add&title=Penultimate
+weft://debug?spacesMenuChange=add&title=Last
+wait 1
+weft://debug?snapshot=SpaceHeaderView&out=/dev/null
+expect-log snapshot: SpaceHeaderView at 8,195 size 164x396
+repeat 25 weft://action/nextSpace
+wait 1
+weft://debug?browserWindows=last
+expect-log Weft browser windows last: kind=normal space=Last
+weft://debug?snapshot=SpaceHeaderView&out=/dev/null
+expect-log snapshot: SpaceHeaderView at 8,45 size 164x396
+weft://debug?snapshot=SpaceListView&out=/dev/null
+expect-log snapshot: SpaceListView at 0,440 size 180x110
+weft://debug?clickAt=46,423
+wait 1
+weft://debug?browserWindows=neighbor
+expect-log Weft browser windows neighbor: kind=normal space=Penultimate
+weft://debug?checkStore=1

@@ -143,27 +143,38 @@ import Testing
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s)).showSpaceHeader == false)
         #expect(UsageStats.unreportedSettings.contains("showSpaceHeader"))
         let v = SpaceHeaderVisibility(AppSettings(), spaceCount: 3)
-        #expect(!v.hidesHeader(standalone: false) && !v.hidesSpaceIcons(standalone: false))
+        #expect(!v.hidesHeader(standalone: false) && v.footer(standalone: false) == .shelf)
+    }
+
+    @Test func shelfReplacesTheIconsOnlyWhenTheHeaderCanSwitchSpaces() {
+        for n in [1, 3, 22] {
+            let v = SpaceHeaderVisibility(AppSettings(), spaceCount: n)
+            #expect(v.footer(standalone: false) == .shelf)
+            #expect(v.footer(standalone: false, creating: true) == .icons)
+            #expect(v.footer(standalone: true) == .hidden)
+            let off = SpaceHeaderVisibility(showSpaceHeader: false, showOnSingleSpace: true, spaceCount: n)
+            #expect(off.footer(standalone: false) == .icons)
+        }
     }
 
     @Test func offHidesTheHeaderButNotTheIcons() {
         for count in [1, 2, 5] {
             let v = SpaceHeaderVisibility(showSpaceHeader: false, showOnSingleSpace: true, spaceCount: count)
             #expect(v.hidesHeader(standalone: false), "hidden with \(count) spaces")
-            #expect(!v.hidesSpaceIcons(standalone: false), "the icons change space, so they stay")
+            #expect(v.footer(standalone: false) == .icons, "the icons change space, so they stay")
             #expect(!v.hidesHeader(standalone: true), "a Blank Window keeps its header")
             #expect(v.showAction == .showSpaceHeader)
         }
     }
 
-    /// Arc's single-space mode, unchanged: one space hides the header and the lone icon, two spaces show both.
+    /// Arc's single-space mode, unchanged: one space hides the header and the lone icon, two spaces use the header switcher.
     @Test func arcsSingleSpaceModeUnchanged() {
         let one = SpaceHeaderVisibility(showSpaceHeader: true, showOnSingleSpace: false, spaceCount: 1)
-        #expect(one.hidesHeader(standalone: false) && one.hidesSpaceIcons(standalone: false) && one.showAction == .showOnSingleSpace)
-        #expect(!one.hidesHeader(standalone: true) && !one.hidesSpaceIcons(standalone: true))
+        #expect(one.hidesHeader(standalone: false) && one.footer(standalone: false) == .hidden && one.showAction == .showOnSingleSpace)
+        #expect(!one.hidesHeader(standalone: true) && one.footer(standalone: true) == .hidden)
         let two = SpaceHeaderVisibility(showSpaceHeader: true, showOnSingleSpace: false, spaceCount: 2)
-        #expect(!two.hidesHeader(standalone: false) && !two.hidesSpaceIcons(standalone: false))
+        #expect(!two.hidesHeader(standalone: false) && two.footer(standalone: false) == .shelf)
         let both = SpaceHeaderVisibility(showSpaceHeader: false, showOnSingleSpace: false, spaceCount: 1)
-        #expect(both.hidesHeader(standalone: false) && both.hidesSpaceIcons(standalone: false))
+        #expect(both.hidesHeader(standalone: false) && both.footer(standalone: false) == .hidden)
     }
 }

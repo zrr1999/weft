@@ -1,0 +1,92 @@
+# Place a whole stash, then a single tab, in the same gap. Undo both directions.
+# covers: Sources/Weft/Services/TestGesture.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceListView+Drop.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceListView.swift
+# covers: Sources/Weft/UI/Sidebar/SidebarListDrop.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?pickedMenu=2&label=pair
+weft://debug?spaceFooter=pair&drop=0
+wait 0.5
+
+weft://action/space2
+wait 0.7
+weft://open?url=${PAGE}?n=end
+wait 0.4
+weft://open?url=${PAGE}?n=start
+wait 1
+# Lift from the six-dot grip in the open drawer, not just the tray count.
+weft://debug?clickAt=62,776
+wait 0.4
+weft://debug?dragAt=46,734&by=105,-394&hold=1.5
+wait 0.5
+weft://debug?spaceFooter=hovering
+wait 1.3
+expect-log stash insertion hovering: line=1 above=-3 below=3 motion=(120/105ms reduced=0|0/0ms reduced=1)
+weft://debug?spaceFooter=group
+weft://debug?browserWindows=group
+weft://debug?key=z,6,1048576
+wait 0.5
+weft://debug?spaceFooter=back
+weft://debug?browserWindows=back
+expect-log browser windows group: kind=normal space=Design .*tabs=\[\S*n=start \S*n=two \S*n=one \S*n=end\] open=\S*n=start
+expect-log space footer group: .*staged=0 icons=0
+expect-log space footer back: .*staged=2 icons=2
+expect-log browser windows back: kind=normal space=Design .*tabs=\[\S*n=start \S*n=end\] open=\S*n=start
+
+# The scenario cannot drive the system drag session. Lift one favicon and let go above the last row.
+weft://debug?spaceFooter=icon&lift=0
+weft://debug?spaceFooter=single&land=before%3An%3Dend
+wait 0.5
+weft://debug?spaceFooter=one
+weft://debug?browserWindows=one
+weft://debug?toastShown=one
+weft://debug?toastButton=Undo
+wait 0.5
+weft://debug?spaceFooter=reverted
+weft://debug?browserWindows=reverted
+expect-log browser windows one: kind=normal space=Design .*tabs=\[\S*n=start \S*n=two \S*n=end\] open=\S*n=start
+expect-log space footer one: .*staged=1 icons=1
+expect-log toast shown one: yes 'Placed in “Design”'
+expect-log space footer reverted: .*staged=2 icons=2
+expect-log browser windows reverted: kind=normal space=Design .*tabs=\[\S*n=start \S*n=end\] open=\S*n=start
+
+# One dragged into the tray offers undo even when it joins a nonempty stash.
+weft://debug?spaceFooter=stash&drop=1
+wait 0.4
+weft://debug?toastShown=added
+weft://debug?toastButton=Undo
+wait 0.5
+weft://debug?spaceFooter=undone
+weft://action/space1
+wait 0.7
+weft://debug?browserWindows=original
+weft://debug?checkStore=1
+expect-log toast shown added: yes 'Tab stashed'
+expect-log toast origin added: 12,50
+expect-log space footer undone: .*staged=2 icons=2
+expect-log browser windows original: kind=normal space=Work .*tabs=\[\S*n=two \S*n=one\] open=\S*n=two
+
+# Moving the pair above a new sibling in the same space must also be reversible.
+weft://open?url=${PAGE}?n=new
+wait 1
+weft://debug?browserWindows=localBefore
+weft://debug?dragAt=64,776&by=87,-476
+wait 0.5
+weft://debug?browserWindows=localMove
+weft://debug?key=z,6,1048576
+wait 0.5
+weft://debug?browserWindows=localUndo
+weft://debug?spaceFooter=localUndo
+weft://debug?checkStore=1
+expect-log browser windows localBefore: kind=normal space=Work .*tabs=\[\S*n=new \S*n=two \S*n=one\] open=\S*n=new
+expect-log browser windows localMove: kind=normal space=Work .*tabs=\[\S*n=two \S*n=one \S*n=new\] open=\S*n=new
+expect-log browser windows localUndo: kind=normal space=Work .*tabs=\[\S*n=new \S*n=two \S*n=one\] open=\S*n=new
+expect-log space footer localUndo: .*staged=2 icons=2

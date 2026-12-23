@@ -30,9 +30,16 @@ public struct SpaceHeaderVisibility: Equatable, Sendable {
         !standalone && (!showSpaceHeader || singleSpaceMode)
     }
 
-    /// The space icons at the bottom of the sidebar are hidden: only in Arc's single-space mode.
-    public func hidesSpaceIcons(standalone: Bool) -> Bool {
-        !standalone && singleSpaceMode
+    public enum Footer: Equatable, Sendable {
+        case hidden, icons, shelf
+    }
+
+    /// Only one switcher is visible. Creating a space covers the header and
+    /// needs the original dock to show the draft alongside the existing spaces.
+    public func footer(standalone: Bool, creating: Bool = false) -> Footer {
+        if standalone || singleSpaceMode { return .hidden }
+        if creating || !showSpaceHeader { return .icons }
+        return .shelf
     }
 
     /// Which switch "Show Space Header" on the tab list's menu turns back on: the Settings one when it is off,

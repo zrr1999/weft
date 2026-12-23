@@ -171,6 +171,27 @@ enum SidebarMenus {
         add(sub, String(localized: "New Space…")) { actions.newSpaceWith(ids) }
     }
 
+    /// The picked rows' context menu and the footer share destinations and behaviour.
+    static func addPickedDestinations(to menu: NSMenu, ids: [UUID], store: SidebarStore, ui: SidebarUIState, actions: SidebarActions) {
+        guard let first = ids.first else { return }
+        let own = store.spaceID(ofItem: first)
+        for space in store.orderedSpaces {
+            add(menu, SpaceMenuTitle.plain(space.labeled), on: space.id == own) {
+                guard space.id != own else { return }
+                // Move the group once: inserting Today rows one at a time reverses them.
+                // As for a single Move to, follow the open tab only if it was picked.
+                let open = store.selectedTabID(window: ui.windowID).flatMap { ids.contains($0) ? $0 : nil }
+                store.moveTabs(ids, toSpace: space.id, following: open == nil ? nil : ui.windowID)
+                ui.clearPicks()
+                if let open, store.spaceID(ofItem: open) == space.id {
+                    store.selectTab(open, window: ui.windowID)
+                }
+            }
+        }
+        menu.addItem(.separator())
+        add(menu, String(localized: "New Space…")) { actions.newSpaceWith(ids) }
+    }
+
     /// The menu on a tab that is one of several picked with ⌘/⇧-click (#356): Arc's rows for every
     /// pick at once, from PickedTabsMenu. `ids` are the picks in sidebar order, `clicked` the row.
     static func picked(_ ids: [UUID], clicked: UUID, list: SpaceListView) -> NSMenu {
@@ -221,18 +242,7 @@ enum SidebarMenus {
                 case "duplicate":
                     add(menu, title) { for id in ids { store.duplicateTab(id, window: ui.windowID) } }
                 case "moveTo":
-                    // Arc: the spaces, the picks' own checked, then New Space… (which takes them along).
-                    let sub = submenu(menu, title)
-                    let own = store.spaceID(ofItem: ids[0])
-                    for s in store.orderedSpaces {
-                        add(sub, SpaceMenuTitle.plain(s.labeled), on: s.id == own) {
-                            guard s.id != own else { return }
-                            for id in ids { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
-                            ui.clearPicks()
-                        }
-                    }
-                    sub.addItem(.separator())
-                    add(sub, String(localized: "New Space…")) { actions.newSpaceWith(ids) }
+                    addPickedDestinations(to: submenu(menu, title), ids: ids, store: store, ui: ui, actions: actions)
                 case "newFolder":
                     add(menu, title) {
                         store.withPinningWindow(ui.windowID) {
