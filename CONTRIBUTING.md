@@ -74,8 +74,9 @@ Explain the problem, the part of weft it extends and how the interaction would w
     scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save
 
 You need macOS 14+ on Apple silicon and Xcode 16+. With
-[just](https://just.systems) (`brew install just`), `just` lists every script with what it
-does, and `just build debug` runs `scripts/build.sh debug`.
+[mise](https://mise.jdx.dev/) (`brew install mise`), `mise install` installs the locked
+tools (`prek`, `uv`, and `node`) and configures Git hooks, `mise tasks` lists every script
+with what it does, and `mise run build debug` runs `scripts/build.sh debug`.
 [docs/development.md](docs/development.md) has the code layout, the `weft://` scripting
 hooks and how to run a test instance next to your daily Weft.
 
@@ -107,11 +108,12 @@ Commit subjects and English PR titles use the ZenDev `zendev` profile.
 The format is `<gitmoji> <type>(<scope>): <subject>` with an optional scope, for example
 `🐛 fix(tabs): preserve focus when closing a pinned tab` or `📝 docs: explain update channels`.
 The gitmoji must match the change type. GitHub uses the PR title as the squash commit subject.
-The rules and supported types are in [ZenDev's message guide](https://github.com/zendev-lab/zendev/blob/v0.6.0/docs/guides/message-checks.md).
+The rules and supported types are in [ZenDev's message guide](https://github.com/zendev-lab/zendev/blob/v0.7.0/docs/guides/message-checks.md).
 
-Install [prek](https://prek.j178.dev/) and run `prek install --prepare-hooks --allow-missing-config`
-once per clone. The `commit-msg` hook fixes unambiguous subjects and reports the ones that need
-your choice. The **PR message** check validates the title and the section headings of human-authored PRs.
+`mise install` installs locked [prek](https://prek.j178.dev/) and prepares the repository's
+Git hooks once per clone, and `mise run check` runs the static hook gate locally. The
+`commit-msg` hook fixes unambiguous subjects and reports the ones that need your choice.
+The **PR message** check validates the title and the section headings of human-authored PRs.
 
 Use the [PR template](.github/pull_request_template.md). The body may be in Chinese.
 Explain the motivation and final behavior. For browser changes, describe what you did on the Mac or

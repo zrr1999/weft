@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
 
+env:
+  UV_CACHE_DIR: ${{ github.workspace }}/.artifacts/uv-cache
+  PREK_HOME: ${{ github.workspace }}/.artifacts/prek-cache
+
 permissions:
   contents: read
 
@@ -15,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  lint:
     name: Repository checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -24,6 +28,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+
+      - uses: ./.github/actions/setup-tools
+        with:
+          install_args: "uv prek"
+
+      - name: Run repository hook gates
+        run: mise run check
+
       - name: Lint GitHub Actions workflows
         uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
         with:
@@ -57,3 +69,15 @@ jobs:
           python3 Tests/test_engine_release.py
           python3 Tests/test_engine_security.py
           python3 Tests/test_engine_download.py
+
+  checks:
+    name: Static checks
+    needs: [lint]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all static checks
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}

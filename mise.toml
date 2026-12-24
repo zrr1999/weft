@@ -1,0 +1,97 @@
+min_version = "2026.12.0"
+
+[tools]
+node = "26.15.1"
+prek = "0.6.2"
+uv = "0.14.0"
+
+[hooks]
+postinstall = 'if [ "${CI:-}" != "true" ]; then prek install --prepare-hooks; fi'
+
+[tasks.check]
+description = "Run read-only repository configuration and hook checks"
+run = [
+  "mise tasks validate",
+  "prek validate-config prek.toml",
+  "prek -c prek.toml run --all-files",
+]
+
+[tasks.fetch]
+description = "Download the pinned Chromium engine and Sparkle into vendor/"
+run = [
+  "scripts/fetch-engine.sh",
+  "scripts/fetch-sparkle.sh",
+]
+
+[tasks.build]
+description = "Build build/weft.app (`debug` for a debug build)"
+raw_args = true
+run = "scripts/build.sh"
+
+[tasks.run]
+description = "Open build/weft.app, building it if missing"
+raw_args = true
+run = "scripts/run.sh"
+
+[tasks.dev]
+description = "Run the WeftDev.app debug loop (rebuilds and relaunches on save)"
+raw_args = true
+run = "scripts/dev.sh"
+
+[tasks.test]
+description = "Run the fast pre-PR suite without Chromium (`core` for WeftCore only)"
+raw_args = true
+run = "scripts/test.sh"
+
+[tasks.lint]
+description = "Run Weft's own lint rules (`--update-baseline` lowers Tests/lint-baseline.txt)"
+raw_args = true
+run = "scripts/lint.py"
+
+[tasks.smoke]
+description = "Launch build/weft.app (or given app) three times with crash checks"
+raw_args = true
+run = "Tests/smoke-launch.sh"
+
+[tasks.scenario]
+description = "Run a user journey from Tests/Scenarios in build/weft.app, or `all`"
+usage = 'arg "<name>" help="Scenario name in Tests/Scenarios, or all"'
+run = 'scripts/scenario.sh "${usage_name?}"'
+
+[tasks.coverage]
+description = "Run line coverage and the changed-lines gate"
+raw_args = true
+run = "scripts/coverage.py"
+
+[tasks.fuzz]
+description = "Run importer parsers on mutated fixtures under AddressSanitizer"
+run = "scripts/fuzz.sh"
+
+[tasks.mutate]
+description = "Run mutation testing of the pure code"
+raw_args = true
+run = "scripts/mutate.py"
+
+[tasks.test-update]
+description = "Run Sparkle end-to-end on a local feed (`[manual|idle|again|stop]`)"
+raw_args = true
+run = "scripts/test-update.sh"
+
+[tasks.package]
+description = "Package build/weft.app into build/dist (DMG, zip, checksums)"
+raw_args = true
+run = "scripts/package.sh"
+
+[tasks.appcast]
+description = "Write build/dist/appcast.xml"
+raw_args = true
+run = "scripts/appcast.sh"
+
+[tasks.release]
+description = "Build, sign, notarize, package, and generate appcast for <version>"
+usage = 'arg "<version>" help="Version to build and release (without v)"'
+run = 'WEFT_VERSION="${usage_version?}" scripts/release.sh'
+
+[tasks.check-engine-update]
+description = "Compare the pinned engine with Chrome stable's security fixes"
+run = "scripts/check-engine-update.sh"

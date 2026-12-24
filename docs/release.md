@@ -53,8 +53,8 @@ Workflow filenames use the Actions name in lowercase, with words joined by hyphe
 
 | Workflow | Trigger | Result |
 | --- | --- | --- |
-| [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | Workflows, patches, source rules and release tests |
-| [CI - Tests](../.github/workflows/ci-tests.yml) | Code PRs, merge queue, code pushes to main | WeftCore, harness coverage and iPhone simulator tests |
+| [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | `mise run check` (`prek`), workflows, patches, source rules and release tests (`Static checks`) |
+| [CI - Tests](../.github/workflows/ci-tests.yml) | PR, merge queue, push to main | WeftCore, harness coverage and iPhone simulator tests (`Tests`, skipped for docs-only changes) |
 | [CE - Engine Security](../.github/workflows/ce-engine-security.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
 | [CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
 | [CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
