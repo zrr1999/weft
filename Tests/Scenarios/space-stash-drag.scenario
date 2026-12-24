@@ -1,0 +1,85 @@
+# Batch buttons and Command-Z keep the same tabs in their original order.
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?pickedMenu=2&label=pair
+weft://debug?spaceFooter=pair&drop=0
+wait 0.5
+
+# Place the whole group in the current Space, then undo before moving it elsewhere.
+weft://debug?clickAt=64,776
+wait 0.4
+# Escape during a grip drag restores the same drawer and its two rows.
+weft://debug?dragAt=44,729&by=111,-332&hold=1.6
+wait 0.5
+weft://debug?key=%1B,53,0
+wait 1.4
+weft://debug?spaceFooter=cancelGrip
+expect-log stash state cancelGrip: marked=2 panel=1 picking=0
+weft://debug?clickAt=263,734
+wait 0.5
+weft://debug?spaceFooter=released
+weft://debug?toastShown=released
+expect-log toast shown released: yes 'Placed all tabs in “Work”'
+# In a background window, send Command-Z to the focused page so Chromium returns the unhandled key.
+weft://debug?key=z,6,1048576&page=1
+wait 0.5
+weft://debug?spaceFooter=undoRelease
+weft://action/space2
+wait 1
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?clickAt=259,734
+wait 0.5
+weft://debug?spaceFooter=allMoved
+weft://debug?browserWindows=allMoved
+weft://debug?key=z,6,1048576
+wait 0.5
+weft://debug?toastShown=undoMove
+weft://debug?spaceFooter=undoMove
+weft://debug?browserWindows=undoMove
+weft://action/space1
+wait 1
+weft://debug?browserWindows=restored
+weft://debug?spaceFooter=restored
+expect-log stash state released: marked=0 panel=0
+expect-log stash state undoRelease: marked=2 panel=0
+expect-log space footer allMoved: .*staged=0 icons=0
+expect-log browser windows allMoved: kind=normal space=Design .*tabs=\[.*n=two .*n=one\]
+expect-log toast shown undoMove: no
+expect-log space footer undoMove: .*staged=2 icons=2
+expect-log browser windows undoMove: kind=normal space=Design .*tabs=\[\]
+expect-log stash state restored: marked=2 panel=0
+expect-log browser windows restored: kind=normal space=Work .*tabs=\[.*n=two .*n=one\] open=\S*n=two
+
+# Drop local tabs back in place. The same drag onto page content must cancel.
+weft://debug?dragAt=64,776&by=87,-200
+wait 0.4
+weft://debug?spaceFooter=returned
+weft://debug?browserWindows=local
+weft://debug?key=z,6,1048576&page=1
+wait 0.5
+expect-log space footer returned: .*staged=0 icons=0
+expect-log browser windows local: kind=normal space=Work .*tabs=\[\S*n=two \S*n=one\] open=\S*n=two
+
+weft://debug?dragAt=64,776&by=487,-200
+wait 0.4
+weft://debug?spaceFooter=before
+weft://debug?hitAt=233,213
+weft://debug?dragAt=64,776&by=169,-563
+wait 1
+weft://debug?spaceFooter=after
+weft://action/space2
+wait 1
+weft://debug?browserWindows=result
+weft://debug?checkStore=1
+expect-log stash state before: marked=2 panel=0
+expect-log hit at 233,213: SpaceHeaderShortcut
+expect-log space footer after: .*staged=0 icons=0 buttons=11
+expect-log browser windows result: kind=normal space=Design .*tabs=\[.*n=two .*n=one\]

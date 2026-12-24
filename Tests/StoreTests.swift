@@ -167,6 +167,7 @@ enum StoreTests {
         blankWindows()
         blankWindowWithoutItsWindow()
         tornOffTabMovesToABlankWindow()
+        shelfDropInTheSameWindow()
         tornOffTabKeepsItsProfile()
         archiveTabsBelow()
         archiveTabsAboveAndOthers()
@@ -6539,6 +6540,41 @@ enum StoreTests {
         expect(reloaded.space(own) == nil && reloaded.item(tab.id) == nil && !reloaded.spaceOrder.contains(own),
                "an orphaned Blank Window space goes with its tabs")
         expect(reloaded.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    /// A shelf icon dropped into another list goes through moveItem and tookTab
+    /// in the same window. Its original space must let go of its open row.
+    @MainActor
+    private static func shelfDropInTheSameWindow() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let window = store.activeWindowID
+        let work = store.createSpace(title: "Work", emoji: "")
+        let row = store.createTab(url: "https://example.com/report", in: work.id, window: window)
+        let design = store.createSpace(title: "Design", emoji: "")
+        let destination = store.createTab(url: "https://example.com/mock", in: design.id, window: window)
+        expect(store.selectedTabID(in: work.id, window: window) == row.id, "the shelf leaves the original selection alone")
+        store.moveItem(row.id, to: design.todayContainerID, index: 0)
+        store.tookTab(row.id, into: window)
+        expect(store.selectedTabID(in: work.id, window: window) == nil && store.integrityProblems().isEmpty,
+               "dropping a shelf tab in another space releases its old selection in this window")
+        expect(store.selectedTabID(window: window) == destination.id, "dropping the shelf icon keeps the target page open")
+
+        let folder = store.createFolder(named: "Reading", in: work.pinnedContainerID)
+        let home = "https://example.com/home"
+        let pinned = store.createTab(url: home, title: "Home", in: work.id, select: false, parent: folder.id)
+        let next = store.createTab(url: "https://example.com/next", in: work.id, select: false, parent: folder.id, index: 1)
+        store.updateTab(pinned.id, url: "https://example.com/article", title: "Article")
+        let original = TabShelf.Reversal.Row(id: pinned.id, space: work.id, parent: folder.id,
+                                             siblings: store.item(folder.id)!.children, tab: store.item(pinned.id)?.tab)!
+        store.moveItem(pinned.id, to: design.todayContainerID, index: 1)
+        store.updateTab(pinned.id, title: "Article loaded")
+        store.restoreStashedTab(original, window: window)
+        let restored = store.item(pinned.id)?.tab
+        expect(store.item(folder.id)?.children == [pinned.id, next.id] && restored?.savedURL == home,
+               "undo returns the pinned tab to its original folder, slot and home")
+        expect(restored?.savedTitle == "Article loaded" && store.integrityProblems().isEmpty,
+               "undo leaves the page and its latest title alone")
+
     }
 
     // promise: #219

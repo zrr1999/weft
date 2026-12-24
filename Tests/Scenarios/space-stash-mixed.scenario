@@ -1,0 +1,80 @@
+# Mix a local tab with tabs from another Space. Place All must finish the whole stash.
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=111
+weft://debug?spacesMenuChange=add&title=222
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?spaceFooter=first&drop=0
+weft://action/space2
+wait 0.7
+weft://open?url=${PAGE}?n=local
+wait 1
+weft://debug?spaceFooter=second&drop=0
+wait 0.4
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?snapshot=TabShelfPopover&out=/dev/null
+weft://debug?spaceFooter=mixed
+expect-log snapshot: TabShelfPopover at 22,601 size 284x155
+expect-log space footer mixed: Place 2 Here staged=2 icons=2 .*Place All in This Space.*Unstash All
+
+# Drop the count onto the current list. The local tab stays put. Undo from the nearby toast.
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?hitAt=272,776
+weft://debug?dragAt=64,776&by=87,-200
+wait 0.5
+weft://debug?spaceFooter=placed
+weft://debug?browserWindows=placed
+weft://debug?toastShown=placed
+weft://debug?toastButton=Undo
+wait 0.5
+weft://debug?spaceFooter=reverted
+weft://debug?browserWindows=reverted
+expect-log hit at 272,776: SpaceFooterButton < TabShelfView
+expect-log space footer placed: .*staged=0 icons=0
+expect-log stash state placed: marked=0 panel=0
+expect-log browser windows placed: kind=normal space=222 .*tabs=\[\S*n=two \S*n=local\] open=\S*n=local
+expect-log toast origin placed: 12,50
+expect-log toast shown placed: yes 'Placed all tabs in “222”'
+expect-log space footer reverted: Place 2 Here staged=2 icons=2
+expect-log stash state reverted: marked=1 panel=0
+expect-log browser windows reverted: kind=normal space=222 .*tabs=\[\S*n=local\] open=\S*n=local
+
+# Add a second incoming tab. The popover performs the same operation.
+weft://action/space1
+wait 0.7
+weft://debug?spaceFooter=third&drop=1
+wait 0.4
+weft://action/space2
+wait 0.7
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?spaceFooter=three
+weft://debug?clickAt=260,734
+wait 0.7
+weft://debug?spaceFooter=remaining
+weft://debug?browserWindows=result
+weft://debug?checkStore=1
+expect-log space footer three: Place 3 Here staged=3 icons=3
+expect-log stash state three: marked=1 panel=1
+expect-log space footer remaining: .*staged=0 icons=0 .*Undo Stash Action
+expect-log stash state remaining: marked=0 panel=0
+expect-log browser windows result: kind=normal space=222 .*tabs=\[.*n=two .*n=one .*n=local\] open=\S*n=local
+
+# The right-click command restores all three references, original order and selection.
+weft://debug?spaceFooter=menu&run=Undo%20Stash%20Action
+wait 0.5
+weft://debug?spaceFooter=restored
+weft://debug?toastShown=restored
+weft://action/space1
+wait 0.7
+weft://debug?browserWindows=source
+weft://debug?checkStore=1
+expect-log space footer restored: Place 3 Here staged=3 icons=3
+expect-log toast shown restored: no
+expect-log browser windows source: kind=normal space=111 .*tabs=\[\S*n=two \S*n=one\] open=\S*n=two

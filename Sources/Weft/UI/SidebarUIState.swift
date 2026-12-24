@@ -23,6 +23,10 @@ final class SidebarUIState {
     /// The ⌘T bar is open for a new tab: the focused space's New Tab row is the active row,
     /// filled like the selected tab, which loses its fill (Arc: isCommandBarNewTabPlaceholderActive).
     var newTabPlaceholderActive = false
+    var tabShelf = TabShelf()
+    /// Installed only while this window's tray is collecting tabs.
+    weak var stashPicker: TabShelfView?
+    var stashTarget: UUID?
     var draggingID: UUID?
     /// The tab that was open before the press that switched to the row being dragged: Arc shows it
     /// again while the drag over the page offers a split, and splits the dragged tab with it.
@@ -276,6 +280,10 @@ final class SidebarActions {
     var openURL: (String) -> Void = { _ in }
     /// Weft's one toast (ShinyToast) in this window.
     var showToast: (String) -> Void = { _ in }
+    var recordStashEdit: (TabShelf.Reversal, Int, String?) -> Void = { _, _, _ in }
+    var stashToastWindow: () -> NSWindow? = { nil }
+    var repositionStashToast: () -> Void = {}
+    var stashUndoAction: () -> (() -> Void)? = { nil }
     var performAction: (String) -> Void = { _ in }
     /// Double-click on an empty part of the header strip (sidebar title row or toolbar).
     var titleBarDoubleClick: () -> Void = {}

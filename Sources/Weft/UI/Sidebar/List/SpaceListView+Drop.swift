@@ -5,7 +5,7 @@ extension SpaceListView {
         store.withPinningWindow(ui.windowID) {
             let id = drop.draggedID
             // A picked tab carries the other picks along (a split still takes one pane).
-            let group = ui.group(for: id, in: store)
+            let group = drop.stashGroup ?? ui.group(for: id, in: store)
             switch drop.target {
             case .insert(let parent, let index)?:
                 store.moveItems(group, to: parent, index: index)

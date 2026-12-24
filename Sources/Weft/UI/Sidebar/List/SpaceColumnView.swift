@@ -1,40 +1,83 @@
 import AppKit
 import SwiftUI
 
-/// One space's page in the pager: Arc's favorites grid and space header, fixed, over the
-/// space's tab list, which scrolls (Arc 1.170). All AppKit: a space switch or swipe moves this
-/// view's layer and nothing in it lays out or re-renders.
+/// One stationary sidebar per window. Only the tab lists belong to the horizontal pager.
 @MainActor
 final class SpaceColumnView: NSView {
-    let spaceID: UUID
+    private struct Page {
+        let favorites: FavoritesGridView
+        let list: SpaceListView
+    }
+
     private let store: SidebarStore
     private let ui: SidebarUIState
     private let actions: SidebarActions
     private let favicons: FaviconCache
-    private let favorites: FavoritesGridView
+    private var pages: [UUID: Page] = [:]
+    private var order: [UUID] = []
+    private var active: UUID
     private let header: SpaceHeaderView
-    private let list: SpaceListView
-    /// How far SpacePagerView holds the favorites left of their place (see holdFavorites).
-    private var favoritesShift: CGFloat = 0
+    private let overflow = SidebarListScrollView()
+    private var revealSelection = false
+    let viewport = FlippedView()
+    let strip = FlippedView()
 
-    init(spaceID: UUID, store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache) {
-        self.spaceID = spaceID
+    init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache) {
         self.store = store
         self.ui = ui
         self.actions = actions
         self.favicons = favicons
-        favorites = FavoritesGridView(spaceID: spaceID, store: store, ui: ui, actions: actions, favicons: favicons)
-        header = SpaceHeaderView(spaceID: spaceID, store: store, ui: ui, actions: actions)
-        list = SpaceListView(spaceID: spaceID, store: store, ui: ui, actions: actions, favicons: favicons)
+        active = store.focusedSpaceID(window: ui.windowID)
+        header = SpaceHeaderView(spaceID: active, store: store, ui: ui, actions: actions)
         super.init(frame: .zero)
         wantsLayer = true
-        favorites.onHeightChange = { [weak self] animated in self?.relayout(animated: animated) }
         header.onHiddenChange = { [weak self] in self?.relayout(animated: true) }
-        list.header = header
-        addSubview(list)
-        addSubview(favorites)
+        viewport.wantsLayer = true
+        viewport.clipsToBounds = true
+        strip.wantsLayer = true
+        viewport.addSubview(strip)
+        addSubview(viewport)
+        overflow.wantsLayer = true
+        overflow.layer?.cornerRadius = 9
+        overflow.layer?.masksToBounds = true
+        overflow.drawsBackground = false
+        overflow.hasHorizontalScroller = false
+        overflow.horizontalScrollElasticity = .none
+        overflow.isHidden = true
+        addSubview(overflow)
         addSubview(header)
     }
+
+    func show(_ ids: [UUID], active id: UUID) {
+        guard order != ids || id != active else { return }
+        order = ids
+        active = id
+        revealSelection = true
+        for (key, page) in pages where !ids.contains(key) {
+            page.list.removeFromSuperview()
+            page.favorites.removeFromSuperview()
+            pages[key] = nil
+        }
+        for key in ids {
+            if pages[key] == nil {
+                let grid = FavoritesGridView(spaceID: key, store: store, ui: ui, actions: actions, favicons: favicons)
+                grid.onHeightChange = { [weak self] animated in
+                    guard let self else { return }
+                    if self.active == key { self.relayout(animated: animated) }
+                    else { self.needsLayout = true }
+                }
+                let list = SpaceListView(spaceID: key, store: store, ui: ui, actions: actions, favicons: favicons)
+                list.header = header
+                pages[key] = Page(favorites: grid, list: list)
+                strip.addSubview(list)
+                addSubview(grid, positioned: .above, relativeTo: viewport)
+            }
+            pages[key]?.favorites.isHidden = key != id
+        }
+        needsLayout = true
+    }
+
+    var activeList: SpaceListView? { pages[active]?.list }
 
     required init?(coder: NSCoder) { fatalError() }
 
@@ -64,52 +107,61 @@ final class SpaceColumnView: NSView {
         place(animated: false)
     }
 
-    /// Arc's favorites sit beside its space pager, not on a page (AX tree, 25 Oct), so a swipe
-    /// between spaces that share them (#154) leaves the tiles still. SpacePagerView shifts each
-    /// of the two pages' copies back by the page's offset and shows the nearer page's one.
-    func holdFavorites(shift: CGFloat, shown: Bool) {
-        let alpha: CGFloat = shown ? 1 : 0
-        guard shift != favoritesShift || favorites.alphaValue != alpha else { return }
-        favoritesShift = shift
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        favorites.setFrameOrigin(NSPoint(x: 8 + shift, y: favorites.frame.minY))
-        favorites.alphaValue = alpha
-        CATransaction.commit()
-    }
-
-    /// Arc 1.171 (one space, live, 31 Oct) places everything under the favorites from the tiles'
-    /// bottom, or with no favorites from the URL field's (the column starts 8 pt under it, where
-    /// the first tile's top goes): the header's hover fill 8–44 pt below, 8 pt in from both
-    /// sides like the tiles (measured 1 Nov), the divider line 54.5 pt below. With the header
-    /// hidden the line is 18.5 pt under the tiles, 15.5 pt under the URL field.
+    /// All lists share the top edge below the current favorites and the complete Space grid.
     private func place(animated: Bool) {
-        let w = bounds.width
-        let fh = favorites.height(forWidth: w - 16)
+        guard let favorites = pages[active]?.favorites else { return }
+        let w = bounds.width, inner = max(0, w - 16)
         let set = { (v: NSView, f: NSRect) in if v.frame != f { animated ? (v.animator().frame = f) : (v.frame = f) } }
-        set(favorites, NSRect(x: 8 + favoritesShift, y: 0, width: w - 16, height: fh))
-        let tiles = favorites.tilesBottom(forWidth: w - 16)
-        // Keep empty columns clipped at their own top; only favorite notes use the pager's overhang.
+        set(favorites, NSRect(x: 8, y: 0, width: inner, height: favorites.height(forWidth: inner)))
+        if header.switcher?.width != inner || header.switcher?.order != order {
+            header.switcher = SpaceSwitcherLayout(order: order, active: active, width: inner)
+        }
+        let grid = header.switcher
+        var tiles = favorites.tilesBottom(forWidth: inner)
         layer?.masksToBounds = tiles == nil
-        // A Blank Window (Arc 1.172 captures, 6 Nov): its header sits 5 pt higher than a space's
-        // with no favorites, and its tabs 1.5 pt closer under it.
-        let blank = store.isBlank(space: spaceID)
+        if let grid, !header.isHidden {
+            let heights = pages.values.compactMap { $0.favorites.tilesBottom(forWidth: inner) }
+            tiles = grid.favoritesBottom(current: tiles, heights: heights, available: bounds.height)
+        }
+        let blank = store.isBlank(space: active)
         let base = tiles ?? (blank ? -13 : -8)
-        set(header, NSRect(x: 8, y: base + 8, width: w - 16, height: header.isHidden ? 0 : 36))
-        // The list's line sits 11.5 pt into it (3 pt inset, then halfway down the 18 pt divider).
-        let top = base + (!header.isHidden ? (blank ? 41.5 : 43) : tiles == nil ? 4 : 7)
-        set(list, NSRect(x: 0, y: top, width: w, height: max(0, bounds.height - top)))
+        let height = header.isHidden ? 0 : grid?.height ?? 36
+        let visible = header.isHidden ? 0 : grid?.displayHeight(available: bounds.height - base - 8) ?? 36
+        let frame = NSRect(x: 8, y: base + 8, width: inner, height: visible)
+        let resized = header.frame.width != inner || overflow.frame.height != visible
+        if visible < height {
+            if overflow.documentView == nil {
+                overflow.documentView = header
+                overflow.isHidden = false
+                revealSelection = true
+            }
+            set(overflow, frame)
+            header.frame = NSRect(x: 0, y: 0, width: inner, height: height)
+            if revealSelection || resized, let selected = grid?.frame(for: active) {
+                header.scrollToVisible(selected.insetBy(dx: 0, dy: -3))
+            }
+        } else {
+            if overflow.documentView != nil {
+                overflow.documentView = nil
+                overflow.isHidden = true
+                addSubview(header)
+            }
+            set(header, frame)
+        }
+        revealSelection = false
+        // Arc's divider is 11.5 pt into the list. Blank Windows sit 1.5 pt closer.
+        let top = base + (header.isHidden ? (tiles == nil ? 4 : 7) : visible + (blank ? 5.5 : 7))
+        let h = max(0, bounds.height - top)
+        set(viewport, NSRect(x: 0, y: top, width: w, height: h))
+        strip.setFrameSize(NSSize(width: CGFloat(order.count) * w, height: h))
+        for (i, id) in order.enumerated() {
+            if let list = pages[id]?.list { set(list, NSRect(x: CGFloat(i) * w, y: 0, width: w, height: h)) }
+        }
     }
 }
 
 // MARK: - Space header
 
-/// The space's emoji and name. Arc 1.171 (live, 1 Nov): a click collapses or expands the pinned
-/// tabs; on hover the fill comes in, the chevron takes the icon's place and the ••• button
-/// (sidebarSpaceEditButton) shows at the trailing edge, all in one frame. The ••• and a
-/// right-click open the same space menu at the pointer. Collapsed, the chevron points right. Arc keeps
-/// it in the icon's place while collapsed; Weft shows the icon at rest and the chevron only on hover
-/// (X DM, 4 Nov), except for a space without an icon, where the chevron is all that shows the state.
 /// A Blank Window's header, Arc 1.172 2x captures (6 Nov): the name's glyphs 16.5 pt from the
 /// window's edge, "Move to…" (grey, 11 pt medium, 49 pt wide) ending 25.5 pt from the sidebar's
 /// edge. The offsets are fitted on Weft's own captures of the same points.
@@ -118,8 +170,10 @@ enum BlankHeader {
     static let moveToEnd: CGFloat = 25.5 - 10.5
 }
 
+/// The active segment is the original header: click to fold, double-click to rename,
+/// right-click for its space menu. The other segments switch spaces and take tab drops.
 final class SpaceHeaderView: NSView, NSTextFieldDelegate {
-    let spaceID: UUID
+    private(set) var spaceID: UUID
     private let store: SidebarStore
     private let ui: SidebarUIState
     private let actions: SidebarActions
@@ -131,10 +185,19 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     /// Holds the chevron at a fixed 20 pt frame, so it turns about its own centre while layout
     /// moves the box.
     private let chevronBox = NSView()
-    private lazy var more = SidebarGlyphButton(symbol: "ellipsis", size: 24, height: 24, iconSize: 13, weight: .semibold, help: "", colors: colors) { [weak self] in
-        self?.showMenu(NSApp.currentEvent)
+    var switcher: SpaceSwitcherLayout? {
+        didSet {
+            guard oldValue != switcher else { return }
+            endReorder()
+            laidOutSpace = nil
+            title.lineBreakMode = switcher == nil ? .byTruncatingTail : .byTruncatingMiddle
+            if (oldValue == nil) != (switcher == nil), let space = store.space(spaceID) { setIcon(space) }
+            needsLayout = true
+        }
     }
-    /// Rename Space…: the name turns into a field and the ••• into Arc's "Done".
+    private var shortcuts: [UUID: SpaceHeaderShortcut] = [:]
+    private var laidOutSpace: UUID?
+    private var editing = false
     private let done = NSTextField.sidebarLabel(size: 10, weight: .semibold)
     private var renameField: NSTextField?
     /// A Blank Window's header (Arc 1.172, #220): "This Window" with no icon or chevron, and
@@ -149,10 +212,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
     /// Arc keeps the hover look while the space menu is open.
     private var menuOpen = false { didSet { if menuOpen != oldValue { refresh() } } }
-    /// A Today tab is dragged over the name of a collapsed pinned section, and the tab let go here is pinned (#1014,
-    /// CollapsedPinnedDrop). Arc 1.17x (offline copy, real drag, 30 Nov 2026) lights a band the header's height across
-    /// the whole sidebar, edge to edge with square corners, lighter than the sidebar (+24/+24/+20 on a light yellow
-    /// theme), the chevron showing and the ••• hidden, in place of the hover's rounded fill.
+    /// A Today tab dropped on the collapsed name is pinned (#1014).
     private var dropTargeted = false { didSet { if dropTargeted != oldValue { refresh() } } }
     private let dropBand = CALayer()
     private var collapsed = false
@@ -169,7 +229,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 12
-        // Pixel-fitted to Arc's 2x capture (chevron.down 12.5 bold, ellipsis 13 semibold; #57).
+        // Pixel-fitted to Arc’s 2x capture (#57).
         chevron.image = SidebarSymbols.image("chevron.down", size: 12.5, weight: .bold)
         chevron.frame = NSRect(x: 0, y: 0, width: 20, height: 20)
         chevronBox.addSubview(chevron)
@@ -181,7 +241,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveToPill.wantsLayer = true
         moveToPill.layer?.cornerRadius = 8
         moveToPill.isHidden = true
-        for v in [emoji, symbol, title, chevronBox, more, done, moveToPill, moveTo] { addSubview(v) }
+        for v in [emoji, symbol, title, chevronBox, done, moveToPill, moveTo] { addSubview(v) }
         dropBand.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull()]
         dropBand.isHidden = true
         layer?.insertSublayer(dropBand, at: 0)
@@ -211,27 +271,38 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
 
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private func sync() {
         syncQueued = false
         var hide = false
         let wasCollapsed = collapsed
+        if store.focusedSpaceID(window: ui.windowID) != spaceID {
+            endReorder()
+            toggledAt = nil
+            if renameField != nil { commitRename() }
+        }
         withObservationTracking {
+            spaceID = store.focusedSpaceID(window: ui.windowID)
             guard let space = store.space(spaceID) else { return }
-            emoji.stringValue = space.emoji
-            symbol.image = SpaceIconImage.glyph(for: space, points: 13)
+            setIcon(space)
             title.stringValue = space.title
             blank = space.standaloneWindowID != nil
             colors = SidebarColors(space.theme.palette)
             collapsed = store.isPinnedCollapsed(spaceID)
             hide = store.hidesSpaceHeader(spaceID)
             _ = ui.renamingSpaceID
+            _ = ui.stashTarget
+            needsDisplay = true
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.syncQueued else { return }
                 self.syncQueued = true
                 self.sync()
             }
+        }
+        for (id, shortcut) in shortcuts {
+            if let space = store.space(id) { shortcut.update(space: space, colors: colors) }
         }
         if collapsed != wasCollapsed { turnChevron() }
         refresh()
@@ -243,11 +314,23 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if window == nil { endReorder() }
         takeRenameRequest()
     }
 
-    /// Rename Space… from the dock's menu (#339) renames here, once this header is in the window:
-    /// a space that wasn't open gets its column only after the switch.
+    private func setIcon(_ space: Space) {
+        if switcher != nil {
+            emoji.stringValue = ""
+            symbol.imageScaling = .scaleProportionallyDown
+            symbol.image = SpaceHeaderShortcut.image(for: space)
+        } else {
+            emoji.stringValue = space.emoji
+            symbol.imageScaling = .scaleNone
+            symbol.image = SpaceIconImage.glyph(for: space, points: 13)
+        }
+    }
+
+    /// Both the dock and a shortcut can request a rename when the new space becomes active.
     private func takeRenameRequest() {
         guard ui.renamingSpaceID == spaceID, window != nil else { return }
         ui.renamingSpaceID = nil
@@ -261,24 +344,23 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
 
     private func setHidden(_ hide: Bool) {
         guard hide != isHidden else { return }
+        if hide { endReorder() }
         isHidden = hide
         onHiddenChange?()
     }
 
     private func refresh() {
         let lit = hovering || menuOpen || renameField != nil || dropTargeted
-        title.textColor = colors.sectionTitle
+        title.textColor = switcher == nil ? colors.sectionTitle : colors.textPrimary
         done.textColor = colors.textTertiary
         chevron.contentTintColor = colors.textSecondary
-        more.tint = colors.textSecondary
         let hasIcon = !(emoji.stringValue.isEmpty && symbol.image == nil)
-        let showsChevron = lit || (collapsed && !hasIcon)
+        let showsChevron = lit || (!hasIcon && collapsed)
         chevron.alphaValue = showsChevron ? 1 : 0
         emoji.alphaValue = showsChevron ? 0 : 1
         symbol.alphaValue = showsChevron ? 0 : 1
-        symbol.contentTintColor = colors.textSecondary
-        more.colors = colors
-        more.isHidden = !lit || renameField != nil || blank || dropTargeted
+        symbol.contentTintColor = switcher == nil ? colors.textSecondary : colors.textPrimary
+        needsDisplay = true
         done.isHidden = renameField == nil
         moveTo.textColor = colors.textTertiary
         moveTo.isHidden = !blank || !(columnHovering || hovering || menuOpen)
@@ -292,7 +374,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         }
         // Arc's dark header fill is white 0.10, a little lighter than its rows' (1 Nov).
         let fill = colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill
-        layer?.backgroundColor = (lit && !dropTargeted ? fill : .clear).cgColor
+        layer?.backgroundColor = (switcher == nil && lit && !dropTargeted ? fill : .clear).cgColor
         // The drop band: white 0.32 measured on a light theme; dark themes weren't measured (Weft's hover white 0.1 there).
         dropBand.isHidden = !dropTargeted
         if dropTargeted { placeDropBand() }
@@ -310,45 +392,100 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     /// For the harness: the chevron's resting angle in radians and where it turns about (its layer's centre).
     var debugChevronTurn: CGFloat { chevron.angle }
 
-    /// Arc 1.171, 2x captures (1 Nov): a 14.5 pt emoji centred in the icon's 26 pt box 5 pt in (its
-    /// line box sits 0.75 pt low), the chevron (13 pt semibold) in the icon's place, the name (13 pt
-    /// semibold) 36 pt in, the ••• (24 pt fill in a 26 pt frame) centred 18.5 pt from the trailing edge.
-    /// The name stops 2 pt before that frame, or 8.5 pt from the edge while the button is hidden.
+    var activeFrame: NSRect {
+        guard let frame = switcher?.frame(for: spaceID) else { return bounds }
+        guard renameField != nil else { return frame }
+        return NSRect(x: 0, y: frame.minY, width: bounds.width, height: frame.height)
+    }
+
+    private func layoutSwitcher() {
+        guard laidOutSpace != spaceID || editing != (renameField != nil) else { return }
+        laidOutSpace = spaceID
+        editing = renameField != nil
+        updateTrackingAreas()
+        updateHover()
+        for (id, view) in shortcuts where id == spaceID || switcher?.frame(for: id) == nil {
+            view.removeFromSuperview()
+            shortcuts[id] = nil
+        }
+        if let switcher {
+            for id in switcher.order where id != spaceID {
+                guard let space = store.space(id), let frame = switcher.frame(for: id) else { continue }
+                let shortcut = shortcuts[id] ?? SpaceHeaderShortcut(spaceID: id, store: store, ui: ui, actions: actions)
+                if shortcut.superview == nil {
+                    shortcuts[id] = shortcut
+                    addSubview(shortcut)
+                    shortcut.update(space: space, colors: colors)
+                }
+                shortcut.isHidden = editing && frame.intersects(activeFrame)
+                shortcut.frame = frame.insetBy(dx: 2, dy: 2)
+            }
+        }
+        refresh()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard switcher != nil else { return }
+        let track = bounds.insetBy(dx: 0, dy: 3)
+        colors.pillFill.setFill()
+        NSBezierPath(roundedRect: track, xRadius: 9, yRadius: 9).fill()
+        guard drag == nil else { return }
+        colors.selectedFill.setFill()
+        NSBezierPath(roundedRect: activeFrame.insetBy(dx: 2, dy: 2), xRadius: 7, yRadius: 7).fill()
+        if let id = ui.stashTarget, let frame = switcher?.frame(for: id) {
+            colors.textSecondary.setStroke()
+            NSBezierPath(roundedRect: frame.insetBy(dx: 2.5, dy: 2.5), xRadius: 6.5, yRadius: 6.5).stroke()
+        }
+    }
+
+    /// The scenario harness identifies a visible shortcut by its fixture name.
+    func shortcut(named title: String) -> SpaceHeaderShortcut? {
+        shortcuts.values.first { store.space($0.spaceID)?.title == title }
+    }
+
     override func layout() {
         super.layout()
-        let h = bounds.height, w = bounds.width
+        layoutSwitcher()
+        let cy = activeFrame.midY, w = bounds.width
         let es = emoji.intrinsicContentSize
         let ew = emoji.attributedStringValue.size().width
-        emoji.frame = emoji.frameHoldingInk(NSRect(x: 18.25 - ew / 2 - SidebarText.inset, y: (h - es.height) / 2 - 1.25,
+        let content = segmentContent
+        let cx = content?.icon.midX ?? 18
+        emoji.frame = emoji.frameHoldingInk(NSRect(x: cx + 0.25 - ew / 2 - SidebarText.inset, y: cy - es.height / 2 - 1.25,
                                                    width: ew + 2 * SidebarText.inset, height: es.height))
-        symbol.frame = iconRect
-        // Turned right, Arc's chevron sits a little higher than chevron.down turned about its centre.
-        let (cx, cy): (CGFloat, CGFloat) = collapsed ? (18.5, h / 2 - 0.25) : (18.25, h / 2 + 0.5)
-        chevronBox.frame = NSRect(x: cx - 10, y: cy - 10, width: 20, height: 20)
-        more.frame = NSRect(x: w - 18.5 - 12, y: (h - 24) / 2 + 0.5, width: 24, height: 24)
+        symbol.frame = content?.icon ?? NSRect(x: cx - 13, y: cy - 13, width: 26, height: 26)
+        let center = NSPoint(x: cx + (collapsed ? 0.5 : 0.25), y: cy + (collapsed ? -0.25 : 0.5))
+        chevronBox.frame = NSRect(x: center.x - 10, y: center.y - 10, width: 20, height: 20)
         let dw = ceil(done.attributedStringValue.size().width) + 2 * SidebarText.inset
         let dh = done.intrinsicContentSize.height
-        done.frame = NSRect(x: w - 5.5 - dw + SidebarText.inset, y: (h - dh) / 2, width: dw, height: dh)
+        done.frame = NSRect(x: w - 5.5 - dw + SidebarText.inset, y: cy - dh / 2, width: dw, height: dh)
         let mw = ceil(moveTo.attributedStringValue.size().width) + 2 * SidebarText.inset
         let mh = moveTo.intrinsicContentSize.height
-        moveTo.frame = NSRect(x: w - BlankHeader.moveToEnd - mw + SidebarText.inset, y: (h - mh) / 2, width: mw, height: mh)
+        moveTo.frame = NSRect(x: w - BlankHeader.moveToEnd - mw + SidebarText.inset, y: cy - mh / 2, width: mw, height: mh)
         let glyphs = moveTo.frame.insetBy(dx: SidebarText.inset, dy: 0)
-        moveToPill.frame = NSRect(x: glyphs.minX - 11, y: (h - 27.5) / 2, width: glyphs.width + 23.5, height: 27.5)
-        let x: CGFloat = blank ? BlankHeader.titleX : 36
+        moveToPill.frame = NSRect(x: glyphs.minX - 11, y: cy - 13.75, width: glyphs.width + 23.5, height: 27.5)
+        let x: CGFloat = blank ? BlankHeader.titleX : content?.title.minX ?? 36
         let end = blank ? (moveTo.isHidden ? w - 8.5 : moveTo.frame.minX - 6)
-            : renameField != nil ? done.frame.minX - 6 : (more.isHidden ? w - 8.5 : w - 18.5 - 13 - 2)
+            : renameField != nil ? done.frame.minX - 6 : content?.title.maxX ?? w - 8.5
         let th = title.intrinsicContentSize.height
-        let tw = min(ceil(title.attributedStringValue.size().width), max(0, end - x))
-        title.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: tw + 2 * SidebarText.inset, height: th)
-        renameField?.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: max(0, end - x) + 2 * SidebarText.inset, height: th)
+        let textWidth = ceil(title.attributedStringValue.size().width)
+        let tw = min(textWidth, max(0, end - x))
+        title.toolTip = tw < textWidth ? title.stringValue : nil
+        title.frame = NSRect(x: x - SidebarText.inset, y: (content?.title.midY ?? cy) - th / 2, width: tw + 2 * SidebarText.inset, height: th)
+        renameField?.frame = NSRect(x: x - SidebarText.inset, y: cy - th / 2, width: max(0, end - x) + 2 * SidebarText.inset, height: th)
         placeDropBand()
     }
 
     // MARK: Drop on the name (#1014)
 
-    /// The rows a drag of `id` pins when let go on this name, or nil when the name doesn't take it: the pinned tabs
-    /// collapsed, and a Today tab (with the other picks) of this space dragged (CollapsedPinnedDrop).
+    /// After a drag pauses over a shortcut, this active segment replaces it under the
+    /// pointer. Letting go there still moves the tabs. Local drops keep the pin rule (#1014).
     func dropRows(for id: UUID) -> [UUID]? {
+        if let switcher, !store.isInSpace(id, spaceID),
+           let source = store.spaceID(ofItem: id), switcher.order.contains(source) {
+            return ui.group(for: id, in: store)
+        }
         let section: CollapsedPinnedDrop.Section? = store.item(id) == nil ? nil
             : store.isFavorite(id) ? .favorites : store.isPinned(id) ? .pinned : .today
         guard CollapsedPinnedDrop.accepts(pinnedCollapsed: collapsed, blankWindow: blank, dragged: section,
@@ -356,8 +493,12 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         return ui.group(for: id, in: store)
     }
 
-    /// Pins the dropped rows; the section stays collapsed.
-    func pinDropped(_ rows: [UUID]) {
+    func performDrop(_ rows: [UUID]) {
+        guard let first = rows.first else { return }
+        if !store.isInSpace(first, spaceID) {
+            store.moveTabs(rows, toSpace: spaceID)
+            return
+        }
         store.pinDropped(rows, in: spaceID)
         WeftLog.note("space name drop: pinned \(rows.count), collapsed=\(store.isPinnedCollapsed(spaceID) ? 1 : 0)")
     }
@@ -365,11 +506,12 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private func dropRows(_ info: NSDraggingInfo) -> [UUID]? {
         guard let data = info.draggingPasteboard.data(forType: .weftSidebarItem),
               let id = (try? JSONDecoder().decode(SidebarDragItem.self, from: data))?.id else { return nil }
+        if let shelf = info.draggingSource as? TabShelfView, shelf.canPlaceInOrigin(id, in: spaceID, ui: ui) { return [id] }
         return dropRows(for: id)
     }
 
     private func dropOperation(_ info: NSDraggingInfo) -> NSDragOperation {
-        dropTargeted = dropRows(info) != nil
+        dropTargeted = activeFrame.contains(convert(info.draggingLocation, from: nil)) && dropRows(info) != nil
         return dropTargeted ? .move : []
     }
 
@@ -379,23 +521,37 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     override func draggingEnded(_ sender: NSDraggingInfo) { dropTargeted = false }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         dropTargeted = false
-        guard let rows = dropRows(sender) else { return false }
-        pinDropped(rows)
+        guard activeFrame.contains(convert(sender.draggingLocation, from: nil)), let rows = dropRows(sender) else { return false }
+        if let shelf = sender.draggingSource as? TabShelfView, let id = rows.first {
+            return shelf.dropOnSpace(id, destination: spaceID)
+        }
+        performDrop(rows)
         return true
     }
 
-    /// The drop band spans the column, past the header's 8 pt insets.
+    /// With shortcuts, highlight only the current segment. A lone name lights the whole column.
     private func placeDropBand() {
-        dropBand.frame = CGRect(x: -frame.minX, y: 0, width: superview?.bounds.width ?? bounds.width, height: bounds.height)
+        dropBand.frame = switcher == nil
+            ? CGRect(x: -frame.minX, y: 0, width: superview?.bounds.width ?? bounds.width, height: bounds.height)
+            : activeFrame
     }
 
-    /// The icon's 26 pt box: Change Space Icon… points its popover at it.
-    var iconRect: NSRect { NSRect(x: 5, y: (bounds.height - 26) / 2, width: 26, height: 26) }
+    private var segmentContent: (icon: CGRect, title: CGRect)? {
+        guard switcher != nil, renameField == nil else { return nil }
+        return SpaceSwitcherLayout.content(in: activeFrame.insetBy(dx: 2, dy: 2), titleWidth: title.attributedStringValue.size().width)
+    }
+
+    /// Change Space Icon… points its popover at the icon.
+    var iconRect: NSRect { symbol.frame }
+
+    private func updateHover() {
+        if let w = window { hovering = activeFrame.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        addTrackingArea(NSTrackingArea(rect: activeFrame, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
     }
 
     override func mouseEntered(with event: NSEvent) {
@@ -404,9 +560,71 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     override func mouseExited(with event: NSEvent) {
         if event.trackingArea === columnTracking { columnHovering = false } else { hovering = false }
     }
-    override func mouseDown(with event: NSEvent) {}
+    // NSTextField tracks a press on its own text. The entire active segment
+    // must receive drag events, including presses over its title and icon.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, switcher != nil, renameField == nil,
+              activeFrame.contains(convert(point, from: superview)) else { return super.hitTest(point) }
+        return self
+    }
+
+    // Each shortcut forwards all three mouse events here. A drag can begin
+    // on the open space too, without triggering a click, fold or rename.
+    private var press: (id: UUID, start: CGPoint)?
+    private var drag: SpaceHeaderDrag?
+
+    override func mouseDown(with event: NSEvent) {
+        guard let switcher, renameField == nil else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        guard let id = switcher.order.first(where: { switcher.frame(for: $0)?.contains(p) == true }) else { return }
+        press = (id, p)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let press, let switcher, renameField == nil, !isHidden else { return }
+        if drag == nil {
+            let p = convert(event.locationInWindow, from: nil)
+            guard hypot(p.x - press.start.x, p.y - press.start.y) >= 3,
+                  let space = store.space(spaceID) else { return }
+            toggledAt = nil
+            // Use the same movable view as every other cell while sorting.
+            let active = SpaceHeaderShortcut(spaceID: spaceID, store: store, ui: ui, actions: actions)
+            active.selected = true
+            active.update(space: space, colors: colors)
+            active.frame = activeFrame.insetBy(dx: 2, dy: 2)
+            for view in [title, symbol, chevronBox] { view.isHidden = true }
+            drag = SpaceHeaderDrag(header: self, grid: switcher, id: press.id, start: press.start,
+                                   active: active, shortcuts: shortcuts) { [weak self] in self?.endReorder() }
+            needsDisplay = true
+        }
+        drag?.update(pointer: event.locationInWindow)
+    }
+
+    private func endReorder(at point: CGPoint? = nil) {
+        press = nil
+        guard let drag else { return }
+        let destination = drag.finish(at: point)
+        self.drag = nil
+        for view in [title, symbol, chevronBox] { view.isHidden = false }
+        laidOutSpace = nil
+        needsLayout = true
+        needsDisplay = true
+        guard let destination, destination != drag.id,
+              let index = store.spaceOrder.firstIndex(of: destination) else { return }
+        store.moveSpace(drag.id, to: index)
+    }
+
     override func mouseUp(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        if drag != nil { endReorder(at: p); return }
+        if let switcher, renameField == nil {
+            defer { press = nil }
+            guard let press, switcher.frame(for: press.id)?.contains(p) == true else { return }
+            if press.id != spaceID {
+                store.focusSpace(press.id, window: ui.windowID)
+                return
+            }
+        }
         guard bounds.contains(p) else { return }
         // A Blank Window has nothing pinned to collapse; its one button is "Move to…".
         if blank {
@@ -417,8 +635,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             if done.frame.insetBy(dx: -6, dy: -6).contains(p) { commitRename() }
             return
         }
-        // The pair's first click toggled here only if it came within the double-click interval (the
-        // first could have been the •••'s, which keeps its clicks).
+        guard activeFrame.contains(p) else { return }
         let firstToggled = toggledAt.map { event.timestamp - $0 <= NSEvent.doubleClickInterval } ?? false
         switch ToggleRowClick.action(clickCount: event.clickCount, onName: p.x >= iconRect.maxX, firstClickToggled: firstToggled) {
         case .toggle:
@@ -440,9 +657,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         renameField == nil ? makeSpaceMenu() : nil
     }
 
-    /// The ••• opens the menu where it was clicked, as a right-click does (Arc pops it up at the
-    /// pointer, not under the button). The button acts on mouse-up, and a context menu needs a
-    /// mouse-down to place itself, so it gets one at the same point.
+    /// The Blank Window's “Move to…” opens at the click.
     private func showMenu(_ event: NSEvent?) {
         guard let event, let m = makeSpaceMenu(),
               let down = NSEvent.mouseEvent(with: .rightMouseDown, location: event.locationInWindow, modifierFlags: [],
@@ -451,13 +666,13 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         menuOpen = true
         NSMenu.popUpContextMenu(m, with: down, for: self)
         menuOpen = false
-        if let w = window { hovering = bounds.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) }
+        updateHover()
     }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { menuOpen = true }
     override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
         menuOpen = false
-        if let w = window { hovering = bounds.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) }
+        updateHover()
     }
 
     /// "Move to…": the spaces, in the sidebar's order, each taking this window's tabs (#220).
@@ -476,7 +691,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         return m
     }
 
-    /// The menu a right-click or the ••• opens; also `weft://debug?spaceMenu=` (#413).
+    /// The menu a right-click opens; also `weft://debug?spaceMenu=` (#413).
     func makeSpaceMenu() -> NSMenu? {
         if blank { return moveToMenu() }
         return SpaceMenu.make(spaceID: spaceID, store: store, ui: ui, actions: actions, anchor: self) { [weak self] in self?.beginRename() }
@@ -486,6 +701,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
 
     func beginRename() {
         guard renameField == nil, let space = store.space(spaceID) else { return }
+        endReorder()
         let f = NSTextField(string: space.title)
         f.isBordered = false
         f.drawsBackground = false
@@ -515,7 +731,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         if let w = window, let editor = f.currentEditor(), w.firstResponder === editor { w.makeFirstResponder(nil) }
         f.removeFromSuperview()
         title.isHidden = false
-        if let w = window { hovering = bounds.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) }
+        updateHover()
         refresh()
         setHidden(hiddenBySetting)
     }
@@ -545,7 +761,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
 }
 
 /// Arc 1.171's space menu (SpaceMenu.swift), item for item (SpaceMenuLayout), for the space
-/// header's ••• and right-click, the Library's Spaces page and the dock's icons (#339).
+/// header's right-click, the Library's Spaces page and the dock's icons (#339).
 @MainActor
 enum SpaceMenu {
     static func make(spaceID id: UUID, store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, anchor: NSView,

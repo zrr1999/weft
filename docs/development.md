@@ -383,12 +383,27 @@ it is an AXMenu child of the app: each item's `AXMenuItemCmdChar`, `AXMenuItemCm
 and `AXMenuItemMarkChar` give its shortcut and checkmark, and AXCancel closes it (a posted
 Esc doesn't). The first menu after a launch can close before AX sees it, so open it again.
 `weft://debug?spaceMenu=<label>` logs the rows of the open space's header menu without showing
-it (`&window=incognito` for the newest incognito window's).
+it (`&window=incognito` for the newest incognito window's). Use `&shortcut=<name>` for another
+space's context menu. `weft://debug?dropOnSpaceName=1&shortcut=<name>` drops the open tab
+on that shortcut without a drag session. Use `dragAt=x,y&by=dx,dy` on a segment to
+reorder spaces. `spaceFooter=<label>` reports the shelf action, number of stashed tabs,
+visible favicons and context menu. Its second line reports the number of dashed rows,
+whether the popover or picker is open, and how many rows show a checkbox. Click the
+empty tray to enter the picker, then click rows to toggle their membership in the stash.
+Escape or Return ends selection. A favicon or list title visits the original tab. The arrow
+moves it to the current space or releases its reference when already there. Add `&run=<title>`
+to choose a menu item, including a Move to destination after `pickedMenu=<n>`. Add
+`&drop=<zero-based row>` to drop a listed tab and its selection on the shelf without a drag
+session. In the popover, `&hoverAction=<row>` highlights a row's action. From the tray or
+the popover, `&lift=<row>` centers the AppKit drag image on a simulated pointer over the
+sidebar. `&land=cancel` restores the panel. `&land=here` exercises a drop on the current
+space. Both row indices start at zero.
 
-The sidebar's tab list and space pager are AppKit (`UI/Sidebar/List`): rows are plain
-layer-backed views rebuilt from the store when it changes, a swipe moves the pager's layers
-and the window tint (`PagedGradientView`) in Core Animation, and SwiftUI keeps the favorites,
-space header, top bar and dock.
+The sidebar's tab list, space pager, favorites, space header and dock use AppKit
+(`UI/Sidebar/List`). Rows are plain layer-backed views rebuilt from the store when it changes.
+The tab strip follows a swipe while Favorites and the Space grid stay in place. The window tint
+(`PagedGradientView`) follows the same progress. `weft://debug?spaceSwipeFraction=0.25` holds
+the lists a quarter of a page toward the next space for snapshots. Set the fraction to 0 to release.
 
 Pages are embedded in their pane cards (`EmbeddedPages.swift`): Chromium's page views move
 from their Chrome window into the card, like Arc and Dia, and the Chrome window stays behind

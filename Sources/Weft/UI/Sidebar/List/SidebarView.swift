@@ -81,6 +81,9 @@ final class SidebarView: NSView {
     private let dock: SpaceDockView
     /// Arc's "+" past the last space, over the column (NewSpaceSwipe).
     private let newSpacePlus = NewSpacePlusView()
+    var stashUndoAnchor: (dock: CGRect, popover: CGRect?) {
+        (dock.convert(dock.bounds, to: nil), ui.tabShelf.ids.isEmpty ? nil : dock.stashPopoverFrame)
+    }
     /// How far left of its page the shown space's column stands, for a scenario's reading.
     var debugSpaceColumnShift: CGFloat { pager.debugShift }
     /// The "+" as it rests for what it was last asked to show, for a scenario's reading.
@@ -137,7 +140,7 @@ final class SidebarView: NSView {
         pager = SpacePagerView(store: store, ui: ui, actions: actions, favicons: favicons)
         trayHost = DownloadsTrayView(ui: ui)
         player = NowPlayingTrayView(store: store, ui: ui, favicons: favicons)
-        dock = SpaceDockView(store: store, ui: ui, actions: actions)
+        dock = SpaceDockView(store: store, ui: ui, actions: actions, favicons: favicons)
         super.init(frame: .zero)
         wantsLayer = true
         pager.wantsLayer = true
@@ -568,6 +571,7 @@ final class SidebarView: NSView {
         // Arc's list viewport ends 50 pt above the window bottom; the dock sits centred in that band.
         let dockH: CGFloat = 36
         dock.frame = NSRect(x: 10, y: b.height - 6 - dockH, width: b.width - 20, height: dockH)
+        dock.positionPopover()
         let bannerTop = b.height - 6 - dockH - 8 - bannerHeight
         bannerHost.frame = NSRect(x: 0, y: bannerTop, width: b.width, height: bannerHeight)
         // The player rests where the list ends and takes that room from it; opened, it grows over the list.
@@ -1442,10 +1446,8 @@ final class TranslateLineButton: NSView {
 
 // MARK: - Dock
 
-/// Bottom row like Arc's: the Library at the left, tiny space icons in the middle (inactive ones
-/// dimmed, icon-less ones dots), "+" at the right. Arc 1.170 (SidebarDock, an NSCollectionView):
-/// 34×32 pt cells side by side with no gap, so a press anywhere between two icons still lands on a
-/// space. Widths and what each cell draws come from WeftCore's SpaceDock.
+/// Library and + flank the temporary tab shelf.
+/// With the header off, the middle returns to Arc's row of space icons.
 final class SpaceDockView: NSView {
     static let cell = CGSize(width: 34, height: 32)
     /// The Library button at the dock's left end, a square this wide.
@@ -1456,6 +1458,7 @@ final class SpaceDockView: NSView {
     private let library: LibraryButtonView
     private let plus: SidebarGlyphButton
     private let creationMenu = SidebarCreationMenuController()
+    private let shelf: TabShelfView
     private var cells: [UUID: SpaceCellView] = [:]
     private var order: [UUID] = []
     private var focused: UUID?
@@ -1474,10 +1477,11 @@ final class SpaceDockView: NSView {
         all.allObjects.first { $0.ui === ui && $0.window != nil }.map { $0.order.count }
     }
 
-    init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions) {
+    init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache) {
         self.store = store
         self.ui = ui
         self.actions = actions
+        shelf = TabShelfView(store: store, ui: ui, actions: actions, favicons: favicons)
         library = LibraryButtonView(ui: ui, actions: actions)
         // Arc 1.172.1: a 32 pt button (sidebarPlusButton) with no tooltip.
         plus = SidebarGlyphButton(symbol: "plus", size: 32, height: 32, iconSize: 14, help: "", colors: SidebarColors(), action: {})
@@ -1485,6 +1489,7 @@ final class SpaceDockView: NSView {
         Self.all.add(self)
         plus.setMenuOpen(false)
         plus.action = { [weak self] in self?.toggleCreationMenu() }
+        addSubview(shelf)
         addSubview(library)
         addSubview(plus)
         sync()
@@ -1543,16 +1548,19 @@ final class SpaceDockView: NSView {
         syncQueued = false
         var spaces: [Space] = []
         var pending: SpaceCreationDraft?
+        var staged: TabShelf?
         withObservationTracking {
             colors = SidebarColors(store.focusedSpace(window: ui.windowID).theme.palette)
             incognito = store.window(ui.windowID).isIncognito
             let f = store.focusedSpaceID(window: ui.windowID)
             focused = f
-            // Arc's single-space mode drops the lone space icon along with the header (Settings ▸ Tabs ▸ Space
-            // header keeps them: they change space); incognito and Blank Windows show no space icons (Arc 1.172
-            // keeps the + in a Blank Window).
-            spaces = store.isStandalone(window: ui.windowID) || store.hidesSpaceIcons(f) ? [] : store.orderedSpaces
             pending = ui.spaceCreation
+            let visibility = SpaceHeaderVisibility(store.settings, spaceCount: store.spaceOrder.count)
+            switch visibility.footer(standalone: store.isStandalone(window: ui.windowID), creating: pending != nil) {
+            case .shelf: staged = shelf.observe()
+            case .icons: spaces = store.orderedSpaces
+            case .hidden: break
+            }
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.syncQueued else { return }
@@ -1560,6 +1568,7 @@ final class SpaceDockView: NSView {
                 self.sync()
             }
         }
+        shelf.show(staged, colors: colors)
         library.colors = colors
         plus.colors = colors
         // Arc's dock while a space is being made: no Library or "+" button, and one more item at
@@ -1571,6 +1580,10 @@ final class SpaceDockView: NSView {
         if creating {
             ids.append(Self.pendingID)
             focused = Self.pendingID
+            hovered = nil
+        }
+        if order != ids {
+            reorder = nil
             hovered = nil
         }
         for (id, c) in cells where !ids.contains(id) {
@@ -1601,11 +1614,34 @@ final class SpaceDockView: NSView {
         needsLayout = true
     }
 
+    /// Exercise the same selection, drop and menu actions without a modal menu or drag session.
+    static func debugFooter(ui: SidebarUIState, label: String, run: String?, drop: Int?,
+                            hover: Int?, lift: Int?, land: String?) {
+        guard let dock = all.allObjects.first(where: { $0.ui === ui && $0.window != nil }) else { return }
+        let shelf = dock.shelf
+        if let drop, !shelf.isHidden {
+            let rows = dock.store.listedTabIDs(in: dock.store.focusedSpaceID(window: ui.windowID))
+            if rows.indices.contains(drop) { _ = shelf.drop(rows[drop]) }
+            return
+        }
+        dock.layoutSubtreeIfNeeded()
+        shelf.debugFeedback(label, hover: hover, lift: lift, land: land)
+        let menu = shelf.shelfMenu()
+        for item in menu.items where item.submenu != nil { item.title = "Tab" }
+        WeftLog.note("space footer \(label): \(dock.debugLine) \(MainWindowController.menuReadout(menu))")
+        let marks = SpaceListView.stashMarks(ui: ui, space: dock.store.focusedSpaceID(window: ui.windowID))
+        WeftLog.note("stash state \(label): marked=\(marks.dashed) panel=\(shelf.isExpanded ? 1 : 0) picking=\(shelf.isPicking ? 1 : 0) checks=\(marks.checks)")
+        if let run, !shelf.isHidden, let item = menu.item(withTitle: run) {
+            menu.performActionForItem(at: menu.index(of: item))
+        }
+    }
+
     /// What each cell draws and how wide, and whether the Library and "+" buttons show, for a scenario.
     var debugLine: String {
         let ws = cellWidths
         let drawn = order.enumerated().map { i, id in "\(cells[id]?.markLabel ?? "?")@\(String(format: "%g", ws[i]))" }
-        return "\(drawn.joined(separator: " ")) buttons=\(library.isHidden ? 0 : 1)\(plus.isHidden ? 0 : 1)"
+        let middle = shelf.isHidden ? drawn.joined(separator: " ") : shelf.debugLine
+        return "\(middle) buttons=\(library.isHidden ? 0 : 1)\(plus.isHidden ? 0 : 1)"
     }
 
     /// Scenarios (weft://debug?hover=SpaceCellView,n): that space hovered as if the pointer were on
@@ -1651,6 +1687,9 @@ final class SpaceDockView: NSView {
     /// The room between the Library and + buttons: 217 pt in a 300 pt sidebar.
     private var room: CGFloat { max(0, bounds.width - 63) }
 
+    var stashPopoverFrame: CGRect? { shelf.popoverFrame }
+    func positionPopover() { shelf.positionPopover() }
+
     /// SpaceDock's widths, Arc's: 34 pt each until the share drops under 22, then the open space
     /// (or the hovered one, #252) keeps 22 and the others split the rest. The strip stays centred,
     /// so it never runs past the buttons.
@@ -1672,9 +1711,18 @@ final class SpaceDockView: NSView {
     override func layout() {
         super.layout()
         let h = bounds.height
-        library.frame = NSRect(x: 0, y: (h - Self.librarySide) / 2, width: Self.librarySide, height: Self.librarySide)
-        plus.frame = NSRect(x: bounds.width - plus.size.width, y: (h - plus.size.height) / 2,
-                            width: plus.size.width, height: plus.size.height)
+        if shelf.isHidden {
+            library.frame = NSRect(x: 0, y: (h - Self.librarySide) / 2, width: Self.librarySide, height: Self.librarySide)
+            plus.hitOutset = 0
+            plus.frame = NSRect(x: bounds.width - plus.size.width, y: (h - plus.size.height) / 2,
+                                width: plus.size.width, height: plus.size.height)
+        } else {
+            let dock = TabShelf.Dock(bounds: bounds)
+            library.frame = dock.library
+            plus.hitOutset = 2
+            plus.frame = dock.plus.insetBy(dx: 2, dy: 2)
+            shelf.frame = dock.tray
+        }
         // A narrower sidebar can squeeze the dock into dots.
         refreshCells()
         placeCells(animated: false)
@@ -1711,6 +1759,10 @@ final class SpaceDockView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let p = convert(point, from: superview)
         if index(at: p) != nil { return self }
+        // The outer 2 pt on either side of the tray dock is still clickable.
+        if !shelf.isHidden, !isHiddenOrHasHiddenAncestor, !bounds.contains(p), bounds.insetBy(dx: -2, dy: 0).contains(p) {
+            return plus.hitTest(p) ?? library.hitTest(p)
+        }
         return super.hitTest(point)
     }
 
@@ -1826,10 +1878,7 @@ final class SpaceDockView: NSView {
 /// cell when the dock is squeezed (#252): the open space, or the hovered one while there is one.
 /// A tab dragged onto it moves there; held over it, Arc switches to that
 /// space so the tab can be carried into its list.
-final class SpaceCellView: NSView, ArcTooltipTarget {
-    private let spaceID: UUID
-    private let store: SidebarStore
-    private let ui: SidebarUIState
+final class SpaceCellView: SpaceSwitchButton, ArcTooltipTarget {
     private let emoji = EmojiLabel.sidebar(size: 13)
     private let emojiHolder = NSView()
     /// An Icon-tab glyph (Space.symbol) in the emoji's place.
@@ -1855,18 +1904,13 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
     }
     private var title = ""
-    private var selected = false
     private var colors = SidebarColors()
     private var state: (Bool, Bool, Bool)?
-    private var targeted = false { didSet { if targeted != oldValue { refreshFill() } } }
+    override func updateDropHighlight() { refreshFill() }
     private var lit = false
 
-    init(spaceID: UUID, store: SidebarStore, ui: SidebarUIState) {
-        self.spaceID = spaceID
-        self.store = store
-        self.ui = ui
-        super.init(frame: .zero)
-        wantsLayer = true
+    override init(spaceID: UUID, store: SidebarStore, ui: SidebarUIState) {
+        super.init(spaceID: spaceID, store: store, ui: ui)
         layer?.cornerRadius = 6
         emojiHolder.wantsLayer = true
         emojiHolder.layerUsesCoreImageFilters = true
@@ -1875,9 +1919,6 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         addSubview(emojiHolder)
         dot.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull(), "cornerRadius": NSNull()]
         layer?.addSublayer(dot)
-        registerForDraggedTypes([.weftSidebarItem])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1979,43 +2020,6 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
             dot.cornerRadius = d / 2
             dot.position = CGPoint(x: bounds.midX, y: bounds.midY)
         }
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        store.focusSpace(spaceID, window: ui.windowID)
-        return true
-    }
-
-    private func draggedID(_ info: NSDraggingInfo) -> UUID? {
-        guard let data = info.draggingPasteboard.data(forType: .weftSidebarItem),
-              let d = try? JSONDecoder().decode(SidebarDragItem.self, from: data) else { return nil }
-        return d.id
-    }
-
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard draggedID(sender) != nil else { return [] }
-        targeted = true
-        if !selected {
-            let id = spaceID
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                guard let self, self.targeted else { return }
-                self.store.focusSpace(id, window: self.ui.windowID)
-            }
-        }
-        return sender.draggingSourceOperationMask.contains(.move) ? .move : .copy
-    }
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        draggedID(sender) == nil ? [] : (sender.draggingSourceOperationMask.contains(.move) ? .move : .copy)
-    }
-    override func draggingExited(_ sender: NSDraggingInfo?) { targeted = false }
-    override func draggingEnded(_ sender: NSDraggingInfo) { targeted = false }
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        targeted = false
-        guard let id = draggedID(sender) else { return false }
-        // A picked tab takes the other picks along, as a drop in the list does.
-        store.moveTabs(ui.group(for: id, in: store), toSpace: spaceID)
-        if store.focusedSpaceID(window: ui.windowID) != spaceID { ui.clearPicks() }
-        return true
     }
 
     // Arc's tip: the space's name, its profile in a pill, then Go to Space N's keys for the
@@ -2146,7 +2150,8 @@ final class LibraryButtonView: NSView {
 
     override func layout() {
         super.layout()
-        glyph.frame = bounds
+        let inset = max(0, (bounds.width - SpaceDockView.librarySide) / 2)
+        glyph.frame = bounds.insetBy(dx: inset, dy: inset)
         tip.frame = bounds
         let c = NSPoint(x: bounds.midX + Self.binOffset.width, y: bounds.midY + Self.binOffset.height)
         bin.frame = NSRect(x: c.x - 16, y: c.y - 16, width: 32, height: 32)

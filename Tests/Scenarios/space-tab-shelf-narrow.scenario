@@ -1,0 +1,61 @@
+# In the narrowest sidebar the overflow button lists the other rows.
+budget rss=850 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+seed windows.json {"sidebarWidth":180}
+weft://debug?windowSize=1100x600
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+weft://open?url=${PAGE}?n=three
+wait 1
+weft://debug?pickedMenu=3&label=three
+wait 0.5
+weft://debug?hitAt=90,576
+weft://debug?clickAt=90,576
+wait 0.5
+weft://debug?spaceFooter=picks
+expect-log stash state picks: marked=3 panel=0 picking=1 checks=3
+weft://debug?clickAt=124,576
+wait 0.4
+weft://debug?spaceFooter=narrow
+expect-log stash state narrow: marked=3 panel=0 picking=0 checks=0
+expect-log space footer narrow: 3 Stashed staged=3 icons=1 buttons=11 .*Place All in This Space
+weft://debug?clickAt=103,576
+wait 0.4
+weft://debug?spaceFooter=overflow
+weft://debug?clickAt=103,576
+wait 0.4
+weft://debug?spaceFooter=closed
+weft://debug?dropOnSpaceName=1&shortcut=Design
+expect-log space shortcut drop: in Design=1
+wait 0.5
+weft://debug?spaceFooter=dropped
+expect-log space footer dropped: 2 Stashed staged=2 icons=2
+weft://action/space2
+wait 1
+weft://debug?spaceFooter=remaining
+expect-log space footer remaining: Place 2 Here staged=2 icons=2
+weft://debug?hitAt=103,576
+expect-log hit at 103,576: TabShelfIcon < TabShelfView < SpaceDockView
+weft://debug?clickAt=62,576
+wait 0.5
+weft://debug?clickAt=146,431
+wait 0.5
+weft://debug?spaceFooter=last
+weft://debug?browserWindows=single
+weft://debug?spaceFooter=cancel&run=Put%20Back%20in%20%E2%80%9CWork%E2%80%9D
+wait 0.5
+weft://debug?spaceFooter=cleared
+expect-log space footer cleared: .*staged=0 icons=0
+weft://action/space1
+wait 1
+weft://debug?browserWindows=left
+weft://debug?checkStore=1
+expect-log space footer last: Place 1 Here staged=1 icons=1
+expect-log browser windows single: kind=normal space=Design .*tabs=\[.*n=two .*n=three\]
+expect-log browser windows left: kind=normal space=Work .*tabs=\[\S*n=one\]
+expect-log hit at 90,576: SpaceFooterButton < TabShelfView
+expect-log stash state overflow: marked=3 panel=1
+expect-log stash state closed: marked=3 panel=0

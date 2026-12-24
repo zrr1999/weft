@@ -3,6 +3,9 @@
 # buttons and gains an item for the new space (a dot, then the picked icon once a theme is chosen),
 # Cancel leaves everything as it was, and Create Space makes the space in this window.
 budget rss=700 stalls50=10
+# Chromium's regional search engine list must include DuckDuckGo for the picker check below.
+arg -AppleLocale
+arg en_US
 seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001","A0000000-0000-0000-0000-000000000002"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"},{"id":"A0000000-0000-0000-0000-000000000002","title":"Work","emoji":"💼","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000021","pinnedContainerID":"C0000000-0000-0000-0000-000000000022","todayContainerID":"C0000000-0000-0000-0000-000000000023","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000021","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000022","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}},{"id":"C0000000-0000-0000-0000-000000000023","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000002"}}}}}]}
 weft://debug?windowSize=1280x900
 weft://open?url=${PAGE}?n=creation
@@ -35,7 +38,7 @@ expect-log space creation lift: name="" .* pull=0\.00
 weft://debug?spaceCreation=swipe:200
 weft://debug?spaceCreation=lift
 expect-log space creation swipe: lifted 0\.61 out, leaves
-expect-log space creation lift: none dock=🏠@34 💼@34 buttons=11 space=Home spaces=2 pages=1 pull=0\.00
+expect-log space creation lift: none dock=Stash Tab staged=0 icons=0 buttons=11 space=Home spaces=2 pages=1 pull=0\.00
 weft://action/newSpace
 # A name turns Create Space on, and an empty one off again.
 weft://debug?spaceCreation=type:H
@@ -46,7 +49,7 @@ expect-log space creation type:: name="" .* create=off
 weft://debug?themeShown=before
 weft://debug?spaceCreation=cancel
 expect-log space creation cancelled
-expect-log space creation cancel: none dock=🏠@34 💼@34 buttons=11 space=Home spaces=2 pages=1
+expect-log space creation cancel: none dock=Stash Tab staged=0 icons=0 buttons=11 space=Home spaces=2 pages=1
 # Again, through to a space: a picked icon stays a dot in the dock until a theme is chosen.
 weft://action/newSpace
 weft://debug?spaceCreation=type:Travel
@@ -63,7 +66,7 @@ expect-log space creation plays: the cards drop [0-9]+ pt and turn over, 236 fra
 wait 3
 expect-log space creation made "Travel" on Default, theme chosen, search duckduckgo\.com
 weft://debug?spaceCreation=state
-expect-log space creation state: none dock=🏠@34 💼@34 🧳@34 buttons=11 space=Travel spaces=3
+expect-log space creation state: none dock=Drop Tabs Here staged=0 icons=0 buttons=11 space=Travel spaces=3
 # Another space brought to the front leaves the page too.
 weft://action/newSpace
 weft://debug?spaceCreation=type:Elsewhere
@@ -80,7 +83,7 @@ weft://debug?spaceCreation=type:Gone
 weft://dismiss
 expect-log space creation cancelled
 weft://debug?spaceCreation=state
-expect-log space creation state: none dock=🏠@34 💼@34 🧳@34 buttons=11 space=Travel spaces=3
+expect-log space creation state: none dock=Drop Tabs Here staged=0 icons=0 buttons=11 space=Travel spaces=3
 # With the sidebar hidden the page brings it out and holds it.
 weft://action/toggleSidebar
 wait 1
