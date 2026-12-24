@@ -2947,7 +2947,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                           bar.mode == .newTab ? "newTab" : "editURL", bar.selectedIndex, rows.joined(separator: " | "),
                           bar.result.inlineCompletion ?? "-")
                 }
-                line(label, main.commandBar)
+                // A cold index leaves the main bar empty until its listing finishes. Only wait when
+                // requested, so a scenario can still inspect the rows during a pending search.
+                let bar = main.commandBar
+                if dict["waitForListing"] == "1", let listing = bar.listing {
+                    Task { @MainActor in
+                        await listing.value
+                        guard !listing.isCancelled else { return }
+                        line(label, bar)
+                    }
+                } else {
+                    line(label, bar)
+                }
                 for l in littleWindows where l.commandBar.isOpen { line("\(label) \(l.isPeek ? "peek" : "little")", l.commandBar) }
                 return
             }
