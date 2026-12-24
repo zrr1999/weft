@@ -8,11 +8,12 @@ weft://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1
 weft://debug?menuRows=%E6%96%87%E4%BB%B6%20%E6%96%87%E4%BB%B6&label=expanded
 expect-log menu rows expanded: .*恢复上次关闭的标签页 恢复上次关闭的标签页\|
-# Wait for the initial listing before measuring its rendered row.
+# covers: Sources/Weft/UI/CommandBar/CommandBarView.swift
+# A command has no space pill. Before AppKit lays out the row it has a zero-height pill instead.
 pace 0
 weft://commandbar?query=reopen
 weft://debug?commandBarRows=expanded&waitForListing=1
 expect-log command bar rows expanded: .*other:恢复上次关闭的标签页
 pace 0.2
 weft://debug?commandBarRow=cmd:reopenClosedTab
-expect-log command bar row cmd:reopenClosedTab: lead=恢复上次关闭的标签页 恢复上次关闭的标签页 .* fits=1$
+expect-log command bar row cmd:reopenClosedTab: lead=恢复上次关闭的标签页 恢复上次关闭的标签页 .* pill=- fits=1$
