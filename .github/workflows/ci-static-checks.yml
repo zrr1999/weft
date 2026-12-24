@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - uses: ./.github/actions/setup-tools
+      - uses: $/.github/actions/setup-tools
         with:
           install_args: "uv prek"
 
@@ -70,8 +70,8 @@ jobs:
           python3 Tests/test_engine_security.py
           python3 Tests/test_engine_download.py
 
-  checks:
-    name: Static checks
+  required:
+    name: All Required Checks Passed (Static Checks)
     needs: [lint]
     if: ${{ always() }}
     runs-on: ubuntu-latest

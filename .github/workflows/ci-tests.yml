@@ -81,7 +81,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-tools
+      - uses: $/.github/actions/setup-tools
         with:
           install_args: "node"
           cache: "false"
@@ -167,8 +167,8 @@ jobs:
               { echo "Assets.car has no AppIcon stack for $style"; exit 1; }
           done
 
-  checks:
-    name: Tests
+  required:
+    name: All Required Checks Passed (Tests)
     needs: [scope, test, iphone]
     if: ${{ always() }}
     runs-on: ubuntu-latest

@@ -150,12 +150,12 @@ the save panel.
 
 [testing.md](testing.md) has the rules, the layers, the gates and how to write a scenario.
 
-Repository checks (`Static checks`) run on Linux for pull requests, merge groups and pushes
+Repository checks (`All Required Checks Passed (Static Checks)`) run on Linux for pull requests, merge groups and pushes
 to main. They run `mise run check` (`prek`), lint workflows with `jdx/arbitre`, check source
-rules and the harness list, and verify the shipped-test lock. The Apple jobs (`Tests`) run
+rules and the harness list, and verify the shipped-test lock. The Apple jobs (`All Required Checks Passed (Tests)`) run
 the coverage gates, build the macOS arm64 app and iPhone simulator app, and run the smoke
 test and required scenarios against the bundled framework. Documentation-only changes skip
-the Apple jobs cleanly on pull requests and pushes while still reporting `Tests`. The merge
+the Apple jobs cleanly on pull requests and pushes while still reporting `All Required Checks Passed (Tests)`. The merge
 queue tests the combined tree.
 
 A harness that needs WeftCore sources `scripts/harness-weftcore.sh` and puts `"${WEFTCORE[@]}"` on

@@ -113,7 +113,7 @@ The rules and supported types are in [ZenDev's message guide](https://github.com
 `mise install` installs locked [prek](https://prek.j178.dev/) and prepares the repository's
 Git hooks once per clone, and `mise run check` runs the static hook gate locally. The
 `commit-msg` hook fixes unambiguous subjects and reports the ones that need your choice.
-The **PR message** check validates the title and the section headings of human-authored PRs.
+The **All Required Checks Passed (Policy)** check validates the title and the section headings of human-authored PRs.
 
 Use the [PR template](.github/pull_request_template.md). The body may be in Chinese.
 Explain the motivation and final behavior. For browser changes, describe what you did on the Mac or
