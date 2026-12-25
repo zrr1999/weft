@@ -264,6 +264,15 @@ time, on one core.
 - `scripts/test-back-forward-menu.sh`: Back and Forward's history menu (#416) off screen: rows,
   keys, clicks, titles cut where Arc cuts them, the window growing from its tail, a click on the
   button closing it, and the button's hold (⌃-click stays a plain click).
+- `scripts/test-capture-overlay.sh` exercises standalone Capture and Rill's selection-only
+  path with off-screen AppKit windows and synthetic browser replies. `scripts/test-rill-capture.sh`
+  exercises framing, identity refusal, timeout, cancellation and a single result on a private socket.
+  The default Mac profile can opt into `capture.sock` in Advanced. Both applications check
+  the connecting user, kernel audit token, signing team and app identifier. A v1 `pickVisible`
+  message uses a four-byte big-endian length and up to 1,024 bytes of JSON. A `prepare` request
+  names a window and a fresh UUID. Only after `ready` and a matching `begin` does weft take the
+  page image. One `result` header carries the length of the following PNG (32 MiB encoded,
+  128 MiB RGBA, 16,384 pixels per side). Cancellation or disconnect discards the reservation.
 - `scripts/test-capture-editor.sh` drives the screenshot editor in an off-screen window.
   It checks the exported pixels, undo and redo, text wrapping, resizing, multi-selection,
   and pasting images between editors through a private pasteboard.

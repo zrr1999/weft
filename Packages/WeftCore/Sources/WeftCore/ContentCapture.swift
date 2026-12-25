@@ -6,6 +6,19 @@ import Foundation
 /// behind it, in the overlay's coordinates: points, y down from the page's top-left corner, the way
 /// the page and its screenshot count.
 public enum ContentCapture {
+    /// Restrict Rill to ordinary web documents. Neither a local file nor an internal page qualifies.
+    public static func allowsRillCapture(url: String, incognito: Bool) -> Bool {
+        guard !incognito, let url = URL(string: url), let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else { return false }
+        return url.host?.isEmpty == false
+    }
+
+    /// The v1 receiver accepts at most 128 MiB of decoded RGBA.
+    public static func fitsRillCapture(_ size: CGSize) -> Bool {
+        (1...16_384).contains(size.width) && (1...16_384).contains(size.height)
+            && size.width * size.height <= 33_554_432
+    }
+
     /// A press that moves less than this is a click (Arc's NSPanGestureRecognizer threshold).
     public static let dragThreshold: CGFloat = 4
     /// A drag smaller than this either way captures nothing.
@@ -137,6 +150,7 @@ public enum ContentCapture {
     /// One element under the pointer, as the picker script lists them.
     public struct PickerElement: Equatable, Sendable {
         public var tag: String
+        public var isPointedCodeBlock = false
         public var isInline: Bool
         /// Inside an open shadow root. Arc's score never looks there; ⌥ does (Reddit's posts).
         public var inShadowRoot: Bool
@@ -172,9 +186,11 @@ public enum ContentCapture {
         let elements = rows.compactMap { row -> PickerElement? in
             guard let w = number(row["w"]), let h = number(row["h"]), let x = number(row["x"]), let y = number(row["y"]),
                   let width = number(row["width"]), let height = number(row["height"]) else { return nil }
-            return PickerElement(tag: row["tag"] as? String ?? "", isInline: row["inline"] as? Bool ?? false,
+            var element = PickerElement(tag: row["tag"] as? String ?? "", isInline: row["inline"] as? Bool ?? false,
                                  inShadowRoot: row["shadow"] as? Bool ?? false, size: CGSize(width: w, height: h),
                                  rect: CGRect(x: x, y: y, width: width, height: height))
+            element.isPointedCodeBlock = row["codeBlock"] as? Bool == true
+            return element
         }
         return PickerStack(viewport: CGSize(width: vw, height: vh), elements: elements)
     }
@@ -202,13 +218,18 @@ public enum ContentCapture {
     /// is stable), none when nothing scores 0 or more; the page then only takes drags.
     /// `deeper` (⌥ held, #451) is Weft's: the element right under the pointer, a title line or a
     /// button, the way a page inspector picks.
-    public static func choose(in stack: PickerStack, deeper: Bool) -> PickerElement? {
+    public static func choose(in stack: PickerStack, deeper: Bool, forRill: Bool = false) -> PickerElement? {
         if deeper {
             // The topmost one big enough to capture that isn't the whole page.
             return stack.elements.first { e in
                 e.size.width >= deeperMinimum && e.size.height >= deeperMinimum
                     && !(e.size.width >= stack.viewport.width && e.size.height >= stack.viewport.height)
             }
+        }
+        // Small code samples lose to the surrounding comment in Arc's scoring. Only
+        // prioritize the PRE that contains the frontmost hit, never one behind it.
+        if forRill, let code = stack.elements.first(where: { $0.tag == "PRE" && $0.isPointedCodeBlock && isCapturable($0.rect) }) {
+            return code
         }
         var best: (element: PickerElement, score: Double)?
         for e in stack.elements where !e.inShadowRoot {
@@ -242,9 +263,11 @@ public enum ContentCapture {
             levels.unshift(els.map(el => [el, shadow]));
             root = els[0] && els[0].shadowRoot;
           }
-          const stack = levels.flat().slice(0, 96).map(([el, shadow]) => {
+          const hits = levels.flat().slice(0, 96);
+          const code = hits[0]?.[0].closest('pre');
+          const stack = hits.map(([el, shadow]) => {
             const r = el.getBoundingClientRect();
-            return {tag: el.tagName, inline: getComputedStyle(el).display === 'inline', shadow, w: r.width, h: r.height,
+            return {tag: el.tagName, codeBlock: code === el, inline: getComputedStyle(el).display === 'inline', shadow, w: r.width, h: r.height,
                     x: (r.left - vv.offsetLeft) * k * dpr, y: (r.top - vv.offsetTop) * k * dpr, width: r.width * k * dpr, height: r.height * k * dpr};
           });
           return {view: {w: innerWidth, h: innerHeight}, stack};
