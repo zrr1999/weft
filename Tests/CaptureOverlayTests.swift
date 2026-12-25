@@ -1,5 +1,6 @@
 import AppKit
 import WeftCEF
+import WebKit
 
 @main
 enum CaptureOverlayTests {
@@ -14,6 +15,8 @@ enum CaptureOverlayTests {
         for childHosted in [false, true] {
             checkPeekCapture(childHosted: childHosted)
         }
+        checkRillDOM()
+        checkRillPicker()
         checkEscape()
         checkCapturedPixels()
         checkLateScreenshots()
@@ -29,6 +32,201 @@ enum CaptureOverlayTests {
         checkPixelsAreReadyToDraw()
         print("Capture overlay: \(checks) checks, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// Run the production script against actual overlapping DOM elements, without a
+    /// persistent data store, live site or window on the user's screen.
+    @MainActor
+    private static func checkRillDOM() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
+        web.loadHTMLString("""
+            <style>article {position:absolute; left:20px; top:20px; width:370px; height:260px}
+            pre,aside {position:absolute; left:20px; top:30px; width:320px; height:80px; margin:0}
+            span {display:block; height:70px} aside {display:none; background:white}</style>
+            <article><pre><code><span>let sample = 1</span></code></pre><aside></aside></article>
+            """, baseURL: nil)
+        spin { !web.isLoading }
+        func evaluate(_ script: String) -> Any? {
+            var answer: Result<Any, Error>?
+            web.evaluateJavaScript(script, in: nil, in: .defaultClient) { answer = $0 }
+            spin { answer != nil }
+            return try? answer?.get()
+        }
+        let ratio = evaluate("devicePixelRatio") as? Double ?? 1
+        let script = ContentCapture.pickerScript(x: 80 * ratio, y: 70 * ratio)
+        func pick(_ covered: Bool, deeper: Bool = false) -> String? {
+            let show = "document.querySelector('aside').style.display='\(covered ? "block" : "none")';"
+            guard let result = evaluate(show + script) as? [String: Any],
+                  let stack = ContentCapture.pickerStack(from: result) else { return nil }
+            return ContentCapture.choose(in: stack, deeper: deeper, forRill: true)?.tag
+        }
+        expect(pick(false) == "PRE", "the live picker prioritizes a short code sample inside a comment")
+        expect(pick(false, deeper: true) == "SPAN", "Option selects the nested line")
+        expect(pick(true) == "ARTICLE", "a covered code block loses its preference")
+    }
+
+    @MainActor
+    private static func checkRillPicker() {
+        let fixture = Fixture()
+        let domain = "weft.tests.picking.\(UUID())"
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain); fixture.close() }
+        let app = AppDelegate()
+        app.mainWindows = [fixture.main]
+        let rect = fixture.main.pageScreenRect(fixture.main.browsers.visibleRuntime!)!
+        var cursor = CGPoint.zero
+        var front = true
+        let picker = RillPagePicker(defaults: defaults, domain: domain, foreground: { window, _ in
+            front && window === fixture.mainWindow
+        }, pointer: { cursor })
+        picker.start(app: app)
+        expect(!picker.enabled && RillCaptureServer.listening == nil, "no listener without a local opt-in")
+        RillCaptureServer.failStart = true
+        picker.setEnabled(true)
+        expect(!picker.enabled && picker.failed, "a failed bind leaves the switch off")
+        RillCaptureServer.failStart = false
+        picker.setEnabled(true)
+        picker.stop()
+        picker.start(app: app)
+        guard let server = RillCaptureServer.listening else { fatalError("Rill preference did not persist") }
+        let window = UInt32(fixture.mainWindow.windowNumber)
+        let id = UUID()
+        expect(!server.prepare(id, window), "pointer outside the page, including other split panes")
+        cursor = CGPoint(x: rect.midX, y: rect.midY)
+        expect(!server.prepare(id, window + 1), "unrelated window")
+        front = false
+        expect(!server.prepare(id, window), "background page")
+        front = true
+        fixture.main.canPickForRill = false
+        expect(!server.prepare(id, window), "Little Window or another presentation")
+        fixture.main.canPickForRill = true
+        fixture.main.browsers.incognito = true
+        expect(!server.prepare(id, window), "private profile")
+        fixture.main.browsers.incognito = false
+        fixture.mainBrowser.currentURL = "chrome://settings"
+        expect(!server.prepare(id, window), "internal page")
+        fixture.mainBrowser.currentURL = "https://example.test"
+        expect(server.prepare(id, window) && !server.prepare(UUID(), window), "exactly one reservation")
+        expect(!fixture.mainBrowser.hasPending("Page.captureScreenshot") && fixture.main.captureOverlay == nil,
+               "prepare never draws or reads the page")
+        var replies: [Data?] = []
+        func receive(_ data: Data?) { replies.append(data) }
+        fixture.main.browsers.revision += 1
+        server.begin(id, receive)
+        expect(replies == [nil] && fixture.main.captureRequest == nil, "same-URL reload before begin cancels")
+        func start() {
+            replies = []
+            expect(server.prepare(id, window), "the picker is available again")
+            server.begin(id, receive)
+        }
+        start()
+        expect(picker.consumeEscape() && !picker.consumeEscape() && replies == [nil], "Escape covers the gap before the first image")
+        start()
+        server.cancel(id)
+        start()
+        fixture.answerScreenshots()
+        expect(replies.isEmpty && fixture.mainWindow.childWindows?.filter({ $0 is CapturePanel }).count == 1,
+               "even a reused id cannot attach a late picture")
+        fixture.main.captureOverlay?.close()
+        expect(replies == [nil], "closing an overlay cancels exactly once")
+        start()
+        fixture.answerScreenshots()
+        let panel = fixture.mainWindow.childWindows!.first { $0 is CapturePanel }!
+        panel.contentView?.keyDown(with: key("\u{1b}", code: 53, in: panel))
+        expect(replies == [nil] && panel.parent == nil, "Escape cancels with no image")
+        start()
+        fixture.answerScreenshots()
+        fixture.main.browsers.revision += 1
+        spin { !replies.isEmpty }
+        expect(replies == [nil] && fixture.main.captureOverlay == nil, "reload dismisses an idle picker")
+
+        var standalone = false
+        fixture.main.onCaptureFinished = { _, _ in standalone = true }
+        func mouse(_ view: NSView, _ type: NSEvent.EventType, at p: CGPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(p, to: nil), modifierFlags: [], timestamp: 1,
+                               windowNumber: view.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)!
+        }
+        func show() -> CaptureView {
+            fixture.mainBrowser.replies.removeAll()
+            start()
+            fixture.answerScreenshots()
+            return fixture.mainWindow.childWindows!.first { $0 is CapturePanel }!.contentView as! CaptureView
+        }
+        func drag(_ view: CaptureView) {
+            let start = CGPoint(x: 30, y: 30), end = CGPoint(x: 190, y: 150)
+            view.mouseDown(with: mouse(view, .leftMouseDown, at: start))
+            view.mouseDragged(with: mouse(view, .leftMouseDragged, at: end))
+            view.mouseUp(with: mouse(view, .leftMouseUp, at: end))
+        }
+        let stale = show()
+        front = false
+        drag(stale)
+        expect(replies == [nil], "focus loss just before returning a crop blocks delivery")
+        front = true
+        let region = show()
+        drag(region)
+        let expected = ContentCapture.pixelRect(for: CGRect(x: 30, y: 30, width: 160, height: 120),
+                                               pageSize: region.bounds.size, imageSize: CGSize(width: 640, height: 480))
+        expect(replies.count == 1 && NSBitmapImageRep(data: replies[0]!)?.pixelsWide == Int(expected.width),
+               "a drag returns the cropped pixels")
+        expect(!standalone && fixture.main.captureOverlay == nil, "a Rill selection skips the local menu and copy path")
+
+        let view = show()
+        let point = CGPoint(x: 80, y: 70)
+        let method = "\(PageScript.world):Runtime.evaluate"
+        fixture.mainBrowser.reply(to: method, with: #"{"result":{"value":1}}"#)
+        let k = fixture.mainWindow.backingScaleFactor
+        let code = CGRect(x: 40, y: 40, width: 320, height: 60)
+        func hit(_ width: Int) {
+            let row = #"{"tag":"PRE","codeBlock":true,"w":320,"h":60,"x":\#(40*k),"y":\#(40*k),"width":\#(CGFloat(width)*k),"height":\#(60*k)}"#
+            fixture.mainBrowser.reply(to: method, with: #"{"result":{"value":{"view":{"w":900,"h":770},"stack":[\#(row)]}}}"#)
+        }
+        func hover() { view.mouseMoved(with: mouse(view, .mouseMoved, at: point)) }
+        func click() {
+            view.mouseDown(with: mouse(view, .leftMouseDown, at: point))
+            view.mouseUp(with: mouse(view, .leftMouseUp, at: point))
+        }
+        view.mouseMoved(with: mouse(view, .mouseMoved, at: CGPoint(x: 76, y: 70)))
+        hover()
+        hit(330)
+        spin { fixture.mainBrowser.hasPending(method) }
+        expect(view.pickedElement == nil, "a superseded hit overlapping the current point is ignored")
+        hit(320)
+        spin { view.pickedElement == code }
+        expect(view.pickedElement == code, "a short PRE lights the code block")
+        click()
+        hit(310)
+        spin { view.pickedElement == nil }
+        expect(replies.isEmpty && view.pickedElement == nil, "a shifted element at click time does not send pixels")
+        hover()
+        hit(320)
+        spin { view.pickedElement == code }
+        click()
+        hit(320)
+        spin { !replies.isEmpty }
+        expect(replies.count == 1 && replies[0] != nil && view.takenRect == code && !standalone,
+               "a stable click returns exactly the highlighted region")
+        let scrolling = show()
+        fixture.mainBrowser.reply(to: method, with: #"{"result":{"value":1}}"#)
+        scrolling.mouseMoved(with: mouse(scrolling, .mouseMoved, at: point))
+        hit(320)
+        spin { scrolling.pickedElement == code }
+        let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 100, wheel2: 0, wheel3: 0)!
+        scrolling.scrollWheel(with: NSEvent(cgEvent: wheel)!)
+        drag(scrolling)
+        expect(replies.isEmpty && scrolling.pickedElement == nil, "pending scroll clears the selection and blocks a stale drag")
+        scrolling.mouseMoved(with: mouse(scrolling, .mouseMoved, at: point))
+        spin { fixture.mainBrowser.hasPending("Page.captureScreenshot") }
+        fixture.answerScreenshots()
+        spin { fixture.mainBrowser.hasPending(method) }
+        hit(320)
+        spin { scrolling.pickedElement == code }
+        expect(scrolling.pickedElement == code, "a settled scroll probes again on the refreshed image")
+        picker.setEnabled(false)
+        expect(!picker.enabled && RillCaptureServer.listening == nil && replies == [nil] && fixture.main.captureOverlay == nil,
+               "disabling closes a selection immediately")
     }
 
     @MainActor

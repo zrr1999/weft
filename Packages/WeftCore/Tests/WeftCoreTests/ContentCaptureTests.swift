@@ -80,6 +80,36 @@ struct ContentCaptureTests {
         el("HTML", 0, 0, 1383, 0),
     ]]
 
+    @Test func rillPicksShortCodeOnlyInsideTheFrontmostHit() throws {
+        let line = Self.el("SPAN", 80, 80, 130, 20, inline: true)
+        var code = Self.el("PRE", 60, 60, 320, 60)
+        let comment = Self.el("DIV", 40, 20, 420, 300)
+        func stack() throws -> ContentCapture.PickerStack {
+            try #require(ContentCapture.pickerStack(from: ["view": ["w": 800, "h": 600], "stack": [line, code, comment]]))
+        }
+        let covered = try stack()
+        #expect(ContentCapture.choose(in: covered, deeper: false, forRill: true)?.tag == "DIV")
+        code["codeBlock"] = true
+        let visible = try stack()
+        #expect(ContentCapture.choose(in: visible, deeper: false)?.tag == "DIV")
+        #expect(ContentCapture.choose(in: visible, deeper: false, forRill: true)?.tag == "PRE")
+        #expect(ContentCapture.choose(in: visible, deeper: true, forRill: true)?.tag == "SPAN")
+        #expect(ContentCapture.pickerScript(x: 1, y: 2).contains(".closest('pre')"))
+    }
+
+    @Test func rillAdmitsOnlyOrdinaryPagesAndBoundedOutput() {
+        #expect(ContentCapture.allowsRillCapture(url: "https://example.org", incognito: false))
+        #expect(ContentCapture.allowsRillCapture(url: "http://localhost", incognito: false))
+        #expect(!ContentCapture.allowsRillCapture(url: "https://example.org", incognito: true))
+        for url in ["", "file:///tmp/a", "weft://debug", "chrome://settings", "data:text/plain,hello", "https:"] {
+            #expect(!ContentCapture.allowsRillCapture(url: url, incognito: false))
+        }
+        #expect(ContentCapture.fitsRillCapture(CGSize(width: 16_384, height: 2048)))
+        #expect(!ContentCapture.fitsRillCapture(CGSize(width: 16_384, height: 2049)))
+        #expect(!ContentCapture.fitsRillCapture(CGSize(width: 1, height: 16_385)))
+        #expect(!ContentCapture.fitsRillCapture(.zero))
+    }
+
     @Test func arcPicksTheCardAroundATitle() throws {
         // Arc's score: the line is under 100 px tall (and the link inline), so the card wins; the
         // first of equal scores, the topmost, as Arc's stable sort keeps it.

@@ -118,6 +118,17 @@ struct AdvancedPane: View {
                                    trailing: { Button("Export…") { SidebarExport.run(store, in: NSApp.keyWindow) } })
             }
 
+            if RillPagePicker.shared.available {
+                SettingsHeader(String(localized: "Screenshots")).padding(.top, 20)
+                SettingsFeatureCard {
+                    SettingsToggleRow(String(localized: "Select webpage elements with Rill"),
+                                      detail: String(localized: "Press Tab during a Rill screenshot. Only the area you click or drag on the current page goes to Rill. Private windows are excluded."),
+                                      isOn: Binding(get: { RillPagePicker.shared.enabled }, set: { RillPagePicker.shared.setEnabled($0) })) {
+                        if RillPagePicker.shared.failed { Text("Couldn’t connect to Rill. Try turning this on again.") }
+                    }
+                }
+            }
+
             SettingsHeader(String(localized: "Agents")).padding(.top, 20)
             SettingsFeatureCard {
                 SettingsToggleRow(String(localized: "Allow local agents to control weft"),

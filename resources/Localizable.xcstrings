@@ -5667,6 +5667,17 @@
         }
       }
     },
+    "Click or drag to send a selection to Rill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点选或拖动框选后交给 Rill"
+          }
+        }
+      }
+    },
     "Click the " : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6803,6 +6814,17 @@
         }
       }
     },
+    "Couldn’t connect to Rill. Try turning this on again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 Rill，请尝试重新开启。"
+          }
+        }
+      }
+    },
     "Couldn’t reach the list. weft tries again later." : {
       "localizations" : {
         "zh-Hans" : {
@@ -7844,6 +7866,17 @@
         }
       }
     },
+    "Drag a smaller selection for Rill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请缩小选区，再交给 Rill"
+          }
+        }
+      }
+    },
     "Drag tabs here or click to select tabs to stash" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7872,6 +7905,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖动以截取部分页面"
+          }
+        }
+      }
+    },
+    "Drag to send a selection to Rill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动框选后交给 Rill"
           }
         }
       }
@@ -13449,6 +13493,17 @@
         }
       }
     },
+    "Press Tab during a Rill screenshot. Only the area you click or drag on the current page goes to Rill. Private windows are excluded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 Rill 截图时按 Tab，只将当前网页上点选或框选的区域交给 Rill。无痕窗口不支持此功能。"
+          }
+        }
+      }
+    },
     "Quit other copies of Weft, unlock your login keychain, and try again. Allow access to the previous key if macOS asks during the upgrade." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13466,6 +13521,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消暂存"
+          }
+        }
+      }
+    },
+    "Select webpage elements with Rill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 Rill 选取网页元素"
           }
         }
       }

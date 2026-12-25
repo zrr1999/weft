@@ -165,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         installCommandFileWatcher()
         handoff.start()
         MCPServer.shared.start(app: self)
+        RillPagePicker.shared.start(app: self)
         composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.start()
@@ -602,6 +603,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
     }
 
+    func applicationDidResignActive(_ notification: Notification) { RillPagePicker.shared.cancel() }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         comingForward = false
         installURLEventHandler()
@@ -744,7 +747,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                       warnBeforeQuitting: store.settings.warnBeforeQuitting)
     }
 
-    func applicationWillShutdown() { MCPServer.shared.stop(); store.saveAll() }
+    func applicationWillShutdown() {
+        RillPagePicker.shared.stop()
+        MCPServer.shared.stop()
+        store.saveAll()
+    }
 
     /// Sparkle quits Weft to install an update and starts it again: no quit confirmation.
     func prepareForUpdateRelaunch() {
@@ -4611,6 +4618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func installKeyFallbackMonitor() {
         guard keyFallbackMonitor == nil else { return }
         keyFallbackMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53, RillPagePicker.shared.consumeEscape() { return nil }
             // Esc drops a ⌘/⇧-click tab selection before anything else sees it.
             if event.keyCode == 53, !(event.window is DialogPanel), let ui = self?.main.sidebarUI, !ui.multiSelection.isEmpty {
                 ui.clearPicks()

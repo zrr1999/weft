@@ -416,6 +416,13 @@ built release app with a test profile. Note anything that fails in the release's
   and a bigger play/pause from 280 pt; `weft.log` has no "Chromium's window became key".
 - **#178:** in a split, the focused pane's ring shows (also over docked DevTools), and so does
   the card shadow.
+- On signed Mac builds, enable Advanced ▸ Screenshots ▸ Select webpage elements with Rill.
+  With a short code block inside a comment, start a Rill screenshot over the page and press Tab.
+  Check that only one overlay appears. Click the block, hold ⌥ over a line element, drag a region
+  and scroll before clicking. At different display scales and page zooms compare each preview
+  to the lit pixels. A moving target must not submit a stale selection. Check Escape, navigation,
+  focus loss and disconnect leave no result. Try a private page, a Little Window and the other
+  split pane. Turn the switch off and check ⇧⌘2, editing and full-page capture independently.
 - **#90:** Capture on a second display and behind other windows isn't blank. It goes to the
   clipboard with the "Screenshot Copied to Clipboard" toast, and Save offers Downloads.
   Full-page capture shows "Capture in Progress" first. Share keeps the control center open. On
