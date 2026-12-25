@@ -2,39 +2,40 @@ name: Policy - Check
 
 on:
   pull_request:
+    branches:
+      - main
     types: [opened, edited, reopened, synchronize, ready_for_review]
+  merge_group:
+    branches:
+      - main
+    types:
+      - checks_requested
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 concurrency:
-  group: policy-check-${{ github.event.pull_request.number }}
+  group: policy-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   pr-message:
+    if: github.event_name == 'pull_request'
     name: PR message
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the PR message policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: |
             .github/pull_request_template.md
             zendev.toml
           sparse-checkout-cone-mode: false
           persist-credentials: false
-
-      - name: Use the policy from the base branch when it already exists
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          base_policy=$(git ls-tree --name-only "$BASE_SHA" -- zendev.toml)
-          if [[ -n "$base_policy" ]]; then
-            git restore --source="$BASE_SHA" -- zendev.toml .github/pull_request_template.md
-          fi
 
       - name: Read the current PR title and body
         id: pr
@@ -45,12 +46,25 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check PR title
-        uses: zendev-lab/zendev/actions/validate-title@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        uses: zendev-lab/zendev/actions/validate-title@81ed5ffd0ca2fc51e035c38b9de6853a22131f16 # v0.7.0
         with:
           text: ${{ fromJSON(steps.pr.outputs.data).title }}
 
       - name: Check PR body
         if: ${{ fromJSON(steps.pr.outputs.data).user.type != 'Bot' }}
-        uses: zendev-lab/zendev/actions/validate-body@66d020624b6d3e318c3e5c26acab29458998b74d # v0.6.0
+        uses: zendev-lab/zendev/actions/validate-body@81ed5ffd0ca2fc51e035c38b9de6853a22131f16 # v0.7.0
         with:
           body: ${{ fromJSON(steps.pr.outputs.data).body }}
+
+  required:
+    name: All Required Checks Passed (Policy)
+    needs: [pr-message]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all policy checks
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: ${{ github.event_name == 'merge_group' && 'pr-message' || '' }}

@@ -12,10 +12,10 @@ Notes for working on the code. How to send a change is in
     scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save (~4 s)
     scripts/dev.sh --once     # build and launch WeftDev.app once, logs in this terminal
 
-`just` lists all of the scripts below with what each does (`brew install just`; the
-[justfile](../justfile) is one recipe per script). A recipe passes its arguments on, so
-`just build debug` runs `scripts/build.sh debug`. CI calls the scripts directly, and so can
-you.
+`mise tasks` lists all of the tasks below with what each does (defined in
+[mise.toml](../mise.toml), one task per script). `mise run build debug` runs
+`scripts/build.sh debug`, and `mise run check` validates `mise.toml` and runs the `prek`
+hook gates. CI calls the scripts and `mise` tasks directly, and so can you.
 
 Requirements: macOS 14+ on Apple silicon, Xcode 16+, about 1 GB of disk for the engine and the
 build products. The macOS app runs natively on Apple silicon.
@@ -150,11 +150,13 @@ the save panel.
 
 [testing.md](testing.md) has the rules, the layers, the gates and how to write a scenario.
 
-Repository checks run on Linux for pull requests, merge groups and pushes to main.
-They lint the workflows and source, check the harness list, and verify the shipped-test lock.
-The Apple jobs run the coverage gates, build the macOS arm64 app and iPhone simulator app,
-and run the smoke test and required scenarios against the bundled framework. Documentation-only changes skip the
-Apple jobs on pull requests and pushes. The merge queue tests the combined tree.
+Repository checks (`All Required Checks Passed (Static Checks)`) run on Linux for pull requests, merge groups and pushes
+to main. They run `mise run check` (`prek`), lint workflows with `jdx/arbitre`, check source
+rules and the harness list, and verify the shipped-test lock. The Apple jobs (`All Required Checks Passed (Tests)`) run
+the coverage gates, build the macOS arm64 app and iPhone simulator app, and run the smoke
+test and required scenarios against the bundled framework. Documentation-only changes skip
+the Apple jobs cleanly on pull requests and pushes while still reporting `All Required Checks Passed (Tests)`. The merge
+queue tests the combined tree.
 
 A harness that needs WeftCore sources `scripts/harness-weftcore.sh` and puts `"${WEFTCORE[@]}"` on
 its `swiftc` line instead of WeftCore's files. WeftCore is then built once as a library, with the
