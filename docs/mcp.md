@@ -308,6 +308,16 @@ tabs and `ping` stay responsive. `notifications/cancelled` stops an input call b
 Not reachable: cross-site iframe content through refs (use x/y), closed shadow roots, Chrome
 extension UI, permission prompts and passkey or Touch ID sheets, which stay yours to answer.
 
+### Local timeline
+
+On macOS, Weft records the name of each authorized tool call in
+`~/Library/Application Support/LocalTimeline/events.jsonl`. The same local timeline records
+tab IDs when you open a regular tab or split pane, even with MCP off. Incognito tabs and
+panes stay out of it. Events include a timestamp, source and kind. They contain no tool
+arguments, page addresses or page content. The file is shared with Rill on this Mac and
+keeps up to 1 MiB. When the file exceeds that limit, it drops the oldest whole lines to leave
+at least 16 KiB free for new events. The development app and runs with `WEFT_DATA_DIR` set do not write to it.
+
 ## Development checks
 
 `scripts/test.sh` runs the WeftCore tests (`MCP*Tests`) and the transport and bridge checks. The

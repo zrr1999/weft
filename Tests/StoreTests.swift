@@ -115,6 +115,7 @@ enum StoreTests {
         aLateTitleRetitlesTheVisit()
         historyFromBeforeProfilesTakesThemFromChromium()
         persistenceFaults()
+        try timelineRecordsOnlyPersistentPages()
         incognitoStaysOffDisk()
         chromePagesLeaveIncognito()
         incognitoKeepsItsSpacesProfile()
@@ -3246,6 +3247,27 @@ enum StoreTests {
         let web = store.createTab(url: "https://example.com", select: true, window: incognito.id)
         expect(store.isIncognito(item: web.id), "and so does a web page")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    @MainActor
+    private static func timelineRecordsOnlyPersistentPages() throws {
+        expect(AppPaths.timelineHome == nil, "a custom data folder stays off the shared timeline")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let timeline = LocalTimeline(home: home)
+        let store = AppComposition(clock: ManualScheduler(), timeline: timeline).store
+        let normal = store.createTab(url: "https://example.com/normal")
+        let pane = store.addEmptyPane(nextTo: normal.id, url: "https://example.com/pane")
+        let window = store.addIncognitoWindow(frame: nil)
+        let secret = store.createTab(url: "https://example.com/private", in: window.focusedSpaceID, select: false)
+        let privatePane = store.addEmptyPane(nextTo: secret.id, url: "https://example.com/private-pane", select: false)
+        expect(pane != nil && privatePane != nil, "the fixture opens a split pane in both spaces")
+        let events = try timeline.read()
+        expect(events.map(\.id) == [normal.id.uuidString, pane?.id.uuidString],
+               "a private tab and its split pane never leave timeline identifiers")
+        expect(events.allSatisfy { $0.source == "weft" && $0.kind == "page.opened" && $0.name == nil },
+               "public pages record no address or title")
+        store.removeWindow(window.id)
     }
 
     /// Incognito tabs never reach sidebar.json (#46's review: updateTab saved every item), and
