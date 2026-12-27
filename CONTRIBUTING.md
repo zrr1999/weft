@@ -110,8 +110,9 @@ The format is `<gitmoji> <type>(<scope>): <subject>` with an optional scope, for
 The gitmoji must match the change type. GitHub uses the PR title as the squash commit subject.
 The rules and supported types are in [ZenDev's message guide](https://github.com/zendev-lab/zendev/blob/v0.7.0/docs/guides/message-checks.md).
 
-`mise install` installs locked [prek](https://prek.j178.dev/) and prepares the repository's
-Git hooks once per clone, and `mise run check` runs the static hook gate locally. The
+`mise install` installs locked [prek](https://prek.j178.dev/) and prepares Git hooks
+shared by all worktrees of the clone. You can run it again from any linked worktree.
+`mise run check` runs the static hook gate locally. The
 `commit-msg` hook fixes unambiguous subjects and reports the ones that need your choice.
 The **All Required Checks Passed (Policy)** check validates the title and the section headings of human-authored PRs.
 
