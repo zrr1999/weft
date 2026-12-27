@@ -1,3 +1,4 @@
+# covers: Sources/Weft/UI/Settings/AdvancedPane.swift
 # Settings is Arc's window (Arc 1.172.2, measured 11 and 12 Nov 2026, GitHub #372): fixed at 684 × 650 pt, a toolbar
 # of tabs in Arc's order, and it opens on the first tab every time it is opened, not on the one used last. Weft's
 # sidebar list of eleven panes (Dia's window) is gone; the old pane names, which scenarios and the command bar's

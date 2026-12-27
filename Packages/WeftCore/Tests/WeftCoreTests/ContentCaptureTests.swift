@@ -6,6 +6,17 @@ import Testing
 struct ContentCaptureTests {
     static let page = CGRect(x: 0, y: 0, width: 1000, height: 700)
 
+    @Test func onlyTheDefaultReleaseProfileCanOptIntoRill() {
+        let release = "com.zrr1999.weft"
+        #expect(ContentCapture.rillPreferenceDomain(bundleID: release, dataDirectory: nil) == release)
+        for bundle in [nil, "com.zrr1999.weft.local", "com.zrr1999.weft.dev", "com.zrr1999.weft.engine"] {
+            #expect(ContentCapture.rillPreferenceDomain(bundleID: bundle, dataDirectory: nil) == nil)
+        }
+        for path in ["", "/tmp/disposable-profile"] {
+            #expect(ContentCapture.rillPreferenceDomain(bundleID: release, dataDirectory: path) == nil)
+        }
+    }
+
     @Test func smallMovesAreClicks() {
         #expect(!ContentCapture.isDrag(from: .zero, to: CGPoint(x: 2, y: 3)))
         #expect(ContentCapture.isDrag(from: .zero, to: CGPoint(x: 3, y: 3)))
@@ -79,6 +90,36 @@ struct ContentCaptureTests {
         el("YTD-APP", 0, 0, 1383, 4957),
         el("HTML", 0, 0, 1383, 0),
     ]]
+
+    @Test func rillPicksShortCodeOnlyInsideTheFrontmostHit() throws {
+        let line = Self.el("SPAN", 80, 80, 130, 20, inline: true)
+        var code = Self.el("PRE", 60, 60, 320, 60)
+        let comment = Self.el("DIV", 40, 20, 420, 300)
+        func stack() throws -> ContentCapture.PickerStack {
+            try #require(ContentCapture.pickerStack(from: ["view": ["w": 800, "h": 600], "stack": [line, code, comment]]))
+        }
+        let covered = try stack()
+        #expect(ContentCapture.choose(in: covered, deeper: false, forRill: true)?.tag == "DIV")
+        code["codeBlock"] = true
+        let visible = try stack()
+        #expect(ContentCapture.choose(in: visible, deeper: false)?.tag == "DIV")
+        #expect(ContentCapture.choose(in: visible, deeper: false, forRill: true)?.tag == "PRE")
+        #expect(ContentCapture.choose(in: visible, deeper: true, forRill: true)?.tag == "SPAN")
+        #expect(ContentCapture.pickerScript(x: 1, y: 2).contains(".closest('pre')"))
+    }
+
+    @Test func rillAdmitsOnlyOrdinaryPagesAndBoundedOutput() {
+        #expect(ContentCapture.allowsRillCapture(url: "https://example.org", incognito: false))
+        #expect(ContentCapture.allowsRillCapture(url: "http://localhost", incognito: false))
+        #expect(!ContentCapture.allowsRillCapture(url: "https://example.org", incognito: true))
+        for url in ["", "file:///tmp/a", "weft://debug", "chrome://settings", "data:text/plain,hello", "https:"] {
+            #expect(!ContentCapture.allowsRillCapture(url: url, incognito: false))
+        }
+        #expect(ContentCapture.fitsRillCapture(CGSize(width: 16_384, height: 2048)))
+        #expect(!ContentCapture.fitsRillCapture(CGSize(width: 16_384, height: 2049)))
+        #expect(!ContentCapture.fitsRillCapture(CGSize(width: 1, height: 16_385)))
+        #expect(!ContentCapture.fitsRillCapture(.zero))
+    }
 
     @Test func arcPicksTheCardAroundATitle() throws {
         // Arc's score: the line is under 100 px tall (and the link inline), so the card wins; the

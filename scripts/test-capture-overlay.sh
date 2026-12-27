@@ -12,6 +12,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} -I "
   "${WEFTCORE[@]}" Sources/Weft/Perf/Perf.swift \
   Sources/Weft/App/KeyBindings.swift Sources/Weft/Services/KeyboardLayoutCharacters.swift \
   Sources/Weft/Services/Persistence.swift Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/PageScript.swift \
+  Sources/Weft/Services/RillPagePicker.swift \
   Sources/Weft/UI/Windows/CaptureOverlay.swift Sources/Weft/UI/Windows/CaptureEditing.swift Sources/Weft/UI/Windows/MainWindowController+Capture.swift \
   Sources/Weft/UI/Windows/LittleWindowController+Capture.swift \
   Tests/CaptureOverlaySupport/AppServices.swift Tests/CaptureOverlayTests.swift -o "$TEST_DIR/capture-tests"

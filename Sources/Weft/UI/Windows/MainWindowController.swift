@@ -3543,6 +3543,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
+    var canPickForRill: Bool {
+        !isStandalone && !pageIsIncognito && frontPeek == nil && !commandBar.isOpen
+            && sidebarUI.libraryPage == nil && sidebarUI.libraryReveal == nil && !tabSwitcher.isOpen
+    }
+
     var captureOverlay: CaptureOverlay?
     var captureRequest: (id: UUID, window: NSWindow)?
 

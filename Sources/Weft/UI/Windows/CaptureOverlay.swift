@@ -44,10 +44,10 @@ final class CaptureOverlay {
     }
 
     /// `pageRect`: the page on screen; `pixels`: the page's pixels, top-left first, and their grey copy.
-    init(over window: NSWindow, pageRect: NSRect, pixels: CapturePixels, browser: WeftBrowser) {
+    init(over window: NSWindow, pageRect: NSRect, pixels: CapturePixels, browser: WeftBrowser, forRill: Bool = false) {
         parent = window
         panel = CapturePanel(contentRect: pageRect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        view = CaptureView(frame: NSRect(origin: .zero, size: pageRect.size), pixels: pixels, browser: browser, scale: window.backingScaleFactor)
+        view = CaptureView(frame: NSRect(origin: .zero, size: pageRect.size), pixels: pixels, browser: browser, scale: window.backingScaleFactor, forRill: forRill)
         panel.contentView = view
         view.finish = { [weak self] action, png in self?.finish(action, png) }
         panel.onResignKey = { [weak self] in
@@ -266,6 +266,14 @@ final class CaptureView: NSView {
     private var pendingProbe: CGPoint?
     private var pointer: CGPoint?
 
+    // Rill returns a selection directly. Invalidate asynchronous answers as the
+    // pointer, document image or pending click changes.
+    private let forRill: Bool
+    private var probeRevision = 0
+    private var scrollRevision = 0
+    private var confirming: CGRect?
+    private var waitingForScroll: Bool { forRill && (settleRefresh != nil || refreshing) }
+
     // Scrolling under the mode (#195): the page's devicePixelRatio (its zoom times the display's
     // scale), and one new picture at a time, the latest wish waiting.
     private var pageRatio: CGFloat?
@@ -276,7 +284,8 @@ final class CaptureView: NSView {
     /// While a choice made in the menu is being carried out, losing the keys isn't a cancel.
     private(set) var isSettled = true
 
-    init(frame: NSRect, pixels: CapturePixels, browser: WeftBrowser, scale: CGFloat) {
+    init(frame: NSRect, pixels: CapturePixels, browser: WeftBrowser, scale: CGFloat, forRill: Bool = false) {
+        self.forRill = forRill
         self.shot = pixels.image
         self.browser = browser
         self.scale = scale
@@ -329,6 +338,7 @@ final class CaptureView: NSView {
         root.addSublayer(ringShadow)
         root.addSublayer(ring)
         CATransaction.commit()
+        bubble.forRill = forRill
         addSubview(bubble)
         layoutBubble()
     }
@@ -355,6 +365,9 @@ final class CaptureView: NSView {
     }
 
     func stop() {
+        browser = nil
+        probeRevision += 1
+        scrollRevision += 1
         link?.invalidate()
         link = nil
         settleRefresh?.cancel()
@@ -378,6 +391,8 @@ final class CaptureView: NSView {
     override func mouseExited(with event: NSEvent) {
         if case .selecting = mode {
             pointer = nil
+            confirming = nil
+            probeRevision += 1
             stack = nil
             setElement(nil)
         }
@@ -385,6 +400,12 @@ final class CaptureView: NSView {
 
     private func pointerMoved(to p: CGPoint) {
         pointer = p
+        confirming = nil
+        probeRevision += 1
+        if forRill, element?.contains(p) != true {
+            stack = nil
+            setElement(nil)
+        }
         probe(p)
     }
 
@@ -397,6 +418,9 @@ final class CaptureView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard !waitingForScroll else { return }
+        confirming = nil
+        probeRevision += 1
         let p = convert(event.locationInWindow, from: nil)
         if case .captured = mode {
             if let actionsMenu, actionsMenu.frame.contains(p) { return }
@@ -412,7 +436,7 @@ final class CaptureView: NSView {
             bubble.show(true)
         }
         mode = .dragging(start: p)
-        pressedOnElement = element
+        pressedOnElement = forRill && element?.contains(p) != true ? nil : element
     }
 
     private var pressedOnElement: CGRect?
@@ -433,7 +457,16 @@ final class CaptureView: NSView {
         guard case .dragging(let start) = mode else { return }
         let p = convert(event.locationInWindow, from: nil)
         if let clicked = pressedOnElement, !ContentCapture.isDrag(from: start, to: p) {
-            capture(clicked, lens: ContentCapture.clearArea(element: clicked))
+            if forRill {
+                // A live page can reflow behind its frozen image. A fresh hit
+                // must still match the highlighted region before we send it.
+                mode = .selecting
+                pointer = p
+                confirming = clicked
+                probe(p)
+            } else {
+                capture(clicked, lens: ContentCapture.clearArea(element: clicked))
+            }
             return
         }
         let r = ContentCapture.selection(from: start, to: p, in: bounds)
@@ -462,12 +495,28 @@ final class CaptureView: NSView {
         guard dx != 0 || dy != 0 else { return }
         let params: [String: Any] = ["type": "mouseWheel", "x": p.x * css, "y": p.y * css, "deltaX": dx, "deltaY": dy, "pointerType": "mouse"]
         guard let json = (try? JSONSerialization.data(withJSONObject: params)).flatMap({ String(data: $0, encoding: .utf8) }) else { return }
+        scrollRevision += 1
+        let revision = scrollRevision
+        if forRill {
+            pointer = p
+            probeRevision += 1
+            pendingProbe = nil
+            stack = nil
+            confirming = nil
+            setElement(nil)
+        }
         browser.sendDevToolsMethod("Input.dispatchMouseEvent", params: json) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.refreshShot() }
+            DispatchQueue.main.async {
+                guard let self, !self.forRill || self.scrollRevision == revision else { return }
+                self.refreshShot()
+            }
         }
         // Smooth scrolling and momentum keep the page moving after the last event.
         settleRefresh?.cancel()
-        let settle = DispatchWorkItem { [weak self] in self?.refreshShot() }
+        let settle = DispatchWorkItem { [weak self] in
+            self?.settleRefresh = nil
+            self?.refreshShot()
+        }
         settleRefresh = settle
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: settle)
     }
@@ -477,11 +526,15 @@ final class CaptureView: NSView {
         guard let browser, browser.isCreated, !browser.isClosed, case .selecting = mode else { return }
         if refreshing { refreshAgain = true; return }
         refreshing = true
+        let revision = scrollRevision
         browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"png","captureBeyondViewport":false,"optimizeForSpeed":true}"#) { [weak self] shot, _ in
             CapturePixels.prepare(shot) { [weak self] pixels in
                 guard let self else { return }
                 self.refreshing = false
-                if case .selecting = self.mode, let pixels { self.show(pixels) }
+                if case .selecting = self.mode, !self.forRill || revision == self.scrollRevision {
+                    if let pixels { self.show(pixels) }
+                    else if self.forRill, !self.refreshAgain, self.settleRefresh == nil { self.finish?(nil, nil) }
+                }
                 if self.refreshAgain {
                     self.refreshAgain = false
                     self.refreshShot()
@@ -500,7 +553,8 @@ final class CaptureView: NSView {
         greyHoled.contents = grey
         CATransaction.commit()
         // What is under the pointer moved with the page.
-        if let pointer { probe(pointer) }
+        probeRevision += 1
+        if let pointer, !forRill || !refreshAgain { probe(pointer) }
     }
 
     // MARK: Keys
@@ -543,7 +597,9 @@ final class CaptureView: NSView {
 
     private func probe(_ p: CGPoint) {
         guard let browser, browser.isCreated, !browser.isClosed else { return }
+        guard !waitingForScroll else { return }
         if probing { pendingProbe = p; return }
+        let revision = probeRevision
         probing = true
         let script = ContentCapture.pickerScript(x: p.x * scale, y: p.y * scale)
         let params = (try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true]))
@@ -561,6 +617,19 @@ final class CaptureView: NSView {
                 }
                 // Only while the pointer is still choosing, and only if it is still over this answer's point.
                 guard case .selecting = self.mode, self.pointer != nil else { return }
+                if self.forRill {
+                    guard self.probeRevision == revision, self.pointer == p, !self.waitingForScroll else { return }
+                    if let expected = self.confirming {
+                        self.confirming = nil
+                        guard self.selectedRect(stack) == expected, expected.contains(p), self.element == expected else {
+                            self.stack = nil
+                            self.setElement(nil)
+                            return
+                        }
+                        self.capture(expected, lens: ContentCapture.clearArea(element: expected))
+                        return
+                    }
+                }
                 self.stack = stack
                 self.choose()
             }
@@ -573,15 +642,19 @@ final class CaptureView: NSView {
     private var deeper = false
     var pickedElement: CGRect? { element }
 
+    private func selectedRect(_ hits: ContentCapture.PickerStack?) -> CGRect? {
+        hits.flatMap { ContentCapture.elementRect(ContentCapture.choose(in: $0, deeper: deeper, forRill: forRill), scale: scale, pageBounds: bounds) }
+    }
+
     private func choose() {
-        let rect = stack.flatMap { ContentCapture.elementRect(ContentCapture.choose(in: $0, deeper: deeper), scale: scale, pageBounds: bounds) }
+        let rect = selectedRect(stack)
         if let rect, let ptr = pointer, !rect.insetBy(dx: -2, dy: -2).contains(ptr) { return }
         setElement(rect)
     }
 
     override func flagsChanged(with event: NSEvent) {
         let held = event.modifierFlags.contains(.option)
-        if held != deeper {
+        if held != deeper, confirming == nil {
             deeper = held
             if case .selecting = mode, pointer != nil { choose() }
         }
@@ -610,12 +683,27 @@ final class CaptureView: NSView {
         pressedOnElement = nil
         snapLens(to: clear)
         let px = ContentCapture.pixelRect(for: rect, pageSize: bounds.size, imageSize: CGSize(width: shot.width, height: shot.height))
+        if forRill, !ContentCapture.fitsRillCapture(px.size) { return retrySmallerSelection() }
         guard let cropped = shot.cropping(to: px), let png = Self.png(cropped) else { finish?(nil, nil); return }
+        if forRill {
+            guard png.count <= CaptureHandshake.pngLimit else { return retrySmallerSelection() }
+            finish?(nil, png)
+            return
+        }
         took(cropped, png: png)
         CaptureSound.play()
         bubble.show(false)
         showMenu(png: png)
         NSCursor.arrow.set()
+    }
+
+    private func retrySmallerSelection() {
+        mode = .selecting
+        takenRect = nil
+        stack = nil
+        snapLens(to: nil)
+        bubble.askForSmallerSelection()
+        updateCursor()
     }
 
     /// Capture Image… (a page's context menu, Arc's): `rect`, an image on the page, is taken at once
@@ -900,6 +988,14 @@ final class CaptureBubble: NSView {
     private let rimMask = CAShapeLayer()
     private let label = NSTextField(labelWithString: CaptureBubble.dragText)
     private var canClick = false
+    var forRill = false {
+        didSet { if forRill { label.stringValue = String(localized: "Drag to send a selection to Rill") } }
+    }
+
+    func askForSmallerSelection() {
+        canClick = false
+        label.stringValue = String(localized: "Drag a smaller selection for Rill")
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -971,7 +1067,11 @@ final class CaptureBubble: NSView {
     func setCanClick(_ can: Bool) {
         guard can != canClick else { return }
         canClick = can
-        label.stringValue = can ? Self.clickText : Self.dragText
+        if forRill {
+            label.stringValue = can ? String(localized: "Click or drag to send a selection to Rill") : String(localized: "Drag to send a selection to Rill")
+        } else {
+            label.stringValue = can ? Self.clickText : Self.dragText
+        }
     }
 }
 
