@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/weft-tidy-titles-model.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
+  Sources/Weft/Services/ModelGeneration.swift \
   Packages/WeftCore/Sources/WeftCore/TidyTitles.swift Sources/Weft/Services/TidyTitlesModel.swift \
   Sources/Weft/UI/Sidebar/List/TidyTitleLayout.swift \
   Tests/TidyTitlesModelTests.swift -o "$TEST_DIR/tidy-titles-model-tests"

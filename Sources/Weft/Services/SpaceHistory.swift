@@ -11,6 +11,9 @@ final class SpaceHistory {
         let date: Date
     }
 
+    /// Stores can overlap during a reload. Their writes and checkpoints use the same file and queue.
+    @MainActor static let shared = SpaceHistory()
+
     private let file: URL
     // AppPaths fixes one profile per process. A reopened store must also wait
     // for writes queued by the previous instance before it checkpoints.

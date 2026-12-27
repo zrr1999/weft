@@ -2,6 +2,17 @@ import WeftCore
 import Foundation
 #if canImport(FoundationModels)
 import FoundationModels
+
+@available(iOS 26.0, *)
+extension GenerationOptions {
+    static var greedy: Self {
+        #if compiler(>=6.4)
+        Self(samplingMode: .greedy)
+        #else
+        Self(sampling: .greedy)
+        #endif
+    }
+}
 #endif
 
 /// Writes a page's summary with the device's own model (`MobileSummary` has the prompt and the
@@ -21,7 +32,7 @@ enum Summarizer {
             do {
                 let session = LanguageModelSession(instructions: MobileSummary.instructions)
                 let prompt = MobileSummary.prompt(title: title, text: text, language: language)
-                let response = try await session.respond(to: prompt, generating: GeneratedSummary.self, options: GenerationOptions(sampling: .greedy))
+                let response = try await session.respond(to: prompt, generating: GeneratedSummary.self, options: .greedy)
                 return MobileSummary.Answer(overview: response.content.overview,
                                             sections: response.content.sections.map { .init(title: $0.title, body: $0.body, symbol: $0.symbol) }).cleaned
             } catch {

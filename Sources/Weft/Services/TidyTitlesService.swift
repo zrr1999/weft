@@ -172,7 +172,7 @@ final class TidyTitlesService {
             } catch is CancellationError {
                 return nil
             } catch {
-                let overflow = TidyTitlesModel.isContextOverflow(error)
+                let overflow = ModelFailure.classify(error) == .contextOverflow
                 if TidyTitles.shouldRetry(attempt: attempt, contextOverflow: overflow, cancelled: Task.isCancelled) { continue }
                 if !Task.isCancelled {
                     WeftLog.note(overflow ? "Tidy Tab Titles: the request exceeded its context budget" : "Tidy Tab Titles: model generation failed")

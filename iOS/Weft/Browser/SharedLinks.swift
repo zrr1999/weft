@@ -17,7 +17,10 @@ extension BrowserViewController {
         var place = MobileShareInbox.Place.phone(MobileShareInbox.Destination(rawValue: to) ?? .tabs)
         if to.hasPrefix("space:"), let id = UUID(uuidString: String(to.dropFirst(6))) { place = .space(id) }
         MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in
-            inbox.save(url: url, title: String(localized: "Shared page"), to: place, at: Date())
+            // A fixture queues the same link without choosing the real extension's next destination.
+            var fixture = inbox
+            fixture.save(url: url, title: String(localized: "Shared page"), to: place, at: Date())
+            inbox.items = fixture.items
         }
     }
 

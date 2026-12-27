@@ -6,13 +6,12 @@ source scripts/scenario-line.sh
 fails=0 checks=0
 keeps() {
   checks=$((checks + 1))
-  local got
-  if ! got="$(scenario_line "$1")"; then echo "✗ [$1] read as a comment, expected [$2]"; fails=$((fails + 1)); return; fi
-  [ "$got" = "$2" ] || { echo "✗ [$1] → [$got], expected [$2]"; fails=$((fails + 1)); }
+  if ! scenario_line "$1"; then echo "✗ [$1] read as a comment, expected [$2]"; fails=$((fails + 1)); return; fi
+  [ "$REPLY" = "$2" ] || { echo "✗ [$1] → [$REPLY], expected [$2]"; fails=$((fails + 1)); }
 }
 comment() {
   checks=$((checks + 1))
-  scenario_line "$1" >/dev/null && { echo "✗ [$1] should be a comment"; fails=$((fails + 1)); }
+  scenario_line "$1" && { echo "✗ [$1] should be a comment"; fails=$((fails + 1)); }
 }
 comment "# promise: #457"
 comment "   # indented"
@@ -37,4 +36,46 @@ sent "$cdp"'{"expression":"a&&b"}' "$cdp%7B%22expression%22%3A%22a%26%26b%22%7D"
 sent "$cdp"'{"expression":"a#b"}&target=little' "$cdp%7B%22expression%22%3A%22a%23b%22%7D&target=little"
 sent "$cdp%7B%22a%22%3A%22%26%22%7D" "$cdp%7B%22a%22%3A%22%26%22%7D"
 sent 'weft://open?url=https://site.example/#a&little=1' 'weft://open?url=https://site.example/#a&little=1'
+# Points are requested more than once. A stale point must never receive a click.
+point_reply() {
+  local status="$1" expected="$2" reply
+  shift 2
+  checks=$((checks + 1))
+  reply=$(printf '%s\n' "old: sidebar empty point: 1 2" "$@" | scenario_click_point "sidebar empty point:" 1)
+  [ "$?" -eq "$status" ] && [ "$reply" = "$expected" ] ||
+    { echo "✗ click reply [$reply], expected [$expected] with status $status"; fails=$((fails + 1)); }
+}
+point_reply 1 "" "other: page top point: 3 4"
+point_reply 0 "5 6" "now: sidebar empty point: 5 6"
+point_reply 0 "none" "now: sidebar empty point: 5 6" "now: sidebar empty point: none"
+work=$(mktemp -d /tmp/weft-scenario-lines.XXXXXX) || exit 1
+trap 'rm -rf "$work"' EXIT
+# Two tabs at the same host (#617). Neither the first load nor its other copies count twice.
+check_scenario_log() {
+  local result=1
+  checks=$((checks + 1))
+  scenario_log_matches "$2" "$work" "$work" "$3" && result=0
+  [ "$result" = "$1" ] || { echo "✗ log [$2] after [$3], expected status $1"; fails=$((fails + 1)); }
+}
+echo 'tab first 已就绪 • loaded localhost (HTTP 200)' > "$work/weft.log"
+cp "$work/weft.log" "$work/stdout.log"
+cp "$work/weft.log" "$work/weft.previous.log"
+mark=$(wc -c < "$work/weft.log")
+check_scenario_log 1 'loaded localhost' "$mark"
+check_scenario_log 0 'tab first' "$mark"
+check_scenario_log 0 'loaded localhost' ""  # No open in this session yet.
+echo 'tab second loaded localhost (HTTP 404)' >> "$work/weft.log"
+check_scenario_log 1 'loaded localhost \(HTTP 200\)' "$mark"
+echo 'tab third loaded localhost (HTTP 200)' >> "$work/weft.log"
+check_scenario_log 0 'loaded localhost \(HTTP 200\)' "$mark"
+
+echo 'fixture response' > "$work/server.log"
+check_scenario_log 0 'fixture response' "$mark"
+
 [ "$fails" -eq 0 ] && echo "Scenario lines: $checks checks passed" || { echo "Scenario lines: $fails of $checks failed"; exit 1; }
+
+# Read an actual command file without launching the browser.
+xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
+  Sources/Weft/Services/ScenarioCommands.swift Tests/ScenarioCommandTests.swift -o "$work/scenario-commands" || exit 1
+"$work/scenario-commands" "$work/commands" || exit 1
+[ -z "${WEFT_TEST_KEEP:-}" ] || cp "$work/scenario-commands" "$WEFT_TEST_KEEP/"

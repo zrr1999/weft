@@ -220,7 +220,7 @@ final class LinkSummaryService {
                             return
                         } catch {
                             guard !work.ended, !work.isCancelled, !Task.isCancelled else { work.finish(nil); return }
-                            if attempt == 0, isContextOverflow(error) {
+                            if attempt == 0, ModelFailure.classify(error) == .contextOverflow {
                                 partial(nil)
                                 continue
                             }
@@ -234,14 +234,6 @@ final class LinkSummaryService {
         } onCancel: {
             work.cancel()
         }
-    }
-
-    private static func isContextOverflow(_ error: Error) -> Bool {
-        #if canImport(FoundationModels)
-        if #available(macOS 26.0, *), let error = error as? LanguageModelSession.GenerationError,
-           case .exceededContextWindowSize = error { return true }
-        #endif
-        return false
     }
 
     private static func respond(_ input: LinkSummaryPrompt.Input, partial: @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer? {
@@ -289,7 +281,7 @@ enum LinkSummaryModel {
                 tokens += try await count(component)
                 try Task.checkCancellation()
             }
-            guard LinkSummaryPrompt.fitsContext(inputTokens: tokens, contextSize: size) else { throw overflow() }
+            guard LinkSummaryPrompt.fitsContext(inputTokens: tokens, contextSize: size) else { throw ModelFailure.contextOverflow }
         }
         // Earlier systems have no token API: the model's own exceededContextWindowSize starts the
         // compact retry instead.
@@ -307,14 +299,10 @@ enum LinkSummaryModel {
         }
     }
 
-    private static func overflow() -> LanguageModelSession.GenerationError {
-        .exceededContextWindowSize(.init(debugDescription: "Preview input exceeds local context budget"))
-    }
-
     private static func generate(session: LanguageModelSession, prompt: String, limit: Int,
                                  partial: @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer? {
         let stream = session.streamResponse(to: prompt, generating: HoverCardAnswer.self,
-                                            options: GenerationOptions(sampling: .greedy, maximumResponseTokens: limit))
+                                            options: .greedy(maximumResponseTokens: limit))
         var last: LinkSummaryPrompt.Answer?
         for try await snapshot in stream {
             try Task.checkCancellation()

@@ -217,7 +217,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private let dropBand = CALayer()
     private var collapsed = false
     private var colors = SidebarColors()
-    private var syncQueued = false
     /// The column lays out again when Arc's single-space mode hides or shows the header.
     var onHiddenChange: (() -> Void)?
 
@@ -274,7 +273,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private func sync() {
-        syncQueued = false
         var hide = false
         let wasCollapsed = collapsed
         if store.focusedSpaceID(window: ui.windowID) != spaceID {
@@ -282,7 +280,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             toggledAt = nil
             if renameField != nil { commitRename() }
         }
-        withObservationTracking {
+        observeNextChange(for: self) {
             spaceID = store.focusedSpaceID(window: ui.windowID)
             guard let space = store.space(spaceID) else { return }
             setIcon(space)
@@ -294,13 +292,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             _ = ui.renamingSpaceID
             _ = ui.stashTarget
             needsDisplay = true
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, !self.syncQueued else { return }
-                self.syncQueued = true
-                self.sync()
-            }
-        }
+        } onChange: { $0.sync() }
         for (id, shortcut) in shortcuts {
             if let space = store.space(id) { shortcut.update(space: space, colors: colors) }
         }
@@ -947,7 +939,6 @@ final class FavoritesGridView: NSView {
     private var extensionOrder: [String] = []
     private var favoritesID: UUID?
     private(set) var palette: SpacePalette?
-    private var syncQueued = false
     private var stale = false
     private static var syncCount = 0
     private static var hiddenSyncCount = 0
@@ -1016,9 +1007,8 @@ final class FavoritesGridView: NSView {
     }
 
     @objc private func catchUp() {
-        guard stale, window?.isVisible == true, !syncQueued else { return }
+        guard stale, window?.isVisible == true else { return }
         stale = false
-        syncQueued = true
         sync()
     }
 
@@ -1042,14 +1032,13 @@ final class FavoritesGridView: NSView {
     private func sync() {
         Self.syncCount += 1
         if let window, !window.isVisible { Self.hiddenSyncCount += 1 }
-        syncQueued = false
         var models: [(UUID, FavoriteTileModel)] = []
         var palette: SpacePalette?
         var dismissed = true
         var pins: [Pin] = []
         var protectedMedia: String?
         var playing: [UUID: Playing] = [:]
-        withObservationTracking {
+        observeNextChange(for: self) {
             guard let space = store.space(spaceID) else { return }
             palette = space.theme.palette
             // Arc (4 Nov): with the URL field in the sidebar, the pins leave it for this grid.
@@ -1105,14 +1094,10 @@ final class FavoritesGridView: NSView {
                                                           unread: panes.contains(where: \.isUnread), focus: ui.keyboardFocusID == item.id,
                                                           logoOutline: logoOutline, peek: peek)))
             }
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self, !self.syncQueued else { return }
-                // The next visible window notification restarts observation with the latest store state.
-                guard self.window?.isVisible == true else { self.stale = true; return }
-                self.syncQueued = true
-                self.sync()
-            }
+        } onChange: { grid in
+            // The next visible window notification restarts observation with the latest store state.
+            guard grid.window?.isVisible == true else { grid.stale = true; return }
+            grid.sync()
         }
         self.palette = palette
         let ids = models.map(\.0)
@@ -2192,14 +2177,14 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         let id = itemID
         if item.isSplit, let m = model {
             return SidebarMenus.split(id, panes: m.cells.map { ($0.id, $0.title) }, open: m.selected, store: store, ui: ui, actions: actions,
-                                      window: window) {
+                                      window: window, leading: {
                 MenuItems.add($0, action: "favoriteTab", title: Self.removeTitle(id, store)) {
                     // A shared split is deleted (⌘Z brings it back, #806); a space's own goes to Pinned.
                     if store.profileList(ofItem: id) != nil { store.removeFavorite(id) } else { store.withPinningWindow(ui.windowID) { store.removeFromFavorites(id) } }
                 }
                 Self.moveToProfile($0, id, store)
                 $0.addItem(.separator())
-            }
+            })
         }
         let tileColor = item.tab?.tileColor
         let m = NSMenu()

@@ -1,5 +1,6 @@
 # The page behind a Peek fades to 28 % and, unless pages fill the window edge to edge, draws back
 # to 98.5 % around its centre; it comes back whole however the Peek goes, closed or expanded (PR #221).
+# covers: Sources/Weft/UI/Windows/PeekChrome.swift
 budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "peekInEveryTab": true}

@@ -41,6 +41,14 @@ enum CommandBarTests {
     }
 
     static func main() async {
+        _ = NSApplication.shared
+        let backgroundPanel = CommandBarPanel(background: true)
+        let regularPanel = CommandBarPanel(background: false)
+        expect(!backgroundPanel.styleMask.contains(.nonactivatingPanel),
+               "a background test panel cannot take the foreground application's keyboard")
+        expect(regularPanel.styleMask.contains(.nonactivatingPanel) && regularPanel.canBecomeKey,
+               "the regular command panel still accepts keys without activating its app")
+
         let store = SidebarStore(clock: ManualScheduler())
         store.settings.searchSuggestions = false
         store.settings.commandBarCurrentSpaceOnly = false
@@ -229,6 +237,42 @@ enum CommandBarTests {
         await bar.listing?.value
         expect(!bar.result.items.contains { $0.kind == .history }, "normal history never appears in private results")
         bar.close()
+        await panelObservation(bar, rows: frozen)
         print("Command bar: \(checks) checks passed")
+    }
+
+    private static func panelObservation(_ bar: CommandBarController, rows: [Suggestion]) async {
+        var heights: [Int] = []
+        func watch() {
+            bar.observePanelLayout { [weak bar] in
+                if let bar { heights.append(bar.rowPlaces) }
+            }
+        }
+        func settle() async {
+            for _ in 0..<10 { await Task.yield() }
+        }
+        bar.isOpen = true
+        bar.result.items = []
+        watch()
+        watch()
+        bar.result.items = rows
+        await settle()
+        let expanded = bar.rowPlaces
+        expect(heights == [expanded], "opening again does not add a second observer")
+        bar.result.items = []
+        await settle()
+        expect(heights == [expanded, bar.rowPlaces] && expanded != bar.rowPlaces,
+               "the open panel keeps following new results")
+        bar.close()
+        await settle()
+        bar.result.items = rows
+        await settle()
+        expect(heights.count == 2, "a closed panel does not resize")
+        bar.isOpen = true
+        watch()
+        bar.result.items = []
+        await settle()
+        expect(heights.count == 3, "opening again restarts observation")
+        bar.close()
     }
 }

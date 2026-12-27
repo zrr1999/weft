@@ -13,10 +13,11 @@ xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   Sources/Weft/Services/SidebarStore.swift Sources/Weft/Services/SpaceHistory.swift Sources/Weft/Services/SidebarIntegrity.swift Sources/Weft/Services/Persistence.swift \
   Tests/Support/LegacyLiveFolderResults.swift Sources/Weft/Services/FaviconCache.swift Sources/Weft/Services/SafeStorage.swift Sources/Weft/App/EngineFramework.swift \
   Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Scheduler.swift \
+  Sources/Weft/Services/ModelGeneration.swift \
   Sources/Weft/Services/TidyTitlesService.swift Sources/Weft/Services/TidyTitlesModel.swift Sources/Weft/Services/TidyTabsService.swift Sources/Weft/Services/TidyTabsModel.swift \
   Sources/Weft/UI/Sidebar/List/TidyTitleLayout.swift \
   "$TEST_DIR/SidebarListDrop.swift" Sources/Weft/UI/Sidebar/List/SpaceListView+Drop.swift \
-  Tests/Support/TidyTitlesServiceSupport.swift Tests/Support/ManualScheduler.swift \
+  Tests/Support/TidyTitlesServiceSupport.swift Tests/Support/ManualScheduler.swift Tests/Support/ModelErrors.swift \
   Tests/TidyTitlesServiceTests.swift -o "$TEST_DIR/tidy-titles-tests"
 "$TEST_DIR/tidy-titles-tests"
 [ -z "${WEFT_TEST_KEEP:-}" ] || cp "$TEST_DIR/tidy-titles-tests" "$WEFT_TEST_KEEP/"

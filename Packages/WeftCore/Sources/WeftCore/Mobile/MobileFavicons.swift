@@ -4,6 +4,15 @@ import Foundation
 /// pinned tabs in the Spaces sheet) the ones the site's home page names, read from its HTML.
 /// Asked of the site itself, never of an icon service, which would learn every site the user keeps.
 public enum MobileFavicons {
+    /// The HTTP exception for web content doesn't cover URLSession. Keep local development
+    /// sites working, but a subdomain of localhost is still a qualified name for transport security.
+    public static func mayFetch(_ url: URL, for page: URL) -> Bool {
+        guard SiteIcon.mayFetch(url, for: page), let host = url.host else { return false }
+        if url.scheme?.lowercased() == "https" { return true }
+        let name = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return SiteIcon.isLocal(host: name) && !name.hasSuffix(".localhost")
+    }
+
     /// One `<link>` in a page's head: read from its HTML (`iconLinks(inHTML:page:)`), or from the
     /// open page itself, whose links the web view reports.
     public struct IconLink: Equatable, Sendable {

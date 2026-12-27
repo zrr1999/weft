@@ -2,6 +2,7 @@
 # pressed as at rest, so it didn't look like something to pick (GitHub #896). Under the pointer the row
 # gets the space's hover fill, pressed the selected tab's, and the list closing lights none.
 # promise: #896
+# covers: Sources/Weft/UI/Sidebar/DownloadsTray.swift
 home
 budget rss=600 stalls50=5
 weft://open?url=file://${FIXTURES}/Pages/downloads.html

@@ -56,18 +56,16 @@ final class MediaScanner {
 
     /// A Quick Look thumbnail, cached; nil until it is drawn, then `done` runs on the main thread.
     func thumbnail(_ file: MediaLibrary.File, size: CGFloat, done: @escaping @MainActor (NSImage) -> Void) -> NSImage? {
-        let key = "\(file.path)|\(file.date.timeIntervalSince1970)" as NSString
-        if let image = thumbnails.object(forKey: key) { return image }
+        let key = "\(file.path)|\(file.date.timeIntervalSince1970)"
+        if let image = thumbnails.object(forKey: key as NSString) { return image }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: file.path), size: CGSize(width: size, height: size),
                                                    scale: scale, representationTypes: .thumbnail)
         QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { [weak self] rep, _ in
             guard let image = rep?.nsImage else { return }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self?.thumbnails.setObject(image, forKey: key)
-                    done(image)
-                }
+                self?.thumbnails.setObject(image, forKey: key as NSString)
+                done(image)
             }
         }
         return nil

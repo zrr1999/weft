@@ -56,11 +56,9 @@ final class DownloadsTrayView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        let (entries, open, _) = withObservationTracking {
+        let (entries, open, _) = observeNextChange(for: self) {
             (DownloadHistory.shared.recent(incognito: ui.isIncognito), ui.downloadsListOpen, DownloadHistory.shared.thumbnails.count)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         while rows.count < entries.count {
             let r = DownloadsTrayRowView()
             r.colors = colors

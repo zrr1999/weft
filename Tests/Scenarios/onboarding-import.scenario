@@ -1,5 +1,6 @@
 # A new Mac: onboarding up, a headless Arc import of the made-up profile (WEFT_ARC_DIR =
 # Tests/Fixtures/Arc), then two minutes idle, where the crashes after a long import showed up.
+# covers: Sources/Weft/UI/Onboarding/ImportFlow.swift
 fresh
 budget rss=500 stalls50=5
 wait 3

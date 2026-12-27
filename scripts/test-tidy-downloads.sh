@@ -14,6 +14,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} -I "
   Sources/Weft/Services/SettingsSyncService.swift Sources/Weft/Services/BundleDirectory.swift \
   Sources/Weft/Services/FaviconCache.swift Sources/Weft/Services/SafeStorage.swift Sources/Weft/App/EngineFramework.swift \
   Sources/Weft/Services/WeftLog.swift Sources/Weft/Services/Scheduler.swift \
+  Sources/Weft/Services/ModelGeneration.swift \
   Sources/Weft/Services/TidyDownloadsService.swift Sources/Weft/Services/TidyDownloadFiles.swift Sources/Weft/Services/TidyTabsService.swift Sources/Weft/Services/TidyTabsModel.swift \
   Sources/Weft/Services/DownloadHistory.swift Sources/Weft/Services/DownloadDestinations.swift \
   Tests/Support/TidyDownloadsHistory.swift Tests/Support/ManualScheduler.swift Tests/TidyDownloadsServiceTests.swift -o "$TEST_DIR/tidy-downloads-tests"
