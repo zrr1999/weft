@@ -1,0 +1,4 @@
+module WeftCEF {
+    umbrella header "WeftCEF.h"
+    export *
+}

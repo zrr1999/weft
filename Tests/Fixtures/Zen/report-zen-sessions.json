@@ -1,0 +1,12 @@
+{
+  "spaces": [{"uuid": "s1", "name": "Home", "position": 0}, {"uuid": "s2", "name": "Work", "position": 1}],
+  "folders": [],
+  "tabs": [
+    {"zenWorkspace": "s2", "entries": [{"url": "https://example.com/b", "title": "B"}], "index": 1},
+    {"zenWorkspace": "s1", "entries": [{"url": "https://example.com/a", "title": "A"}], "index": 1},
+    {"zenWorkspace": "s1", "entries": [{"url": "weft://downloads", "title": "Downloads"}], "index": 1},
+    {"zenWorkspace": "s1", "zenEssential": true, "entries": [{"url": "weft://settings", "title": "Weft Settings"}], "index": 1},
+    {"zenWorkspace": "s1", "zenIsEmpty": true, "entries": [{"url": "about:blank", "title": ""}], "index": 1},
+    {"zenWorkspace": "s1", "zenIsGlance": true, "entries": [{"url": "weft://history", "title": "History"}], "index": 1}
+  ]
+}

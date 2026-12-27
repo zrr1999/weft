@@ -234,7 +234,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     private var commandBarOpenedAt = Date.distantPast
     /// The window that took the keys from the bar and closed it (#429); nil when the bar closed itself.
     private var commandBarLostKeysTo: CommandBarClosing.KeyHolder?
-    private var commandObserving = false
     private var popup: LittlePopupPanel?
     /// The "Open in" menu last closed because Weft lost the keyboard to another app (weft://debug?littleMenu).
     private var popupClosedByFocusLoss = false
@@ -399,7 +398,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             }
         }
 
-        commandPanel = CommandBarPanel()
+        commandPanel = CommandBarPanel(background: HitchMonitor.background)
         commandHost = CommandBarView(controller: commandBar, favicons: app.favicons)
         commandPanel.contentView = commandHost
         commandPanel.delegate = self
@@ -683,8 +682,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             ctx.duration = LittleCard.fadeDuration
             window.animator().alphaValue = 0
         } completionHandler: { [weak self] in
-            guard let self else { return }
-            self.closeWindow()
+            MainActor.assumeIsolated { self?.closeWindow() }
         }
     }
 
@@ -1049,7 +1047,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if hasPage || isPopupHost { focusPage() } else { openCommandBar() }
         // The card waits, invisible at its place, for the link it grows out of (at most
         // PeekSource.wait); a close meanwhile ends it unseen (closePeekAnimated).
-        parent.peekSource(fromTab: tabID, reopenedAt: pointer) { [weak self] source in
+        parent.peekSource(fromTab: tabID, reopenedAt: pointer) { [weak self, parent] source in
             guard let self, let window = self.window, let controls = self.controls, self.openingPeek, !self.closingPeek else { return }
             self.peekSource = source
             let t = PeekTransition(over: pw, card: pw.convertFromScreen(window.frame), cardImage: PeekTransition.picture(of: self.shell),
@@ -1057,7 +1055,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                                    source: source?.rect ?? pw.convertFromScreen(parent.peekArea()), sourceImage: source?.image)
             self.transition = t
             // Next turn, with the panel on its way to the screen.
-            DispatchQueue.main.async { [weak self, weak t] in
+            DispatchQueue.main.async { [weak self, weak t, weak parent] in
                 guard let self, let t, self.transition === t, !self.closingPeek else { return }
                 // A Peek gone by then (Expand, Add To Split, a close) never veils the page, nor
                 // one waiting on its tab.
@@ -1514,23 +1512,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if commandPanel.parent == nil { window.addChildWindow(commandPanel, ordered: .above) }
         commandBarOpenedAt = Date()
         commandPanel.makeKeyAndOrderFront(nil)
-        observeCommandBar()
-    }
-
-    private func observeCommandBar() {
-        guard !commandObserving else { return }
-        commandObserving = true
-        withObservationTracking {
-            _ = commandBar.rowPlaces
-            _ = commandBar.isOpen
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.commandObserving = false
-                guard let self, self.commandBar.isOpen else { return }
-                self.positionCommandPanel()
-                self.observeCommandBar()
-            }
-        }
+        commandBar.observePanelLayout { [weak self] in self?.positionCommandPanel() }
     }
 
     /// Arc puts the bar's top a third of the way down the window; in the card it is the window, inside
@@ -3420,6 +3402,7 @@ final class LittleWindow: NSPanel {
     override func accessibilitySubrole() -> NSAccessibility.Subrole? {
         styleMask.contains(.titled) ? .standardWindow : super.accessibilitySubrole()
     }
+    @available(macOS, deprecated: 10.10, message: "Use accessibilitySubrole() in app code")
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         if attribute == .subrole, styleMask.contains(.titled) { return NSAccessibility.Subrole.standardWindow.rawValue }
         return super.accessibilityAttributeValue(attribute)
@@ -3744,14 +3727,12 @@ final class LittleToolbarView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        let (url, hover, popupOpen, space, spaces, profile, waiting, tones) = withObservationTracking {
+        let (url, hover, popupOpen, space, spaces, profile, waiting, tones) = observeNextChange(for: self) {
             (state.url, state.hover, state.popupOpen, store.space(state.targetSpaceID) ?? store.focusedSpace, store.spaceOrder.count,
              // Arc's shouldShowProfileIndicators: only once there is a profile besides Default.
              store.profiles.isEmpty ? nil : store.profileName(state.profileID), state.awaitsFirstResponse,
              state.chromeTones(store: store))
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         if tones != self.tones { paint(tones) }
         let chevronShown = LittleMoveMenu.showsChevron(spaces: spaces)
         if state.showsChevron != chevronShown { state.showsChevron = chevronShown }

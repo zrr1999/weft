@@ -7,7 +7,7 @@ public enum WeftCEFRuntime {
     public nonisolated(unsafe) static var requests: [(url: String, accept: String?, profile: String?)] = []
 
     public static func fetchPluginURL(_ url: String, headers: [String: String]?, profilePath: String?,
-                                      completion: @escaping (Int, String, String, String) -> Void) {
+                                      completion: @escaping @MainActor (Int, String, String, String) -> Void) {
         requests.append((url, headers?["Accept"], profilePath))
         let (status, finalURL, mime, body) = answer(url)
         DispatchQueue.main.async { completion(status, finalURL, mime, body) }

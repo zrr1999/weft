@@ -15,7 +15,7 @@ class FeedTests(unittest.TestCase):
     def test_publish_and_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            env = {**os.environ, "GITHUB_RUN_ID": "42", "GIT_CONFIG_GLOBAL": os.devnull,
+            env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GITHUB_RUN_ID": "42", "GIT_CONFIG_GLOBAL": os.devnull,
                    "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "example@example.org",
                    "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "example@example.org"}
 
@@ -44,6 +44,11 @@ class FeedTests(unittest.TestCase):
             git("tag", "v0.1.0")
             publish("0.1.0", 10)
             self.assertEqual(feed("nightly").stdout, "")
+            # Invalid arguments must fail before contacting the remote, even on an identical retry.
+            for args in [("publish", "appcast.xml", "extra"), ("publish", "missing.xml"), ("tag", "v1")]:
+                invalid = feed(*args, check=False)
+                self.assertNotEqual(invalid.returncode, 0, args)
+                self.assertIn("Usage:", invalid.stderr)
             git("commit", "--allow-empty", "-m", "next")
             plan = dict(line.split("=") for line in feed("nightly").stdout.splitlines())
             self.assertRegex(plan["version"], r"^0\.1\.1-nightly\.\d{8}\.42$")

@@ -248,7 +248,7 @@ final class ArcTooltipController {
 
 /// What a tip belongs to: an AppKit control's anchor view, or a SwiftUI view's hover.
 @MainActor
-protocol ArcTooltipTarget: AnyObject {
+protocol ArcTooltipTarget: AnyObject, Sendable {
     var text: String { get }
     var keys: [String] { get }
     var followsCursor: Bool { get }

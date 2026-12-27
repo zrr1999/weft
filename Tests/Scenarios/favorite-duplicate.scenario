@@ -3,6 +3,7 @@
 # the favorite tile's and the split's did not. As in Arc 1.173.1 (checked live 19 Nov), a favorite's
 # copy is a Today tab where new tabs go, not another favorite, and a favorite split's copy is a Today
 # split; the copies stay in the background, so the open tab stays open.
+# covers: Sources/Weft/UI/Sidebar/List/SpaceColumnView.swift
 budget rss=700 stalls50=10
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
 

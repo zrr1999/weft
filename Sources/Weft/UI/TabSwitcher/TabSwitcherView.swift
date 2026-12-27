@@ -70,11 +70,9 @@ final class TabSwitcherView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func observe() {
-        let (items, selected, dark, highlight) = withObservationTracking {
+        let (items, selected, dark, highlight) = observeNextChange(for: self) {
             (switcher.items, switcher.selectedIndex, switcher.isDark, switcher.highlight)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         if let l = panel.layer {
             // Arc: #1C1B1A inside a near-black outer line and a 23% white inner line.

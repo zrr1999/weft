@@ -92,6 +92,7 @@ final class PaneToolbarView: NSView {
     /// Arc lifts the whole developer bar ~9% toward white while its address field is edited.
     private let editVeil = NSView()
     private var press = WindowDragGesture(source: "toolbar")
+    private var windowFrameAtPress: NSRect?
     /// Not store state: the tracking area sets it and syncs.
     private var hovered = false {
         didSet { if hovered != oldValue { sync() } }
@@ -175,9 +176,7 @@ final class PaneToolbarView: NSView {
 
     private func sync() {
         syncQueued = false
-        let m = withObservationTracking { build() } onChange: { [weak self] in
-            Task { @MainActor in self?.scheduleSync() }
-        }
+        let m = observeNextChange(for: self) { build() } onChange: { $0.scheduleSync() }
         guard m != model else { return }
         let old = model
         model = m
@@ -748,16 +747,20 @@ final class PaneToolbarView: NSView {
     // drag moves the window.
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesClickFromChildWindow }
-    override func mouseDown(with event: NSEvent) { press.begin(event) }
+    override func mouseDown(with event: NSEvent) {
+        windowFrameAtPress = window?.frame
+        press.begin(event)
+    }
     override func mouseDragged(with event: NSEvent) { press.drag(event) }
     override func mouseUp(with event: NSEvent) {
         guard press.finish() else { return }
         if !placeholderLabel.isHidden, placeholderLabel.frame.contains(convert(event.locationInWindow, from: nil)) {
             editURL()
         } else if TitleBarDoubleClick.runs(clickCount: event.clickCount, dragged: false) {
-            // The bar stands in for the hidden title bar: a double click on its empty part zooms (or minimizes) the
-            // window as macOS is set to, as the sidebar's top and the strip above the card do (#685).
-            (window as? WeftWindow)?.performTitleDoubleClickAction()
+            // In the hidden title bar, AppKit can zoom or restore the window before delivering
+            // mouseUp. Only supply the title bar action when AppKit left the window alone (#685).
+            guard let window = window as? WeftWindow, window.frame == windowFrameAtPress, !window.isMiniaturized else { return }
+            window.performTitleDoubleClickAction()
         } else if let id = paneTabID {
             actions.focusPane(id)
         }
@@ -979,7 +982,6 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     var onEditingChange: (Bool) -> Void = { _ in }
     var selection = NSColor.selectedTextBackgroundColor
     private var field: NSTextField?
-    private var savedSelectionAttributes: [NSAttributedString.Key: Any]?
     private var resignObserver: NSObjectProtocol?
     private var url = ""
     private var ink = NSColor.white
@@ -1182,29 +1184,16 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     /// The full URL becomes editable where it is drawn, all of it selected, in Arc's selection tint.
     func beginEditing() {
         guard field == nil, let window else { return }
-        let f = NSTextField(string: url)
-        f.isBordered = false
-        f.drawsBackground = false
-        f.focusRingType = .none
-        f.font = developer ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) : NSFont.systemFont(ofSize: 13)
-        f.textColor = ink
-        f.cell?.isScrollable = true
-        f.cell?.wraps = false
+        let font = developer ? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) : NSFont.systemFont(ofSize: 13)
+        let f = InlineTextField(url, font: font, ink: ink, selection: selection)
         f.delegate = self
         f.frame = label.frame
         content.addSubview(f)
         field = f
         label.isHidden = true
         tip.isHidden = true
-        window.makeKey()
-        window.makeFirstResponder(f)
-        if let editor = f.currentEditor() as? NSTextView {
-            // The window's field editor is shared: put its selection colours back afterwards.
-            savedSelectionAttributes = editor.selectedTextAttributes
-            editor.selectedTextAttributes = [.backgroundColor: selection, .foregroundColor: ink]
-            editor.insertionPointColor = ink
-            editor.selectAll(nil)
-        }
+        f.focus()
+        f.currentEditor()?.selectAll(nil)
         // A click into the page (its own window) ends the edit, like a click elsewhere on the bar.
         resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endEditing(commit: false) }
@@ -1219,8 +1208,6 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         let text = f.stringValue
-        if let editor = f.currentEditor() as? NSTextView, let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
-        savedSelectionAttributes = nil
         if f.currentEditor() != nil { f.window?.makeFirstResponder(nil) }
         f.removeFromSuperview()
         label.isHidden = false

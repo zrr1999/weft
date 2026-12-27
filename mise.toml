@@ -6,7 +6,7 @@ prek = "0.6.2"
 uv = "0.14.0"
 
 [hooks]
-postinstall = 'if [ "${CI:-}" != "true" ]; then prek install --prepare-hooks; fi'
+postinstall = 'if [ "${CI:-}" != "true" ]; then prek install --scope repo --prepare-hooks; fi'
 
 [tasks.check]
 description = "Run read-only repository configuration and hook checks"
@@ -14,6 +14,7 @@ run = [
   "mise tasks validate",
   "prek validate-config prek.toml",
   "prek -c prek.toml run --all-files",
+  "scripts/check-worktree-hooks.sh",
 ]
 
 [tasks.fetch]

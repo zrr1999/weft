@@ -4,6 +4,7 @@
 # A package Chrome refuses (DroppedCrx2.crx, the old CRX2 format) says why in Chrome's bar over the page instead
 # of doing nothing. A real drag from another app's window took the same path on 0.1.49, 0.1.52 and main.
 # promise: #593
+# covers: Sources/Weft/UI/Windows/DebugFileDrop.swift
 budget rss=600
 weft://open?url=chrome://extensions/
 wait 3

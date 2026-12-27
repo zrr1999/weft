@@ -24,6 +24,7 @@ Path(sys.argv[1]).write_text("import AppKit\n\n@MainActor extension SelectionWin
 PYCODE
 xcrun swiftc -swift-version 5 -parse-as-library ${WEFT_TEST_SWIFTC_FLAGS:-} \
   "$C/SpaceTheme.swift" "$C/AskOnPage.swift" "$C/AskOnPagePrompt.swift" "$C/ObserveChanges.swift" "$C/FindBarPlacement.swift" \
+  Sources/Weft/Services/ModelGeneration.swift Tests/Support/ModelErrors.swift \
   Sources/Weft/Services/AskOnPageService.swift Sources/Weft/Services/Scheduler.swift \
   Sources/Weft/UI/AskOnPageCard.swift Sources/Weft/UI/Overlays.swift Sources/Weft/UI/AppKitControls.swift "$C/FirstClick.swift" "$C/LinkPreview.swift" "$C/KeyChord.swift" \
   Tests/Support/ManualScheduler.swift Tests/AskOnPageSupport/BrowserServices.swift Tests/AskOnPageSupport/AppServices.swift Tests/AskOnPageSupport/CardServices.swift \

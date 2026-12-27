@@ -109,7 +109,7 @@ final class SidebarStore {
     // MARK: Persistence
 
     private let sidebarFile = JSONStore<SidebarDocument>("sidebar.json")
-    @ObservationIgnored let spaceHistory = SpaceHistory()
+    @ObservationIgnored let spaceHistory = SpaceHistory.shared
     @ObservationIgnored var onSpaceCheckpointFailure: () -> Void = {}
     @ObservationIgnored private var lastHistoryKey: DocumentKey?
     @ObservationIgnored private var lastHistorySelections: [UUID: UUID] = [:]
@@ -3550,7 +3550,7 @@ final class SidebarStore {
         guard history.values.contains(where: { $0.profiles == nil }) else { done?(); return }
         let folders = [(CommandBarProfileScope.key(nil), "Default")]
             + profiles.map { (CommandBarProfileScope.key($0.id), $0.directoryName) }
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             let urls = Self.chromiumHistoryURLs(root: root, folders: folders)
             DispatchQueue.main.async { [weak self] in
                 if let self, let urls {

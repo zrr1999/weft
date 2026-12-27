@@ -298,6 +298,19 @@ final class AskOnPageService {
 enum AskOnPageLocalModel {
     /// How many times in a row the test model copied the request back.
     private static var fakeEchoes = 0
+    /// Leave cancellation and local validation errors alone. Only model failures
+    /// can trigger a smaller prompt or the plain-text fallback (#584).
+    static func failure(_ error: Error) -> AskOnPageService.Failure? {
+        guard let kind = ModelFailure.classify(error) else { return nil }
+        WeftLog.note("Ask on Page: the model failed: \(kind.rawValue)")
+        return switch kind {
+        case .contextOverflow: .contextOverflow
+        case .refusal, .guardrail: .refused
+        case .unavailable: .unavailable
+        default: .generationFailed
+        }
+    }
+
     static var isAvailable: Bool {
         if TidyTabsService.fakeModel { return true }
         #if canImport(FoundationModels)
@@ -329,8 +342,8 @@ enum AskOnPageLocalModel {
     }
     #if canImport(FoundationModels)
     @available(macOS 26.0, *)
-    private static var options: GenerationOptions {
-        GenerationOptions(sampling: .greedy, maximumResponseTokens: AskOnPagePrompt.maximumResponseTokens)
+    static var options: GenerationOptions {
+        .greedy(maximumResponseTokens: AskOnPagePrompt.maximumResponseTokens)
     }
     @available(macOS 26.0, *)
     static func byteEstimate(instructions: String, prompt: String) throws -> Int {
@@ -434,15 +447,9 @@ enum AskOnPageLocalModel {
                     update(.init(excerpts: snapshot.content.excerpts, answer: snapshot.content.answer, keyAnswer: snapshot.content.keyAnswer))
                 }
                 return try completeDraft(from: last)
-            } catch let error as LanguageModelSession.GenerationError {
-                // Which one it was: every kind but three reads "Sorry, I encountered an error" (#584).
-                WeftLog.note("Ask on Page: the model failed: \(error)")
-                switch error {
-                case .exceededContextWindowSize: throw AskOnPageService.Failure.contextOverflow
-                case .refusal, .guardrailViolation: throw AskOnPageService.Failure.refused
-                case .assetsUnavailable: throw AskOnPageService.Failure.unavailable
-                default: throw AskOnPageService.Failure.generationFailed
-                }
+            } catch {
+                guard let failure = failure(error) else { throw error }
+                throw failure
             }
         }
         #endif

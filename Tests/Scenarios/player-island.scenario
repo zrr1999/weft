@@ -6,6 +6,7 @@
 # track on a page like Bandcamp's (no media session) stacks a second island over it, its line the tab's title without
 # the "▶︎" the page puts in front and its artwork the page's og:image; opening the stack opens both. A YouTube-like
 # live stream (a finite rewind window under YouTube's shown Live badge) says Live, with no bar and no skips.
+# covers: Sources/Weft/UI/Sidebar/NowPlayingTray.swift
 budget rss=800 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "nowPlayingStyle": "island"}
 pace 0.5

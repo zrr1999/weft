@@ -292,14 +292,8 @@ final class PaneCardView: NSView {
         let bh = bottomBarHeight
         webArea.frame = NSRect(x: 0, y: bh, width: b.width, height: max(0, b.height - th - bh))
         bottomBar?.frame = NSRect(x: 0, y: 0, width: b.width, height: bh)
-        // The page window rounds the card's corners itself. Its stand-in fill keeps 1 pt clear of
-        // every rounded edge: the same radius on the inset rect stays at least 1 pt inside the
-        // page's curve, so the page's edge pixels only ever blend with the gradient behind the card.
         let rounded = cornerRadius > 0
-        let inset: CGFloat = rounded ? 1 : 0
-        var fill = webArea.frame.insetBy(dx: inset, dy: 0)
-        fill.origin.y += inset
-        fill.size.height = max(0, fill.height - (th == 0 ? 2 * inset : inset))
+        let fill = CardFill.backgroundFrame(in: webArea.frame, rounded: rounded, toolbarAbove: th != 0)
         pageBackground.frame = fill
         pageBackground.layer?.cornerRadius = rounded ? cornerRadius : 0
         pageBackground.layer?.maskedCorners = th == 0 ? [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]

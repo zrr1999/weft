@@ -290,9 +290,9 @@ enum ShortcutDescriptions {
             return LiveFolderPluginStore.shared.displayText(description, for: package)
         }
         if let text = table[a.id] { return NSLocalizedString(text, comment: "Keyboard shortcut description") }
-        if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return String(localized: "Switch to the \(n). item in the sidebar. A split counts as one.") }
-        if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return String(localized: "Switch to the \(n). space.") }
-        if a.id.hasPrefix("moveTabToSpace"), let n = a.id.dropFirst(14).first { return String(localized: "Move the current tab, or a Little Window's page, to the \(n). space and switch to it.") }
+        if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return String(localized: "Switch to the \(String(n)). item in the sidebar. A split counts as one.") }
+        if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return String(localized: "Switch to the \(String(n)). space.") }
+        if a.id.hasPrefix("moveTabToSpace"), let n = a.id.dropFirst(14).first { return String(localized: "Move the current tab, or a Little Window's page, to the \(String(n)). space and switch to it.") }
         return a.name + "."
     }
 

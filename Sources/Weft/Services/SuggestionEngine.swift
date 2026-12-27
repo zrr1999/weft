@@ -1,5 +1,6 @@
 import WeftCEF
 import Foundation
+import os
 
 enum SuggestionKind: Equatable {
     case switchToTab(UUID)
@@ -752,15 +753,13 @@ final class SuggestionEngine {
     nonisolated static func searchables(_ rows: [(title: String, url: String)]) -> [Searchable] {
         guard rows.count > 512 else { return rows.map { searchable(title: $0.title, url: $0.url) } }
         let chunks = min(ProcessInfo.processInfo.activeProcessorCount, 8)
-        var parts = [[Searchable]](repeating: [], count: chunks)
-        parts.withUnsafeMutableBufferPointer { out in
-            let out = out
-            DispatchQueue.concurrentPerform(iterations: chunks) { c in
-                let lo = rows.count * c / chunks, hi = rows.count * (c + 1) / chunks
-                out[c] = rows[lo..<hi].map { searchable(title: $0.title, url: $0.url) }
-            }
+        let parts = OSAllocatedUnfairLock(initialState: [[Searchable]](repeating: [], count: chunks))
+        DispatchQueue.concurrentPerform(iterations: chunks) { c in
+            let lo = rows.count * c / chunks, hi = rows.count * (c + 1) / chunks
+            let keys = rows[lo..<hi].map { searchable(title: $0.title, url: $0.url) }
+            parts.withLock { $0[c] = keys }
         }
-        return parts.flatMap { $0 }
+        return parts.withLock { $0 }.flatMap { $0 }
     }
 
     /// What the old Searchable kept: the title and human address lowercased, the host from the address.

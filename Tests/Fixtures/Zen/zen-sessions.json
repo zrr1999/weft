@@ -1,0 +1,13 @@
+{
+  "spaces": [{"uuid": "s1", "name": "Home", "position": 0}],
+  "folders": [],
+  "tabs": [
+    {"entries": [{"url": "https://status.example.com/now", "title": "Status now"}], "index": 1, "zenWorkspace": "s1", "pinned": true, "_zenPinnedInitialState": {"entry": {"url": "about:newtab", "title": "New Tab"}}},
+    {"entries": [{"url": "file:///Users/me/notes.html", "title": "file:///Users/me/notes.html"}], "index": 1, "zenWorkspace": "s1"},
+    {"entries": [{"url": "javascript:void(document.title)", "title": "javascript:void(document.title)"}], "index": 1, "zenWorkspace": "s1"},
+    {"entries": [{"url": "about:preferences", "title": "about:preferences"}], "index": 1, "zenWorkspace": "s1"},
+    {"entries": [{"url": "about:blank", "title": "about:blank"}], "index": 1, "zenWorkspace": "s1"},
+    {"entries": [{"url": "about:newtab", "title": "about:newtab"}], "index": 1, "zenWorkspace": "s1"},
+    {"entries": [{"url": "blob:https://example.com/5f1c", "title": "blob:https://example.com/5f1c"}], "index": 1, "zenWorkspace": "s1"}
+  ]
+}

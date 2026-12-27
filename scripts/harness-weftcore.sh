@@ -40,8 +40,11 @@ weftcore_build() {
     if [ -d "$dir" ]; then rm -rf "$tmp"; else mv "$tmp" "$dir" 2>/dev/null || rm -rf "$tmp"; fi
   fi
   WEFTCORE=(-j "$jobs" -I "$dir" -L "$dir" -lWeftCore
-           -Xlinker -rpath -Xlinker "$dir" -Xlinker -rpath -Xlinker @executable_path
-           "$root/Sources/Weft/App/WeftCoreExports.swift")
+           -Xlinker -rpath -Xlinker "$dir" "$root/Sources/Weft/App/WeftCoreExports.swift")
+  # Saved binaries load the adjacent library. Clang already adds this path for sanitizer runtimes.
+  if [[ ! $flags =~ (^|[[:space:]])-sanitize= ]]; then
+    WEFTCORE+=(-Xlinker -rpath -Xlinker @executable_path)
+  fi
   [ -z "${WEFT_TEST_KEEP:-}" ] || cp "$dir/libWeftCore.dylib" "$WEFT_TEST_KEEP/"
 }
 

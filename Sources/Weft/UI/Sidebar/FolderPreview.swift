@@ -349,7 +349,7 @@ final class FolderPreviewView: NSView, NSTextFieldDelegate {
     private let searchIcon = NSImageView()
     private let field = NSTextField()
     private let line = NSView()
-    private let scroll = NSScrollView()
+    private let scroll = SidebarListScrollView()
     private let rowsView = FlippedRowsView()
     private let empty = NSTextField(wrappingLabelWithString: "")
     private var rows: [FolderPreviewRowView] = []

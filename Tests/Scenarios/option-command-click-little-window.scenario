@@ -4,6 +4,8 @@
 # The keys are the click's own, as an Option-click's (#298): these clicks go through the app's event queue
 # with the keys on the event, and none is held on the keyboard. A ⌘-click stays a background tab. With the
 # switch off (the default) a ⌘⌥-click opens Split View: link-option-click-split.
+requires screen
+env WEFT_TEST_BACKGROUND=0
 budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "littleWindowOnOptionCommandClick": true}
@@ -11,6 +13,7 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 weft://debug?windowSize=1200x800
 weft://open?url=${PAGE}?n=source
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?activate=1
 wait 1
 # A link over the whole page, so a click anywhere on it lands on the link.
 weft://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=littleLink',a.textContent='link',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed'))(document.createElement('a'))"}

@@ -383,10 +383,10 @@ enum TidyTitlesServiceTests {
         let f = Fixture()
         f.store.pinTab(f.id)
         await f.generator.waitFor(1)
-        weak var service = f.service
+        let serviceReleased = { [weak service = f.service] in service == nil }
         f.service = nil
         await turn()
-        expect(service == nil, "in-flight generation must not keep the service alive")
+        expect(serviceReleased(), "in-flight generation must not keep the service alive")
         f.generator.resolve(1, with: "Too Late")
         await turn()
         f.clock.advance(by: 10)
@@ -412,7 +412,7 @@ enum TidyTitlesServiceTests {
                 url: "https://example.org/article", language: "Japanese", respond: { instructions, prompt, limit in
                     requests.append((instructions, prompt, limit))
                     if requests.count == 1 {
-                        throw LanguageModelSession.GenerationError.exceededContextWindowSize(.init(debugDescription: "forced overflow"))
+                        throw modelOverflow("forced overflow")
                     }
                     return .init(filtered: "回復した名前", rewritten: "回復した名前")
                 })
@@ -440,7 +440,7 @@ enum TidyTitlesServiceTests {
                 let answer = await TidyTitlesService.ask(title: "Source", url: "https://example.org", language: "English", respond: { _, _, _ in
                     calls += 1
                     switch kind {
-                    case "overflow": throw LanguageModelSession.GenerationError.exceededContextWindowSize(.init(debugDescription: "forced overflow"))
+                    case "overflow": throw modelOverflow("forced overflow")
                     case "cancelled": throw CancellationError()
                     case "lookalike": throw NSError(domain: "exceededContextWindowSize", code: 1)
                     default: throw CocoaError(.featureUnsupported)
@@ -456,7 +456,7 @@ enum TidyTitlesServiceTests {
                 await TidyTitlesService.ask(title: "Source", url: "https://example.org", language: "English", respond: { _, _, _ in
                     calls += 1
                     _ = await generator.next()
-                    throw LanguageModelSession.GenerationError.exceededContextWindowSize(.init(debugDescription: "late overflow"))
+                    throw modelOverflow("late overflow")
                 })
             }
             await generator.waitFor(1)

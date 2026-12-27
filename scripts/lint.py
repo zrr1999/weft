@@ -18,8 +18,8 @@ gains a finding fails, one that loses one is reported so the baseline can come d
   raw-observation-tracking
       withObservationTracking reached directly. The closure must read properties of an
       @Observable class; a struct copied out before it (or a plain class) is never tracked and
-      the view silently stops updating. New sites go through WeftCore's observeChanges(of:apply:),
-      where that is reviewed once.
+      the view silently stops updating. Read live state through WeftCore's observeChanges for
+      long-lived, Equatable values or observeNextChange for a view that controls when to refresh.
   importer-without-fixture
       An importer (enum …Importer) without a checked-in profile under Tests/Fixtures/<Name>:
       parsers are tested against files in the source browser's format, not dictionaries.
