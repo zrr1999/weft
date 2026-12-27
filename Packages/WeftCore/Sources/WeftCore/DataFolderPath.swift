@@ -9,6 +9,10 @@ public enum DataFolderPath {
         parent.appendingPathComponent(development ? "WeftDev" : "Weft", isDirectory: true)
     }
 
+    public static func sharesLocalTimeline(bundleID: String?, dataDirectory: String?) -> Bool {
+        dataDirectory == nil && (bundleID == "com.zrr1999.weft" || bundleID == "com.zrr1999.weft.local")
+    }
+
     /// Either browser can move its whole folder or only its Chromium data to another disk.
     /// Resolve both roots before opening any files, even when the folder names differ.
     public static func sharesCraProfile(_ directory: URL, in support: URL, importSource: URL? = nil) -> Bool {

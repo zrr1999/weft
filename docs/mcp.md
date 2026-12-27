@@ -316,7 +316,9 @@ tab IDs when you open a regular tab or split pane, even with MCP off. Incognito 
 panes stay out of it. Events include a timestamp, source and kind. They contain no tool
 arguments, page addresses or page content. The file is shared with Rill on this Mac and
 keeps up to 1 MiB. When the file exceeds that limit, it drops the oldest whole lines to leave
-at least 16 KiB free for new events. The development app and runs with `WEFT_DATA_DIR` set do not write to it.
+at least 16 KiB free for new events. Only the daily browser (`com.zrr1999.weft` or
+`com.zrr1999.weft.local`) writes to it. Setting `WEFT_DATA_DIR`, even to an empty string,
+keeps that run off the shared timeline.
 
 ## Development checks
 
