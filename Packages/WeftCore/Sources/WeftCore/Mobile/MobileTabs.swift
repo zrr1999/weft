@@ -22,6 +22,14 @@ public struct MobileTab: Codable, Equatable, Identifiable {
         self.isIncognito = isIncognito
     }
 
+    /// Until the answer commits, WebKit can still report the previous page's title and URL.
+    /// The answer itself loads at about:blank and keeps the address that names the question.
+    public mutating func update(url: String?, title: String?, isBrowsing: Bool) {
+        guard !isBrowsing else { return }
+        if let url, !url.isEmpty, url != "about:blank" { self.url = url }
+        if let title { self.title = title }
+    }
+
     private enum CodingKeys: String, CodingKey { case id, url, title, lastActive, lastPicked, isIncognito }
 
     public init(from decoder: Decoder) throws {

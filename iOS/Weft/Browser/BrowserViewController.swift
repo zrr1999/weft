@@ -230,16 +230,16 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     private func updatePageInsets(_ page: WebPage) {
         let underBar = runsUnderBar(page)
         let covered = barOverlap(page)
+        let safe = view.safeAreaInsets
         if #available(iOS 26.0, *) {
-            let range = underBar ? MobileBarCollapse.viewportInsets(safeBottom: view.safeAreaInsets.bottom) : (least: 0, most: 0)
-            let least = UIEdgeInsets(top: 0, left: 0, bottom: range.least, right: 0)
-            let most = UIEdgeInsets(top: 0, left: 0, bottom: range.most, right: 0)
+            let range = underBar ? MobileBarCollapse.viewportInsets(safeBottom: safe.bottom) : (least: 0, most: 0)
+            let least = UIEdgeInsets(top: 0, left: safe.left, bottom: range.least, right: safe.right)
+            let most = UIEdgeInsets(top: 0, left: safe.left, bottom: range.most, right: safe.right)
             if page.webView.minimumViewportInset != least || page.webView.maximumViewportInset != most {
                 page.webView.setMinimumViewportInset(least, maximumViewportInset: most)
             }
-            var insets = page.webView.obscuredContentInsets
-            if insets.bottom != covered {
-                insets.bottom = covered
+            let insets = UIEdgeInsets(top: 0, left: safe.left, bottom: covered, right: safe.right)
+            if page.webView.obscuredContentInsets != insets {
                 page.webView.obscuredContentInsets = insets
                 if page === shownPage { viewportChanges += 1 }
             }
@@ -249,7 +249,6 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         // While the keyboard is up over the shown page, its part of the page is scroll room too, so a page that
         // doesn't scroll (Gemini's app shell) can still be moved up to show the field being typed into (#949).
         let scroll = page.webView.scrollView
-        let safe = view.safeAreaInsets
         let keyboardTop = page === shownPage && !isSearching && keyboardHeight > safe.bottom
             ? view.bounds.height - keyboardHeight : nil
         let bottom = MobileKeyboard.pageBottomInset(barCovers: covered, pageBottom: page.webView.frame.maxY, keyboardTop: keyboardTop)
@@ -2452,9 +2451,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
             if page.isLoading { closeReader() }
         }
         if page === shownPage { offerHandoff(for: page) }
-        // A Browse for Me page has no address of its own: the tab keeps the one that names its query.
-        let address = page.webView.url?.absoluteString
-        store.update(page.tabID, url: address == "about:blank" ? nil : address, title: page.webView.title)
+        store.update(page.tabID, url: page.webView.url?.absoluteString, title: page.webView.title, isBrowsing: page.isBrowsing)
         if page === shownPage { updateBrowseToggle() }
         if page === shownPage { blockerNoticesFollow(page) }
         // A site whose Collapse Bottom Bar is off never has the bar away, even arriving by a link

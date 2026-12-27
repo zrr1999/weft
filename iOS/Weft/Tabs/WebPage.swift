@@ -61,8 +61,9 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
 
     /// Hosts whose unverifiable certificate the user chose to go on with, for this run of the app.
     static var certificateExceptions = MobileCertificateExceptions()
-    /// Browse for Me is making this tab's page.
+    /// Browse for Me owns the tab until WebKit commits the answer, including a cached one.
     var isBrowsing = false
+    private var answerNavigation: WKNavigation?
     /// The page's saved history is being restored and the saved scroll is small: put it at the
     /// top when the scroll view reports the restored position.
     var restoresAtTop = false
@@ -187,6 +188,23 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             },
         ]
         applyBlocking(for: URL(string: tab.url))
+    }
+
+    func showBrowseAnswer(_ html: String) {
+        answerNavigation = webView.loadHTMLString(html, baseURL: nil)
+        if answerNavigation == nil {
+            isBrowsing = false
+            changed()
+        }
+    }
+
+    /// Cancelling the previous document can also call the delegate during this load.
+    @discardableResult
+    private func endBrowseNavigation(_ navigation: WKNavigation?) -> Bool {
+        guard let navigation, navigation === answerNavigation else { return false }
+        answerNavigation = nil
+        isBrowsing = false
+        return true
     }
 
     func load(_ address: String) {
@@ -447,6 +465,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        endBrowseNavigation(navigation)
         blockedCount = 0
         countedHosts = []
         isTranslated = false
@@ -464,6 +483,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if endBrowseNavigation(navigation) { changed() }
         answerLoadFailure(error)
         delegate?.webPage(self, didFinishLoading: false)
     }
