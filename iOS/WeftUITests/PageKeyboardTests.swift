@@ -28,6 +28,12 @@ final class PageKeyboardTests: BrowserTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         sleep(1)
+        // On a new simulator, the QuickPath introduction covers the keyboard toolbar.
+        let introduction = app.otherElements["UIContinuousPathIntroductionView"]
+        if introduction.exists {
+            introduction.buttons["Continue"].tap()
+            XCTAssertTrue(introduction.waitForNonExistence(timeout: 5))
+        }
         prompt.typeText("Can you see me")
         sleep(1)
         keep("typing into \(title)")
@@ -40,7 +46,13 @@ final class PageKeyboardTests: BrowserTestCase {
 
         // Put away with ✓, the composer goes back to the bottom, on the bar's top, not under it.
         let keyboardTop = keyboard.frame.minY
-        let done = app.toolbars.buttons["Done"]
+        // iOS 27's WebKit toolbar calls the checkmark “selected”.
+        let done: XCUIElement
+        if #available(iOS 27.0, *) {
+            done = app.toolbars.buttons["selected"]
+        } else {
+            done = app.toolbars.buttons["Done"]
+        }
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))

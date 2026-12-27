@@ -80,6 +80,29 @@ class MacArchitectureTests(unittest.TestCase):
                 self.assertIn("Weft Framework", settings)
                 self.assertNotIn("Cra Framework", settings)
 
+    @unittest.skipUnless(sys.platform == "darwin", "requires the Swift importer and AppKit")
+    def test_browser_callbacks_can_update_main_actor_state_on_both_engines(self):
+        source = """
+        import WeftCEF
+
+        @MainActor
+        func request(_ page: WeftBrowser, update: @escaping @MainActor () -> Void) {
+            page.evaluate(inIsolatedWorld: "test", params: "{}") { _, _ in update() }
+            page.evaluate(inIsolatedWorld: "test", params: "{}", ifCurrent: { true }) { _, _ in update() }
+            page.sendDevToolsMethod("Page.enable", params: "{}") { _, _ in update() }
+            WeftCEFRuntime.fetchURL("test", headers: nil, profilePath: nil) { _, _, _, _ in update() }
+            WeftCEFRuntime.fetchPluginURL("test", headers: nil, profilePath: nil) { _, _, _, _ in update() }
+        }
+        """
+        for flags in ([], ["-Xcc", "-DWEFT_UPSTREAM_ENGINE"]):
+            with self.subTest(flags=flags):
+                # Swift can still emit isolation warnings for imported Objective-C blocks with -warnings-as-errors.
+                command = ["xcrun", "swiftc", "-swift-version", "6", "-typecheck", "-I", "Sources/WeftCEF/include",
+                           "-module-cache-path", self.root / "Modules"]
+                result = subprocess.run([*command, *flags, "-"], input=source, text=True, cwd=ROOT, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("warning:", result.stderr)
+
     def test_intel_install_stops_before_a_download_or_directory_change(self):
         result = self.script("install.sh", MACHINE="x86_64", ARM_HARDWARE="0")
         self.assertNotEqual(result.returncode, 0)

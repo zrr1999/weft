@@ -1,9 +1,30 @@
 import WeftCore
+import CoreGraphics
 import Foundation
 import Testing
 
 /// Full screen with the sidebar hidden fills the screen edge to edge, as in Arc (issue #315).
 struct CardFillTests {
+    @Test func anUnsizedPaneHasAFiniteBackground() {
+        // A window can lay out its cards before the split gives them their width.
+        for width: CGFloat in [0, 1, 1.5] {
+            let area = CGRect(x: 0, y: 0, width: width, height: 80)
+            #expect(CardFill.backgroundFrame(in: area, rounded: true, toolbarAbove: false) == .zero)
+        }
+    }
+
+    @Test func onlyTheRoundedPageEdgesNeedClearance() {
+        let area = CGRect(x: 0, y: 20, width: 320, height: 180)
+        #expect(CardFill.backgroundFrame(in: area, rounded: false, toolbarAbove: false) == area)
+        #expect(CardFill.backgroundFrame(in: area, rounded: true, toolbarAbove: false)
+            == CGRect(x: 1, y: 21, width: 318, height: 178))
+        #expect(CardFill.backgroundFrame(in: area, rounded: true, toolbarAbove: true)
+            == CGRect(x: 1, y: 21, width: 318, height: 179))
+        let thin = CGRect(x: 0, y: 0, width: 2, height: 1)
+        #expect(CardFill.backgroundFrame(in: thin, rounded: true, toolbarAbove: false)
+            == CGRect(x: 1, y: 1, width: 0, height: 0))
+    }
+
     /// The report: in full screen with the sidebar hidden, a margin stayed around the page. Arc
     /// fills the screen there; Weft kept its windowed 10 pt inset.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/315"))

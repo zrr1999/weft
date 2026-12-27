@@ -1,6 +1,7 @@
 # A WebKit tab (a DRM service, ProtectedMediaSites) keeps its back and forward list across a
 # relaunch too, from WKWebView's own interactionState (GitHub #273).
 # promise: #273
+# covers: Sources/Weft/Services/WebKit/WebKitBrowser.swift
 budget rss=900 stalls50=40
 pace 0.5
 

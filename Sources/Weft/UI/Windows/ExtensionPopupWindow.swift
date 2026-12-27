@@ -28,7 +28,7 @@ final class ExtensionPopupWindow: NSWindow {
 
     /// Posted when Weft told a Chrome window it gained or lost focus (ChromiumPageFocus): Chrome then orders that
     /// window's children, and takes a popup's bubble back from its frame (#786).
-    static let chromeFocusMayHaveChanged = Notification.Name("weftChromeFocusMayHaveChanged")
+    nonisolated static let chromeFocusMayHaveChanged = Notification.Name("weftChromeFocusMayHaveChanged")
 
     private static var current: ExtensionPopupWindow?
     /// When the mouse-down that closed the last popup happened (event time), if one did.

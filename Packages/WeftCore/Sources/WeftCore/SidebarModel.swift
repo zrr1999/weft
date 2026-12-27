@@ -529,7 +529,7 @@ public struct ArchivedItem: Codable, Identifiable, Equatable {
 }
 
 /// Arc offers 12 hours to 30 days; 90 and 180 days are Weft's (#278).
-public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable {
+public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable, Sendable {
     case twelveHours, twentyFourHours, sevenDays, thirtyDays, ninetyDays, oneHundredEightyDays
     public var id: String { rawValue }
     public var seconds: TimeInterval {

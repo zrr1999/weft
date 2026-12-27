@@ -123,7 +123,7 @@ enum BrowseForMe {
             do {
                 let session = LanguageModelSession(instructions: MobileBrowseForMe.instructions)
                 let prompt = MobileBrowseForMe.prompt(query: query, sources: sources, language: language)
-                let response = try await session.respond(to: prompt, generating: GeneratedAnswer.self, options: GenerationOptions(sampling: .greedy))
+                let response = try await session.respond(to: prompt, generating: GeneratedAnswer.self, options: .greedy)
                 let made = response.content
                 return MobileBrowseForMe.Answer(title: made.title,
                                                 points: made.points.map { .init(emoji: $0.emoji, term: $0.term, text: $0.text) },

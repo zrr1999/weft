@@ -2,7 +2,7 @@ import XCTest
 
 /// The page menu's Page Zoom stepper: the page shrinks or grows and is laid out again for the whole screen, as Safari's
 /// and Arc Search's page zoom do.
-final class PageZoomTests: BrowserTestCase {
+final class PageZoomTests: RotatingBrowserTestCase {
     /// A page that writes the width it is laid out at ("W402") under its heading, kept up to date.
     static let measured: String = {
         let html = "<meta name=viewport content='width=device-width'><title>Measured</title>"

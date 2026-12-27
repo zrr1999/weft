@@ -2,6 +2,7 @@
 # A tab's tooltip carries "Double-click to rename" as Arc's does: on one tab per window, the first one not renamed whose
 # tip shows, on every hover of it, and on no other tab (Arc's renameHintItemID). Weft showed it once ever, then never.
 # Tab tips always wait their delay, even right after another tab's tip (giladgd, #944).
+# covers: Sources/Weft/UI/ArcTooltip.swift
 budget rss=650 stalls50=12
 weft://debug?windowSize=1280x800
 weft://open?url=${PAGE}?n=tipa

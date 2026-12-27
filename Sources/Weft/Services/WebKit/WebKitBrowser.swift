@@ -932,19 +932,19 @@ final class WebKitBrowser: WeftBrowser, WKNavigationDelegate, WKUIDelegate, WKDo
         if !inDevTools { executeJavaScript(script) }
     }
 
-    override func evaluate(inIsolatedWorld world: String, params: String, completion: @escaping (String?, String?) -> Void) {
+    override func evaluate(inIsolatedWorld world: String, params: String, completion: @escaping @MainActor (String?, String?) -> Void) {
         MainActor.assumeIsolated { evaluate(params, in: WKContentWorld.world(name: world), completion: completion) }
     }
 
     override func evaluate(inIsolatedWorld world: String, params: String, ifCurrent: @escaping () -> Bool,
-                           completion: @escaping (String?, String?) -> Void) {
+                           completion: @escaping @MainActor (String?, String?) -> Void) {
         MainActor.assumeIsolated {
             guard ifCurrent() else { reply(completion, nil, "retired evaluation"); return }
             evaluate(params, in: WKContentWorld.world(name: world), ifCurrent: ifCurrent, completion: completion)
         }
     }
 
-    override func sendDevToolsMethod(_ method: String, params: String, completion: @escaping (String?, String?) -> Void) {
+    override func sendDevToolsMethod(_ method: String, params: String, completion: @escaping @MainActor (String?, String?) -> Void) {
         MainActor.assumeIsolated {
             guard let web = webView, !closed else { return reply(completion, nil, "\(method): the page is closed") }
             switch method {
@@ -1036,7 +1036,7 @@ final class WebKitBrowser: WeftBrowser, WKNavigationDelegate, WKUIDelegate, WKDo
 
     /// Completions come on the main queue, a turn later, as WeftCEF's do.
     @MainActor
-    private func reply(_ completion: @escaping (String?, String?) -> Void, _ result: String?, _ error: String?) {
+    private func reply(_ completion: @escaping @MainActor (String?, String?) -> Void, _ result: String?, _ error: String?) {
         DispatchQueue.main.async { result != nil ? completion(result, nil) : completion(nil, error ?? "failed") }
     }
 
@@ -1044,12 +1044,12 @@ final class WebKitBrowser: WeftBrowser, WKNavigationDelegate, WKUIDelegate, WKDo
     /// Chromium does: {"result":{"type":…,"value":…}} or {"exceptionDetails":{…}}. Scripts run as a
     /// user gesture (WebKit's evaluateJavaScript always does), so play() and requestPictureInPicture work.
     @MainActor
-    private func evaluate(_ params: String, in world: WKContentWorld, ifCurrent: (() -> Bool)? = nil, completion: @escaping (String?, String?) -> Void) {
+    private func evaluate(_ params: String, in world: WKContentWorld, ifCurrent: (() -> Bool)? = nil, completion: @escaping @MainActor (String?, String?) -> Void) {
         guard let web = webView, !closed else { return reply(completion, nil, "the page is closed") }
         let p = Self.object(params)
         guard let expression = p["expression"] as? String else { return reply(completion, nil, "no expression") }
-        let done: (Result<Any, Error>) -> Void = { [weak self] r in
-            MainActor.assumeIsolated { self?.reply(completion, Self.evaluationResult(r), nil) }
+        let done: @MainActor @Sendable (Result<Any, Error>) -> Void = { [weak self] result in
+            self?.reply(completion, Self.evaluationResult(result), nil)
         }
         guard ifCurrent?() != false else { return reply(completion, nil, "retired evaluation") }
         if p["awaitPromise"] as? Bool == true {
@@ -1086,7 +1086,7 @@ final class WebKitBrowser: WeftBrowser, WKNavigationDelegate, WKUIDelegate, WKDo
     /// The viewport (or `clip`, in CSS pixels), as {"data": base64}. `captureBeyondViewport`
     /// (Capture's full page) renders the whole document through WebKit's PDF path.
     @MainActor
-    private func captureScreenshot(_ web: WKWebView, params: [String: Any], completion: @escaping (String?, String?) -> Void) {
+    private func captureScreenshot(_ web: WKWebView, params: [String: Any], completion: @escaping @MainActor (String?, String?) -> Void) {
         let png = (params["format"] as? String ?? "png") == "png"
         let quality = Double(params["quality"] as? Int ?? 80) / 100
         let clip = params["clip"] as? [String: Any]
@@ -1135,7 +1135,7 @@ final class WebKitBrowser: WeftBrowser, WKNavigationDelegate, WKUIDelegate, WKDo
     /// Arc's "Clear Cookies and Refresh" for this site (its registrable domain's records), and with `everything`
     /// Weft's "Clear Site Data and Refresh" (#853): every kind of data WebKit keeps for it.
     @MainActor
-    private func clearSiteData(origin: String, everything: Bool, completion: @escaping (String?, String?) -> Void) {
+    private func clearSiteData(origin: String, everything: Bool, completion: @escaping @MainActor (String?, String?) -> Void) {
         guard let store = webView?.configuration.websiteDataStore, let host = URL(string: origin)?.host?.lowercased() else {
             return reply(completion, nil, "no origin")
         }

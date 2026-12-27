@@ -83,9 +83,23 @@ private final class CardPresentationController: UIPresentationController, UIGest
         return CGRect(x: 0, y: top, width: container.bounds.width, height: container.bounds.height - top)
     }
 
+    // The mask and the next card's shade belong to the presentation. A hosting controller
+    // owns its entire view hierarchy, so keep that content and the shade as siblings.
+    private lazy var card: UIView = {
+        let content: UIView = presentedViewController.view
+        let card = UIView(frame: content.bounds)
+        content.frame = card.bounds
+        content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        card.addSubview(content)
+        return card
+    }()
+
+    override var presentedView: UIView? { card }
+
     /// The pushed-back sheet underneath, if this one pushes it.
     private var underneath: UIView? {
-        style.pushesBack && presentingViewController.presentationController is CardPresentationController ? presentingViewController.view : nil
+        guard style.pushesBack else { return nil }
+        return (presentingViewController.presentationController as? CardPresentationController)?.presentedView
     }
 
     override func presentationTransitionWillBegin() {

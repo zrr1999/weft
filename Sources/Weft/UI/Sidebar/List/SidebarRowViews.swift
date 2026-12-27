@@ -1336,9 +1336,11 @@ final class TabRowView: EditableSidebarRowView, ArcTooltipTarget {
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 subtitleLabel.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
-                guard let self, self.subtitleFade == token else { return }
-                self.subtitleLabel.alphaValue = 1
-                self.refreshSubtitle()
+                MainActor.assumeIsolated {
+                    guard let self, self.subtitleFade == token else { return }
+                    self.subtitleLabel.alphaValue = 1
+                    self.refreshSubtitle()
+                }
             })
         }
     }
