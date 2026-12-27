@@ -129,6 +129,41 @@ struct LocalTimelineTests {
         #expect(directoryMode & 0o777 == 0o700)
     }
 
+    enum Link: CaseIterable { case directory, symbolic, hard }
+
+    @Test(arguments: Link.allCases)
+    func linkedPathsAreNeverReadOrRotated(_ link: Link) throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? files.removeItem(at: root) }
+        let other = root.appendingPathComponent("other", isDirectory: true)
+        let original = other.appendingPathComponent("events.jsonl")
+        let content = #"{"v":1,"t":1,"src":"rill","kind":"dictation.started"}"# + "\n"
+        try files.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: original)
+        try files.setAttributes([.posixPermissions: 0o750], ofItemAtPath: other.path)
+        try files.setAttributes([.posixPermissions: 0o640], ofItemAtPath: original.path)
+
+        let folder = root.appendingPathComponent("LocalTimeline", isDirectory: true)
+        let file = folder.appendingPathComponent("events.jsonl")
+        if link == .directory {
+            try files.createSymbolicLink(at: folder, withDestinationURL: other)
+        } else {
+            try files.createDirectory(at: folder, withIntermediateDirectories: false)
+            if link == .symbolic {
+                try files.createSymbolicLink(at: file, withDestinationURL: original)
+            } else {
+                try files.linkItem(at: original, to: file)
+            }
+        }
+
+        #expect(throws: (any Error).self) { try LocalTimeline.read(from: file) }
+        #expect(throws: (any Error).self) { try LocalTimeline.append("new", to: file, limit: 4) }
+        #expect(try String(contentsOf: original, encoding: .utf8) == content)
+        #expect(try mode(of: original) & 0o777 == 0o640)
+        #expect(try mode(of: other) & 0o777 == 0o750)
+    }
+
     @Test func missingFileReadsAsEmpty() throws {
         let missing = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
