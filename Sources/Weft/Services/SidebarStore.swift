@@ -454,15 +454,15 @@ final class SidebarStore {
         createTab(url: tab.url, title: tab.savedTitle, in: sid, parent: space.todayContainerID, index: 0, window: window)
     }
 
-    /// A tab that came into a window's list from another window (a tear-off, or a drop on its
-    /// sidebar): windows that had it open in another space let it go, and it opens here if it
-    /// was open there (Arc showed a dropped tab in the window it was dropped on) or `open` says
-    /// so. Windows on the same space keep it open (#4).
+    /// A tab that came into a list on a drop or tear-off. Release selections
+    /// in spaces the tab left, including this window's previous space when
+    /// dragging from the shelf. Open it here if another window was showing
+    /// it or the caller asks. Windows still showing the same row keep it (#4).
     func tookTab(_ id: UUID, into window: UUID, open: Bool = false) {
         guard let sid = spaceID(ofItem: id), sid == focusedSpaceID(window: window) else { return }
         var wasOpen = open
-        for w in prefs.windows where w.id != window {
-            for (s, tab) in w.selectedTabPerSpace where tab == id && s != sid {
+        for w in prefs.windows {
+            for (s, tab) in w.selectedTabPerSpace where tab == id && s != sid && !isInSpace(id, s) {
                 wasOpen = wasOpen || w.focusedSpaceID == s
                 updateWindow(w.id) { $0.selectedTabPerSpace[s] = nil }
             }
@@ -578,10 +578,6 @@ final class SidebarStore {
     /// off, or Arc's single-space mode.
     func hidesSpaceHeader(_ id: UUID) -> Bool {
         SpaceHeaderVisibility(settings, spaceCount: spaceOrder.count).hidesHeader(standalone: isStandalone(space: id))
-    }
-    /// The space icons at the bottom of the sidebar are hidden: only Arc's single-space mode drops them.
-    func hidesSpaceIcons(_ id: UUID) -> Bool {
-        SpaceHeaderVisibility(settings, spaceCount: spaceOrder.count).hidesSpaceIcons(standalone: isStandalone(space: id))
     }
     /// "Show Space Header" on the tab list's menu, with the header hidden.
     func showSpaceHeader() {
@@ -1969,6 +1965,27 @@ final class SidebarStore {
             let next = w.id == following ? nil : closeSuccessor(of: sel, in: from, window: w.id, list: list)
             updateWindow(w.id) { $0.selectedTabPerSpace[from] = next }
             if let next, w.focusedSpaceID == from { noteShown(next) }
+        }
+    }
+
+    /// Undo a shelf drop, repairing cross-space selections and the original
+    /// pinned page without overwriting a newer page title or favicon.
+    func restoreStashedTab(_ row: TabShelf.Reversal.Row, window: UUID) {
+        if spaceID(ofItem: row.id) != row.space { moveTabs([row.id], toSpace: row.space) }
+        let siblings = item(row.parent)?.children ?? []
+        let slot = row.insertionIndex(in: siblings)
+        if slot == 0 || siblings[slot - 1] != row.id {
+            moveItem(row.id, to: row.parent, index: slot)
+        }
+        if let url = row.savedURL, var it = item(row.id), var tab = it.tab,
+           tab.savedURL != url || tab.homeTitle != row.homeTitle {
+            tab.savedURL = url
+            tab.homeTitle = row.homeTitle
+            it.data = .tab(tab)
+            items[row.id] = it
+        }
+        if row.selected, isInSpace(row.id, row.space) {
+            updateWindow(window) { $0.selectedTabPerSpace[row.space] = row.id }
         }
     }
 

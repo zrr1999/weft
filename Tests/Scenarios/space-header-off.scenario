@@ -1,7 +1,8 @@
 # Settings ▸ Tabs ▸ Space header (SherpaScott on Discord, 30 Nov 2026; not in Arc): on by default, every space shows
-# its header above its tabs. Off, with two spaces, the header goes in each of them while the space icons at the
-# bottom stay (they change space; only Arc's single-space mode drops them), and it stays off after a relaunch.
+# its header above its tabs. Off, the dock replaces the header as the switcher, even after a relaunch.
 # Rename Space… from a space icon's menu shows the hidden header while it edits the name.
+# covers: Sources/Weft/UI/Settings/Pictures/SettingsPictures.swift
+# covers: Sources/Weft/UI/Settings/TabsPane.swift
 # covers: Sources/Weft/UI/Sidebar/List/SpaceColumnView.swift
 # covers: Sources/Weft/UI/Sidebar/List/SpacePagerView.swift
 budget rss=700 stalls50=15
@@ -11,7 +12,7 @@ weft://open?url=${PAGE}?n=first-space
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 weft://debug?spaceHeader=default
-expect-log space header default: header=shown icons=2$
+expect-log space header default: header=shown icons=0$
 weft://debug?showSpaceHeader=off
 wait 1
 weft://debug?spaceHeader=off
@@ -29,4 +30,8 @@ expect-log space header shown to rename$
 weft://debug?showSpaceHeader=on
 wait 1
 weft://debug?spaceHeader=back-on
-expect-log space header back-on: header=shown icons=2$
+expect-log space header back-on: header=shown icons=0$
+weft://debug?settingsPane=tabs
+wait 1
+weft://debug?windowState=spaceOptions
+expect-log window state spaceOptions: settings visible=1 .*tab=general

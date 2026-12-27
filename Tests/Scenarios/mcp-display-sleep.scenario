@@ -1,0 +1,17 @@
+# covers: Sources/Weft/Services/MCPPage.swift
+# covers: Sources/Weft/Services/MCPServer.swift
+# A tab that already had a thumbnail can keep the display awake when MCP reads
+# it in the background. The agent and an unrelated connection both stay open.
+arg -mcpEnabled
+arg YES
+arg -mcpApprovesAgents
+arg YES
+arg -mcpAllowsScripts
+arg YES
+weft://open?url=${PAGE}?n=mcp-sleep
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://debug?pagePixel=beforeMCP&x=1&y=1
+expect-log Weft page pixel beforeMCP: [0-9]+/[0-9]+/[0-9]+
+weft://open?url=${PAGE}?n=foreground
+expect-log GET /page.html\?n=foreground
+mcp-display-sleep

@@ -49,7 +49,7 @@ final class CommandBarView: NSView {
 
     /// weft://debug?commandBarPill: the n-th row's space pill as it is drawn (CommandBarSpaceRow).
     func debugRowLayout(_ i: Int) -> String {
-        // A result can arrive in the same run-loop pass as the readout.
+        // Listing sets the titles before AppKit sizes the labels and hides unused space pills.
         layoutSubtreeIfNeeded()
         return rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none"
     }

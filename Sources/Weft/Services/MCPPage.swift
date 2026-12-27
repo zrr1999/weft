@@ -123,6 +123,8 @@ final class MCPPage {
     var references = MCPReferences()
     var pendingNavigation: (document: String, url: String)?
     private var attached = false
+    private var emulatingFocus = false
+    private var focusRelease: ScheduledWork?
     private var capturingConsole = false
     private var console: [[String: Any]] = []
     private var consoleDropped = 0
@@ -155,30 +157,59 @@ final class MCPPage {
         return "A JavaScript \(type) is open (\"\(message)\") and the page waits for it. Answer it with page_dialog first."
     }
 
-    /// Hidden tabs and covered windows keep working: focus emulation tells the page it has focus,
-    /// and DevTools keeps a hidden page painting so input lands and screenshots work. Page events
-    /// report dialogs. Undone by detach() when the last client leaves.
-    func attach(_ cdp: MCPCDP) async {
-        guard !attached else { return }
-        attached = true
-        let id = ObjectIdentifier(browser)
-        browser.devToolsEventHandler = { [weak self] method, params in
-            MainActor.assumeIsolated { self?.event(method, params, id: id) }
+    /// Keep the event subscription across calls so dialogs, console and network events
+    /// are still observed between tools. An idle connection doesn't need emulated focus.
+    func beginOperation(_ cdp: MCPCDP) async {
+        focusRelease?.cancel()
+        focusRelease = nil
+        if !attached {
+            attached = true
+            let id = ObjectIdentifier(browser)
+            browser.devToolsEventHandler = { [weak self] method, params in
+                MainActor.assumeIsolated { self?.event(method, params, id: id) }
+            }
+            _ = try? await cdp.call("Page.enable", cleanup: true)
         }
-        _ = try? await cdp.call("Page.enable", cleanup: true)
-        // A windowless page always paints (it is never hidden), so it doesn't need emulation;
-        // leaving it off also keeps it out of Chromium's capture bookkeeping when it closes.
-        if !browser.isAgent { _ = try? await cdp.call("Emulation.setFocusEmulationEnabled", ["enabled": true], cleanup: true) }
+        // A windowless page already paints. Page.enable may have outlived the lease.
+        guard attached, !browser.isAgent, !emulatingFocus, cdp.canContinue() else { return }
+        emulatingFocus = true
+        do {
+            _ = try await cdp.call("Emulation.setFocusEmulationEnabled", ["enabled": true])
+        } catch {
+            // Even a timed-out request may have reached Chromium. Retry on the next tool.
+            releaseFocus()
+        }
+    }
+
+    /// After a thumbnail, focus emulation can reuse Chromium's "Capturing" display
+    /// wake lock. Let consecutive tools share focus so editors don't blur between
+    /// keystrokes. Start the idle interval only once the operation has finished.
+    func endOperation(clock: Scheduler) {
+        guard emulatingFocus, focusRelease == nil else { return }
+        focusRelease = clock.after(2) { [weak self] in
+            guard let self, self.focusRelease != nil else { return }
+            self.releaseFocus()
+        }
+    }
+
+    private func releaseFocus() {
+        guard emulatingFocus else { return }
+        emulatingFocus = false
+        focusRelease?.cancel()
+        focusRelease = nil
+        guard !browser.isClosed else { return }
+        // Cleanup must reach Chromium even after cancellation or with a dialog open.
+        browser.sendDevToolsMethod("Emulation.setFocusEmulationEnabled", params: #"{"enabled":false}"#) { _, _ in }
     }
 
     func detach() {
         guard attached else { return }
+        releaseFocus()
         attached = false
         browser.devToolsEventHandler = nil
         Self.dialogs.removeValue(forKey: ObjectIdentifier(browser))
         Self.dialogWaiters.removeValue(forKey: ObjectIdentifier(browser))
         guard !browser.isClosed else { return }
-        if !browser.isAgent { browser.sendDevToolsMethod("Emulation.setFocusEmulationEnabled", params: #"{"enabled":false}"#) { _, _ in } }
         if !networkUsers.isEmpty { networkUsers.removeAll(); browser.sendDevToolsMethod("Network.disable", params: "{}") { _, _ in } }
         if capturingConsole {
             browser.sendDevToolsMethod("Runtime.disable", params: "{}") { _, _ in }
