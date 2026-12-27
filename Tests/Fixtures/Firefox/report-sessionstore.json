@@ -1,0 +1,11 @@
+{
+  "windows": [
+    {
+      "tabs": [
+        {"entries": [{"url": "https://example.com/open", "title": "Open"}], "index": 1},
+        {"entries": [{"url": "weft://history", "title": "History"}], "index": 1},
+        {"entries": [{"url": "blob:https://example.com/5f1c", "title": "Download"}], "index": 1}
+      ]
+    }
+  ]
+}

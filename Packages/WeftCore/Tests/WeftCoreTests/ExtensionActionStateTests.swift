@@ -113,6 +113,23 @@ struct ExtensionActionStateTests {
         #expect(s == ExtensionActionStates())
     }
 
+    @Test
+    func onlyThePageOverridesFollowASplitCopy() {
+        var actions = ExtensionActionStates()
+        let pin = UUID(), copy = UUID(), other = UUID()
+        actions.apply(Self.update(title: "Default"), tab: nil)
+        actions.apply(Self.update(target: "page", title: "Page"), tab: pin)
+        actions.apply(Self.update("second", target: "page", icon: Self.png), tab: pin)
+        actions.apply(Self.update(target: "other", title: "Other"), tab: other)
+        actions.removeTab(pin, movingTo: copy)
+        #expect(actions.state(extensionID: "ext", profile: "Default", tab: pin).title == "Default")
+        #expect(actions.state(extensionID: "ext", profile: "Default", tab: other).title == "Other")
+        #expect(actions.state(extensionID: "ext", profile: "Default", tab: copy).title == "Page")
+        #expect(actions.state(extensionID: "second", profile: "Default", tab: copy).icon == Self.png)
+        actions.removeTab(copy)
+        #expect(actions.state(extensionID: "ext", profile: "Default", tab: copy).title == "Default")
+    }
+
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/106"))
     func closedTabsAreForgotten() {
         var s = ExtensionActionStates()

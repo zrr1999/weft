@@ -21,6 +21,48 @@ private func settle() async {
 
 @MainActor
 struct ObserveChangesTests {
+    @Test func viewReadsNowAndRefreshesOnceAfterTheWrite() async {
+        let store = Store()
+        var widths: [Int] = []
+        func track() -> Settings {
+            observeNextChange(for: store) { store.settings } onChange: { owner in
+                widths.append(owner.settings.sidebarWidth)
+            }
+        }
+
+        #expect(track().sidebarWidth == 240)
+        store.settings.sidebarWidth = 300
+        store.settings.sidebarWidth = 320
+        #expect(widths.isEmpty)
+        await settle()
+        #expect(widths == [320])
+
+        store.settings.sidebarWidth = 340
+        await settle()
+        #expect(widths == [320], "a view decides when to re-arm, for example when visible again")
+
+        #expect(track().sidebarWidth == 340)
+        store.settings.httpsOnly = true
+        await settle()
+        #expect(widths == [320, 340], "a non-Equatable model refreshes even if the width is unchanged")
+    }
+
+    @Test func pendingRefreshDoesNotKeepItsOwnerAlive() async {
+        let store = Store()
+        var updates = 0
+        weak var released: Store?
+        do {
+            let owner = Store()
+            released = owner
+            _ = observeNextChange(for: owner) { store.settings } onChange: { _ in updates += 1 }
+            store.settings.sidebarWidth = 300
+            withExtendedLifetime(owner) {}
+        }
+        #expect(released == nil)
+        await settle()
+        #expect(updates == 0)
+    }
+
     /// Why observeChanges exists: watching one field of the struct fires on any settings write.
     /// The HTTPS-only observer re-applied Chromium's preference on every write, including the
     /// ones during CefShutdown (#36).

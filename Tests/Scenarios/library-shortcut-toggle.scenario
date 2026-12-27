@@ -2,6 +2,7 @@
 # Arc's Library shortcuts are show/hide toggles (the actions their keys run): ⇧⌘L opens the Library and closes it again, ⇧⌘J shows Downloads and
 # closes it again, and from another page it goes to Downloads. A download row shows Arc's ••• on hover, which opens the
 # menu a right-click gives (GitHub #649).
+# covers: Sources/Weft/UI/Sidebar/LibraryView.swift
 home
 budget rss=600 stalls50=10
 weft://open?url=file://${FIXTURES}/Pages/downloads.html

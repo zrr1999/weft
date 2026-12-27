@@ -65,9 +65,7 @@ final class UpdateBannerView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        let kind = withObservationTracking { Self.kind } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        let kind = observeNextChange(for: self) { Self.kind } onChange: { $0.observe() }
         guard kind != shown else { return }
         let wasShown = shown != nil
         shown = kind

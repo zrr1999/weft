@@ -48,7 +48,7 @@ enum MCPConnection {
     /// A bounded newline reader retains any following messages from the same read.
     final class Reader {
         private var pending = Data()
-        func next(_ fd: Int32) -> Data? {
+        func next(_ fd: Int32, timeoutMilliseconds: Int32 = -1) -> Data? {
             while true {
                 if let end = pending.firstIndex(of: 10) {
                     let line = Data(pending[..<end])
@@ -56,6 +56,13 @@ enum MCPConnection {
                     return line.count <= limit ? line : nil
                 }
                 guard pending.count <= limit else { return nil }
+                // On macOS a blocking read can stay asleep across the peer's final write and
+                // half-close. Wait for readiness first. A hangup can still carry a complete line.
+                guard fd >= 0 else { return nil }
+                var input = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                let ready = Darwin.poll(&input, 1, timeoutMilliseconds)
+                if ready < 0 && errno == EINTR { continue }
+                guard ready > 0 else { return nil }
                 var buffer = [UInt8](repeating: 0, count: 4096)
                 let n = Darwin.read(fd, &buffer, buffer.count)
                 if n < 0 && errno == EINTR { continue }
@@ -71,9 +78,7 @@ enum MCPConnection {
     static func admit(_ client: Int32, open: Int) -> Bool {
         guard open >= MCPProtocol.clientLimit else { return true }
         Thread.detachNewThread {
-            var wait = timeval(tv_sec: 5, tv_usec: 0)
-            setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
-            let first = Reader().next(client) ?? Data()
+            let first = Reader().next(client, timeoutMilliseconds: 5_000) ?? Data()
             _ = write(MCPProtocol.fullReply(to: first) + Data([10]), to: client)
             shutdown(client, SHUT_RDWR)
             close(client)

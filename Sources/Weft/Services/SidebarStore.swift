@@ -109,7 +109,7 @@ final class SidebarStore {
     // MARK: Persistence
 
     private let sidebarFile = JSONStore<SidebarDocument>("sidebar.json")
-    @ObservationIgnored let spaceHistory = SpaceHistory()
+    @ObservationIgnored let spaceHistory = SpaceHistory.shared
     @ObservationIgnored var onSpaceCheckpointFailure: () -> Void = {}
     @ObservationIgnored private var lastHistoryKey: DocumentKey?
     @ObservationIgnored private var lastHistorySelections: [UUID: UUID] = [:]

@@ -514,7 +514,7 @@
 #298   Packages/WeftCore/Tests/WeftCoreTests/LinkSplitClickTests.swift::optionClickedLinkOpensInSplitInsteadOfDownloading  0bb35690a4d5
 #298   Packages/WeftCore/Tests/WeftCoreTests/LinkSplitClickTests.swift::otherDownloadsStayDownloads  d9fe10373142
 #298   Tests/BrowserManagerLifecycleTests.swift::optionClickSplitCase  1ba76b2f386d
-#298   Tests/Scenarios/link-option-click-split.scenario  316ac003ad8d
+#298   Tests/Scenarios/link-option-click-split.scenario  6d6f2084eb91
 #299   Packages/WeftCore/Tests/WeftCoreTests/DataFolderOwnerTests.swift::aFolderNoOneLocksIsFree  23be5ccbb5d0
 #299   Packages/WeftCore/Tests/WeftCoreTests/UnpackedCopiesTests.swift::aManifestKeyGivesBothTheSameID  01c437e8c044
 #299   Packages/WeftCore/Tests/WeftCoreTests/UnpackedCopiesTests.swift::addUnpackedCopyOfAFolderLoadedInPlace  525ccb2ef3b7
@@ -688,7 +688,7 @@
 #362   Packages/WeftCore/Tests/WeftCoreTests/WebsiteAppearanceTests.swift::lightAndDarkTurnTheBrowserToo  387cfc6e5ff6
 #362   Tests/Scenarios/switch-appearance.scenario  0d855b060c8f
 #363   Packages/WeftCore/Tests/WeftCoreTests/PageTopDragTests.swift::underABarTheBandIsWhatIsLeftOf60Points  5f3b649778c7
-#363   Tests/Scenarios/page-top-click.scenario  b1b57f3e5752
+#363   Tests/Scenarios/page-top-click.scenario  3917b782d71f
 #363   Tests/WindowContentGrabberTests.swift::checkClicksAndDrag  4ed1aa99b31d
 #370   Packages/WeftCore/Tests/WeftCoreTests/BackToReferrerTests.swift::swipingBackOnALinksTabClosesItLikeBack  5fa484b1a95a
 #370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  e9cbddff1ae5
@@ -706,7 +706,7 @@
 #373   Packages/WeftCore/Tests/WeftCoreTests/TranslateResetTests.swift::theOfferSwitchAndYourLanguagesStay  6207148a36a6
 #373   Packages/WeftCore/Tests/WeftCoreTests/TranslateResetTests.swift::theSitesAndLanguagesYouChoseAreForgotten  17eb0f68daa4
 #373   Tests/BrowserManagerLifecycleTests.swift::optionCommandLittleWindowCase  0179dc28ed20
-#373   Tests/Scenarios/option-command-click-little-window.scenario  7415808f636c
+#373   Tests/Scenarios/option-command-click-little-window.scenario  ae21701c006b
 #373   Tests/Scenarios/settings-translate-reset.scenario  6fbb8b54b0f3
 #374   Packages/WeftCore/Tests/WeftCoreTests/ModelFixtureTests.swift::keybindingsPrioritiesLoadAsRecorded  fdf2a97a8f1f
 #374   Packages/WeftCore/Tests/WeftCoreTests/ShortcutPriorityTests.swift::arcsValuesNamesAndWording  71338e10460c
@@ -1017,7 +1017,7 @@
 #498   Packages/WeftCore/Tests/WeftCoreTests/SplitPaneOptionsTests.swift::aSplitHoldsArcsFourUnlessMorePanesIsOn  ab44765a9a5c
 #498   Packages/WeftCore/Tests/WeftCoreTests/SplitPaneOptionsTests.swift::offByDefault  b19a78f103c5
 #498   Packages/WeftCore/Tests/WeftCoreTests/SplitPaneOptionsTests.swift::openInSplitViewTakesUpToTheLimit  3ca722af278c
-#498   Tests/Scenarios/split-middle-click-pane.scenario  6a5c2eaef528
+#498   Tests/Scenarios/split-middle-click-pane.scenario  75949574f877
 #498   Tests/StoreTests.swift::fullSplitTakesNoMorePanes  7b27b455e777
 #499   Packages/WeftCore/Tests/WeftCoreTests/SidebarEdgeDragTests.swift::edges  541bacddf659
 #499   Packages/WeftCore/Tests/WeftCoreTests/SidebarEdgeDragTests.swift::leavingTheEdgeStartsOver  e93abb2a1742

@@ -143,14 +143,12 @@ final class SiteControlCenterView: NSView {
     }
 
     private func observe() {
-        withObservationTracking {
+        observeNextChange(for: self) {
             _ = extensions.entries
             _ = extensions.pinned
             _ = store.settings
             _ = BoostStore.shared.boosts
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+        } onChange: { $0.observe() }
         build()
     }
 

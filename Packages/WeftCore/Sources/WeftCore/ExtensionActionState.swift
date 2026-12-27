@@ -97,8 +97,10 @@ public struct ExtensionActionStates: Equatable, Sendable {
     }
 
     /// Chromium forgets a tab's values with its page (closed or put to sleep).
-    public mutating func removeTab(_ tab: UUID) {
-        tabs[tab] = nil
+    /// If the same page moves to a split copy, keep its overrides with that page.
+    public mutating func removeTab(_ tab: UUID, movingTo next: UUID? = nil) {
+        let state = tabs.removeValue(forKey: tab)
+        if let next { tabs[next] = state }
     }
 
     /// What the extension shows on `tab` (in `profile`), or on a tab it set nothing for.

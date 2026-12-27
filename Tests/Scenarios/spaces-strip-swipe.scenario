@@ -2,6 +2,7 @@
 # Library ▸ Spaces: a sideways trackpad swipe over a card's list goes whole to the cards' row, its events that move
 # more down than across and its momentum too. Decided event by event, the list kept those (3 of the 9 events that move
 # here) and the row scrolled in jerks over the cards, smoothly above and below them.
+# covers: Sources/Weft/UI/Sidebar/SpacesManagerView.swift
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 weft://action/manageSpaces
