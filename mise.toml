@@ -14,7 +14,7 @@ run = [
   "mise tasks validate",
   "prek validate-config prek.toml",
   "prek -c prek.toml run --all-files",
-  "scripts/test-worktree-hooks.sh",
+  "scripts/check-worktree-hooks.sh",
 ]
 
 [tasks.fetch]
