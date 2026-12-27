@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     /// The store, clock and flags; built the same way by the test hosts.
-    let composition = AppComposition()
+    let composition = AppComposition(timeline: AppPaths.timelineHome.map(LocalTimeline.init(home:)))
     var store: SidebarStore { composition.store }
     let bindings = KeyBindingRegistry.shared
     let favicons = FaviconCache()

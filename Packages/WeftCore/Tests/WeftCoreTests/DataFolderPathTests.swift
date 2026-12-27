@@ -4,6 +4,17 @@ import Testing
 
 /// Weft's data folder as Chromium sees it (#906).
 struct DataFolderPathTests {
+    @Test func onlyTheDailyProfileSharesTheLocalTimeline() {
+        for id in ["com.zrr1999.weft", "com.zrr1999.weft.local"] {
+            #expect(DataFolderPath.sharesLocalTimeline(bundleID: id, dataDirectory: nil))
+            #expect(!DataFolderPath.sharesLocalTimeline(bundleID: id, dataDirectory: ""))
+            #expect(!DataFolderPath.sharesLocalTimeline(bundleID: id, dataDirectory: "/tmp/preview"))
+        }
+        for id in [nil, "com.zrr1999.weft.dev", "com.zrr1999.weft.engine", "com.zrr1999.weft.preview"] {
+            #expect(!DataFolderPath.sharesLocalTimeline(bundleID: id, dataDirectory: nil))
+        }
+    }
+
     @Test func existingCraProfilesAndSyncFoldersStaySeparate() throws {
         let fm = FileManager.default
         let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

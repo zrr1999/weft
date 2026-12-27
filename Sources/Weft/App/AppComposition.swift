@@ -9,14 +9,19 @@ final class AppComposition {
     let clock: Scheduler
     let flags: FeatureFlags
     let store: SidebarStore
+    let timeline: LocalTimeline?
     /// Settings ▸ General ▸ Sync, on the same clock as the store.
     let sync: SettingsSyncService
     private var periodic: [ScheduledWork] = []
 
-    init(clock: Scheduler? = nil, flags: FeatureFlags = .current) {
+    init(clock: Scheduler? = nil, flags: FeatureFlags = .current, timeline: LocalTimeline? = nil) {
         self.clock = clock ?? LiveScheduler.shared
         self.flags = flags
+        self.timeline = timeline
         store = SidebarStore(clock: self.clock)
+        if let timeline {
+            store.pageOpened = { timeline.note(kind: LocalTimeline.pageOpened, id: $0.uuidString) }
+        }
         sync = SettingsSyncService(store: store, clock: self.clock)
     }
 
