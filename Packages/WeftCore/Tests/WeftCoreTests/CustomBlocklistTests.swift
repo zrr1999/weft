@@ -5,6 +5,28 @@ import Testing
 /// Block lists added on top of Weft's own (#507): what a list's text blocks, how a fetched copy
 /// is kept, when it's fetched again, and what both apps hand their blocker.
 struct CustomBlocklistTests {
+    @Test(arguments: ["\n", "\r\n", "\r", "\u{0085}", "\u{2028}", "\u{2029}", "\u{b}", "\u{c}"])
+    func cachedDomainsKeepTheirBoundariesAndMatchTheMobileIndex(newline: String) throws {
+        let longest = String(repeating: "a", count: 251) + ".b"
+        let text = [
+            "# url: https://lists.invalid/kept.txt", "# title: 传统 · Réseau", "# fetched: 2026-01-01T00:00:00Z",
+            "# separate-hosts: 1", "# host: SOURCE.Example.", "# net: ||ads.invalid^", "# hide: ##.ad",
+            "EXAMPLE.NET..", "", "a.0", "127.0.0.1", "9.0...", "FIRST._.ad1", "K.invalid", "a..b", ".a.b",
+            "-x.e", "localhost.localdomain", "a.b.c.d", longest, longest + "x",
+        ].joined(separator: newline)
+        let list = try #require(CachedBlocklist(text: text))
+        #expect(list.title == "传统 · Réseau")
+        #expect(list.sourceHosts == ["source.example"])
+        #expect(list.networkRules == ["||ads.invalid^"])
+        #expect(list.hidingRules == ["##.ad"])
+        #expect(list.domains == ["example.net", "a.0", "first._.ad1", "a.b.c.d", longest])
+
+        let index = MobileBlocklist(normalizedDomains: list.domains)
+        #expect(index.domains == list.domains)
+        #expect(index.listedDomain(for: "WWW.EXAMPLE.NET") == "example.net")
+        #expect(index.listedDomain(for: "notexample.net") == nil)
+        #expect(index.listedDomain(for: "127.0.0.1") == nil)
+    }
 
     /// The list ABPindo is written in: Adblock Plus syntax. Its whole-domain rules apply; hiding
     /// rules, path rules, exceptions and rules narrowed to some sites can't, and are counted.

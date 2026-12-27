@@ -52,7 +52,8 @@ final class BlockLists: ObservableObject {
             started = true
             addresses = new
             ContentBlocker.shared.launched(addresses: new, first: true)
-            Task.detached(priority: .utility) {
+            // The first page waits for these files. Refreshes can still run in the background.
+            Task.detached(priority: .userInitiated) {
                 let kept = new.compactMap { address -> (CachedBlocklist, CachedBlocklistRules?)? in
                     guard let list = (try? String(contentsOf: Self.cacheURL(address), encoding: .utf8)).flatMap(CachedBlocklist.init(text:))
                     else { return nil }

@@ -15,10 +15,16 @@ public struct MobileBlocklist {
 
     /// Reads the list's text: comments and blank lines dropped.
     public init(text: String) {
-        domains = text.split(whereSeparator: \.isNewline).compactMap { line in
+        let domains = text.split(whereSeparator: { $0.isNewline }).compactMap { line in
             let entry = line.trimmingCharacters(in: .whitespaces).lowercased()
             return entry.isEmpty || entry.hasPrefix("#") ? nil : entry
         }
+        self.init(normalizedDomains: domains)
+    }
+
+    /// Added lists already contain validated, lowercase domains in rule order.
+    public init(normalizedDomains domains: [String]) {
+        self.domains = domains
         lookup = Set(domains)
     }
 
