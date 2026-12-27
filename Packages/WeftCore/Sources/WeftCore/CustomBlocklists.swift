@@ -252,27 +252,33 @@ public struct ParsedBlocklist: Equatable {
     /// A blockable domain name, lowercased without a trailing dot; nil for an address, a bare name
     /// (localhost) or anything with a path, wildcard or other character a host can't have.
     static func domain(_ word: Substring) -> String? {
-        // By bytes: big lists such as EasyList ask this hundreds of thousands of times.
-        var bytes: [UInt8] = []
-        bytes.reserveCapacity(word.utf8.count)
-        for byte in word.utf8 {
-            switch byte {
-            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"),
-                 UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "_"):
-                bytes.append(byte)
+        // Validate ASCII, fold case and reject numeric addresses in one pass.
+        var bytes = Array(word.utf8)
+        let dot = UInt8(ascii: ".")
+        while bytes.last == dot { bytes.removeLast() }
+        guard bytes.count <= 253, bytes.first != UInt8(ascii: "-") else { return nil }
+
+        var hasDot = false
+        var numeric = true
+        for index in bytes.indices {
+            switch bytes[index] {
+            case dot:
+                guard index > 0, bytes[index - 1] != dot else { return nil }
+                hasDot = true
+            case UInt8(ascii: "0")...UInt8(ascii: "9"):
+                continue
             case UInt8(ascii: "A")...UInt8(ascii: "Z"):
-                bytes.append(byte + 32)
+                bytes[index] += 32
+                numeric = false
+            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "-"), UInt8(ascii: "_"):
+                numeric = false
             default:
                 return nil
             }
         }
-        while bytes.last == UInt8(ascii: ".") { bytes.removeLast() }
-        guard bytes.count <= 253, bytes.contains(UInt8(ascii: ".")), bytes.first != UInt8(ascii: "."), bytes.first != UInt8(ascii: "-")
-        else { return nil }
-        for index in bytes.indices.dropFirst() where bytes[index] == UInt8(ascii: ".") && bytes[index - 1] == UInt8(ascii: ".") { return nil }
+        guard hasDot, !numeric else { return nil }
         let name = String(decoding: bytes, as: UTF8.self)
-        guard !isAddress(Substring(name)), name != "localhost.localdomain" else { return nil }
-        return name
+        return name == "localhost.localdomain" ? nil : name
     }
 }
 
@@ -339,10 +345,9 @@ public struct CachedBlocklist: Equatable, Sendable {
         var fetched: Date?
         var skipped = 0
         var domains: [String] = []
-        for raw in text.split(whereSeparator: \.isNewline) {
-            let line = String(raw)
+        for line in text.split(whereSeparator: { $0.isNewline }) {
             guard line.hasPrefix("#") else {
-                if let d = ParsedBlocklist.domain(Substring(line)) { domains.append(d) }
+                if let d = ParsedBlocklist.domain(line) { domains.append(d) }
                 continue
             }
             let body = line.dropFirst().trimmingCharacters(in: .whitespaces)

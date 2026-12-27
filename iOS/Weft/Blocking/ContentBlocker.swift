@@ -147,6 +147,7 @@ final class ContentBlocker {
                 var ruleLists = [[WKContentRuleList?]](repeating: [], count: added.count)
                 var used = Set(domainIdentifiers)
                 let group = DispatchGroup()
+                let compiler = DispatchQueue.global(qos: self.isReady ? .utility : .userInitiated)
                 for (index, chunk) in chunks.enumerated() {
                     group.enter()
                     let identifier = domainIdentifiers[index]
@@ -155,7 +156,7 @@ final class ContentBlocker {
                             domainLists[index] = found
                             return group.leave()
                         }
-                        DispatchQueue.global(qos: .utility).async {
+                        compiler.async {
                             let rules = MobileBlocklist.rulesJSON(blocking: chunk)
                             DispatchQueue.main.async {
                                 store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: rules) { list, _ in
@@ -180,7 +181,7 @@ final class ContentBlocker {
                         continue
                     }
                     group.enter()
-                    DispatchQueue.global(qos: .utility).async {
+                    compiler.async {
                         let rules = list.rules()
                         let json = MobileBlocklist.customRuleLists(domains: [], filters: [rules.filters]).map { $0.json() }
                         DispatchQueue.main.async {
@@ -206,7 +207,7 @@ final class ContentBlocker {
                     for name in self.compiled.keys where name.hasPrefix("custom-") { self.compiled[name] = nil }
                     for (index, list) in lists.enumerated() { self.compiled[MobileBlocklist.customRuleListName(index)] = list }
                     self.addedLists = lists.count
-                    self.added = MobileBlocklist(text: domains.joined(separator: "\n"))
+                    self.added = MobileBlocklist(normalizedDomains: domains)
                     self.readiness.addedListsCompiled()
                     self.releaseWaiting()
                     store.getAvailableContentRuleListIdentifiers { [weak self] names in
