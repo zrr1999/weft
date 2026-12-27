@@ -6,6 +6,11 @@ import Foundation
 /// behind it, in the overlay's coordinates: points, y down from the page's top-left corner, the way
 /// the page and its screenshot count.
 public enum ContentCapture {
+    /// A separate browser or data folder must never inherit the release profile's opt-in.
+    public static func rillPreferenceDomain(bundleID: String?, dataDirectory: String?) -> String? {
+        bundleID == "com.zrr1999.weft" && dataDirectory == nil ? bundleID : nil
+    }
+
     /// Restrict Rill to ordinary web documents. Neither a local file nor an internal page qualifies.
     public static func allowsRillCapture(url: String, incognito: Bool) -> Bool {
         guard !incognito, let url = URL(string: url), let scheme = url.scheme?.lowercased(),

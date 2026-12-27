@@ -6,6 +6,17 @@ import Testing
 struct ContentCaptureTests {
     static let page = CGRect(x: 0, y: 0, width: 1000, height: 700)
 
+    @Test func onlyTheDefaultReleaseProfileCanOptIntoRill() {
+        let release = "com.zrr1999.weft"
+        #expect(ContentCapture.rillPreferenceDomain(bundleID: release, dataDirectory: nil) == release)
+        for bundle in [nil, "com.zrr1999.weft.local", "com.zrr1999.weft.dev", "com.zrr1999.weft.engine"] {
+            #expect(ContentCapture.rillPreferenceDomain(bundleID: bundle, dataDirectory: nil) == nil)
+        }
+        for path in ["", "/tmp/disposable-profile"] {
+            #expect(ContentCapture.rillPreferenceDomain(bundleID: release, dataDirectory: path) == nil)
+        }
+    }
+
     @Test func smallMovesAreClicks() {
         #expect(!ContentCapture.isDrag(from: .zero, to: CGPoint(x: 2, y: 3)))
         #expect(ContentCapture.isDrag(from: .zero, to: CGPoint(x: 3, y: 3)))

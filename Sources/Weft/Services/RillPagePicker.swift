@@ -22,8 +22,8 @@ final class RillPagePicker {
     var available: Bool { domain != nil }
 
     init(defaults: UserDefaults = .standard,
-         domain: String? = Bundle.main.bundleIdentifier == "com.zrr1999.weft" && ProcessInfo.processInfo.environment["WEFT_DATA_DIR"] == nil
-            ? Bundle.main.bundleIdentifier : nil,
+         domain: String? = ContentCapture.rillPreferenceDomain(
+            bundleID: Bundle.main.bundleIdentifier, dataDirectory: ProcessInfo.processInfo.environment["WEFT_DATA_DIR"]),
          foreground: @escaping @MainActor (NSWindow, NSWindow?) -> Bool = { window, host in
              // Rill's frozen desktop can occlude the entire browser until ready.
              guard NSApp.isActive, window.isOnActiveSpace, window.isVisible, !window.isMiniaturized else { return false }

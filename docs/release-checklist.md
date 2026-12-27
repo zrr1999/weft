@@ -416,7 +416,9 @@ built release app with a test profile. Note anything that fails in the release's
   and a bigger play/pause from 280 pt; `weft.log` has no "Chromium's window became key".
 - **#178:** in a split, the focused pane's ring shows (also over docked DevTools), and so does
   the card shadow.
-- On signed Mac builds, enable Advanced ▸ Screenshots ▸ Select webpage elements with Rill.
+- Use the default weft profile and Mac builds signed by the same team. Confirm that the
+  local build and a separate data directory have no Rill setting or listener. In the release
+  build, enable Advanced ▸ Screenshots ▸ Select webpage elements with Rill.
   With a short code block inside a comment, start a Rill screenshot over the page and press Tab.
   Check that only one overlay appears. Click the block, hold ⌥ over a line element, drag a region
   and scroll before clicking. At different display scales and page zooms compare each preview

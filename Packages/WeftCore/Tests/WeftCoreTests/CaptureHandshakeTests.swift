@@ -6,15 +6,25 @@ struct CaptureHandshakeTests {
     private let id = UUID()
 
     @Test func framesCanBeSplitAtEveryByte() throws {
+        // Encode the requests as Rill v1 sends them, independently of the weft encoder.
+        func frame(_ fields: String) -> Data {
+            let bytes = Data("""
+            {"version":1,"capability":"pickVisible","id":"\(id.uuidString)",\(fields)}
+            """.utf8)
+            return Data([0, 0, 0, UInt8(bytes.count)]) + bytes
+        }
         let request = CaptureHandshake(.prepare, id: id, windowID: 12)
-        let bytes = try request.frame()
+        let bytes = frame(#""kind":"prepare","windowID":12"#)
         for n in 0..<bytes.count {
             #expect(try CaptureHandshake.request(bytes.prefix(n), prepared: nil) == nil)
         }
         #expect(try CaptureHandshake.request(bytes, prepared: nil) == request)
+        #expect(try CaptureHandshake.request(request.frame(), prepared: nil) == request)
         let begin = CaptureHandshake(.begin, id: id)
+        let next = frame(#""kind":"begin""#)
+        #expect(try CaptureHandshake.request(next, prepared: id) == begin)
         #expect(try CaptureHandshake.request(begin.frame(), prepared: id) == begin)
-        #expect(throws: (any Error).self) { try CaptureHandshake.request(bytes + begin.frame(), prepared: nil) }
+        #expect(throws: (any Error).self) { try CaptureHandshake.request(bytes + next, prepared: nil) }
     }
 
     @Test func noOtherOperationOrTargetIsAdmitted() throws {

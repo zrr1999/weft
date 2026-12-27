@@ -78,6 +78,12 @@ enum CaptureOverlayTests {
         let rect = fixture.main.pageScreenRect(fixture.main.browsers.visibleRuntime!)!
         var cursor = CGPoint.zero
         var front = true
+        let isolated = RillPagePicker(defaults: defaults)
+        isolated.start(app: app)
+        isolated.setEnabled(true)
+        expect(!isolated.available && !isolated.enabled && RillCaptureServer.listening == nil,
+               "a disposable browser cannot start the shared picker")
+
         let picker = RillPagePicker(defaults: defaults, domain: domain, foreground: { window, _ in
             front && window === fixture.mainWindow
         }, pointer: { cursor })
