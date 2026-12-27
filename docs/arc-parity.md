@@ -146,6 +146,49 @@ again when either moves, the sidebar player's corners too (`TabSize`, scenarios 
 number of spaces and keeps the space icons, unlike Arc's single-space mode (`SpaceHeaderVisibility`, scenario
 space-header-off).
 
+Weft lists spaces below Favorites in sidebar order. The grid wraps at up to three columns.
+The icons line up on the left. Each name sits 5 pt right of its cell's centre and half a point
+above it, keeping at least 5 pt on either side of the text. A tall grid scrolls independently
+to leave room for tabs. Click the current space to fold pinned tabs, double-click its name to
+rename, or right-click any segment for its menu. Drag a segment to reorder across rows. Drag
+tabs to another segment to move them. Only the tab lists follow a swipe. Clicking a space slides
+its list a short distance without passing through other spaces (scenarios space-header-switcher,
+space-header-reorder and space-header-wrap).
+
+With the header on, the area between Library and + holds a window's temporary tab stash.
+Drag in a tab or a selection. Click the empty tray to start selecting tabs. An existing
+multi-selection starts checked. Each click on a tab row adds it to the stash or takes it
+out without opening the tab. Switch spaces by header, shortcut or swipe to keep picking
+in the same window. The count spans all spaces. Done, Escape, Return or clicking away
+ends selection and keeps the checked tabs. The checklist at the right end of a nonempty
+tray resumes selection, even with the list open. The original rows stay in place with a
+dashed outline. The count stays on the left as sites are added between the controls.
+
+Clicking a favicon or a title in the popover visits that tab in its original space and
+keeps it stashed. Click the count or +N to show the list. The up arrow places a tab in
+the current space. A tab already here stays in its folder and position and loses its
+dashed outline. A tab from another space also has a return arrow to the left. It leaves
+the tab at its source without switching spaces. For two or more tabs the footer offers
+an up arrow and the current space name. Hover for the full action and tab count.
+A shared return arrow appears only when every tab comes from the same other space.
+Mixed groups name each source and offer Unstash All on right-click.
+
+Drag the tray count or the six-dot grip in the list for the whole group. Drag a favicon
+or popover row for one tab. The preview stays centered under the pointer. Dropping on a
+space places the tabs there. In a list, the insertion line moves in 105 ms and the
+adjacent rows ease apart in 120 ms. Reduce Motion makes both changes immediate.
+The tabs land in stash order. Even the original slot completes the placement. The Undo
+notification follows the top of the drawer, or the dock when closed. Its button, the
+context menu and Command-Z each undo one step in the same window's stash history.
+A separate tree edit or tab close takes precedence. Right-click for placement,
+Manage Spaces and the selection's Move to destinations. Closing the window forgets
+its stash. Favorites, folders and split panes are excluded (scenarios space-tab-shelf,
+space-tab-shelf-narrow, space-stash-pick, space-stash-popover, space-stash-mixed,
+space-stash-drag, space-stash-insert, space-stash-undo and space-footer).
+With the header off or during space creation, Arc's icon dock keeps its
+drag and hover behaviour (space-header-off, space-creation, space-dots, space-dots-hover
+and solid-spaces).
+
 ## 5. Animations and styling
 
 - Command bar (⌘T / File ▸ New Tab…), 7 Nov 2026, 57 fps region recordings of both apps: Arc's bar is

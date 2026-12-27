@@ -1,20 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// Dia's paging container in AppKit: every space's column (favorites, header, tab list) sits
-/// side by side on a strip, the strip follows a swipe 1:1, then a spring settles it on a page.
-/// The strip only ever moves by frame. AppKit draws just the views it knows are inside the pager,
-/// so a column brought in or kept on screen by a layer translation alone showed blank: the next
-/// space while the fingers moved, the last one while a space change sprang (issue #12). Neither
-/// the swipe nor the settle lays out or diffs a row.
+/// Favorites and the Space grid stay in place. The tab strip follows a swipe 1:1, then a
+/// spring settles it on a page. Move the strip by frame so AppKit draws both visible lists
+/// throughout the gesture (#12). Direct switches skip intermediate pages.
 @MainActor
 final class SpacePagerView: NSView {
     private let store: SidebarStore
     private let ui: SidebarUIState
-    private let actions: SidebarActions
-    private let favicons: FaviconCache
-    private let strip = NSView()
-    private var columns: [UUID: NSView] = [:]
+    private let column: SpaceColumnView
+    private var strip: NSView { column.strip }
+    private var placedID: UUID?
     /// The page the strip was placed at, and the width it was placed with.
     private var placedIndex = 0
     private var placedWidth: CGFloat = 0
@@ -46,13 +42,10 @@ final class SpacePagerView: NSView {
     init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache) {
         self.store = store
         self.ui = ui
-        self.actions = actions
-        self.favicons = favicons
+        column = SpaceColumnView(store: store, ui: ui, actions: actions, favicons: favicons)
         super.init(frame: .zero)
         wantsLayer = true
-        // SidebarView's mask clips the pages with room above the top favorites for notes.
-        strip.wantsLayer = true
-        addSubview(strip)
+        addSubview(column)
         ui.observeSpaceSwipe { [weak self] in self?.swipeChanged() }
         observeSpaces()
     }
@@ -83,7 +76,10 @@ final class SpacePagerView: NSView {
             needsLayout = true
             return
         }
-        if placedSwipe == 0 { SpaceListView.endHover(for: ui) }
+        if placedSwipe == 0 {
+            cancelSwitch()
+            SpaceListView.endHover(for: ui)
+        }
         // Under the fingers the strip follows at once, without a layout pass. The swipe counts
         // from the space shown, which a release can change before this view lays out.
         let index = store.pagedSpaces(window: ui.windowID).map(\.id).firstIndex(of: store.focusedSpaceID(window: ui.windowID)) ?? placedIndex
@@ -103,58 +99,52 @@ final class SpacePagerView: NSView {
         CATransaction.setDisableActions(true)
         strip.setFrameOrigin(NSPoint(x: x, y: 0))
         CATransaction.commit()
-        holdSharedFavorites()
     }
 
-    /// Between two pages that show one favorites list (#154) the tiles stay where they are,
-    /// as Arc's do: each page's copy is held back by the page's offset, the nearer one shown.
-    private func holdSharedFavorites() {
-        guard placedWidth > 0 else { return }
-        let ids = store.pagedSpaces(window: ui.windowID).map(\.id)
-        let shown = -strip.frame.minX / placedWidth
-        let left = Int(shown.rounded(.down))
-        let moving = abs(shown - shown.rounded()) > 0.001
-        func list(_ i: Int) -> UUID? { ids.indices.contains(i) ? store.space(ids[i])?.favoritesContainerID : nil }
-        let shared = moving && list(left) != nil && list(left) == list(left + 1)
-        for (i, id) in ids.enumerated() {
-            guard let column = columns[id] as? SpaceColumnView else { continue }
-            guard shared, i == left || i == left + 1 else { column.holdFavorites(shift: 0, shown: true); continue }
-            let dx = column.frame.minX + strip.frame.minX
-            column.holdFavorites(shift: -dx, shown: i == Int(shown.rounded()))
-        }
+    /// Crossfade the list in its clipped viewport. A short directional offset is the same
+    /// for a jump of one space or ten. The stationary controls never acquire an animation.
+    private func switchList(forward: Bool) {
+        guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let ease = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.35, 1)
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.16
+        fade.timingFunction = ease
+        column.viewport.layer?.add(fade, forKey: "spaceFade")
+        let slide = CABasicAnimation(keyPath: "transform.translation.x")
+        slide.fromValue = forward ? 16 : -16
+        slide.toValue = 0
+        slide.duration = 0.20
+        slide.timingFunction = ease
+        column.activeList?.layer?.add(slide, forKey: "spaceSlide")
     }
 
-    private func column(for id: UUID) -> NSView {
-        if let c = columns[id] { return c }
-        let host = SpaceColumnView(spaceID: id, store: store, ui: ui, actions: actions, favicons: favicons)
-        columns[id] = host
-        strip.addSubview(host)
-        return host
+    private func cancelSwitch() {
+        column.viewport.layer?.removeAnimation(forKey: "spaceFade")
+        column.activeList?.layer?.removeAnimation(forKey: "spaceSlide")
     }
 
     override func layout() {
         super.layout()
         let width = bounds.width, height = bounds.height
         let ids = store.pagedSpaces(window: ui.windowID).map(\.id)
-        let index = ids.firstIndex(of: store.focusedSpaceID(window: ui.windowID)) ?? 0
-        for (id, c) in columns where !ids.contains(id) {
-            c.removeFromSuperview()
-            columns[id] = nil
-        }
-        // Where the strip shows now, in pages (mid-spring if one runs).
-        let shown = placedWidth > 0 ? -strip.frame.minX / placedWidth : nil
+        let active = store.focusedSpaceID(window: ui.windowID)
+        let index = ids.firstIndex(of: active) ?? 0
         let swipe = ui.spaceSwipe
+        let shown = placedWidth > 0 ? -strip.frame.minX / placedWidth : nil
+        let changed = placedID != nil && placedID != active
+        let direct = changed && placedSwipe == 0 && swipe == 0
+        let previous = placedIndex
+        if changed { cancelSwitch() }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        strip.setFrameSize(NSSize(width: CGFloat(max(1, ids.count)) * width, height: height))
-        for (i, id) in ids.enumerated() {
-            let f = NSRect(x: CGFloat(i) * width, y: 0, width: width, height: height)
-            let c = column(for: id)
-            if c.frame != f { c.frame = f }
-        }
+        column.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        column.show(ids, active: active)
+        column.layoutSubtreeIfNeeded()
         CATransaction.commit()
 
-        let moved = index != placedIndex || placedSwipe != 0
+        let released = placedSwipe != 0
+        placedID = active
         placedIndex = index
         placedWidth = width
         placedSwipe = swipe
@@ -162,7 +152,12 @@ final class SpacePagerView: NSView {
             // Fingers on the trackpad: follow them exactly.
             stopSpring()
             place(index: index, offset: -swipe * width)
-        } else if moved, let shown, abs(shown - CGFloat(index)) > 0.002, width > 0 {
+        } else if direct {
+            stopSpring()
+            place(index: index, offset: 0)
+            switchList(forward: index > previous)
+            SpaceListView.refreshHover(for: ui)
+        } else if released, let shown, abs(shown - CGFloat(index)) > 0.002, width > 0 {
             settle(index: index, from: -(shown - CGFloat(index)) * width)
         } else if let spring, spring.index == index {
             place(index: index, offset: spring.offset(after: spring.clock.elapsed(now: CACurrentMediaTime())))
@@ -211,14 +206,14 @@ final class SpacePagerView: NSView {
         let index = spring?.index ?? placedIndex
         stopSpring()
         place(index: index, offset: 0)
-        if let generation = ownSettle {
-            ownSettle = nil
-            ui.endSpaceSettle(generation)
-        }
         SpaceListView.refreshHover(for: ui)
     }
 
     private func stopSpring() {
+        if let generation = ownSettle {
+            ownSettle = nil
+            ui.endSpaceSettle(generation)
+        }
         spring = nil
         link?.invalidate()
         link = nil

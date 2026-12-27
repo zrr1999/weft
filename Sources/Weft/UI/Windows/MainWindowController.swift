@@ -78,6 +78,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The window that took the keys from the bar and closed it (#429); nil when the bar closed itself.
     private var commandBarLostKeysTo: CommandBarClosing.KeyHolder?
     private let toast = ShinyToast()
+    private var stashHistory = TabShelf.History()
     /// Each live tab's wait for its first response (GitHub #256), the tab whose notice the toast
     /// shows (nil once another toast took its place), and the check when the next one is due.
     private var slowResponses: [UUID: SlowResponseNotice] = [:]
@@ -508,6 +509,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.separateFavorite = { [weak self] id in self?.separateFavorite(id) }
         sidebarActions.editPinnedURL = { [weak self] id in self?.editPinnedURL(id) }
         sidebarActions.showToast = { [weak self] text in self?.showToast(text) }
+        sidebarActions.stashUndoAction = { [weak self] in self?.stashUndoAction }
+        sidebarActions.stashToastWindow = { [weak self] in self?.toast.localActionWindow }
+        sidebarActions.repositionStashToast = { [weak self] in self?.toast.followControl() }
+        sidebarActions.recordStashEdit = { [weak self] edit, startingAt, message in
+            guard let self else { return }
+            if let previous = self.stashHistory.latest { self.toast.dismissAction(previous.id) }
+            self.stashHistory.record(edit, startingAt: startingAt, lastClose: self.lastStashClose)
+            guard let message, let undo = self.stashUndoAction else { return }
+            self.showToast(message, action: .init(title: String(localized: "Undo"), run: undo, id: edit.id,
+                                                   bottomLeading: { [weak self] in self?.stashUndoOrigin ?? .zero }))
+        }
         sidebarActions.openURL = { [weak self] url in
             guard let self else { return }
             self.store.createTab(url: url, window: self.windowID)
@@ -1012,14 +1024,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// `weft://debug?spaceMenu=<label>`: logs the menu a right-click on the open space's header
     /// opens, rows as menuReadout writes them (#413: no Set Profile in an incognito window).
-    func testSpaceMenu(label: String) {
+    /// A shortcut names another space in the header.
+    func testSpaceMenu(label: String, shortcut: String?) {
         var headers: [SpaceHeaderView] = []
         func collect(_ v: NSView) {
             if let h = v as? SpaceHeaderView, !h.isHiddenOrHasHiddenAncestor { headers.append(h) }
             v.subviews.forEach(collect)
         }
         window?.contentView.map(collect)
-        guard let menu = headers.first?.makeSpaceMenu() else { WeftLog.note("space menu \(label): no header"); return }
+        let sid = store.focusedSpaceID(window: sidebarUI.windowID)
+        let header = headers.first { $0.spaceID == sid }
+        let result: NSMenu?
+        if let shortcut {
+            result = header?.shortcut(named: shortcut)?.contextMenu()
+        } else {
+            result = header?.makeSpaceMenu()
+        }
+        guard let menu = result else { WeftLog.note("space menu \(label): no header"); return }
         WeftLog.note("space menu \(label): \(Self.menuReadout(menu))")
     }
 
@@ -2708,6 +2729,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     func browserManagerHandleKey(_ event: NSEvent) -> Bool {
+        // Chrome can receive Escape directly, without passing the sidebar's local monitor.
+        if sidebarUI.stashPicker?.finishPicking(with: event) == true { return true }
         // Chrome: Escape leaves a page's element fullscreen, before the page sees the key.
         // Chrome's own handling never got it here: the video stayed fullscreen.
         // Not under the page's keyboard lock: a press is the page's, and holding Esc leaves (Chrome does that).
@@ -5949,9 +5972,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if !toast.testClick() { WeftLog.note("toast click: no toast to click") }
     }
 
+    func pressToastButtonForTest(_ title: String) { _ = toast.debugPress(title) }
+
     /// weft://debug?toastShown=<label>: whether a toast is up in this window.
     var toastIsShown: Bool { toast.isShown }
     var toastText: String { toast.text }
+    var toastOrigin: CGPoint? { toast.debugOrigin }
 
     /// ⌥Return in the bar: the row opens as a split pane beside the current tab instead of in its
     /// place, an open tab of this space joining the split as it is. False takes it as Return: no
@@ -6027,6 +6053,43 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// Services whose toast was offered this session (they show once a session until answered).
     private var offeredProtectedMedia: Set<String> = []
+
+    private var stashUndoOrigin: CGPoint {
+        let sidebar = shell.sidebarHost as? SidebarView
+        let anchor = shell.sidebarVisible && sidebar?.window === window ? sidebar?.stashUndoAnchor : nil
+        let page = shell.webContainer.convert(shell.webContainer.bounds, to: nil)
+        return TabShelf.undoOrigin(dock: anchor?.dock, popover: anchor?.popover, page: page, height: ShinyToast.height)
+    }
+
+    private var lastStashClose: Date? {
+        [closedPeek?.at, store.closedPinnedTabs.map(\.closedAt).max()].compactMap { $0 }.max()
+    }
+
+    /// The menu, toast and Command-Z all act on the same edit in this window.
+    /// A button retained past a newer edit must never undo that newer edit.
+    var stashUndoAction: (() -> Void)? {
+        guard let id = availableStashUndo?.id else { return nil }
+        return { [weak self] in
+            guard let self, let edit = self.availableStashUndo, edit.id == id else { return }
+            self.restoreStash(edit)
+        }
+    }
+
+    private var availableStashUndo: TabShelf.Reversal? {
+        guard let edit = stashHistory.latest,
+              edit.applies(to: sidebarUI.tabShelf, changes: store.items.structureChangeCount, lastClose: lastStashClose),
+              !store.hidesSpaceHeader(store.focusedSpaceID(window: windowID)),
+              edit.rows.allSatisfy({ store.space($0.space) != nil && store.item($0.parent) != nil
+                  && store.liveFolder(containing: $0.parent) == nil }) else { return nil }
+        return edit
+    }
+
+    private func restoreStash(_ edit: TabShelf.Reversal) {
+        toast.dismissAction(edit.id)
+        for row in edit.rows { store.restoreStashedTab(row, window: windowID) }
+        sidebarUI.tabShelf = edit.before.validated { store.spaceID(ofItem: $0) }
+        stashHistory.didUndo(edit, restored: sidebarUI.tabShelf, changes: store.items.structureChangeCount)
+    }
 
     /// Arc's toast at the top right of the page (ShinyToast): Weft's confirmations.
     func showToast(_ text: String, keyCap: (keys: String, after: String)? = nil, action: ShinyToast.Action? = nil,

@@ -12,10 +12,10 @@ Notes for working on the code. How to send a change is in
     scripts/dev.sh            # dev loop: debug WeftDev.app, rebuilds + relaunches on save (~4 s)
     scripts/dev.sh --once     # build and launch WeftDev.app once, logs in this terminal
 
-`just` lists all of the scripts below with what each does (`brew install just`; the
-[justfile](../justfile) is one recipe per script). A recipe passes its arguments on, so
-`just build debug` runs `scripts/build.sh debug`. CI calls the scripts directly, and so can
-you.
+`mise tasks` lists all of the tasks below with what each does (defined in
+[mise.toml](../mise.toml), one task per script). `mise run build debug` runs
+`scripts/build.sh debug`, and `mise run check` validates `mise.toml` and runs the `prek`
+hook gates. CI calls the scripts and `mise` tasks directly, and so can you.
 
 Requirements: macOS 14+ on Apple silicon, Xcode 16+, about 1 GB of disk for the engine and the
 build products. The macOS app runs natively on Apple silicon.
@@ -150,11 +150,13 @@ the save panel.
 
 [testing.md](testing.md) has the rules, the layers, the gates and how to write a scenario.
 
-Repository checks run on Linux for pull requests, merge groups and pushes to main.
-They lint the workflows and source, check the harness list, and verify the shipped-test lock.
-The Apple jobs run the coverage gates, build the macOS arm64 app and iPhone simulator app,
-and run the smoke test and required scenarios against the bundled framework. Documentation-only changes skip the
-Apple jobs on pull requests and pushes. The merge queue tests the combined tree.
+Repository checks (`All Required Checks Passed (Static Checks)`) run on Linux for pull requests, merge groups and pushes
+to main. They run `mise run check` (`prek`), lint workflows with `jdx/arbitre`, check source
+rules and the harness list, and verify the shipped-test lock. The Apple jobs (`All Required Checks Passed (Tests)`) run
+the coverage gates, build the macOS arm64 app and iPhone simulator app, and run the smoke
+test and required scenarios against the bundled framework. Documentation-only changes skip
+the Apple jobs cleanly on pull requests and pushes while still reporting `All Required Checks Passed (Tests)`. The merge
+queue tests the combined tree.
 
 A harness that needs WeftCore sources `scripts/harness-weftcore.sh` and puts `"${WEFTCORE[@]}"` on
 its `swiftc` line instead of WeftCore's files. WeftCore is then built once as a library, with the
@@ -383,12 +385,27 @@ it is an AXMenu child of the app: each item's `AXMenuItemCmdChar`, `AXMenuItemCm
 and `AXMenuItemMarkChar` give its shortcut and checkmark, and AXCancel closes it (a posted
 Esc doesn't). The first menu after a launch can close before AX sees it, so open it again.
 `weft://debug?spaceMenu=<label>` logs the rows of the open space's header menu without showing
-it (`&window=incognito` for the newest incognito window's).
+it (`&window=incognito` for the newest incognito window's). Use `&shortcut=<name>` for another
+space's context menu. `weft://debug?dropOnSpaceName=1&shortcut=<name>` drops the open tab
+on that shortcut without a drag session. Use `dragAt=x,y&by=dx,dy` on a segment to
+reorder spaces. `spaceFooter=<label>` reports the shelf action, number of stashed tabs,
+visible favicons and context menu. Its second line reports the number of dashed rows,
+whether the popover or picker is open, and how many rows show a checkbox. Click the
+empty tray to enter the picker, then click rows to toggle their membership in the stash.
+Escape or Return ends selection. A favicon or list title visits the original tab. The arrow
+moves it to the current space or releases its reference when already there. Add `&run=<title>`
+to choose a menu item, including a Move to destination after `pickedMenu=<n>`. Add
+`&drop=<zero-based row>` to drop a listed tab and its selection on the shelf without a drag
+session. In the popover, `&hoverAction=<row>` highlights a row's action. From the tray or
+the popover, `&lift=<row>` centers the AppKit drag image on a simulated pointer over the
+sidebar. `&land=cancel` restores the panel. `&land=here` exercises a drop on the current
+space. Both row indices start at zero.
 
-The sidebar's tab list and space pager are AppKit (`UI/Sidebar/List`): rows are plain
-layer-backed views rebuilt from the store when it changes, a swipe moves the pager's layers
-and the window tint (`PagedGradientView`) in Core Animation, and SwiftUI keeps the favorites,
-space header, top bar and dock.
+The sidebar's tab list, space pager, favorites, space header and dock use AppKit
+(`UI/Sidebar/List`). Rows are plain layer-backed views rebuilt from the store when it changes.
+The tab strip follows a swipe while Favorites and the Space grid stay in place. The window tint
+(`PagedGradientView`) follows the same progress. `weft://debug?spaceSwipeFraction=0.25` holds
+the lists a quarter of a page toward the next space for snapshots. Set the fraction to 0 to release.
 
 Pages are embedded in their pane cards (`EmbeddedPages.swift`): Chromium's page views move
 from their Chrome window into the card, like Arc and Dia, and the Chrome window stays behind

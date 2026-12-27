@@ -25,6 +25,9 @@ public final class ItemTable {
     /// Bumped on every change too, read without observing: the same count means the same items, so
     /// sync encodes the sidebar again only after a change (#615).
     @ObservationIgnored public private(set) var changeCount = 0
+    /// A placement undo survives a title, favicon or selection update, but
+    /// must yield to a later insertion, removal, reorder or reparenting.
+    @ObservationIgnored public private(set) var structureChangeCount = 0
     @ObservationIgnored private var tabs = 0
 
     public init() {}
@@ -39,10 +42,10 @@ public final class ItemTable {
             guard old != newValue else { return }
             storage[id] = newValue
             tabs += (newValue?.isTab == true ? 1 : 0) - (old?.isTab == true ? 1 : 0)
-            if let old, old.isTab || old.isSplit,
-               old.isTab != newValue?.isTab || old.isSplit != newValue?.isSplit
-                || old.parentID != newValue?.parentID || old.children != newValue?.children {
-                signal(id).structure &+= 1
+            if old?.isTab != newValue?.isTab || old?.isSplit != newValue?.isSplit
+                || old?.parentID != newValue?.parentID || old?.children != newValue?.children {
+                structureChangeCount &+= 1
+                if let old, old.isTab || old.isSplit { signal(id).structure &+= 1 }
             }
             notify(id)
         }

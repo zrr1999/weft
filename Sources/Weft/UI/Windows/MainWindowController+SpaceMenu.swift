@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// What Arc's space menu opens (the header's ••• and its right-click menu).
+/// Actions from a space's context menu.
 extension MainWindowController {
     /// Change Space Icon…: Arc's picker in a popover pointing up at the header's icon.
     func showSpaceIconPicker(space: Space, anchor: NSView) {
@@ -25,7 +25,8 @@ extension MainWindowController {
         popover.contentViewController = host
         popover.contentSize = NSSize(width: 272, height: 272)
         guard let content = anchor.window?.contentView else { return }
-        var rect = anchor.convert((anchor as? SpaceHeaderView)?.iconRect ?? anchor.bounds, to: content)
+        let icon = (anchor as? SpaceHeaderView)?.iconRect ?? (anchor as? SpaceHeaderShortcut)?.iconRect ?? anchor.bounds
+        var rect = anchor.convert(icon, to: content)
         // From the dock (#339) Arc opens it above the bar, its arrow pointing down at the icon.
         if anchor is SpaceCellView {
             popover.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .minY : .maxY)

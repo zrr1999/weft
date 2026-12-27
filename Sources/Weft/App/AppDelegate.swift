@@ -1589,12 +1589,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             // clickToast=1: a click on the toast up now, through the event queue as the pointer's (#543).
             if dict["clickToast"] == "1" { main.clickToastForTest(); return }
+            if let title = dict["toastButton"] { main.pressToastButtonForTest(title); return }
             // toastShown=<label>: whether a toast is up in the front window (#543: a click leaves it up): "yes" or "no",
             // then, when up, a second line with its words ("yes '110%'", #856). Two lines, so both `yes$` and the words match.
             if let label = dict["toastShown"] {
                 guard main.toastIsShown else { WeftLog.note("toast shown \(label): no"); return }
                 WeftLog.note("toast shown \(label): yes")
                 WeftLog.note("toast shown \(label): yes '\(main.toastText)'")
+                if let p = main.toastOrigin { WeftLog.note("toast origin \(label): \(Int(p.x)),\(Int(p.y))") }
                 return
             }
             // dragAt=x,y&by=dx,dy: a press there moved by dx,dy (down is +) and released, through the event
@@ -1602,7 +1604,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let g = dict["dragAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
                let d = dict["by"]?.split(separator: ",").compactMap({ Double($0) }), d.count == 2,
                let w = dict["target"] == "floating" ? main.floatingSidebar?.panelWindow : main.window {
-                TestGesture.drag(from: NSPoint(x: g[0], y: w.frame.height - g[1]), by: NSPoint(x: d[0], y: -d[1]), in: w)
+                TestGesture.drag(from: NSPoint(x: g[0], y: w.frame.height - g[1]), by: NSPoint(x: d[0], y: -d[1]),
+                                 hold: dict["hold"].flatMap(Double.init) ?? 0, in: w)
                 return
             }
             // clickAt=x,y: a click there through the event queue, as the pointer's would go (#195);
@@ -1781,6 +1784,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // showSpaceHeader=on|off: Settings ▸ Tabs ▸ "Space header" switched. spaceHeader=<label>: "space header <label>:
             // header=shown|hidden icons=<n>", the shown list's header and the dock's space icons.
             if let v = dict["showSpaceHeader"] { store.settings.showSpaceHeader = v == "on"; return }
+            if let label = dict["spaceFooter"] {
+                SpaceDockView.debugFooter(ui: main.sidebarUI, label: label, run: dict["run"], drop: dict["drop"].flatMap(Int.init),
+                                          hover: dict["hoverAction"].flatMap(Int.init), lift: dict["lift"].flatMap(Int.init), land: dict["land"])
+                return
+            }
             // renameSpaceFromDock=1: Rename Space… on the focused space icon's menu, as SpaceDockView's menu asks for it.
             if dict["renameSpaceFromDock"] != nil {
                 main.sidebarUI.renamingSpaceID = store.focusedSpaceID(window: main.sidebarUI.windowID)
@@ -2939,7 +2947,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                           bar.mode == .newTab ? "newTab" : "editURL", bar.selectedIndex, rows.joined(separator: " | "),
                           bar.result.inlineCompletion ?? "-")
                 }
-                line(label, main.commandBar)
+                // A cold index leaves the main bar empty until its listing finishes. Only wait when
+                // requested, so a scenario can still inspect the rows during a pending search.
+                let bar = main.commandBar
+                if dict["waitForListing"] == "1", let listing = bar.listing {
+                    Task { @MainActor in
+                        await listing.value
+                        guard !listing.isCancelled else { return }
+                        line(label, bar)
+                    }
+                } else {
+                    line(label, bar)
+                }
                 for l in littleWindows where l.commandBar.isOpen { line("\(label) \(l.isPeek ? "peek" : "little")", l.commandBar) }
                 return
             }
@@ -3905,6 +3924,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // arcMenus=<label>: the colours the capture menu, Back's history menu and the ••• menu open with (#822).
             if let label = dict["arcMenus"] { WeftLog.note(main.debugArcMenuColors(label)); return }
             if let step = dict["spaceCreation"] { main.debugSpaceCreation(step); return }
+            // Hold the live space swipe for geometry snapshots. Zero releases it.
+            if let fraction = dict["spaceSwipeFraction"].flatMap(Double.init), (-1...1).contains(fraction) {
+                main.sidebarUI.spaceSwipe = CGFloat(fraction)
+                return
+            }
             if let g = dict["swipe"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2 {
                 // &releaseStall=<ms>: the main thread held that long after the release, as a busy space switch holds it (#613).
                 main.debugSpaceSwipe(dx: g[0], steps: Int(g[1]), stall: Int(dict["releaseStall"] ?? "") ?? 0)
@@ -4091,7 +4115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 func headers(_ v: NSView) -> [SpaceHeaderView] { ((v as? SpaceHeaderView).map { [$0] } ?? []) + v.subviews.flatMap(headers) }
                 guard let header = main.window?.contentView.map(headers)?.first(where: { $0.spaceID == sid && $0.window != nil && !$0.isHidden }),
                       let w = header.window, let screen = w.screen ?? NSScreen.screens.first else { WeftLog.note("space name point: none"); return }
-                let r = w.convertToScreen(header.convert(header.bounds, to: nil))
+                let r = w.convertToScreen(header.convert(header.activeFrame, to: nil))
                 let top = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
                 WeftLog.note("space name point: \(Int(r.midX)) \(Int(top - r.midY))")
                 return
@@ -4103,8 +4127,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 func headers(_ v: NSView) -> [SpaceHeaderView] { ((v as? SpaceHeaderView).map { [$0] } ?? []) + v.subviews.flatMap(headers) }
                 let header = main.window?.contentView.map(headers)?.first { $0.spaceID == sid && $0.window != nil && !$0.isHidden }
                 let open = store.selectedTabID(in: sid)
+                if let name = dict["shortcut"], let open, let button = header?.shortcut(named: name) {
+                    button.moveHere(open)
+                    WeftLog.note("space shortcut drop: in \(name)=\(store.isInSpace(open, button.spaceID) ? 1 : 0)")
+                    return
+                }
                 let rows = open.flatMap { header?.dropRows(for: $0) }
-                if let rows { header?.pinDropped(rows) } else { WeftLog.note("space name drop: refused") }
+                if let rows { header?.performDrop(rows) } else { WeftLog.note("space name drop: refused") }
                 if let space = store.space(sid) {
                     WeftLog.note("space name drop: open pinned=\(open.map(store.isPinned) == true ? 1 : 0) listed=\(store.listedPinnedItems(in: space).count)")
                 }
@@ -4219,7 +4248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             if let label = dict["spaceMenu"] {
                 let target = dict["window"] == "incognito" ? mainWindows.last(where: \.isIncognito) : main
                 guard let target else { WeftLog.note("space menu \(label): no window"); return }
-                target.testSpaceMenu(label: label)
+                target.testSpaceMenu(label: label, shortcut: dict["shortcut"])
                 return
             }
             // tabMenu=<n>[&label=][&run=<row>]: the n-th listed tab's menu, see testTabMenu (#600).
@@ -4968,6 +4997,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func undoClosedTab(_ event: NSEvent) -> Bool {
         guard Shortcut("z", .command).matches(event), !textFieldHasKey(event), !captureEditorHasKey(event) else { return false }
         // The last thing to undo may be a tidy (Arc's "Undo Tidy Tabs"); a tab closed since comes first.
+        if keyLittleWindow == nil, let undo = main?.stashUndoAction { undo(); return true }
         if store.undoTidy() || undoRemoveFavorite() { return true }
         perform("reopenClosedTab")
         return true

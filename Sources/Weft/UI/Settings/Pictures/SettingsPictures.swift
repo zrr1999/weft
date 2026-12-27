@@ -244,30 +244,38 @@ extension SettingsArt {
         }
     }
 
-    /// The space's name at the top and its icon at the bottom of the sidebar.
-    /// Settings ▸ Tabs ▸ Space header: the space's name above its tabs, with several spaces' icons at the bottom.
+    /// Settings ▸ Tabs ▸ Space header. Switching sits above the tabs, management below.
     static var spaceHeaderAnySpaces: some View {
         let t = ArtTint.sky
         return ArtCanvas(tint: t) {
             ArtSidebar(tint: t) {
-                HStack(spacing: 3) {
-                    ArtSymbol(name: "briefcase.fill", size: 5.5, color: t.ink, weight: .bold)
-                    Capsule().fill(Color.black.opacity(0.4)).frame(width: 18, height: 2.6)
+                HStack(spacing: 1) {
+                    spaceSegment("briefcase.fill", tint: t)
+                        .background(RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.8)))
+                    spaceSegment("book.fill", tint: t)
                 }
-                .padding(.horizontal, 3).frame(height: 9)
+                .padding(1).background(RoundedRectangle(cornerRadius: 3).fill(Color.black.opacity(0.08)))
                 ArtTabRow(favicon: blue, title: 0.7, selected: true)
                 ArtTabRow(favicon: red, title: 0.5)
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    Spacer()
-                    ArtSymbol(name: "briefcase.fill", size: 5.5, color: t.ink, weight: .bold)
-                    Circle().fill(Color.white.opacity(0.6)).frame(width: 2.5, height: 2.5)
-                    Circle().fill(Color.white.opacity(0.6)).frame(width: 2.5, height: 2.5)
-                    Spacer()
-                }
+                spaceFooter(t)
             }
             .at(18, 3)
         }
+    }
+
+    private static func spaceSegment(_ symbol: String, tint: ArtTint) -> some View {
+        HStack(spacing: 2) {
+            ArtSymbol(name: symbol, size: 4, color: tint.ink, weight: .bold)
+            Capsule().fill(Color.black.opacity(0.4)).frame(width: 8, height: 2)
+        }.frame(width: 21, height: 8)
+    }
+
+    private static func spaceFooter(_ tint: ArtTint) -> some View {
+        HStack(spacing: 2) {
+            ArtSymbol(name: "tray.and.arrow.down", size: 4.5, color: tint.ink, weight: .bold)
+            Capsule().fill(Color.black.opacity(0.4)).frame(width: 12, height: 2)
+        }.frame(maxWidth: .infinity)
     }
 
     static var spaceHeader: some View {
@@ -282,12 +290,7 @@ extension SettingsArt {
                 ArtTabRow(favicon: blue, title: 0.7, selected: true)
                 ArtTabRow(favicon: green, title: 0.5)
                 Spacer(minLength: 0)
-                HStack(spacing: 3) {
-                    Spacer()
-                    ArtSymbol(name: "star.fill", size: 5.5, color: t.ink, weight: .bold)
-                    Circle().fill(Color.white.opacity(0.6)).frame(width: 2.5, height: 2.5)
-                    Spacer()
-                }
+                spaceFooter(t)
             }
             .at(18, 3)
         }

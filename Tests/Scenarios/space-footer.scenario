@@ -1,0 +1,43 @@
+# Right-clicking the shelf keeps the manager and the picked tabs' Move to
+# destinations, including New Space.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarMenus.swift
+# covers: Sources/Weft/UI/Sidebar/List/SidebarView.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+# Both sides retain a 32 pt target around the 28 pt hover fill.
+weft://debug?hitAt=9,776
+weft://debug?hitAt=319,776
+weft://debug?hitAt=304,761
+weft://debug?hitAt=164,776
+expect-log hit at 9,776: LibraryButtonView
+expect-log hit at 319,776: SidebarGlyphButton
+expect-log hit at 304,761: SidebarGlyphButton
+expect-log hit at 164,776: SpaceFooterButton < TabShelfView < SpaceDockView
+weft://debug?spaceHeader=top
+expect-log space header top: header=shown icons=0$
+weft://debug?pickedMenu=2&label=two
+expect-log picked menu two: .*Move to
+wait 0.5
+weft://debug?spaceFooter=two&run=Design
+expect-log space footer two: Stash 2 Tabs .*Add to Stash.*Work\|Design\|──\|New Space…
+wait 1
+weft://debug?browserWindows=moved
+expect-log browser windows moved: kind=normal space=Design .*tabs=\[.*n=two.*n=one.*\]
+weft://debug?spaceFooter=cleared
+expect-log space footer cleared: Stash Tab staged=0 icons=0 buttons=11 .*Manage Spaces$
+weft://action/space1
+wait 1
+weft://debug?browserWindows=empty
+expect-log browser windows empty: kind=normal space=Work .*tabs=\[\] open=-
+weft://debug?spaceFooter=manage&run=Manage%20Spaces
+wait 1
+weft://debug?browserWindows=manager
+expect-log browser windows manager: kind=normal space=Work .*library=spaces
+weft://debug?checkStore=1

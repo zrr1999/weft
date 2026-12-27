@@ -41,7 +41,11 @@ final class CommandBarView: NSView {
     /// weft://debug?commandBarIcon (#755): the n-th row's favicon as it is drawn.
     func debugRowIcon(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugIcon : "none" }
     /// weft://debug?commandBarPill: the n-th row's space pill as it is drawn (CommandBarSpaceRow).
-    func debugRowLayout(_ i: Int) -> String { rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none" }
+    func debugRowLayout(_ i: Int) -> String {
+        // Listing sets the titles before AppKit sizes the labels and hides unused space pills.
+        layoutSubtreeIfNeeded()
+        return rows.indices.contains(i) && !rows[i].isHidden ? rows[i].debugLayout : "none"
+    }
     /// weft://debug?commandBarShown (#805): the rows in view, as drawn: listed, first in view, and each row
     /// showing inside the clip, top down.
     var debugShown: String {

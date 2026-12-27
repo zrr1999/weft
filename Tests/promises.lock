@@ -19,7 +19,7 @@
 #29    Packages/WeftCore/Tests/WeftCoreTests/FavoritesLayoutTests.swift::columnsByCountMatchArc  9ab00f8c8434
 #30    Packages/WeftCore/Tests/WeftCoreTests/ArcThemeImportTests.swift::solidThemeKeepsItsColour  02956e3cc1bb
 #30    Packages/WeftCore/Tests/WeftCoreTests/ArcThemeImportTests.swift::unknownStyleFallsBackToThePalettesMidTone  33d9d79c196b
-#30    Tests/Scenarios/solid-spaces.scenario  ed584949e632
+#30    Tests/Scenarios/solid-spaces.scenario  a4027852d85a
 #30    Tests/StoreTests.swift::arcSpacesWithoutAThemeShareOneDefault  f642318e5d34
 #32    Tests/BrowserManagerLifecycleTests.swift::beforeUnloadCase  973ade9207f7
 #32    Tests/BrowserManagerLifecycleTests.swift::refusalBackoffCase  2043060d6237
@@ -415,8 +415,8 @@
 #252   Packages/WeftCore/Tests/WeftCoreTests/SpaceDockTests.swift::aSqueezedDockIsDots  dacb46c4921a
 #252   Packages/WeftCore/Tests/WeftCoreTests/SpaceDockTests.swift::dotInk  61062698ad64
 #252   Packages/WeftCore/Tests/WeftCoreTests/SpaceIconTests.swift::menuLabel  0de091f7ac16
-#252   Tests/Scenarios/space-dots-hover.scenario  4237763bc1f6
-#252   Tests/Scenarios/space-dots.scenario  f9bff59c3f5c
+#252   Tests/Scenarios/space-dots-hover.scenario  a7cb55efd20f
+#252   Tests/Scenarios/space-dots.scenario  1a85b19e7804
 #252   Tests/StoreTests.swift::arcSpaceWithoutAnIconImportsAsADot  14c68aa6e846
 #253   Tests/Scenarios/app-shortcuts-page.scenario  a70a91f8ac53
 #253   Tests/Scenarios/app-shortcuts.scenario  c02152381bfe
@@ -2165,7 +2165,7 @@
 #944   Tests/Scenarios/peek-swipe-dismiss.scenario  7a4048ee9ccf
 #944   Tests/Scenarios/quit-leave-site.scenario  7462f93e366e
 #944   Tests/Scenarios/rename-selection.scenario  c5bfc7f33e4d
-#944   Tests/Scenarios/space-icons-ionicons.scenario  28040416a3a7
+#944   Tests/Scenarios/space-icons-ionicons.scenario  fe7e5d1de9fb
 #944   Tests/Scenarios/tab-leave-site.scenario  66c021aa86e2
 #944   Tests/Scenarios/tab-tooltip-rename-hint.scenario  9e911347e83b
 #944   Tests/Scenarios/tooltip-pointed-corner.scenario  e428288ce53d

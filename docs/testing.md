@@ -143,6 +143,10 @@ in the diff. A migration that needs an archived CEF app must use
 pickers, print, dialogs, permission prompts, device choosers, full screen, sharing, payments, passkeys), each
 tested over Weft's own windows rather than Chrome's never-seen one. Every release runs them on its own build and
 stops on a failure; [web-features.md](web-features.md) has the map, the gates and the readouts.
+The signed build can start several fresh profiles against the same Keychain item. The store harness
+simulates concurrent creation without accessing the login keychain. For a failed scenario,
+`build/scenarios/web-features.txt` includes the first Safe Storage error and Swift fault location
+when available, without copying browser output or the fault message.
 
 The `extension-link-context`, `extension-peek-context`, `extension-little-window-context`
 and `extension-split-window-context` scenarios check password-manager context. A content
