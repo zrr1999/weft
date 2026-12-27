@@ -75,9 +75,11 @@ or minimised windows and with Weft in the background:
   its split. The new pane inherits the target's space; the response includes `splitId` and
   `paneTabIds`. For a target currently visible in a window, pass `select=true` or the request is
   refused. `select=true` focuses the new pane. Use the pane `tabId` with page tools.
-- The first time a client works in a page, Weft turns on DevTools focus emulation for it, so the
-  page runs as a focused, visible page: input lands, animations run, and screenshots work.
-  When the last client disconnects (or MCP is turned off) those pages go back to normal.
+- While a tool works in a tab, DevTools emulates focus so input lands, animations run and
+  screenshots work even in the background. Consecutive tools share focus. Two seconds after
+  the last operation finishes on that tab, Weft releases focus so the display can sleep
+  even with clients connected. The next operation restores it. Element references and the dialog,
+  console and network listeners stay available between calls.
 - A sleeping tab wakes in the background when a tool needs it, and a tab an agent works in
   counts as used, so tab sleeping and freezing wait as they would after you looked at it.
 - `tabs_list` lists your tabs in sidebar order with their space, section (favorites, pinned,
@@ -314,6 +316,7 @@ live suites run the real app with a temporary profile and local pages, behind ot
 
 ```sh
 scripts/build.sh release
+scripts/scenario.sh mcp-display-sleep                  # idle clients, focus and display power
 python3 Tests/mcp_integration.py --app build/Weft.app   # protocol, input, refs, cancellation, restart
 python3 Tests/mcp_extended.py --app build/Weft.app      # windowless pages, uploads, downloads, permissions
 python3 Tests/mcp_agent.py --app build/Weft.app         # hidden tabs, editors, frames, dialogs, changes, notes, sidebar, a probe that pages can't detect agents

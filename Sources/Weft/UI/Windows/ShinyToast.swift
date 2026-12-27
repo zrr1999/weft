@@ -23,6 +23,9 @@ final class ShinyToast {
         /// On a toast that stays: this button is its answer, so the toast goes with it (without
         /// its `onClose`, which is the ✕'s). Why? leaves the toast up.
         var answers = false
+        var id: UUID? = nil
+        /// An action local to a control can appear just above it in window coordinates.
+        var bottomLeading: (() -> CGPoint)? = nil
 
         /// Arc's Share glyph on "Copied Current URL" (Arc 1.171, browser windows and Little Arc):
         /// the macOS share menu for the address, from the button.
@@ -156,6 +159,9 @@ final class ShinyToast {
     }
 
     var isShown: Bool { panel.parent != nil }
+    var debugOrigin: CGPoint? {
+        panel.parent?.convertFromScreen(panel.frame).insetBy(dx: Self.margin, dy: Self.margin).origin
+    }
     /// What the toast says now (`weft://debug?toastShown`).
     private(set) var text = ""
 
@@ -165,6 +171,17 @@ final class ShinyToast {
         guard isShown, !panel.ignoresMouseEvents else { return false }
         TestGesture.click(at: NSPoint(x: Self.margin + pill.bounds.width / 2, y: Self.margin + pill.bounds.height / 2), in: panel)
         return true
+    }
+
+    var localActionWindow: NSWindow? {
+        action?.bottomLeading != nil && isShown && !panel.ignoresMouseEvents ? panel : nil
+    }
+
+    /// Follow a drawer opening, shrinking or closing without restarting the timer or spring.
+    func followControl() {
+        guard let window = localActionWindow?.parent, let anchor = action?.bottomLeading?() else { return }
+        let origin = window.convertPoint(toScreen: anchor).applying(CGAffineTransform(translationX: -Self.margin, y: -Self.margin))
+        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
     }
 
     /// A toast that stays (onClose) keeps to the page's top right as the window resizes, sidebar
@@ -207,30 +224,37 @@ final class ShinyToast {
         // from its top and bottom, with no gap before it.
         // capLead: from the text's start (`padding` in) to the cap.
         let capLead = lead > 0 ? lead + Self.capGap : (Self.height - Self.capHeight) / 2 - Self.padding
-        let textWidth = capWidth.map { capLead + $0 + Self.capGap + afterWidth } ?? lead
+        var textWidth = capWidth.map { capLead + $0 + Self.capGap + afterWidth } ?? lead
         let buttonWidth = glyph != nil ? Self.glyphButton.width
             : action.map { ceil(($0.title as NSString).size(withAttributes: [.font: Self.buttonFont]).width) + 2 * Self.buttonPadding }
         let secondWidth = self.second.map { ceil(($0.title as NSString).size(withAttributes: [.font: Self.buttonFont]).width) + 2 * Self.buttonPadding }
         let secondRoom = secondWidth.map { $0 + Self.buttonSpacing } ?? 0
+        let anchor = action?.bottomLeading?()
+        if let anchor, let buttonWidth {
+            // A long space name truncates before it can push Undo off the window.
+            let room = page.maxX - anchor.x - Self.padding * 2 - Self.buttonGap - buttonWidth - (Self.height - Self.buttonHeight) / 2
+            textWidth = min(textWidth, max(0, room))
+        }
         let height = glyph != nil ? Self.glyphHeight : Self.height
         let width = glyph != nil ? Self.glyphPadding + textWidth + Self.glyphGap + Self.glyphButton.width + Self.glyphPadding
             : textWidth + 2 * Self.padding + (buttonWidth.map { $0 + Self.buttonGap - Self.padding + (Self.height - Self.buttonHeight) / 2 } ?? 0)
                 + secondRoom + closeRoom
-        let local = NSRect(x: page.maxX - Self.trailingInset - width, y: page.maxY - Self.topInset - height,
-                           width: width, height: height)
+        let origin = anchor ?? CGPoint(x: page.maxX - Self.trailingInset - width, y: page.maxY - Self.topInset - height)
+        let local = NSRect(origin: origin, size: CGSize(width: width, height: height))
         panel.setFrame(window.convertToScreen(local.insetBy(dx: -Self.margin, dy: -Self.margin)), display: false)
         let scale = window.backingScaleFactor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // Anchored at the top centre, where Arc's toast grows from.
-        pill.anchorPoint = CGPoint(x: 0.5, y: 1)
+        // Local confirmations grow up from their control, page toasts down from the top.
+        pill.anchorPoint = CGPoint(x: 0.5, y: anchor == nil ? 1 : 0)
         pill.bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        pill.position = CGPoint(x: Self.margin + width / 2, y: Self.margin + height)
+        pill.position = CGPoint(x: Self.margin + width / 2, y: Self.margin + height * pill.anchorPoint.y)
         // Top to bottom (a layer's y runs up).
         pill.colors = [colors.bottom.cgColor, colors.top.cgColor]
         pill.borderColor = colors.outline.cgColor
         label.foregroundColor = colors.text.cgColor
         label.contentsScale = scale
+        label.truncationMode = anchor == nil ? .none : .end
         label.string = text
         self.text = text
         let lineHeight = ceil(Self.font.ascender - Self.font.descender)
@@ -425,7 +449,13 @@ final class ShinyToast {
         let frame = title == "✕" && persistent ? closeButton.frame : title == action?.title ? button.frame
             : title == second?.title ? secondButton.frame : nil
         guard let frame else { return false }
-        clicked(at: NSPoint(x: frame.midX + Self.margin, y: frame.midY + Self.margin))
+        let point = NSPoint(x: frame.midX + Self.margin, y: frame.midY + Self.margin)
+        if let localActionWindow {
+            // Exercise the drawer's outside-click monitor as well as the action.
+            TestGesture.click(at: point, in: localActionWindow)
+        } else {
+            clicked(at: point)
+        }
         return true
     }
 
@@ -462,6 +492,11 @@ final class ShinyToast {
         CATransaction.setDisableActions(true)
         pill.opacity = value
         CATransaction.commit()
+    }
+
+    /// Don't close a newer notification when its predecessor becomes obsolete.
+    func dismissAction(_ id: UUID) {
+        if action?.id == id, !panel.ignoresMouseEvents { dismiss() }
     }
 
     func dismiss() {

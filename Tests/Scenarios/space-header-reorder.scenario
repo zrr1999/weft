@@ -1,0 +1,39 @@
+# Reorder across rows using actual mouse events. The active space stays active and unfolded.
+# covers: Sources/Weft/UI/Sidebar/List/SpaceHeaderDrag.swift
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://debug?spacesMenuChange=add&title=Research
+weft://debug?spacesMenuChange=add&title=Reading
+wait 1
+weft://debug?dragAt=82,243&by=156,-30
+wait 0.5
+weft://debug?menuRows=Spaces&marks=1&label=other
+expect-log menu rows other: .*✓Work\|Research\|Design\|Reading\|
+weft://debug?hitAt=82,213
+expect-log hit at 82,213: SpaceHeaderView
+weft://debug?dragAt=82,213&by=0,30
+wait 0.5
+weft://debug?menuRows=Spaces&marks=1&label=active
+expect-log menu rows active: .*Research\|Design\|✓Work\|Reading\|
+weft://debug?dragAt=82,243&by=45,0
+weft://debug?dragAt=240,213&by=-24,83
+wait 0.5
+weft://debug?browserWindows=after
+expect-log browser windows after: kind=normal space=Work .*pinnedCollapsed=0
+relaunch
+wait 2
+# Relaunch uses the system menu language. Read the persisted order by navigating.
+weft://debug?spaceCreation=state
+expect-log space creation state: none .* space=Work spaces=4
+weft://action/space1
+wait 0.5
+weft://debug?spaceCreation=state
+expect-log space creation state: none .* space=Research spaces=4
+weft://action/space3
+wait 0.5
+weft://debug?spaceCreation=state
+expect-log space creation state: none .* space=Work spaces=4
+weft://debug?checkStore=1

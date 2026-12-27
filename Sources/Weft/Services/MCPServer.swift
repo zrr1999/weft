@@ -224,7 +224,7 @@ final class MCPServer {
                 if self?.lastPillSession == owner { self?.lastPillSession = nil }
                 self?.identities.removeValue(forKey: client)
                 self?.ownedTabs.removeValue(forKey: owner)
-                // The last client gone: pages stop emulating focus and reporting events.
+                // The last client gone: pages stop reporting events.
                 if let self, self.clients.isEmpty {
                     for page in self.pages.values { page.detach() }
                     self.pages.removeAll()
@@ -525,9 +525,13 @@ final class MCPServer {
             return canContinue() && (agentValid || normalValid) && !browser.isClosed && !browser.isIncognito
         }
         Task { @MainActor in
-            defer { if busyTabs[id] == lease { busyTabs.removeValue(forKey: id) } }
-            await page.attach(cdp)
+            defer {
+                page.endOperation(clock: app.composition.clock)
+                if busyTabs[id] == lease { busyTabs.removeValue(forKey: id) }
+            }
             do {
+                try cdp.check()
+                await page.beginOperation(cdp)
                 var result: [String: Any]
                 if name == "page_download" {
                     guard browser.isAgent else { throw MCPCDP.Failure(message: "Download tools need a windowless tab this connection opened (tab_open windowless=true).") }

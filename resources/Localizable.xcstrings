@@ -389,6 +389,16 @@
         }
       }
     },
+    "%@ (Current)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（当前）"
+          }
+        }
+      }
+    },
     "%@ (its settings)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -881,6 +891,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "weft 无法安全修改%@的设置文件。请复制配置并手动添加。"
+          }
+        }
+      }
+    },
+    "%lld More Tabs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 个标签页"
+          }
+        }
+      }
+    },
+    "%lld Stashed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂存 %lld"
           }
         }
       }
@@ -2614,6 +2644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加到分屏"
+          }
+        }
+      }
+    },
+    "Add to Stash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入暂存区"
           }
         }
       }
@@ -5506,6 +5546,7 @@
         }
       }
     },
+
     "Clear Today" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7803,6 +7844,16 @@
         }
       }
     },
+    "Drag tabs here or click to select tabs to stash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖到这里，或点按后选择要暂存的标签页"
+          }
+        }
+      }
+    },
     "Drag to add Favorites" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7854,6 +7905,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "松开即可固定"
+          }
+        }
+      }
+    },
+    "Drop Tabs Here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖到这里暂存"
+          }
+        }
+      }
+    },
+    "Drop to Stash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "松开暂存"
           }
         }
       }
@@ -9115,6 +9186,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "防指纹跟踪"
+          }
+        }
+      }
+    },
+    "Finish Selecting Tabs (Esc)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成选择 (Esc)"
           }
         }
       }
@@ -12079,6 +12160,16 @@
         }
       }
     },
+    "Manage Spaces" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理空间"
+          }
+        }
+      }
+    },
     "Manage Spaces…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12514,6 +12605,17 @@
         }
       }
     },
+
+    "Place %lld Here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放入 %lld 个"
+          }
+        }
+      }
+    },
     "Move %lld spaces to their Arc profiles?" : {
       "comment" : "Confirmation before moving the selected spaces to their original Arc profiles.",
       "extractionState" : "manual",
@@ -12546,6 +12648,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+
+    "Place All in This Space" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部放入当前空间"
           }
         }
       }
@@ -12681,6 +12794,16 @@
         }
       }
     },
+    "Place in This Space" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放入当前空间"
+          }
+        }
+      }
+    },
     "Move to Trash" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12720,6 +12843,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移至…"
+          }
+        }
+      }
+    },
+    "Placed all tabs in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全部放入「%@」"
+          }
+        }
+      }
+    },
+    "Placed in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放入「%@」"
           }
         }
       }
@@ -13313,6 +13456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请退出其他正在运行的 Weft，解锁登录钥匙串后重试。升级时如果 macOS 提示访问原有密钥，请允许访问。"
+          }
+        }
+      }
+    },
+    "Remove from Stash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消暂存"
           }
         }
       }
@@ -18441,6 +18594,67 @@
         }
       }
     },
+
+    "Place All %lld Tabs in the Current Space “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将暂存的 %1$lld 个标签页全部放入当前空间「%2$@」"
+          }
+        }
+      }
+    },
+    "Put All Back in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部放回「%@」"
+          }
+        }
+      }
+    },
+    "Selecting %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择中 %lld"
+          }
+        }
+      }
+    },
+    "Continue Selecting Tabs" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续选择标签页"
+          }
+        }
+      }
+    },
+    "Drag %lld Tabs to a Space or the Tab List" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动这 %lld 个标签页到空间或标签列表"
+          }
+        }
+      }
+    },
+    "Select Tabs to Stash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要暂存的标签页"
+          }
+        }
+      }
+    },
     "Select Text to Copy as a Quote" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19469,24 +19683,104 @@
         }
       }
     },
-    "Show the space’s name above your tabs. Off, your tabs start right under your favorites; switch spaces with the icons at the bottom of the sidebar." : {
-      "extractionState" : "manual",
+    "Stash %lld Tabs" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在标签页上方显示空间名称。关闭后标签页紧接个人收藏，仍可使用底部图标切换空间。"
+            "value" : "暂存 %lld 个标签页"
           }
         }
       }
     },
-    "Show the space’s name at the top and its icon at the bottom of the sidebar, even while you have only one space." : {
+    "Stash cleared" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全部取消暂存"
+          }
+        }
+      }
+    },
+    "Stashed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂存"
+          }
+        }
+      }
+    },
+    "Show Original Tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看原标签页"
+          }
+        }
+      }
+    },
+    "Place in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放入「%@」"
+          }
+        }
+      }
+    },
+    "Put Back in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放回「%@」"
+          }
+        }
+      }
+    },
+    "Unstash All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部取消暂存"
+          }
+        }
+      }
+    },
+    "Stash Tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂存标签页"
+          }
+        }
+      }
+    },
+    "Switch and reorder spaces above your tabs. Turn this off to use the icons at the bottom of the sidebar." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即使只有一个空间，也在侧边栏顶部显示名称，在底部显示图标。"
+            "value" : "在标签页上方切换空间或拖动排序。关闭后，可通过侧边栏底部的图标切换空间。"
+          }
+        }
+      }
+    },
+    "Keep the space controls visible when you have only one space." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即使只有一个空间，也显示空间控件。"
           }
         }
       }
@@ -20420,6 +20714,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "滑动导航"
+          }
+        }
+      }
+    },
+    "Drag to the tab list or a space to place all tabs, or click to manage them" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖到标签列表或空间可全部放入，点按可管理暂存的标签页"
           }
         }
       }
@@ -22673,6 +22977,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤销"
+          }
+        }
+      }
+    },
+    "Tab stashed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂存标签页"
+          }
+        }
+      }
+    },
+    "Put back in “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放回「%@」"
+          }
+        }
+      }
+    },
+    "Tabs stashed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂存多个标签页"
+          }
+        }
+      }
+    },
+    "Undo Stash Action" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销上次暂存操作"
           }
         }
       }

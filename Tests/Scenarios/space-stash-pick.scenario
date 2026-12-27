@@ -1,0 +1,118 @@
+# Entering the empty tray never grabs the open tab. Row clicks change only the stash.
+# covers: Sources/Weft/UI/Sidebar/List/SidebarRowViews.swift
+# covers: Sources/Weft/UI/Sidebar/List/SpaceFooterButton.swift
+# covers: Sources/Weft/UI/SidebarUIState.swift
+budget rss=800 stalls50=20
+# This scenario runs with a non-key background window. Let AppKit deliver clicks to its tab rows.
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"switchTabsFromBehind":true}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://debug?spacesMenuChange=add&title=Research
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?clickAt=164,776
+wait 0.4
+weft://debug?spaceFooter=choosing
+expect-log space footer choosing: .*staged=0 icons=0
+expect-log stash state choosing: marked=0 panel=0 picking=1 checks=2
+weft://debug?clickAt=105,354
+wait 0.35
+weft://debug?browserWindows=unchanged
+weft://debug?spaceFooter=one
+expect-log browser windows unchanged: kind=normal space=Work .*open=\S*n=two
+expect-log stash state one: marked=1 panel=0 picking=1 checks=2
+weft://debug?clickAt=300,311
+wait 0.35
+weft://debug?spaceFooter=pair
+snapshot SpaceDockView stash-picking
+expect-log space footer pair: .*staged=2 icons=2
+weft://debug?clickAt=28,311
+wait 0.35
+# Chrome can route this straight to the page window, bypassing the app's local monitor.
+weft://debug?key=%1B,53,0&page=1
+wait 0.4
+weft://debug?spaceFooter=ended
+expect-log stash state ended: marked=1 panel=0 picking=0 checks=0
+expect-log space footer ended: 1 Stashed staged=1 icons=1
+weft://debug?clickAt=105,354
+wait 0.4
+weft://debug?browserWindows=normal
+expect-log browser windows normal: kind=normal space=Work .*open=\S*n=one
+
+# The trailing checklist works with both a closed tray and an open popover.
+weft://debug?clickAt=269,776
+wait 0.4
+weft://debug?spaceFooter=continued
+expect-log stash state continued: marked=1 panel=0 picking=1 checks=2
+weft://debug?clickAt=253,776
+wait 0.3
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?spaceFooter=opened
+weft://debug?clickAt=269,776
+wait 0.4
+weft://debug?spaceFooter=resume
+expect-log stash state opened: marked=1 panel=1 picking=0
+expect-log stash state resume: marked=1 panel=0 picking=1 checks=2
+weft://debug?clickAt=105,354
+wait 0.4
+weft://debug?spaceFooter=none
+expect-log stash state none: marked=0 panel=0 picking=1 checks=2
+weft://debug?key=%0D,36,0
+wait 0.35
+weft://debug?spaceFooter=returned
+expect-log stash state returned: marked=0 panel=0 picking=0 checks=0
+weft://debug?clickAt=164,776
+wait 0.3
+weft://debug?clickAt=540,351
+wait 0.4
+weft://debug?spaceFooter=outside
+expect-log stash state outside: marked=0 panel=0 picking=0 checks=0
+
+# Collect from Work and Design in one session. Return by swipe and choose
+# an empty destination with the header, then place both tabs in pick order.
+weft://action/space2
+wait 0.7
+weft://open?url=${PAGE}?n=design
+wait 0.8
+weft://action/space1
+wait 0.7
+weft://debug?clickAt=164,776
+wait 0.3
+weft://debug?clickAt=105,311
+wait 0.3
+weft://action/space2
+wait 0.75
+weft://debug?spaceFooter=design
+weft://debug?clickAt=105,311
+wait 0.35
+weft://debug?spaceFooter=both
+weft://debug?swipe=30,6
+wait 0.9
+weft://debug?spaceFooter=back
+weft://debug?clickAt=266,213
+wait 0.7
+weft://debug?spaceFooter=destination
+# The margin around the visible Done button belongs to the same click target.
+weft://debug?clickAt=239,765
+wait 0.3
+weft://debug?spaceFooter=finished
+weft://debug?clickAt=64,776
+wait 0.4
+weft://debug?clickAt=260,734
+wait 0.6
+weft://debug?spaceFooter=placed
+weft://debug?browserWindows=placed
+weft://debug?checkStore=1
+expect-log stash state design: marked=0 panel=0 picking=1 checks=1
+expect-log stash state both: marked=1 panel=0 picking=1 checks=1
+expect-log space footer both: .*staged=2 icons=2
+expect-log stash state back: marked=1 panel=0 picking=1 checks=2
+expect-log stash state destination: marked=0 panel=0 picking=1 checks=0
+expect-log space footer finished: Place 2 Here staged=2 icons=2
+expect-log stash state finished: marked=0 panel=0 picking=0 checks=0
+expect-log space footer placed: .*staged=0 icons=0
+expect-log browser windows placed: kind=normal space=Research .*tabs=\[\S*n=two \S*n=design\]

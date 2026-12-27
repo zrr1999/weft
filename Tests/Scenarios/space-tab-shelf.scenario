@@ -1,0 +1,58 @@
+# The shelf associates rows with a window, without moving them until requested.
+budget rss=800 stalls50=20
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+weft://debug?windowSize=1280x800
+weft://debug?spacesMenuChange=renameFirst&title=Work
+weft://debug?spacesMenuChange=add&title=Design
+weft://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+weft://open?url=${PAGE}?n=two
+wait 1
+weft://debug?spaceFooter=initial
+weft://debug?pickedMenu=2&label=group
+weft://debug?spaceFooter=selected
+weft://debug?spaceFooter=group&drop=0
+wait 0.5
+weft://debug?spaceFooter=again&drop=1
+wait 0.5
+weft://debug?spaceFooter=stashed
+weft://debug?browserWindows=source
+weft://action/space2
+wait 1
+weft://debug?spaceFooter=target
+weft://debug?hitAt=103,776
+weft://debug?dragAt=64,776&by=87,-200
+wait 1
+weft://debug?spaceFooter=empty
+weft://debug?browserWindows=destination
+weft://action/space1
+wait 1
+weft://debug?browserWindows=after
+weft://debug?checkStore=1
+expect-log space footer initial: Stash Tab staged=0 icons=0
+expect-log space footer selected: Stash 2 Tabs staged=0 icons=0
+expect-log space footer stashed: 2 Stashed staged=2 icons=2
+expect-log browser windows source: kind=normal space=Work .*tabs=\[.*n=two .*n=one\] open=\S*n=two
+expect-log space footer target: Place 2 Here staged=2 icons=2 .*Place All in This Space
+expect-log hit at 103,776: TabShelfIcon < TabShelfView < SpaceDockView
+expect-log space footer empty: Drop Tabs Here staged=0 icons=0
+expect-log browser windows destination: kind=normal space=Design .*tabs=\[.*n=two .*n=one\]
+expect-log browser windows after: kind=normal space=Work .*tabs=\[\] open=-
+
+# Reopening preserves the moved tabs but not the temporary shelf.
+weft://action/space2
+wait 1
+weft://debug?spaceFooter=beforeQuit&drop=0
+wait 0.5
+weft://debug?spaceFooter=quitting
+expect-log space footer quitting: 1 Stashed staged=1 icons=1
+relaunch
+wait 2
+weft://debug?spaceFooter=reopened
+expect-log space footer reopened: .* staged=0 icons=0 buttons=11
+# After relaunch the on-disk window log has counts only, without URLs.
+weft://debug?spaceCreation=state
+expect-log space creation state: none .* space=Design spaces=2
+weft://debug?browserWindows=reopened
+expect-log browser windows reopened: kind=normal listed=1 tabs=2 open=
+weft://debug?checkStore=1

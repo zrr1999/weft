@@ -68,13 +68,13 @@ struct TabsPane: View {
                 SettingsCardDivider()
                 // Not in Arc (SherpaScott on Discord): no space header at the top of the tabs (SpaceHeaderVisibility).
                 SettingsSwitchRow(String(localized: "Space header"),
-                                  detail: String(localized: "Show the space’s name above your tabs. Off, your tabs start right under your favorites; switch spaces with the icons at the bottom of the sidebar."),
+                                  detail: String(localized: "Switch and reorder spaces above your tabs. Turn this off to use the icons at the bottom of the sidebar."),
                                   isOn: $store.settings.showSpaceHeader) { SettingsArt.spaceHeaderAnySpaces }
                 SettingsCardDivider()
                 // Arc's single-space mode ("Hide Space Header" on the space's menu), for people who
                 // don't use spaces.
                 SettingsSwitchRow(String(localized: "Space header with one space"),
-                                  detail: String(localized: "Show the space’s name at the top and its icon at the bottom of the sidebar, even while you have only one space."),
+                                  detail: String(localized: "Keep the space controls visible when you have only one space."),
                                   isOn: $store.settings.showSpaceHeaderOnSingleSpace) { SettingsArt.spaceHeader }
                 SettingsCardDivider()
                 // GitHub #464, not in Arc: the window's layout in a mirror (SidebarSide).
