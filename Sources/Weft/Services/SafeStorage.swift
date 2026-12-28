@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 import Security
 import SQLite3
 
@@ -16,10 +17,12 @@ enum SafeStorage {
     private static let metaKey = "weft_safe_storage"
     private static let databases = ["Cookies", "Network/Cookies", "Extension Cookies", "Safe Browsing Cookies",
                                     "Login Data", "Login Data For Account", "Web Data", "Account Web Data"]
+    private static let preferenceFiles = ["Secure Preferences", "Preferences"]
 
     /// Run before opening Chromium. Never create an item for an already encrypted profile.
     static func prepare(profileIsFree: Bool, signed: Bool = isSignedByTeam,
                         matchingEngine: @autoclosure () -> Bool = frameworkUsesWeftItem,
+                        deviceID: String? = platformUUID,
                         secret: (String, Bool) -> String? = { keychainSecret($0, create: $1) }) -> Bool {
         let root = AppPaths.chromiumCache
         let marker = root.appendingPathComponent(service)
@@ -55,7 +58,7 @@ enum SafeStorage {
             do {
                 try fm.createDirectory(at: root, withIntermediateDirectories: true)
                 try Data().write(to: pending, options: .atomic)
-                guard migrate(from: oldKey, to: newKey) else { return false }
+                guard migrate(from: oldKey, to: newKey, deviceID: deviceID) else { return false }
                 try fm.moveItem(at: pending, to: marker)
                 // Only the old marker inside Weft. Never remove the previous Keychain item.
                 if fromLegacyItem { try? fm.removeItem(at: legacy) }
@@ -127,20 +130,33 @@ enum SafeStorage {
         return found
     }
 
+    /// Chromium on macOS seeds `protection.super_mac` with IOPlatformUUID.
+    private static var platformUUID: String? {
+        let entry = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+        guard let value = IORegistryEntryCreateCFProperty(entry, kIOPlatformUUIDKey as CFString, kCFAllocatorDefault, 0) else {
+            return nil
+        }
+        return value.takeRetainedValue() as? String
+    }
+
     /// A database records its own successful upgrade in the same transaction as its rows.
     /// A retry after a partial commit must never decrypt a migrated row with the old key.
-    private static func migrate(from oldKey: Data, to newKey: Data) -> Bool {
+    private static func migrate(from oldKey: Data, to newKey: Data, deviceID: String?) -> Bool {
         let fm = FileManager.default
         let root = AppPaths.chromiumCache
         guard let folders = try? fm.contentsOfDirectory(atPath: root.path) else { return false }
+        let resolvedRoot = DataFolderPath.resolved(root).path + "/"
+        let profiles = folders.sorted().filter { $0 == "Default" || $0.hasPrefix("Profile ") }
         var open: [OpaquePointer] = []
         defer { open.forEach { sqlite3_close($0) } } // SQLite rolls back uncommitted transactions.
-        for profile in folders where profile == "Default" || profile.hasPrefix("Profile ") {
+        for profile in profiles {
             for name in databases {
                 let file = root.appendingPathComponent(profile).appendingPathComponent(name)
                 guard fm.fileExists(atPath: file.path) else { continue }
                 // Do not follow a linked database out of Weft into another browser's profile.
-                guard DataFolderPath.resolved(file).path.hasPrefix(DataFolderPath.resolved(root).path + "/") else { return false }
+                guard DataFolderPath.resolved(file).path.hasPrefix(resolvedRoot) else { return false }
                 var handle: OpaquePointer?
                 guard sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let db = handle else {
                     sqlite3_close(handle)
@@ -164,7 +180,39 @@ enum SafeStorage {
                 }
             }
         }
+        // Validate and re-encrypt every preference file in memory before mutating disk or committing SQLite.
+        var preferenceUpdates: [(url: URL, data: Data)] = []
+        for profile in profiles {
+            for name in preferenceFiles {
+                let file = root.appendingPathComponent(profile).appendingPathComponent(name)
+                guard fm.fileExists(atPath: file.path) else { continue }
+                guard DataFolderPath.resolved(file).path.hasPrefix(resolvedRoot) else { return false }
+                guard let data = try? Data(contentsOf: file) else { return false }
+                switch SecurePreferencesEncryption.migrate(
+                    data,
+                    deviceID: deviceID,
+                    decryptOld: { ChromiumCrypto.decrypt($0, key: oldKey) },
+                    decryptNew: { ChromiumCrypto.decrypt($0, key: newKey) },
+                    encryptNew: { ChromiumCrypto.encrypt($0, key: newKey) }
+                ) {
+                case .unchanged:
+                    break
+                case .migrated(let updated):
+                    preferenceUpdates.append((file, updated))
+                case .failed:
+                    return false
+                }
+            }
+        }
         guard CredentialImport.reencryptPending(from: oldKey, to: newKey) else { return false }
+        for update in preferenceUpdates {
+            do {
+                try update.data.write(to: update.url, options: .atomic)
+                try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: update.url.path)
+            } catch {
+                return false
+            }
+        }
         return open.allSatisfy { sqlite3_exec($0, "COMMIT", nil, nil, nil) == SQLITE_OK }
     }
 

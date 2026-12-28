@@ -686,6 +686,10 @@ enum StoreTests {
         let newKey = ChromiumCrypto.key(fromSecret: "weft-fixture")
         let cookie = root.appendingPathComponent("Default/Network/Cookies")
         let login = root.appendingPathComponent("Profile Work/Login Data")
+        let securePrefs = root.appendingPathComponent("Default/Secure Preferences")
+        let workSecurePrefs = root.appendingPathComponent("Profile Work/Secure Preferences")
+        let plainPrefs = root.appendingPathComponent("Default/Preferences")
+        let deviceID = "FIXTURE-PLATFORM-UUID"
         let plain = Data("fixture".utf8)
         let before = ChromiumCrypto.encrypt(plain, key: oldKey)
         let after = ChromiumCrypto.encrypt(plain, key: newKey)
@@ -699,6 +703,70 @@ enum StoreTests {
                 INSERT INTO contents VALUES (X'\(hex)');
                 """)
         }
+        let extID = "bpoadfkcbjbfhfodiogcnhhhpibjhbnh"
+        let extDigest = Data(SHA256.hash(data: Data("extensions.settings.\(extID){\"path\":\"\(extID)/1.0_0\"}".utf8)))
+        let pinnedDigest = Data(SHA256.hash(data: Data("pinned_tabs[]".utf8)))
+        func encryptedHash(_ digest: Data, key: Data) -> String {
+            ChromiumCrypto.encrypt(digest, key: key).base64EncodedString()
+        }
+        func hmacHex(_ text: String) -> String {
+            let mac = HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: SymmetricKey(data: Data()))
+            return Data(mac).map { String(format: "%02X", $0) }.joined()
+        }
+        func makeSecurePrefs(key: Data) throws -> Data {
+            let extHash = encryptedHash(extDigest, key: key)
+            let pinnedHash = encryptedHash(pinnedDigest, key: key)
+            let encOnly: [String: Any] = [
+                "extensions": ["settings_encrypted_hash": [extID: extHash]],
+                "pinned_tabs_encrypted_hash": pinnedHash,
+            ]
+            let encOnlyJSON = try JSONSerialization.data(withJSONObject: encOnly, options: [.sortedKeys, .withoutEscapingSlashes])
+            let superHash = encryptedHash(Data(SHA256.hash(data: encOnlyJSON)), key: key)
+            let macs: [String: Any] = [
+                "extensions": [
+                    "settings": [extID: "ABCD"],
+                    "settings_encrypted_hash": [extID: extHash],
+                ],
+                "pinned_tabs": "1234",
+                "pinned_tabs_encrypted_hash": pinnedHash,
+            ]
+            let macsJSON = String(data: try JSONSerialization.data(withJSONObject: macs, options: [.sortedKeys, .withoutEscapingSlashes]), encoding: .utf8)!
+            let protection: [String: Any] = [
+                "macs": macs,
+                "super_encrypted_hash": superHash,
+                "super_mac": hmacHex(deviceID + macsJSON),
+            ]
+            let protJSON = String(data: try JSONSerialization.data(withJSONObject: protection, options: [.sortedKeys, .withoutEscapingSlashes]), encoding: .utf8)!
+            return Data("{\"double_pref\":1.0,\"extensions\":{\"settings\":{\"\(extID)\":{\"path\":\"\(extID)/1.0_0\"}}},\"pinned_tabs\":[],\"protection\":\(protJSON),\"schedule_to_flush_to_disk\":13442466600959842}".utf8)
+        }
+        func verifySecurePrefs(_ url: URL, key: Data) -> Bool {
+            guard let raw = try? Data(contentsOf: url),
+                  String(data: raw, encoding: .utf8)?.contains("\"double_pref\":1.0") == true,
+                  let prefs = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+                  let prot = prefs["protection"] as? [String: Any],
+                  let macs = prot["macs"] as? [String: Any],
+                  let extHash = ((macs["extensions"] as? [String: Any])?["settings_encrypted_hash"] as? [String: Any])?[extID] as? String,
+                  let pinnedHash = macs["pinned_tabs_encrypted_hash"] as? String,
+                  let superHash = prot["super_encrypted_hash"] as? String,
+                  let superMac = prot["super_mac"] as? String else { return false }
+            let encOnly: [String: Any] = [
+                "extensions": ["settings_encrypted_hash": [extID: extHash]],
+                "pinned_tabs_encrypted_hash": pinnedHash,
+            ]
+            guard let encOnlyJSON = try? JSONSerialization.data(withJSONObject: encOnly, options: [.sortedKeys, .withoutEscapingSlashes]),
+                  let macsData = try? JSONSerialization.data(withJSONObject: macs, options: [.sortedKeys, .withoutEscapingSlashes]),
+                  let macsJSON = String(data: macsData, encoding: .utf8) else { return false }
+            return Data(base64Encoded: extHash).flatMap({ ChromiumCrypto.decrypt($0, key: key) }) == extDigest
+                && Data(base64Encoded: pinnedHash).flatMap({ ChromiumCrypto.decrypt($0, key: key) }) == pinnedDigest
+                && Data(base64Encoded: superHash).flatMap({ ChromiumCrypto.decrypt($0, key: key) }) == Data(SHA256.hash(data: encOnlyJSON))
+                && superMac == hmacHex(deviceID + macsJSON)
+                && (prefs["schedule_to_flush_to_disk"] as? Int64) == 13_442_466_600_959_842
+        }
+        let beforeSecurePrefs = try makeSecurePrefs(key: oldKey)
+        let beforePlainPrefs = Data("{\"profile\":{\"name\":\"Default\"}}".utf8)
+        try beforeSecurePrefs.write(to: securePrefs)
+        try beforeSecurePrefs.write(to: workSecurePrefs)
+        try beforePlainPrefs.write(to: plainPrefs)
         try Data().write(to: previous)
         func contents(_ file: URL) -> Data? {
             SQLiteSnapshot(copying: file)?.rows("SELECT value FROM contents").first?["value"] as? Data
@@ -706,7 +774,7 @@ enum StoreTests {
         var calls: [String] = []
         func prepare(free: Bool = true, allow: Bool = true, signed: Bool = true) -> Bool {
             calls.removeAll()
-            return SafeStorage.prepare(profileIsFree: free, signed: signed, matchingEngine: true) { service, create in
+            return SafeStorage.prepare(profileIsFree: free, signed: signed, matchingEngine: true, deviceID: deviceID) { service, create in
                 calls.append(service + (create ? " create" : " read"))
                 guard allow else { return nil }
                 return service == SafeStorage.service ? "weft-fixture" : "previous-fixture"
@@ -714,22 +782,59 @@ enum StoreTests {
         }
         expect(!prepare(free: false) && calls.isEmpty, "do not touch a running profile")
         expect(!prepare(allow: false) && calls == ["Cra Safe Storage read"], "denial never creates a legacy key")
-        expect(contents(cookie) == before && !fm.fileExists(atPath: current.path), "no changes on denial")
+        expect(contents(cookie) == before && (try? Data(contentsOf: securePrefs)) == beforeSecurePrefs && !fm.fileExists(atPath: current.path), "no changes on denial")
         try Data("broken".utf8).write(to: CredentialImport.pendingFile)
         expect(!prepare() && SafeStorage.key == nil, "a failed staged import cannot start Chromium with the wrong key")
         expect(calls == ["Cra Safe Storage read", "Weft Safe Storage create"], "create only Weft's own item")
-        expect(contents(cookie) == before && contents(login) == before && fm.fileExists(atPath: journal.path),
+        expect(contents(cookie) == before && contents(login) == before && (try? Data(contentsOf: securePrefs)) == beforeSecurePrefs && fm.fileExists(atPath: journal.path),
                "unfinished upgrades roll back all open databases and remember the destination key")
         try fm.removeItem(at: CredentialImport.pendingFile)
-        // Simulate a crash after the first database committed but before the global marker moved.
+        // Simulate a crash after the first database and Default's Secure Preferences were written,
+        // before Profile Work finished and before the global marker moved.
         let hex = after.map { String(format: "%02x", $0) }.joined()
         writeSQLite(cookie, "UPDATE contents SET value=X'\(hex)'; INSERT INTO meta VALUES ('weft_safe_storage','keychain');")
+        try makeSecurePrefs(key: newKey).write(to: securePrefs)
         expect(prepare() && calls == ["Cra Safe Storage read", "Weft Safe Storage read"], "retry uses the same key")
         expect(contents(cookie) == after && contents(login) == after, "each database was re-encrypted once")
+        let prefsMode = (try? fm.attributesOfItem(atPath: workSecurePrefs.path)[.posixPermissions] as? Int) ?? 0
+        expect(verifySecurePrefs(securePrefs, key: newKey) && verifySecurePrefs(workSecurePrefs, key: newKey)
+               && (try? Data(contentsOf: plainPrefs)) == beforePlainPrefs && prefsMode == 0o600,
+               "Secure Preferences hashes and super_mac move to the new key across profiles without touching plain Preferences")
         expect(SafeStorage.key == newKey && SafeStorage.usesKeychain && !fm.fileExists(atPath: previous.path),
                "the importer and engine now use Weft's key")
         expect(prepare() && calls == ["Weft Safe Storage read"], "later launches never need the old key")
         expect(!prepare(allow: false) && calls == ["Weft Safe Storage read"], "a missing current key is never replaced")
+        try fm.removeItem(at: root)
+
+        // Upgrade from an unmarked development/mock profile to Weft Safe Storage,
+        // exercising rollback on corrupt or symlinked Secure Preferences first.
+        let mockKey = ChromiumCrypto.key(fromSecret: SafeStorage.developmentSecret)
+        let mockBefore = ChromiumCrypto.encrypt(plain, key: mockKey)
+        let mockHex = mockBefore.map { String(format: "%02x", $0) }.joined()
+        try fm.createDirectory(at: cookie.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: workSecurePrefs.deletingLastPathComponent(), withIntermediateDirectories: true)
+        writeSQLite(cookie, """
+            CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE contents(value BLOB);
+            INSERT INTO contents VALUES (X'\(mockHex)');
+            """)
+        let mockSecurePrefs = try makeSecurePrefs(key: mockKey)
+        try mockSecurePrefs.write(to: securePrefs)
+        try Data("not-json".utf8).write(to: workSecurePrefs)
+        expect(!prepare() && calls == ["Weft Safe Storage create"], "corrupt Secure Preferences aborts the upgrade")
+        expect(contents(cookie) == mockBefore && (try? Data(contentsOf: securePrefs)) == mockSecurePrefs && fm.fileExists(atPath: journal.path),
+               "corrupt Secure Preferences rolls back SQLite and leaves Default untouched")
+        try fm.removeItem(at: workSecurePrefs)
+        let outside = fm.temporaryDirectory.appendingPathComponent("weft-outside-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: outside) }
+        try mockSecurePrefs.write(to: outside)
+        try fm.createSymbolicLink(at: workSecurePrefs, withDestinationURL: outside)
+        expect(!prepare() && (try? Data(contentsOf: outside)) == mockSecurePrefs && contents(cookie) == mockBefore,
+               "do not follow a symlinked Secure Preferences outside Weft's profile")
+        try fm.removeItem(at: workSecurePrefs)
+        expect(prepare() && calls == ["Weft Safe Storage read"], "mock-key upgrade retries with the pending key")
+        expect(contents(cookie) == after && verifySecurePrefs(securePrefs, key: newKey),
+               "mock-key Cookies and Secure Preferences both migrate to Weft Safe Storage")
         try fm.removeItem(at: root)
 
         expect(prepare(signed: false) && calls.isEmpty && !SafeStorage.usesKeychain, "development builds use disposable keys")
