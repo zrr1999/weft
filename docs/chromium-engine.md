@@ -30,12 +30,14 @@ The engine uses `Weft Safe Storage` (account `Chromium`). Keep the service in
 `keychain-service-name.patch` and `SafeStorage.swift` in sync. Fresh signed installs need
 only this item. Unsigned test copies use the mock provider on disposable, unmarked profiles.
 
-An existing Weft directory may have the old `Cra Safe Storage` marker in its Chromium root.
-With all other copies closed, a signed build reads the old key once and re-encrypts the
-profile databases and staged credentials before starting Chromium. Each database records
-the upgrade in the transaction that changes its rows. A pending marker keeps retries on the
-same destination key. If access is denied or a write fails, quit other copies, unlock the
-login Keychain and try again. The old Keychain item remains available to Cra.
+An existing Weft directory may have the old `Cra Safe Storage` marker in its Chromium root
+(or no marker yet after running an unsigned build). With all other copies closed, a signed
+build reads the old key once and re-encrypts the profile databases, `Secure Preferences`
+protection hashes, and staged credentials before starting Chromium. Each database records
+the upgrade in the transaction that changes its rows, and `Secure Preferences` migration is
+idempotent on retry. A pending marker keeps retries on the same destination key. If access
+is denied or a write fails, quit other copies, unlock the login Keychain and try again. The
+old Keychain item remains available to Cra.
 
 Keep a backup of the Weft data folder before an engine downgrade. Restore the matching
 pre-upgrade folder before opening an older binary. To bring over data stored in Cra's own
