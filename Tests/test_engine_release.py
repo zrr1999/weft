@@ -394,6 +394,64 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Existing build inputs differ", result.stderr)
 
+    def test_split_compile_and_verify_gates_publication_on_screen_checks(self):
+        # Compile must not run UI scenarios, and verify must test the unpacked archive without rebuilding Chromium.
+        for name, command in {
+            "build-chromium.sh": 'echo "chromium:$1" >> "$HOME/trace"',
+            "build.sh": 'test -d "$WEFT_ENGINE_OUT/Weft.app/Contents/Frameworks/Weft Framework.framework"\n'
+                        'echo "app:$WEFT_ENGINE_TEST:$WEFT_RELEASE" >> "$HOME/trace"',
+            "scenario.sh": 'echo "${WEFT_FLAGS:-default}:$WEFT_SCENARIO_SCREEN:$WEFT_SNAPSHOT_RECORD:$1" >> "$HOME/trace"',
+        }.items():
+            tool = self.root / "scripts" / name
+            tool.write_text("#!/bin/bash\nset -euo pipefail\n" + command + "\n")
+            tool.chmod(0o755)
+        self.prepare_publisher().write_text("159.0.8154.45")
+        candidate = self.root / "candidate"
+        result = self.run_script("engine-cd.sh", "compile", candidate)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((candidate / "engine-candidate.json").is_file())
+        self.assertFalse((candidate / "engine-build.json").exists())
+        self.assertEqual((self.root / "trace").read_text().splitlines(), ["chromium:all"])
+
+        # An unverified candidate bundle must be rejected by publish.
+        result = self.run_script("engine-cd.sh", "publish", candidate)
+        self.assertNotEqual(result.returncode, 0)
+
+        # Tampering with the candidate archive fails verify before launching any scenarios.
+        archive = candidate / "weft_framework_arm64.tar.xz"
+        original_bytes = archive.read_bytes()
+        archive.write_bytes(b"tampered")
+        bundle = self.root / "bundle"
+        result = self.run_script("engine-cd.sh", "verify", candidate, bundle)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", result.stderr)
+        self.assertFalse((bundle / "engine-build.json").exists())
+        archive.write_bytes(original_bytes)
+
+        # Remove the local Chromium checkout to prove verify works solely from the unpacked candidate archive.
+        shutil.rmtree(self.root / "chromium")
+        result = self.run_script("engine-cd.sh", "verify", candidate, bundle,
+                                 WEFT_SNAPSHOT_RECORD="1", WEFT_FLAGS="unexpected")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "trace").read_text().splitlines(), [
+            "chromium:all",
+            "app:1:0",
+            "default:1:0:web-features",
+            "default:1:0:snapshots",
+            "default:1:0:cef-profile-cookies",
+        ])
+        receipt = json.loads((bundle / "engine-build.json").read_text())
+        self.assertEqual(receipt, json.loads((candidate / "engine-candidate.json").read_text()))
+
+        # Publish succeeds once verify emits engine-build.json and the tag matches.
+        self.git("tag", receipt["tag"])
+        (self.root / "release.json").write_text(json.dumps({"prerelease": True, "draft": False, "assets": [
+            {"name": archive.name, "state": "uploaded", "digest": receipt["archive"]},
+            {"name": "BACKPORTS.json", "state": "uploaded", "digest": receipt["backports"]},
+        ]}))
+        result = self.run_script("engine-cd.sh", "publish", bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_local_overrides(self):
         self.pin.write_text("engine-159.0.8154.13-11\n")
         self.check_download("engine-159.0.8154.45-11", ENGINE_VERSION="159.0.8154.45")
