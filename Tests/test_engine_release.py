@@ -257,10 +257,21 @@ class EngineReleaseTests(unittest.TestCase):
         self.assertNotIn("release create", (self.root / "calls").read_text())
 
     def test_engine_changes_need_a_real_build_on_the_right_runner(self):
+        workflow = (ROOT / ".github/workflows/cd-chromium-engine.yml").read_text()
+        self.assertIn(
+            'runs-on: [manifold-macos-arm64-engine-pr, "manifold-run-${{ github.run_id }}-${{ github.run_attempt }}"]',
+            workflow,
+        )
+        self.assertIn(
+            'runs-on: [manifold-macos-arm64-engine, "manifold-run-${{ github.run_id }}-${{ github.run_attempt }}"]',
+            workflow,
+        )
+        self.assertNotIn("WEFT_ENGINE_RUNNER_LABEL", workflow)
+        self.assertNotIn("WEFT_ENGINE_PR_RUNNER_LABEL", workflow)
+
         self.prepare_publisher()
         output = self.root / "outputs"
-        self.env.update(GITHUB_OUTPUT=str(output), WEFT_ENGINE_RUNNER_LABEL="main-mac",
-                        WEFT_ENGINE_PR_RUNNER_LABEL="pr-mac")
+        self.env["GITHUB_OUTPUT"] = str(output)
         (self.root / "release.json").write_text("")
 
         def plan(event, **env):
@@ -268,13 +279,6 @@ class EngineReleaseTests(unittest.TestCase):
 
         (self.pin.parent / "patches/backport.patch").write_text("updated")
         self.git("commit", "-qam", "change engine inputs")
-        for label in ("", "main-mac", "MAIN-MAC"):
-            with self.subTest(label=label):
-                result = plan("pull_request", WEFT_ENGINE_PR_RUNNER_LABEL=label)
-                self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.root / "calls").exists())
-        self.assertNotEqual(plan("push", WEFT_ENGINE_RUNNER_LABEL="").returncode, 0)
-        self.assertFalse(output.exists())
 
         def expect_build():
             for event in ("pull_request", "push"):
@@ -307,7 +311,7 @@ class EngineReleaseTests(unittest.TestCase):
         archive = bundle / "weft_framework_arm64.tar.xz"
         release = self.root / "release.json"
         output = self.root / "outputs"
-        self.env.update(GITHUB_OUTPUT=str(output), WEFT_ENGINE_RUNNER_LABEL="main-mac")
+        self.env["GITHUB_OUTPUT"] = str(output)
         # Failure to read GitHub must not be treated as a missing release.
         self.assertNotEqual(self.run_script("engine-cd.sh", "plan").returncode, 0)
         release.write_text("")

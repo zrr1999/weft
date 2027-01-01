@@ -29,8 +29,6 @@ jobs:
         env:
           # A PR tests the checked-out merge tree. A push can include more than one commit.
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-          WEFT_ENGINE_PR_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
-          WEFT_ENGINE_RUNNER_LABEL: ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
           # Direct promotion checks release metadata on PRs too, with contents: read.
           GH_TOKEN: ${{ github.token }}
         run: scripts/engine-cd.sh plan "$BASE"
@@ -39,9 +37,7 @@ jobs:
     name: Build Chromium for the pull request
     needs: plan
     if: github.event_name == 'pull_request' && needs.plan.outputs.build == 'true'
-    runs-on:
-      - ${{ vars.WEFT_ENGINE_PR_RUNNER_LABEL }}
-      - manifold-run-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: [manifold-macos-arm64-engine-pr, "manifold-run-${{ github.run_id }}-${{ github.run_attempt }}"]
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,9 +49,7 @@ jobs:
     name: Build Apple Silicon engine
     needs: plan
     if: github.event_name == 'push' && needs.plan.outputs.build == 'true'
-    runs-on:
-      - ${{ vars.WEFT_ENGINE_RUNNER_LABEL }}
-      - manifold-run-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: [manifold-macos-arm64-engine, "manifold-run-${{ github.run_id }}-${{ github.run_attempt }}"]
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +85,6 @@ jobs:
       - name: Verify the packaged framework and write the receipt
         env:
           WEFT_TEST_SCREEN: Weft Test Display
-          WEFT_SCENARIO_SCREEN: "1"
         shell: bash
         run: |
           dir=$(find "$RUNNER_TEMP/engine-candidates" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
