@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=zrr1999/weft
 archive=weft_framework_arm64.tar.xz
+candidate_receipt=engine-candidate.json
 receipt=engine-build.json
 fail() { echo "$*" >&2; exit 1; }
 
@@ -93,9 +94,8 @@ remote_tag_commit() {
 }
 
 verify_engine() {
-  local root
-  root="${CHROMIUM_ROOT:-$HOME/chromium.noindex}"
-  WEFT_ENGINE_OUT="$root/src/out/Weft_arm64" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
+  local engine_out=${1:-"${CHROMIUM_ROOT:-$HOME/chromium.noindex}/src/out/Weft_arm64"}
+  WEFT_ENGINE_OUT="$engine_out" WEFT_ENGINE_TEST=1 WEFT_RELEASE=0 WEFT_SIGN_IDENTITY=- scripts/build.sh
   export WEFT_APP="$PWD/build/engine/weft.app" WEFT_RELEASE=1 WEFT_SCENARIO_SCREEN=1 WEFT_BUDGETS=report
   export WEFT_SNAPSHOT_RECORD=0
   unset WEFT_FLAGS WEFT_SCENARIO_SHARD
@@ -104,15 +104,37 @@ verify_engine() {
   scripts/scenario.sh cef-profile-cookies
 }
 
-package_engine() {
-  local dir=$1 built_from=$2 archive_digest backports_digest
-  scripts/publish-engine.sh --package "$dir"
+write_manifest() {
+  local dir=$1 file=$2 built_from=$3 archive_digest backports_digest
   archive_digest=$(digest "$dir/$archive")
   backports_digest=$(digest "$dir/BACKPORTS.json")
   jq -n --arg tag "$tag" --arg input "$input" --arg commit "$(git rev-parse HEAD)" \
     --arg built_from "$built_from" --arg archive "$archive_digest" --arg backports "$backports_digest" \
     '{tag: $tag, input: $input, commit: $commit, built_from: $built_from,
-      archive: $archive, backports: $backports}' > "$dir/$receipt"
+      archive: $archive, backports: $backports}' > "$dir/$file"
+}
+
+validate_bundle_manifest() {
+  local dir=$1 file=$2 commit built_from archive_digest backports_digest
+  commit=$(git rev-parse HEAD)
+  built_from=$(jq -er '.built_from | strings | select(test("^[0-9a-f]{40}$"))' "$dir/$file") ||
+    fail "Engine bundle is missing its original build commit"
+  [[ $(git rev-parse --verify "$built_from^{commit}") == "$built_from" && $(inputs "$built_from") == "$input" ]] ||
+    fail "Engine bundle was built from different inputs"
+  archive_digest=$(digest "$dir/$archive")
+  backports_digest=$(digest "$dir/BACKPORTS.json")
+  jq -e --arg tag "$tag" --arg input "$input" --arg commit "$commit" \
+    --arg built_from "$built_from" --arg archive "$archive_digest" --arg backports "$backports_digest" \
+    '. == {tag: $tag, input: $input, commit: $commit, built_from: $built_from,
+           archive: $archive, backports: $backports}' "$dir/$file" >/dev/null ||
+    fail "Engine bundle does not match this build"
+  printf '%s\n' "$built_from"
+}
+
+package_engine() {
+  local dir=$1 built_from=$2 file=${3:-$receipt}
+  scripts/publish-engine.sh --package "$dir"
+  write_manifest "$dir" "$file" "$built_from"
 }
 
 command=${1:-}
@@ -163,6 +185,27 @@ case "$command" in
     fi
     echo "build=true" >> "${GITHUB_OUTPUT:?}"
     ;;
+  compile)
+    [[ -n $selection && $# == 2 ]] || fail "usage: $0 compile <candidate directory> (requires NEXT)"
+    scripts/build-chromium.sh all
+    package_engine "$2" "$(git rev-parse HEAD)" "$candidate_receipt"
+    ;;
+  verify)
+    [[ -n $selection && $# == 3 ]] || fail "usage: $0 verify <candidate directory> <output directory> (requires NEXT)"
+    built_from=$(validate_bundle_manifest "$2" "$candidate_receipt")
+    source scripts/engine-version.sh --source
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    mkdir -p "$work/Weft.app/Contents/Frameworks"
+    tar -xJf "$2/$archive" -C "$work/Weft.app/Contents/Frameworks"
+    fw="$work/Weft.app/Contents/Frameworks/Weft Framework.framework"
+    [[ -d $fw ]] || fail "Candidate archive does not contain Weft Framework.framework"
+    python3 -I engine/chromium/bridge-source.py --verify "$fw/Weft Framework" --engine-version "$ENGINE_VERSION"
+    verify_engine "$work"
+    mkdir -p "$3"
+    cp "$2/$archive" "$2/BACKPORTS.json" "$3/"
+    write_manifest "$3" "$receipt" "$built_from"
+    ;;
   build)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 build <output directory> (requires NEXT)"
     scripts/build-chromium.sh all
@@ -180,17 +223,7 @@ case "$command" in
   publish)
     [[ -n $selection && $# == 2 ]] || fail "usage: $0 publish <artifact directory> (requires NEXT)"
     commit=$(git rev-parse HEAD)
-    built_from=$(jq -er '.built_from | strings | select(test("^[0-9a-f]{40}$"))' "$2/$receipt") ||
-      fail "Engine bundle is missing its original build commit"
-    [[ $(git rev-parse --verify "$built_from^{commit}") == "$built_from" && $(inputs "$built_from") == "$input" ]] ||
-      fail "Engine bundle was built from different inputs"
-    archive_digest=$(digest "$2/$archive")
-    backports_digest=$(digest "$2/BACKPORTS.json")
-    jq -e --arg tag "$tag" --arg input "$input" --arg commit "$commit" \
-      --arg built_from "$built_from" --arg archive "$archive_digest" --arg backports "$backports_digest" \
-      '. == {tag: $tag, input: $input, commit: $commit, built_from: $built_from,
-             archive: $archive, backports: $backports}' "$2/$receipt" >/dev/null ||
-      fail "Engine bundle does not match this build"
+    validate_bundle_manifest "$2" "$receipt" >/dev/null
     git fetch --no-tags --depth=1 origin refs/heads/main
     if ! git cat-file -e FETCH_HEAD:engine/chromium/NEXT 2>/dev/null || ! same_source FETCH_HEAD; then
       echo "The staged engine changed on main; not publishing an obsolete candidate."
@@ -213,5 +246,5 @@ case "$command" in
     done
     fail "Could not verify the published engine assets"
     ;;
-  *) fail "usage: $0 {identity [ref]|plan [base]|build <dir>|adopt <original build commit> <dir>|publish <dir>}" ;;
+  *) fail "usage: $0 {identity [ref]|plan [base]|compile <dir>|verify <candidate> <dir>|build <dir>|adopt <original build commit> <dir>|publish <dir>}" ;;
 esac

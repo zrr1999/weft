@@ -399,24 +399,32 @@ the published tag's build inputs, receipt and asset digests on both events, with
 requesting a build or publishing anything.
 The hourly security check runs independently.
 
-On a PR, `WEFT_ENGINE_PR_RUNNER_LABEL` selects an isolated, disposable Apple silicon
-Mac with Xcode and space to build Chromium. It compiles the sources without publishing
-or exporting an artifact. Keep the trusted main runner inaccessible to PRs at the
-runner provider or group. GitHub ignores case when comparing labels. The labels must
-be distinct. When a build is required, a missing label fails the job.
+On a PR, `WEFT_ENGINE_PR_RUNNER_LABEL` (for example `manifold-macos-arm64-engine-pr`)
+selects an isolated, disposable Apple silicon Mac VM with Xcode and space to build
+Chromium. The workflow sends that label together with
+`manifold-run-<run_id>-<run_attempt>` so Manifold routes a single-use JIT runner to
+the exact run attempt. It compiles the sources without publishing or exporting an
+artifact. Keep the trusted main runner inaccessible to PRs at the runner provider or
+group. GitHub ignores case when comparing labels. The labels must be distinct. When
+a build is required, a missing label fails the job.
 
 On main, a staged candidate with a matching tag commit, build receipt and asset digests
 is already complete. A conflicting tag requires a new revision or recovery of the
-interrupted release. For a new candidate, `WEFT_ENGINE_RUNNER_LABEL` selects a
-dedicated Apple silicon Mac with Xcode, `jq` and an unlocked test desktop. Keep
-the Chromium tree outside the Actions checkout (default `~/chromium.noindex`,
-overridable with `CHROMIUM_ROOT`). The Mac rebuilds from trusted sources and
-runs the web feature, strict snapshot and CEF cookie migration checks with the default
-app settings and snapshot recording disabled. A separate GitHub-hosted job has
-permission to publish the archive, `BACKPORTS.json` and
-`engine-build.json`. It checks that main still stages the same candidate and build
-inputs. Documentation and module map edits leave an in-flight build valid. Verify
-the receipt against the tagged commit that produced it.
+interrupted release. For a new candidate, `WEFT_ENGINE_RUNNER_LABEL` (for example
+`manifold-macos-arm64-engine`) selects a dedicated headless Apple silicon Mac VM
+with Xcode, `jq` and a pre-seeded Chromium tree (default `~/chromium.noindex`,
+overridable with `CHROMIUM_ROOT`). `build` runs `scripts/engine-cd.sh compile` to
+rebuild from trusted sources and package the unverified candidate archive,
+`BACKPORTS.json` and `engine-candidate.json`. A separate `verify` job on `xcode-27`
+starts the virtual Retina display, runs `scripts/engine-cd.sh verify` to unpack the
+candidate archive, verify the compiled bridge and engine fingerprints, run the web
+feature, strict snapshot and CEF cookie migration checks with the default app settings
+and snapshot recording disabled, and promote the verified bundle with
+`engine-build.json`. Finally, a GitHub-hosted `ubuntu-latest` job has permission to
+publish the verified archive, `BACKPORTS.json` and `engine-build.json`. It checks that
+main still stages the same candidate and build inputs. Documentation and module map
+edits leave an in-flight build valid. Verify the receipt against the tagged commit that
+produced it.
 
 Publication leaves `RELEASE`, `NEXT` and both app channels unchanged.
 Download the backport record from the published engine
