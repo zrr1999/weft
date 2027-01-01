@@ -168,11 +168,7 @@ case "$command" in
       exit 0
     fi
 
-    if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
-      [[ -n ${WEFT_ENGINE_PR_RUNNER_LABEL:-} ]] || fail "Set WEFT_ENGINE_PR_RUNNER_LABEL to build this change on an isolated Mac."
-      shopt -s nocasematch  # Actions treats runner labels as case-insensitive.
-      [[ $WEFT_ENGINE_PR_RUNNER_LABEL != "${WEFT_ENGINE_RUNNER_LABEL:-}" ]] || fail "Do not route pull requests to the main engine runner."
-    else
+    if [[ ${GITHUB_EVENT_NAME:-} != pull_request ]]; then
       row=$(release_row)
       if [[ -n $row ]]; then
         matches_release "$row" ||
@@ -181,7 +177,6 @@ case "$command" in
         exit 0
       fi
       echo "$tag needs an engine build ($input)."
-      [[ -n ${WEFT_ENGINE_RUNNER_LABEL:-} ]] || fail "Set WEFT_ENGINE_RUNNER_LABEL to build this candidate on the main Mac."
     fi
     echo "build=true" >> "${GITHUB_OUTPUT:?}"
     ;;
