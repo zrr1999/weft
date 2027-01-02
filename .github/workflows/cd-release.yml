@@ -1,6 +1,6 @@
 name: CD - Release
 
-# Pull requests and the merge queue build the app without release credentials.
+# Pull requests and merge groups that can affect the app build without release credentials.
 # The daily schedule builds Nightly. A version tag dispatches signing on main.
 # Only main can use the release environment.
 # A manual dispatch with just a version rehearses the same build without publishing it.
@@ -47,11 +47,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Select release scope
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - id: scope
+        uses: $/.github/actions/detect-changes
+
   # Same Release configuration as scripts/release.sh, ad-hoc signed on an isolated runner.
   # This job has no release environment, signing secrets or path to publication.
   pr-build:
     name: Build weft.app
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    needs: scope
+    if: >-
+      (github.event_name == 'pull_request' || github.event_name == 'merge_group') &&
+      needs.scope.outputs.docs_only != 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     env:

@@ -21,57 +21,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.scope.outputs.code }}
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
 
-      - name: Choose test scope
-        id: scope
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.sha }}
-        run: |
-          code=true
-          if [[ "$EVENT_NAME" == pull_request ]]; then
-            git diff --name-only --no-renames -z "$PR_BASE...$PR_HEAD" > "$RUNNER_TEMP/changed-paths"
-            code=false
-            count=0
-            while IFS= read -r -d '' path; do
-              count=$((count + 1))
-              case "$path" in
-                *.md|docs/*|LICENSE) ;;
-                *) code=true ;;
-              esac
-            done < "$RUNNER_TEMP/changed-paths"
-            if [[ "$count" == 0 ]]; then code=true; fi
-          elif [[ "$EVENT_NAME" == push ]]; then
-            if [[ -n "$PUSH_BEFORE" && "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]] &&
-               git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_AFTER"; then
-              git diff --name-only --no-renames -z "$PUSH_BEFORE...$PUSH_AFTER" > "$RUNNER_TEMP/changed-paths"
-              code=false
-              count=0
-              while IFS= read -r -d '' path; do
-                count=$((count + 1))
-                case "$path" in
-                  *.md|docs/*|LICENSE) ;;
-                  *) code=true ;;
-                esac
-              done < "$RUNNER_TEMP/changed-paths"
-              if [[ "$count" == 0 ]]; then code=true; fi
-            fi
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - id: scope
+        uses: $/.github/actions/detect-changes
 
   test:
     name: macOS tests
     needs: [scope]
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.docs_only != 'true'
     # No Chromium download: Packages/WeftCore and the harnesses compile only the files they test.
     runs-on: xcode-27
     timeout-minutes: 60
@@ -127,7 +90,7 @@ jobs:
   iphone:
     name: Test the iPhone app on the simulator
     needs: [scope]
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.docs_only != 'true'
     # Two Chinese UI tests exercise the app on a simulator. The same build embeds both extensions.
     runs-on: xcode-27
     timeout-minutes: 30
@@ -177,8 +140,8 @@ jobs:
       - name: Reject inconsistent verification scope
         if: >-
           ${{
-            needs.scope.outputs.code != 'true' &&
-            (needs.scope.outputs.code != 'false' || needs.test.result != 'skipped' || needs.iphone.result != 'skipped')
+            needs.scope.outputs.docs_only != 'false' &&
+            (needs.scope.outputs.docs_only != 'true' || needs.test.result != 'skipped' || needs.iphone.result != 'skipped')
           }}
         run: echo "::error::Verification scope is invalid or an unselected job did not skip"; exit 1
 
@@ -186,4 +149,4 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ needs.scope.outputs.code == 'false' && 'test,iphone' || '' }}
+          allowed-skips: ${{ needs.scope.outputs.docs_only == 'true' && 'test,iphone' || '' }}

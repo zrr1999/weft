@@ -15,6 +15,20 @@ hooks = [
 ]
 
 [[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "detect-changes-tests",
+    name = "Test CI change detection",
+    entry = "python3 -I .github/actions/detect-changes/test_detect.py",
+    language = "system",
+    files = '^\.github/actions/detect-changes/',
+    pass_filenames = false,
+    stages = ["pre-commit"],
+  },
+]
+
+[[repos]]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
 rev = "v1.9.0"
 hooks = [

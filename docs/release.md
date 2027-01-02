@@ -54,13 +54,19 @@ Workflow filenames use the Actions name in lowercase, with words joined by hyphe
 | Workflow | Trigger | Result |
 | --- | --- | --- |
 | [CI - Static Checks](../.github/workflows/ci-static-checks.yml) | PR, merge queue, push to main | `mise run check` (`prek`), workflows, patches, source rules and release tests (`All Required Checks Passed (Static Checks)`) |
-| [CI - Tests](../.github/workflows/ci-tests.yml) | PR, merge queue, push to main | WeftCore, harness coverage and iPhone simulator tests (`All Required Checks Passed (Tests)`, skipped for docs-only changes) |
+| [CI - Tests](../.github/workflows/ci-tests.yml) | PR, merge queue, push to main | WeftCore, harness coverage and iPhone simulator tests. The required summary always runs. |
 | [CE - Engine Security](../.github/workflows/ce-engine-security.yml) | Hourly or manual | Compare the shipped pin with Chrome stable and report missing fixes |
 | [CE - Browser Regression](../.github/workflows/ce-browser-regression.yml) | Daily, weekly or manual | Scenarios, sanitizers, fuzzing and mutation testing |
 | [CD - Chromium Engine](../.github/workflows/cd-chromium-engine.yml) | PR with changed Chromium inputs | Compile on an isolated Mac |
 | CD - Chromium Engine | Push to main with changed inputs and a new candidate | Build, verify and publish the framework |
-| [CD - Release](../.github/workflows/cd-release.yml) | PR or merge queue | Build the macOS app in Release configuration and test the bundle |
+| [CD - Release](../.github/workflows/cd-release.yml) | PR or merge queue | Build the macOS app in Release configuration and test the bundle when the change can affect it |
 | CD - Release | Daily schedule or version tag | Sign, notarize, verify, publish and update Sparkle |
+
+The [change detector](../.github/actions/detect-changes/detect.py) skips the Apple
+test and build jobs for additions and edits confined to the root README, CONTRIBUTING
+and ordinary guides directly under `docs/`. The release checklist feeds the web
+feature tests and release notes feed publication. Both keep the full checks.
+If the checked-out tree cannot be matched to the event base, all checks run.
 
 Both app builds use `scripts/build.sh release`. The PR uses an ad-hoc signature and has
 read access only. Signing credentials stay in the `release` environment on main. A manual
