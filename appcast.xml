@@ -4,13 +4,13 @@
     <title>weft</title>
     <link>https://github.com/zrr1999/weft/releases</link>
     <item>
-      <title>weft 0.1.1-nightly.20261220.50683515132</title>
-      <pubDate>Sun, 20 Dec 2026 22:23:03 +0000</pubDate>
-      <sparkle:version>20261220214039</sparkle:version>
-      <sparkle:shortVersionString>0.1.1-nightly.20261220.50683515132</sparkle:shortVersionString><sparkle:channel>nightly</sparkle:channel>
+      <title>weft 0.1.1-nightly.20270101.53218132126</title>
+      <pubDate>Sat, 02 Jan 2027 00:37:02 +0000</pubDate>
+      <sparkle:version>20270101235023</sparkle:version>
+      <sparkle:shortVersionString>0.1.1-nightly.20270101.53218132126</sparkle:shortVersionString><sparkle:channel>nightly</sparkle:channel>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>https://github.com/zrr1999/weft/releases</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/zrr1999/weft/releases/download/v0.1.1-nightly.20261220.50683515132/weft.zip" type="application/octet-stream" sparkle:edSignature="6PrdpqUIBiYtu4C3SjlDnN/X2i2CZeEa8Kdv9piYzwdzcBfa1VmuyZpqFt8a8jdDA4wRsDioLCkLUw5R685tCg==" length="185065238" />
+      <enclosure url="https://github.com/zrr1999/weft/releases/download/v0.1.1-nightly.20270101.53218132126/weft.zip" type="application/octet-stream" sparkle:edSignature="u2cS65jRKEakJRydiQElM4up7w2UQ+mNiMnVody1oFQ85uWtAOSYkNUzspAkTi3MDClar4X0avPaB9Am4YvpCg==" length="185321476" />
     </item>
   </channel>
 </rss>
